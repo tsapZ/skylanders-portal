@@ -33,8 +33,9 @@ constexpr auto kNetworkPadDevice = static_cast<DeviceId>(0x4E504144);  // "NPAD"
 // The add-on writes on every change of the guest's pad and at least every 50 ms; a block older than
 // this means the guest (or the add-on) is gone.
 constexpr uint64_t kStaleMs = 1000;
-// How often a missing block is looked for again.
-constexpr uint64_t kRetryMs = 500;
+// How often a missing block is looked for again: OpenFileMappingW is a kernel call on the game's input path, so not
+// often (review 2026-11-29); a guest connecting waits at most this long to show up.
+constexpr uint64_t kRetryMs = 2000;
 
 class NetworkPadDriver final : public rex::input::InputDriver {
  public:
@@ -182,9 +183,21 @@ class NetworkPadDriver final : public rex::input::InputDriver {
       const uint32_t after = *reinterpret_cast<volatile const uint32_t*>(&view_->sequence);
       copied = !(before & 1) && before == after;
     }
-    const bool connected = copied && out.magic == kNetworkPadMagic &&
-                           out.version == kNetworkPadVersion && out.connected == 1 &&
-                           now - out.heartbeat_ms < kStaleMs;
+    // No clean copy in eight tries (the writer preempted mid-write, or killed mid-write and its sequence left odd):
+    // the last good copy stands rather than the pad vanishing for a call (review 2026-11-29).
+    if (copied) {
+      last_good_ = out;
+      have_good_ = true;
+    } else if (have_good_) {
+      out = last_good_;
+    } else {
+      return false;
+    }
+    // The time read after the copy: a heartbeat written after an earlier read would make `now - heartbeat` wrap round.
+    const uint64_t after_copy = GetTickCount64();
+    const bool fresh = out.heartbeat_ms >= after_copy || after_copy - out.heartbeat_ms < kStaleMs;
+    const bool connected = out.magic == kNetworkPadMagic && out.version == kNetworkPadVersion && out.connected == 1 &&
+                           fresh;
     if (connected != was_connected_) {
       was_connected_ = connected;
       REXLOG_INFO("Network pad: {}", connected ? "a co-op guest's pad is connected"
@@ -197,6 +210,8 @@ class NetworkPadDriver final : public rex::input::InputDriver {
   HANDLE mapping_ = nullptr;
   NetworkPadBlock* view_ = nullptr;
   uint64_t last_try_ms_ = 0;
+  NetworkPadBlock last_good_{};  // the last clean copy (Read)
+  bool have_good_ = false;
   bool was_connected_ = false;
   uint32_t keys_down_ = 0;  // GetDeviceKeystroke's last reported state
 };

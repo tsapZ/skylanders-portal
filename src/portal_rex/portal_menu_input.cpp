@@ -129,7 +129,7 @@ struct DeviceRecord {
   std::string name;
   std::optional<uint32_t> forced_user;  // set by SetDevicePlayer
   bool pressed = false;  // has pressed a button since the game started (FirstPadIsPlayerOne)
-  bool guest = false;    // the co-op add-on's network pad (SetDeviceGuest): mute until the host pressed
+  bool guest = false;    // the co-op add-on's network pad (SetDeviceGuest): mute until the game first has a player
   // Open-button tracking.
   uint16_t last_buttons = 0;
   bool chord_fired = false;  // an open chord fired and its buttons are still down
@@ -166,8 +166,16 @@ bool g_player_one_pressed = false;  // a real pad of player 1 pressed something 
 // menus, a load: dev/where.h HasPlayer): the game makes whoever presses at the title player 1, and the guest is
 // connected before the host's game is up (2026-11-29: the guest's A at the title took player 1, the host's own pad
 // was left for "press A to join"; muting it only until the host's first press wasn't enough, that press often
-// just skips the intro).
-bool GuestMuted() { return !skylanders::dev::HasPlayer(); }
+// just skips the intro). Latched: once the game had a player in a level the guest stays live, so player 1 lifting
+// their figure mid-level doesn't freeze player 2 (and SF/SC/IM, whose HasPlayer never falls back, behave the same;
+// review 2026-11-29). A return to the title isn't covered.
+std::atomic<bool> g_guest_live{false};
+bool GuestMuted() {
+  if (g_guest_live.load(std::memory_order_relaxed)) return false;
+  if (!skylanders::dev::HasPlayer()) return true;
+  g_guest_live.store(true, std::memory_order_relaxed);
+  return false;
+}
 std::function<void()> g_menu_closer;  // UI thread only
 std::atomic<bool> g_menu_closable{false};
 std::optional<DeviceId> g_keyboard;
@@ -621,9 +629,16 @@ class MenuInputDriver final : public InputDriver {
     if (g_menu_open.load() || !is_active()) {
       return X_ERROR_EMPTY;
     }
+    bool muted = false;
     {
       std::lock_guard lock(g_mutex);
-      if (g_devices[uint64_t(id)].guest && GuestMuted()) return X_ERROR_EMPTY;  // see GuestMuted
+      muted = g_devices[uint64_t(id)].guest && GuestMuted();  // see GuestMuted
+    }
+    if (muted) {
+      // Read and thrown away, so the pad's own key state follows the buttons: a button held while muted would
+      // otherwise come out as a fresh press once the guest is live (review 2026-11-29).
+      inner_->GetDeviceKeystroke(id, flags, out_keystroke);
+      return X_ERROR_EMPTY;
     }
     return inner_->GetDeviceKeystroke(id, flags, out_keystroke);
   }
@@ -845,7 +860,8 @@ std::unique_ptr<rex::system::IInputSystem> CreatePortalMenuInputSystem(bool tool
     // menu reads the keyboard through ImGui instead.
     AddWrapped<rex::input::mnk::MnkInputDriver>(*input, false, true);
     // A co-op guest's controller from the co-op add-on (network_pad.h), wrapped like the others so
-    // the guest can open the portal menu as player 2. Nothing shows without the add-on.
+    // the guest can open the portal menu as player 2 once the game is in play (GuestMuted). Nothing
+    // shows without the add-on.
     if (auto network_pad = CreateNetworkPadDriver()) {
       network_pad->Setup();
       input->AddDriver(std::make_unique<MenuInputDriver>(std::move(network_pad), true, false));

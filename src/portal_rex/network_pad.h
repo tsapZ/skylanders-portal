@@ -3,8 +3,9 @@
 // Online co-op (the separate co-op add-on, private repository SkylandersCoop for now) streams the
 // host's game to a guest and sends the guest's pad back. The add-on on the host writes the newest
 // pad state into a small shared memory block; this driver reads it, so the game sees one more
-// controller while a guest is connected, which the device assignment (L3 + R3, the player menu)
-// makes player 2 like any other. No driver install, no change in the games: every game gets it
+// controller while a guest is connected: player 2 from the start (the player menu, L3 + R3, can still
+// move it), mute until the game first has a player in a level (portal_menu_input.cpp GuestMuted, so a
+// guest pressing at the title doesn't become player 1). No driver install, no change in the games: every game gets it
 // through CreatePortalMenuInputSystem. Without the add-on the block isn't there and nothing shows.
 //
 // The block's layout is NetworkPadBlock below, the same in SkylandersCoop src/input/network_pad_block.h.
