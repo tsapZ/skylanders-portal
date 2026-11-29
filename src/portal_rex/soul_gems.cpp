@@ -27,7 +27,8 @@ std::vector<std::string> g_seen;
 // A Skylander's Soul Gem, from the movie or from a save: one log line per Skylander, the callback every
 // time (a new run, or a run switched on later in the same session, must see a gem picked up again; the
 // run counts each find once itself).
-void Found(const std::string& name, std::string_view source) {
+// `pickup`: a save or a script names a real pickup (also in a hub); a movie can be watched again.
+void Found(const std::string& name, std::string_view source, bool pickup) {
   bool first = false;
   {
     std::lock_guard lock(g_mutex);
@@ -37,8 +38,7 @@ void Found(const std::string& name, std::string_view source) {
     }
   }
   if (first) REXLOG_INFO("Soul Gem {}: {}", source, name);
-  // A save or a script names a real pickup (also in a hub); a movie can be watched again.
-  if (const auto found = g_found.load(std::memory_order_acquire)) found(name, source == "save" || source == "script");
+  if (const auto found = g_found.load(std::memory_order_acquire)) found(name, pickup);
 }
 
 void OnOpened(std::string_view path) {
@@ -47,7 +47,7 @@ void OnOpened(std::string_view path) {
   std::string name = skylander_of(path);
   if (name.empty()) return;
   // A movie can be opened more than once (its header, then the stream): Found keeps one line.
-  Found(name, "movie (" + std::string(path) + ")");
+  Found(name, "movie (" + std::string(path) + ")", false);
 }
 
 std::vector<uint8_t> ReadAll(const std::filesystem::path& path) {
@@ -72,6 +72,7 @@ void WatchSoulGemSaves(std::vector<std::filesystem::path> (*slots)(),
     struct Slot {
       std::filesystem::file_time_type time{};     // of the bytes in `data`
       std::filesystem::file_time_type changed{};  // a newer time seen last tick, read when it holds
+      std::filesystem::file_time_type refused{};  // a time whose read `valid` refused: not read again
       bool pending = false;
       bool based = false;  // `data` is a good read of this slot (or a new game's nothing)
       std::vector<uint8_t> data;
@@ -108,15 +109,20 @@ void WatchSoulGemSaves(std::vector<std::filesystem::path> (*slots)(),
         }
         Slot& s = it->second;
         if (time == s.time && s.based) continue;
+        if (time == s.refused) continue;  // refused already; read again once the file changes
         if (!s.pending || time != s.changed) {  // still being written: wait a tick
           s.pending = true;
           s.changed = time;
           continue;
         }
         std::vector<uint8_t> now = ReadAll(path);
-        if (!good(now)) continue;  // not a whole slot (yet): neither compared nor kept
+        if (!good(now)) {  // not a whole slot: neither compared nor kept, read again once its time changes
+          s.refused = time;
+          s.pending = false;
+          continue;
+        }
         if (s.based) {
-          for (const std::string& name : finds(s.data, now)) Found(name, "save");
+          for (const std::string& name : finds(s.data, now)) Found(name, "save", true);
         }
         s.data = std::move(now);
         s.time = time;
@@ -130,7 +136,7 @@ void WatchSoulGemSaves(std::vector<std::filesystem::path> (*slots)(),
 }
 
 void SoulGemFromScript(const std::string& skylander) {
-  if (!skylander.empty()) Found(skylander, "script");
+  if (!skylander.empty()) Found(skylander, "script", true);
 }
 
 void OnSoulGem(void (*found)(const std::string& skylander, bool from_save)) {

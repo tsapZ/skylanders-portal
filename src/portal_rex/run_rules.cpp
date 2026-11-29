@@ -8,6 +8,7 @@
 #include <mutex>
 #include <random>
 #include <system_error>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -67,10 +68,11 @@ std::filesystem::path RunFilePath() {
 
 // g_file up to date (g_mutex held).
 const logic::RunState& State() {
-  const std::filesystem::path path = RunFilePath();
+  // Once a second at most (the cards ask in every frame): the path from the setting only then.
   const Clock::time_point now = Clock::now();
-  if (g_file.read && path == g_file.path && now - g_file.checked < std::chrono::seconds(1)) return g_file.state;
+  if (g_file.read && now - g_file.checked < std::chrono::seconds(1)) return g_file.state;
   g_file.checked = now;
+  const std::filesystem::path path = RunFilePath();
   std::error_code ec;
   const auto time = path.empty() ? std::filesystem::file_time_type{} : std::filesystem::last_write_time(path, ec);
   if (g_file.read && g_file.readable && path == g_file.path &&
@@ -119,12 +121,21 @@ void Write(const logic::RunState& state) {
   {
     std::ofstream out(temp, std::ios::binary | std::ios::trunc);
     out << logic::FormatRunState(state);
+    // Checked after the close: a full disk shows only when the buffer goes out, and a cut-off file
+    // renamed over the run would lose every Skylander freed in all six games.
+    out.close();
     if (!out) {
       REXLOG_WARN("Run: could not write the run file next to the figures");
+      std::filesystem::remove(temp, ec);
       return;
     }
   }
-  std::filesystem::rename(temp, g_file.path, ec);
+  // A virus scan or another program may hold the file for a moment: three tries.
+  for (int attempt = 0; attempt < 3; ++attempt) {
+    std::filesystem::rename(temp, g_file.path, ec);
+    if (!ec) break;
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  }
   if (ec) REXLOG_WARN("Run: could not keep the run file ({})", ec.message());
   g_file.time = std::filesystem::last_write_time(g_file.path, ec);
   g_file.checked = Clock::now();
@@ -139,6 +150,7 @@ struct Cache {
   std::string games;
   bool built = false;
   std::unordered_set<std::string> open_keys;
+  Clock::time_point games_checked{};  // portal_menu_games looked at (once a second)
 };
 Cache g_cache;  // UI thread
 
@@ -154,6 +166,12 @@ const std::string& KeyOf(const portal::SkylanderInfo& sky) {
 // g_mutex held.
 void RefreshOpen() {
   const logic::RunState& state = State();
+  // The games' list once a second (a string copy per card per frame otherwise).
+  const Clock::time_point now = Clock::now();
+  if (g_cache.built && g_file.generation == g_cache.generation && now - g_cache.games_checked < std::chrono::seconds(1)) {
+    return;
+  }
+  g_cache.games_checked = now;
   std::string games = REXCVAR_GET(portal_menu_games);
   if (g_cache.built && g_file.generation == g_cache.generation && games == g_cache.games) return;
   const std::string& open = state.open;
@@ -184,10 +202,22 @@ bool Locked(const portal::SkylanderInfo& sky) {
 bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& why) {
   if (!Locked(sky)) return false;
   const std::string name(portal::CharacterName(sky));
-  why = german ? fmt::format("{} ist in diesem Durchlauf noch gesperrt: Finde den Seelenstein oder schlie\xC3\x9F"
-                             "e Level ab.",
-                             name)
-               : fmt::format("{} is locked in this run: find the Soul Gem, or finish levels.", name);
+  // What frees this one: a Skylander with a Soul Gem in this game only by it (never a level's reward),
+  // the others only by levels.
+  std::string game;
+  {
+    std::lock_guard lock(g_mutex);
+    game = ThisGame();
+  }
+  if (logic::HasSoulGem(game, name)) {
+    why = german ? fmt::format("{} ist in diesem Durchlauf noch gesperrt: Finde den Seelenstein.", name)
+                 : fmt::format("{} is locked in this run: find the Soul Gem.", name);
+  } else {
+    why = german ? fmt::format("{} ist in diesem Durchlauf noch gesperrt: Schlie\xC3\x9F"
+                               "e Level zum ersten Mal ab.",
+                               name)
+                 : fmt::format("{} is locked in this run: finish levels for the first time.", name);
+  }
   return true;
 }
 
