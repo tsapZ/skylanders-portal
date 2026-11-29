@@ -475,6 +475,8 @@ void FirstPadIsPlayerOne(uint64_t id, DeviceRecord& record) {
     return;
   }
   if (!first) return;  // it pressed before without taking player 1: someone chose this order
+  // Placed on purpose (the player menu, or the co-op guest's network pad as player 2): it stays there.
+  if (record.forced_user) return;
   for (auto& [other_id, other] : g_devices) {
     if (other_id == id || other.keyboard || other.synthetic || !other.driver) continue;
     if (UserOfLocked(other) == 0) other.forced_user = user;
