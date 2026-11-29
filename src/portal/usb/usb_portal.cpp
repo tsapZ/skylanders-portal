@@ -696,7 +696,13 @@ void UsbPortal::WriteAudioPacket(const AudioPacket& packet) {
     REXLOG_WARN("Portal: the portal's speaker took no sound ({} writes in a row failed); the sound goes to the PC's "
                 "speakers now", SpeakerWriteHealth::kGiveUpAfter);
   } else if (!ok) {
-    REXLOG_WARN("Portal: speaker audio write failed");
+    if (winusb_) {
+      // Why, on WinUSB (Core of Light #153: every packet failed there and the log didn't say how).
+      REXLOG_WARN("Portal: speaker audio write failed (WinUSB error {}{})", winusb_->last_write_error(),
+                  winusb_->last_write_timed_out() ? ", the portal didn't take it within 500 ms" : "");
+    } else {
+      REXLOG_WARN("Portal: speaker audio write failed");
+    }
   }
 }
 
