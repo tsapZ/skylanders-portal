@@ -609,8 +609,11 @@ void StopWriteWatch() {
     }
     ++chains[chain];
   }
-  REXLOG_INFO("Write watch: {} writes to {:08X}, {} counted, {} call chains", g_write_count.load(),
-              g_guest_address, g_hit_count.load(), chains.size());
+  // With `watchread` the debug register fires on reads too: say so, a read is no write (2026-11-29:
+  // six readers of Giants' UI width were taken for writers from this line).
+  REXLOG_INFO("Write watch: {} {} {:08X}, {} counted, {} call chains", g_write_count.load(),
+              g_reads ? "reads or writes of" : "writes to", g_guest_address, g_hit_count.load(),
+              chains.size());
   for (const auto& [chain, n] : chains) REXLOG_INFO("Write watch:   {} x {}", n, chain);
   if (g_snapshot_taken.load()) {
     // As text (other bytes shown as '.'), 96 characters per line.
