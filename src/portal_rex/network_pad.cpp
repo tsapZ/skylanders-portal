@@ -25,6 +25,8 @@ namespace {
 #if REX_PLATFORM_WIN32
 
 using rex::input::DeviceId;
+using rex::X_RESULT;
+using rex::X_STATUS;
 
 constexpr auto kNetworkPadDevice = static_cast<DeviceId>(0x4E504144);  // "NPAD"
 // The add-on writes on every change of the guest's pad and at least every 50 ms; a block older than
