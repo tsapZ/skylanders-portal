@@ -1,4 +1,5 @@
 #include "portal_rex/portal_menu_input.h"
+#include "portal_rex/network_pad.h"
 
 #include <algorithm>
 #include <array>
@@ -826,6 +827,12 @@ std::unique_ptr<rex::system::IInputSystem> CreatePortalMenuInputSystem(bool tool
     // Keyboard/mouse emulation: not pollable from the UI thread (it consumes mouse deltas); the
     // menu reads the keyboard through ImGui instead.
     AddWrapped<rex::input::mnk::MnkInputDriver>(*input, false, true);
+    // A co-op guest's controller from the co-op add-on (network_pad.h), wrapped like the others so
+    // the guest can open the portal menu as player 2. Nothing shows without the add-on.
+    if (auto network_pad = CreateNetworkPadDriver()) {
+      network_pad->Setup();
+      input->AddDriver(std::make_unique<MenuInputDriver>(std::move(network_pad), true, false));
+    }
   }
   uint8_t nop_index = tool_mode ? 0 : 1;
   input->AddDriver(std::make_unique<rex::input::nop::NopInputDriver>(nullptr, nop_index));
