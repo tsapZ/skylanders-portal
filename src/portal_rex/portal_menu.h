@@ -105,8 +105,10 @@ void SetFigureImageProvider(FigureImageProvider provider);
 // description) and per upgrade after it ("U", name, cost, bit, alternate bit, its picture's file
 // or nothing, description), tab-separated, with the pictures as "up-<id>-<variant>-<n>.png".
 // Call after RegisterPortalMenu. `dir` is typically
-// SharedPicturesDir(user_data_root, "<the game's name>").
-void StartFigurePictureCache(std::filesystem::path dir);
+// SharedPicturesDir(user_data_root, "<the game's name>"). A figure's picture is written once and
+// kept; raise `pictures_version` when the game's pictures got better, and those written with a
+// lower one (pictures-version.txt in `dir`, 1 without it) are written anew once.
+void StartFigurePictureCache(std::filesystem::path dir, int pictures_version = 1);
 // <user data root's parent>\Skylanders\Pictures\<game>, next to the shared figure folder.
 std::filesystem::path SharedPicturesDir(const std::filesystem::path& user_data_root, std::string_view game);
 

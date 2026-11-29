@@ -6833,7 +6833,7 @@ std::shared_ptr<const FigureImage> OtherGameHatPicture(uint16_t hat) {
 }  // namespace
 
 namespace {
-void RunFigurePictureCache(std::filesystem::path dir);
+void RunFigurePictureCache(std::filesystem::path dir, int pictures_version);
 
 // --export_pictures: once the cache has run, the achievements' list is waited for (at most 20 s)
 // and the game quits; nothing of it is needed any more (a hidden, muted run of the launcher's).
@@ -6853,7 +6853,7 @@ void FinishPictureExport(const std::filesystem::path& dir) {
 }
 }  // namespace
 
-void StartFigurePictureCache(std::filesystem::path dir) {
+void StartFigurePictureCache(std::filesystem::path dir, int pictures_version) {
   // --export_pictures: into that folder, then quit (with a limit, should the game never get there).
   const std::string export_dir = REXCVAR_GET(export_pictures);
   if (!export_dir.empty()) {
@@ -6868,8 +6868,8 @@ void StartFigurePictureCache(std::filesystem::path dir) {
   g_own_pictures_dir = dir;
   // The achievements go into the same folder (achievements_ui.h).
   StartAchievementCache(dir);
-  std::thread([dir] {
-    RunFigurePictureCache(dir);
+  std::thread([dir, pictures_version] {
+    RunFigurePictureCache(dir, pictures_version);
     if (!REXCVAR_GET(export_pictures).empty()) FinishPictureExport(dir);
   }).detach();
 }
@@ -6929,7 +6929,7 @@ void WriteElementPictures(const std::filesystem::path& dir) {
 
 // The cache's work, on its own thread: the figures' pictures, the element symbols, the hats, the
 // upgrade trees.
-void RunFigurePictureCache(std::filesystem::path dir) {
+void RunFigurePictureCache(std::filesystem::path dir, int pictures_version) {
     namespace fs = std::filesystem;
     using namespace std::chrono_literals;
     std::error_code ec;
@@ -6940,9 +6940,20 @@ void RunFigurePictureCache(std::filesystem::path dir) {
       std::snprintf(name, sizeof(name), "%u-%u.png", unsigned(sky.id), unsigned(sky.variant));
       return dir / name;
     };
+    // The figures' pictures are written once and then kept; a game whose pictures got better
+    // (Imaginators' sharper icons, Core of Light #171) raises pictures_version, and pictures
+    // written before (a lower number in pictures-version.txt, 1 without it) are written anew.
+    const fs::path version_file = dir / "pictures-version.txt";
+    int had_version = 1;
+    if (std::ifstream in{version_file}; !(in >> had_version)) had_version = 1;
+    const bool rewrite = had_version < pictures_version;
+    if (rewrite) {
+      REXLOG_INFO("Portal menu: the launcher's figure pictures are written anew (version {} -> {})", had_version,
+                  pictures_version);
+    }
     std::vector<const SkylanderInfo*> pending;
     for (const SkylanderInfo& sky : portal::AllSkylanders()) {
-      if (!fs::exists(file_of(sky), ec)) pending.push_back(&sky);
+      if (rewrite || !fs::exists(file_of(sky), ec)) pending.push_back(&sky);
     }
     // The game loads its pictures in the background first.
     for (int i = 0; i < 20 && !g_picture_cache_stop; ++i) std::this_thread::sleep_for(500ms);
@@ -6984,6 +6995,9 @@ void RunFigurePictureCache(std::filesystem::path dir) {
       for (int i = 0; i < 4 && !g_picture_cache_stop; ++i) std::this_thread::sleep_for(500ms);
     }
     if (written) REXLOG_INFO("Portal menu: {} figure pictures for the launcher in {}", written, PathUtf8(dir));
+    // The new number once the pictures were asked for to the end (a game closed before that
+    // writes them anew next time).
+    if (rewrite && !g_picture_cache_stop) std::ofstream{version_file} << pictures_version << '\n';
     WriteElementPictures(dir);
     // The hats, once: asked until three rounds in a row add none (the game's hat table loads in the
     // background; numbers it doesn't have never come).
