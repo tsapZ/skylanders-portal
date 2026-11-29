@@ -833,13 +833,17 @@ class TrackingAssignment final : public rex::input::DeviceAssignment {
   std::vector<DeviceId> devices_;  // guarded by g_mutex
 };
 
-template <typename Driver>
-void AddWrapped(rex::input::InputSystem& input, bool pollable, bool keyboard = false) {
-  auto driver = std::make_unique<Driver>(nullptr, 0);
-  if (driver->Setup() != X_STATUS_SUCCESS) {
+void AddWrappedDriver(rex::input::InputSystem& input, std::unique_ptr<InputDriver> driver, bool pollable,
+                      bool keyboard = false) {
+  if (!driver || driver->Setup() != X_STATUS_SUCCESS) {
     return;
   }
   input.AddDriver(std::make_unique<MenuInputDriver>(std::move(driver), pollable, keyboard));
+}
+
+template <typename Driver>
+void AddWrapped(rex::input::InputSystem& input, bool pollable, bool keyboard = false) {
+  AddWrappedDriver(input, std::make_unique<Driver>(nullptr, 0), pollable, keyboard);
 }
 
 }  // namespace
@@ -862,10 +866,7 @@ std::unique_ptr<rex::system::IInputSystem> CreatePortalMenuInputSystem(bool tool
     // A co-op guest's controller from the co-op add-on (network_pad.h), wrapped like the others so
     // the guest can open the portal menu as player 2 once the game is in play (GuestMuted). Nothing
     // shows without the add-on.
-    if (auto network_pad = CreateNetworkPadDriver()) {
-      network_pad->Setup();
-      input->AddDriver(std::make_unique<MenuInputDriver>(std::move(network_pad), true, false));
-    }
+    AddWrappedDriver(*input, CreateNetworkPadDriver(), true);
   }
   uint8_t nop_index = tool_mode ? 0 : 1;
   input->AddDriver(std::make_unique<rex::input::nop::NopInputDriver>(nullptr, nop_index));
@@ -1008,7 +1009,11 @@ void SetDevicePlayer(DeviceId device, std::optional<uint32_t> user) {
   if (user && *user >= rex::input::kMaxGuestUsers) {
     return;
   }
-  g_devices[uint64_t(device)].forced_user = user;
+  DeviceRecord& record = g_devices[uint64_t(device)];
+  // A co-op guest's "back to its slot" is player 2, not the slot of its order (with the host on keyboard only it
+  // would be player 1; lib review 2026-11-29).
+  if (!user && record.guest) user = 1;
+  record.forced_user = user;
 }
 
 void TapButton(uint32_t user, uint16_t button) {
