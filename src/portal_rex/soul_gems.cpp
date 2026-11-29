@@ -7,6 +7,7 @@
 #include <iterator>
 #include <map>
 #include <mutex>
+#include <set>
 #include <thread>
 
 #include <rex/logging.h>
@@ -64,50 +65,63 @@ void WatchSoulGems(std::string (*skylander_of)(std::string_view path)) {
 
 void WatchSoulGemSaves(std::vector<std::filesystem::path> (*slots)(),
                        std::vector<std::string> (*finds)(std::span<const uint8_t> before,
-                                                         std::span<const uint8_t> after)) {
+                                                         std::span<const uint8_t> after),
+                       bool (*valid)(std::span<const uint8_t> slot)) {
   if (!slots || !finds) return;
-  std::thread([slots, finds] {
+  std::thread([slots, finds, valid] {
     struct Slot {
       std::filesystem::file_time_type time{};     // of the bytes in `data`
       std::filesystem::file_time_type changed{};  // a newer time seen last tick, read when it holds
       bool pending = false;
+      bool based = false;  // `data` is a good read of this slot (or a new game's nothing)
       std::vector<uint8_t> data;
     };
+    const auto good = [valid](const std::vector<uint8_t>& data) {
+      return !data.empty() && (!valid || valid(data));
+    };
     std::map<std::filesystem::path, Slot> known;
+    std::set<std::filesystem::path> at_start;  // the slots there when the watch began
     bool first = true;
     for (;;) {
       for (const auto& path : slots()) {
+        if (first) at_start.insert(path);
         std::error_code ec;
         const auto time = std::filesystem::last_write_time(path, ec);
         if (ec) continue;
         auto it = known.find(path);
         if (it == known.end()) {
-          // At the start: what is there is the baseline. A slot that appears later is a new game:
-          // compared with nothing.
+          // A slot there at the start: its first good read is the baseline. One that appears later is a
+          // new game: compared with nothing.
           Slot s;
-          if (first) {
+          if (at_start.count(path)) {
             s.time = time;
             s.data = ReadAll(path);
+            s.based = good(s.data);
+            if (!s.based) s.data.clear();
           } else {
             s.pending = true;
             s.changed = time;
+            s.based = true;
           }
           known.emplace(path, std::move(s));
           continue;
         }
         Slot& s = it->second;
-        if (time == s.time) continue;
+        if (time == s.time && s.based) continue;
         if (!s.pending || time != s.changed) {  // still being written: wait a tick
           s.pending = true;
           s.changed = time;
           continue;
         }
         std::vector<uint8_t> now = ReadAll(path);
-        if (now.empty()) continue;
-        for (const std::string& name : finds(s.data, now)) Found(name, "save");
+        if (!good(now)) continue;  // not a whole slot (yet): neither compared nor kept
+        if (s.based) {
+          for (const std::string& name : finds(s.data, now)) Found(name, "save");
+        }
         s.data = std::move(now);
         s.time = time;
         s.pending = false;
+        s.based = true;
       }
       first = false;
       std::this_thread::sleep_for(std::chrono::seconds(1));

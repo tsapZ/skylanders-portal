@@ -32,10 +32,14 @@ std::vector<std::string> SoulGemsSeen();
 // the newer save has and the older one hasn't (an empty `before` for a slot that is new). A thread of its
 // own looks at the files' times once a second and reads a file once its time stayed the same for a
 // second (the game has finished writing it); each name goes the movie's way (a log line "Soul Gem
-// (save): <name>", SoulGemsSeen, OnSoulGem). Set once, before the game runs.
+// save: <name>", SoulGemsSeen, OnSoulGem). `valid` (optional): whether a read is a whole slot; one it refuses
+// is neither compared nor kept, the next tick reads again. A slot there at the start whose first good read
+// comes later takes that read as its baseline (no finds from it); only a slot that wasn't there at the start
+// (a new game) is compared with nothing. Set once, before the game runs.
 void WatchSoulGemSaves(std::vector<std::filesystem::path> (*slots)(),
                        std::vector<std::string> (*finds)(std::span<const uint8_t> before,
-                                                         std::span<const uint8_t> after));
+                                                         std::span<const uint8_t> after),
+                       bool (*valid)(std::span<const uint8_t> slot) = nullptr);
 
 // A Soul Gem the game's own scripts just handed out (Giants and Trap Team: their pickup script, the game's
 // soul_gem_hook.cpp, naming the Skylander), the same way as a save's: a log line "Soul Gem script: <name>",
