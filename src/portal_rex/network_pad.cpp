@@ -49,6 +49,8 @@ class NetworkPadDriver final : public rex::input::InputDriver {
     // as the first real controller: player 1, and its first press took player 1 over (FirstPadIsPlayerOne),
     // so a second figure stayed "without a player" (2026-11-29 test). The player menu can still move it.
     menu_input::SetDevicePlayer(kNetworkPadDevice, 1);
+    // Mute outside play (portal_menu_input.cpp GuestMuted): a guest pressing at the title became player 1.
+    menu_input::SetDeviceGuest(kNetworkPadDevice);
     return X_STATUS_SUCCESS;
   }
 

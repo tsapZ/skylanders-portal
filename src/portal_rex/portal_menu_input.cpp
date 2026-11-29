@@ -30,6 +30,7 @@
 #include <SDL3/SDL_hints.h>
 
 #include "dev/input_script.h"
+#include "dev/where.h"
 #include "portal_rex/input_pictures.h"
 #include "portal_rex/remapper_check.h"
 
@@ -128,6 +129,7 @@ struct DeviceRecord {
   std::string name;
   std::optional<uint32_t> forced_user;  // set by SetDevicePlayer
   bool pressed = false;  // has pressed a button since the game started (FirstPadIsPlayerOne)
+  bool guest = false;    // the co-op add-on's network pad (SetDeviceGuest): mute until the host pressed
   // Open-button tracking.
   uint16_t last_buttons = 0;
   bool chord_fired = false;  // an open chord fired and its buttons are still down
@@ -160,6 +162,12 @@ std::atomic<bool> g_menu_open{false};
 // The controller that pressed a button last (a DeviceId), for the hints' button pictures.
 std::atomic<uint64_t> g_last_pad{0};
 bool g_player_one_pressed = false;  // a real pad of player 1 pressed something (guarded by g_mutex)
+// A co-op guest's network pad is mute for the game while the game has no player in a level (the title, its
+// menus, a load: dev/where.h HasPlayer): the game makes whoever presses at the title player 1, and the guest is
+// connected before the host's game is up (2026-11-29: the guest's A at the title took player 1, the host's own pad
+// was left for "press A to join"; muting it only until the host's first press wasn't enough, that press often
+// just skips the intro).
+bool GuestMuted() { return !skylanders::dev::HasPlayer(); }
 std::function<void()> g_menu_closer;  // UI thread only
 std::atomic<bool> g_menu_closable{false};
 std::optional<DeviceId> g_keyboard;
@@ -522,7 +530,10 @@ class MenuInputDriver final : public InputDriver {
     }
     {
       std::lock_guard lock(g_mutex);
-      NintendoLayout(g_devices[uint64_t(id)], state.gamepad);
+      DeviceRecord& record = g_devices[uint64_t(id)];
+      NintendoLayout(record, state.gamepad);
+      // A co-op guest is mute for the game outside play (GuestMuted).
+      if (record.guest && GuestMuted()) std::memset(&state.gamepad, 0, sizeof(state.gamepad));
     }
     // --input_record: the raw state of a real pad, before the menu and the remapping see it (a replay
     // goes through both again).
@@ -609,6 +620,10 @@ class MenuInputDriver final : public InputDriver {
                               rex::input::X_INPUT_KEYSTROKE* out_keystroke) override {
     if (g_menu_open.load() || !is_active()) {
       return X_ERROR_EMPTY;
+    }
+    {
+      std::lock_guard lock(g_mutex);
+      if (g_devices[uint64_t(id)].guest && GuestMuted()) return X_ERROR_EMPTY;  // see GuestMuted
     }
     return inner_->GetDeviceKeystroke(id, flags, out_keystroke);
   }
@@ -965,6 +980,11 @@ std::vector<DeviceId> PadsOfUser(uint32_t user) {
     }
   }
   return pads;
+}
+
+void SetDeviceGuest(DeviceId device) {
+  std::lock_guard lock(g_mutex);
+  g_devices[uint64_t(device)].guest = true;
 }
 
 void SetDevicePlayer(DeviceId device, std::optional<uint32_t> user) {
