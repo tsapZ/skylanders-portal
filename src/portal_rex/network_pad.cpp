@@ -1,6 +1,7 @@
 // The network pad (network_pad.h): the co-op add-on's shared block read as one more controller.
 
 #include "portal_rex/network_pad.h"
+#include "portal_rex/portal_menu_input.h"
 
 #include <cstring>
 #include <mutex>
@@ -43,7 +44,13 @@ class NetworkPadDriver final : public rex::input::InputDriver {
     if (mapping_) CloseHandle(mapping_);
   }
 
-  X_STATUS Setup() override { return X_STATUS_SUCCESS; }
+  X_STATUS Setup() override {
+    // The guest plays as player 2 (the host's own controller is player 1). Without this the pad counted
+    // as the first real controller: player 1, and its first press took player 1 over (FirstPadIsPlayerOne),
+    // so a second figure stayed "without a player" (2026-11-29 test). The player menu can still move it.
+    menu_input::SetDevicePlayer(kNetworkPadDevice, 1);
+    return X_STATUS_SUCCESS;
+  }
 
   void EnumerateDevices(std::vector<rex::input::DeviceInfo>& out) override {
     NetworkPadBlock block;
