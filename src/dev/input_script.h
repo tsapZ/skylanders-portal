@@ -44,6 +44,9 @@
 //                            3 samples 250 ms apart by default: finds where the game hangs
 //   renderdoc [n]            captures the next n guest frames with an attached RenderDoc
 //   player <n>               the scripted controller plays as player n (1-4) from now on
+//   as <n>                   the tap/hold/pad/stick lines after it go to scripted controller n (1-4):
+//                            each one a script uses is its own device; 2-4 play as players 2-4 from
+//                            the start (`player` moves controller 1 only)
 //   key <name>               presses a key for the app's key binds (F4, F6, F9; names as in the
 //                            bind_* settings), e.g. to open an overlay
 //   place <slot> <file>      puts a figure file straight onto the emulated portal's slot (0-15),

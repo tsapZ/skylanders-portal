@@ -1,5 +1,6 @@
 #include "dev/input_script.h"
 
+#include <array>
 #include <algorithm>
 #include <cmath>
 #include <chrono>
@@ -95,6 +96,7 @@ struct Event {
   bool left_trigger = false;
   bool right_trigger = false;
   double x = 0.0, y = 0.0;
+  uint8_t pad = 0;  // tap/hold/pad/stick: the scripted controller (as <n>, 0-based)
   std::string text;
   uint32_t frames = 0;  // renderdoc: guest frames to capture; player: the player (1-4); place: slot;
                         // pollwatch: the changes to log
@@ -266,6 +268,7 @@ bool ParseScript(std::istream& in, std::vector<Event>& events) {
   std::istringstream lines(text);
   std::string line;
   double t = 0.0;
+  uint8_t pad = 0;  // as <n>: the scripted controller the next presses go to
   while (std::getline(lines, line)) {
     if (auto hash = line.find('#'); hash != std::string::npos) line.erase(hash);
     std::istringstream words(line);
@@ -273,6 +276,7 @@ bool ParseScript(std::istream& in, std::vector<Event>& events) {
     if (!(words >> cmd)) continue;
     Event e{};
     e.start = t;
+    e.pad = pad;
     bool ok = true;
     // A number that doesn't parse (std::stoul/stoi on "zz" or on more than eight hex digits) is a
     // syntax error like any other, not an exception that ends the game before the script starts.
@@ -282,6 +286,13 @@ bool ParseScript(std::istream& in, std::vector<Event>& events) {
       ok = bool(words >> seconds);
       t += seconds;
       continue;
+    } else if (cmd == "as") {
+      int n = 0;
+      ok = bool(words >> n) && n >= 1 && n <= 4;
+      if (ok) {
+        pad = uint8_t(n - 1);
+        continue;
+      }
     } else if (cmd == "tap" || cmd == "hold") {
       std::string button;
       double ms = 120.0;
@@ -825,9 +836,14 @@ class ScriptInputDriver final : public rex::input::InputDriver {
         guest_frame_count_(std::move(guest_frame_count)),
         memory_(memory),
         run_in_ui_(std::move(run_in_ui)),
-        start_(Clock::now()) {}
+        start_(Clock::now()) {
+    for (const Event& e : events_) pads_ = std::max<uint32_t>(pads_, uint32_t(e.pad) + 1);
+  }
 
   X_STATUS Setup() override {
+    // Scripted controllers 2-4 (as <n>) play as players 2-4 from the start; controller 1 keeps the player the menu and
+    // `player` give it.
+    for (uint32_t i = 1; i < pads_; ++i) skylanders::menu_input::SetDevicePlayer(DeviceOf(i), i);
     // Logs, captures and quit fire at their time even while the game polls no input. The thread
     // works on copies and is detached, so it never outlives what it uses.
     std::thread([events = events_, start = start_, guest_frame_count = guest_frame_count_,
@@ -847,23 +863,34 @@ class ScriptInputDriver final : public rex::input::InputDriver {
   }
 
   void EnumerateDevices(std::vector<rex::input::DeviceInfo>& out) override {
-    rex::input::DeviceInfo info;
-    info.id = kScriptDevice;
-    // It plays like an Xbox 360 pad (A/B/X/Y), so the menus draw that pad for it.
-    info.name = "Input script (Xbox 360 pad)";
-    info.synthetic = true;
-    out.push_back(info);
+    for (uint32_t i = 0; i < pads_; ++i) {
+      rex::input::DeviceInfo info;
+      info.id = DeviceOf(i);
+      // It plays like an Xbox 360 pad (A/B/X/Y), so the menus draw that pad for it.
+      info.name = i == 0 ? "Input script (Xbox 360 pad)" : "Input script " + std::to_string(i + 1) + " (Xbox 360 pad)";
+      info.synthetic = true;
+      out.push_back(info);
+    }
+  }
+
+  static rex::input::DeviceId DeviceOf(uint32_t pad) {
+    return static_cast<rex::input::DeviceId>(uint64_t(kScriptDevice) + pad);
+  }
+  // The scripted controller of a device id, or -1 for none of ours.
+  int PadOf(rex::input::DeviceId id) const {
+    const uint64_t i = uint64_t(id) - uint64_t(kScriptDevice);
+    return i < pads_ ? int(i) : -1;
   }
 
   // What the script presses right now.
-  void Current(uint16_t& buttons, bool& lt, bool& rt, double& x, double& y) const {
+  void Current(int pad, uint16_t& buttons, bool& lt, bool& rt, double& x, double& y) const {
     const double now =
         std::chrono::duration<double>(Clock::now() - start_).count() - g_timeline_shift.load();
     buttons = 0;
     lt = rt = false;
     x = y = 0.0;
     for (const Event& e : events_) {
-      if (now < e.start || now >= e.start + e.duration) continue;
+      if (e.pad != pad || now < e.start || now >= e.start + e.duration) continue;
       if (e.kind == Event::Kind::kPress) {
         buttons |= e.buttons;
         lt |= e.left_trigger;
@@ -883,7 +910,7 @@ class ScriptInputDriver final : public rex::input::InputDriver {
         it = live.erase(it);
         continue;
       }
-      if (since >= e.start) {
+      if (since >= e.start && e.pad == pad) {
         if (e.kind == Event::Kind::kPress) {
           buttons |= e.buttons;
           lt |= e.left_trigger;
@@ -898,14 +925,15 @@ class ScriptInputDriver final : public rex::input::InputDriver {
   }
 
   X_RESULT GetDeviceState(rex::input::DeviceId id, rex::input::X_INPUT_STATE* out_state) override {
-    if (id != kScriptDevice) return X_ERROR_DEVICE_NOT_CONNECTED;
+    const int pad = PadOf(id);
+    if (pad < 0) return X_ERROR_DEVICE_NOT_CONNECTED;
     if (!out_state) return X_ERROR_SUCCESS;
     uint16_t buttons;
     bool lt, rt;
     double x, y;
-    Current(buttons, lt, rt, x, y);
+    Current(pad, buttons, lt, rt, x, y);
     std::memset(out_state, 0, sizeof(*out_state));
-    out_state->packet_number = ++packet_number_;
+    out_state->packet_number = ++packet_number_[pad];
     out_state->gamepad.buttons = buttons;
     out_state->gamepad.left_trigger = lt ? 0xFF : 0;
     out_state->gamepad.right_trigger = rt ? 0xFF : 0;
@@ -916,7 +944,7 @@ class ScriptInputDriver final : public rex::input::InputDriver {
 
   X_RESULT GetDeviceCapabilities(rex::input::DeviceId id, uint32_t,
                                  rex::input::X_INPUT_CAPABILITIES* out_caps) override {
-    if (id != kScriptDevice) return X_ERROR_DEVICE_NOT_CONNECTED;
+    if (PadOf(id) < 0) return X_ERROR_DEVICE_NOT_CONNECTED;
     if (out_caps) {
       std::memset(out_caps, 0, sizeof(*out_caps));
       out_caps->type = 0x01;
@@ -931,7 +959,7 @@ class ScriptInputDriver final : public rex::input::InputDriver {
   }
 
   X_RESULT SetDeviceVibration(rex::input::DeviceId id, rex::input::X_INPUT_VIBRATION*) override {
-    return id == kScriptDevice ? X_ERROR_SUCCESS : X_ERROR_DEVICE_NOT_CONNECTED;
+    return PadOf(id) >= 0 ? X_ERROR_SUCCESS : X_ERROR_DEVICE_NOT_CONNECTED;
   }
 
   // Key events for the presses, like the SDL driver makes them from a controller's state: one
@@ -939,7 +967,8 @@ class ScriptInputDriver final : public rex::input::InputDriver {
   // (Imaginators' licence agreement) see the script's taps too. No key repeat.
   X_RESULT GetDeviceKeystroke(rex::input::DeviceId id, uint32_t,
                               rex::input::X_INPUT_KEYSTROKE* out_keystroke) override {
-    if (id != kScriptDevice) return X_ERROR_DEVICE_NOT_CONNECTED;
+    const int pad = PadOf(id);
+    if (pad < 0) return X_ERROR_DEVICE_NOT_CONNECTED;
     if (!out_keystroke) return X_ERROR_BAD_ARGUMENTS;
     struct Key {
       uint32_t bit;  // in the field below: the 16 buttons, then 16 = LT, 17 = RT
@@ -959,13 +988,14 @@ class ScriptInputDriver final : public rex::input::InputDriver {
     uint16_t buttons;
     bool lt, rt;
     double x, y;
-    Current(buttons, lt, rt, x, y);
+    Current(pad, buttons, lt, rt, x, y);
     const uint32_t now = buttons | (lt ? 1u << 16 : 0) | (rt ? 1u << 17 : 0);
-    const uint32_t changed = now ^ keys_down_;
+    uint32_t& keys_down = keys_down_[pad];
+    const uint32_t changed = now ^ keys_down;
     for (const Key& k : kKeys) {
       const uint32_t mask = 1u << k.bit;
       if (!(changed & mask)) continue;
-      keys_down_ ^= mask;
+      keys_down ^= mask;
       std::memset(out_keystroke, 0, sizeof(*out_keystroke));
       out_keystroke->virtual_key = uint16_t(k.vk);
       out_keystroke->flags = (now & mask) ? rex::input::X_INPUT_KEYSTROKE_KEYDOWN
@@ -976,13 +1006,14 @@ class ScriptInputDriver final : public rex::input::InputDriver {
   }
 
  private:
-  uint32_t keys_down_ = 0;  // GetDeviceKeystroke's last reported state
+  uint32_t pads_ = 1;  // scripted controllers: the highest `as <n>` the script uses (1 without any)
+  std::array<uint32_t, 4> keys_down_{};  // GetDeviceKeystroke's last reported state, per controller
   std::vector<Event> events_;
   std::function<uint64_t()> guest_frame_count_;
   rex::memory::Memory* memory_;
   std::function<void(std::function<void()>)> run_in_ui_;
   Clock::time_point start_;
-  uint32_t packet_number_ = 0;
+  std::array<uint32_t, 4> packet_number_{};
   std::shared_ptr<LivePresses> live_ = std::make_shared<LivePresses>();
 };
 
