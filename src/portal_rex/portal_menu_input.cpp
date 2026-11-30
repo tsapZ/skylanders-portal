@@ -1,4 +1,5 @@
 #include "portal_rex/portal_menu_input.h"
+#include "portal_rex/network_pad.h"
 
 #include <algorithm>
 #include <array>
@@ -29,6 +30,7 @@
 #include <SDL3/SDL_hints.h>
 
 #include "dev/input_script.h"
+#include "dev/where.h"
 #include "portal_rex/input_pictures.h"
 #include "portal_rex/remapper_check.h"
 
@@ -127,6 +129,7 @@ struct DeviceRecord {
   std::string name;
   std::optional<uint32_t> forced_user;  // set by SetDevicePlayer
   bool pressed = false;  // has pressed a button since the game started (FirstPadIsPlayerOne)
+  bool guest = false;    // the co-op add-on's network pad (SetDeviceGuest): mute until the game first has a player
   // Open-button tracking.
   uint16_t last_buttons = 0;
   bool chord_fired = false;  // an open chord fired and its buttons are still down
@@ -159,6 +162,20 @@ std::atomic<bool> g_menu_open{false};
 // The controller that pressed a button last (a DeviceId), for the hints' button pictures.
 std::atomic<uint64_t> g_last_pad{0};
 bool g_player_one_pressed = false;  // a real pad of player 1 pressed something (guarded by g_mutex)
+// A co-op guest's network pad is mute for the game while the game has no player in a level (the title, its
+// menus, a load: dev/where.h HasPlayer): the game makes whoever presses at the title player 1, and the guest is
+// connected before the host's game is up (2026-11-29: the guest's A at the title took player 1, the host's own pad
+// was left for "press A to join"; muting it only until the host's first press wasn't enough, that press often
+// just skips the intro). Latched: once the game had a player in a level the guest stays live, so player 1 lifting
+// their figure mid-level doesn't freeze player 2 (and SF/SC/IM, whose HasPlayer never falls back, behave the same;
+// review 2026-11-29). A return to the title isn't covered.
+std::atomic<bool> g_guest_live{false};
+bool GuestMuted() {
+  if (g_guest_live.load(std::memory_order_relaxed)) return false;
+  if (!skylanders::dev::HasPlayer()) return true;
+  g_guest_live.store(true, std::memory_order_relaxed);
+  return false;
+}
 std::function<void()> g_menu_closer;  // UI thread only
 std::atomic<bool> g_menu_closable{false};
 std::optional<DeviceId> g_keyboard;
@@ -474,6 +491,8 @@ void FirstPadIsPlayerOne(uint64_t id, DeviceRecord& record) {
     return;
   }
   if (!first) return;  // it pressed before without taking player 1: someone chose this order
+  // Placed on purpose (the player menu, or the co-op guest's network pad as player 2): it stays there.
+  if (record.forced_user) return;
   for (auto& [other_id, other] : g_devices) {
     if (other_id == id || other.keyboard || other.synthetic || !other.driver) continue;
     if (UserOfLocked(other) == 0) other.forced_user = user;
@@ -519,7 +538,10 @@ class MenuInputDriver final : public InputDriver {
     }
     {
       std::lock_guard lock(g_mutex);
-      NintendoLayout(g_devices[uint64_t(id)], state.gamepad);
+      DeviceRecord& record = g_devices[uint64_t(id)];
+      NintendoLayout(record, state.gamepad);
+      // A co-op guest is mute for the game outside play (GuestMuted).
+      if (record.guest && GuestMuted()) std::memset(&state.gamepad, 0, sizeof(state.gamepad));
     }
     // --input_record: the raw state of a real pad, before the menu and the remapping see it (a replay
     // goes through both again).
@@ -605,6 +627,17 @@ class MenuInputDriver final : public InputDriver {
   X_RESULT GetDeviceKeystroke(DeviceId id, uint32_t flags,
                               rex::input::X_INPUT_KEYSTROKE* out_keystroke) override {
     if (g_menu_open.load() || !is_active()) {
+      return X_ERROR_EMPTY;
+    }
+    bool muted = false;
+    {
+      std::lock_guard lock(g_mutex);
+      muted = g_devices[uint64_t(id)].guest && GuestMuted();  // see GuestMuted
+    }
+    if (muted) {
+      // Read and thrown away, so the pad's own key state follows the buttons: a button held while muted would
+      // otherwise come out as a fresh press once the guest is live (review 2026-11-29).
+      inner_->GetDeviceKeystroke(id, flags, out_keystroke);
       return X_ERROR_EMPTY;
     }
     return inner_->GetDeviceKeystroke(id, flags, out_keystroke);
@@ -800,13 +833,17 @@ class TrackingAssignment final : public rex::input::DeviceAssignment {
   std::vector<DeviceId> devices_;  // guarded by g_mutex
 };
 
-template <typename Driver>
-void AddWrapped(rex::input::InputSystem& input, bool pollable, bool keyboard = false) {
-  auto driver = std::make_unique<Driver>(nullptr, 0);
-  if (driver->Setup() != X_STATUS_SUCCESS) {
+void AddWrappedDriver(rex::input::InputSystem& input, std::unique_ptr<InputDriver> driver, bool pollable,
+                      bool keyboard = false) {
+  if (!driver || driver->Setup() != X_STATUS_SUCCESS) {
     return;
   }
   input.AddDriver(std::make_unique<MenuInputDriver>(std::move(driver), pollable, keyboard));
+}
+
+template <typename Driver>
+void AddWrapped(rex::input::InputSystem& input, bool pollable, bool keyboard = false) {
+  AddWrappedDriver(input, std::make_unique<Driver>(nullptr, 0), pollable, keyboard);
 }
 
 }  // namespace
@@ -826,6 +863,10 @@ std::unique_ptr<rex::system::IInputSystem> CreatePortalMenuInputSystem(bool tool
     // Keyboard/mouse emulation: not pollable from the UI thread (it consumes mouse deltas); the
     // menu reads the keyboard through ImGui instead.
     AddWrapped<rex::input::mnk::MnkInputDriver>(*input, false, true);
+    // A co-op guest's controller from the co-op add-on (network_pad.h), wrapped like the others so
+    // the guest can open the portal menu as player 2 once the game is in play (GuestMuted). Nothing
+    // shows without the add-on.
+    AddWrappedDriver(*input, CreateNetworkPadDriver(), true);
   }
   uint8_t nop_index = tool_mode ? 0 : 1;
   input->AddDriver(std::make_unique<rex::input::nop::NopInputDriver>(nullptr, nop_index));
@@ -958,12 +999,21 @@ std::vector<DeviceId> PadsOfUser(uint32_t user) {
   return pads;
 }
 
+void SetDeviceGuest(DeviceId device) {
+  std::lock_guard lock(g_mutex);
+  g_devices[uint64_t(device)].guest = true;
+}
+
 void SetDevicePlayer(DeviceId device, std::optional<uint32_t> user) {
   std::lock_guard lock(g_mutex);
   if (user && *user >= rex::input::kMaxGuestUsers) {
     return;
   }
-  g_devices[uint64_t(device)].forced_user = user;
+  DeviceRecord& record = g_devices[uint64_t(device)];
+  // A co-op guest's "back to its slot" is player 2, not the slot of its order (with the host on keyboard only it
+  // would be player 1; lib review 2026-11-29).
+  if (!user && record.guest) user = 1;
+  record.forced_user = user;
 }
 
 void TapButton(uint32_t user, uint16_t button) {

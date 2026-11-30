@@ -111,6 +111,10 @@ void RumbleTest(uint32_t user, int percent);
 // Makes a device play as `user` (nullopt: back to its slot). For test scripts that act as a
 // second player.
 void SetDevicePlayer(rex::input::DeviceId device, std::optional<uint32_t> user);
+// Marks the co-op add-on's network pad (network_pad.cpp): the game sees nothing from it while it has no player in
+// a level (the title, its menus, a load; dev/where.h HasPlayer), so a guest pressing at the title screen doesn't
+// become player 1 (the game takes whoever presses there first).
+void SetDeviceGuest(rex::input::DeviceId device);
 
 // Shows the game a short press of `button` (X_INPUT_GAMEPAD_*) on every device of `user`, a moment
 // from now and even while the device is still hidden after a menu: the menu presses the game's own

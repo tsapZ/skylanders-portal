@@ -29,6 +29,7 @@ constexpr auto kSettle = std::chrono::seconds(1);
 // reporter writes the one not in use and then switches, so a reader never sees half a line.
 char g_text[2][160];
 std::atomic<int> g_current{-1};
+std::atomic<bool> g_has_player{false};  // HasPlayer
 
 // The reporter's own (one thread).
 std::string g_level;
@@ -77,6 +78,7 @@ void ReportPlace(const std::string& level, bool has_player, float x, float y, fl
     std::snprintf(g_text[next], sizeof(g_text[next]), "%s (no player)", level.c_str());
   }
   g_current.store(next, std::memory_order_release);
+  g_has_player.store(has_player, std::memory_order_relaxed);
   bool line = false;
   if (!g_level_logged) {
     line = has_player || now - g_level_since >= kNoPlayer;
@@ -105,6 +107,8 @@ std::string CurrentLevel() {
   std::lock_guard lock(g_level_mutex);
   return g_level_shared;
 }
+
+bool HasPlayer() { return g_has_player.load(std::memory_order_relaxed); }
 
 bool LevelReady(const std::string& level) {
   if (CurrentLevel() != level) return false;

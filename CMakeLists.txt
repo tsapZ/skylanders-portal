@@ -172,6 +172,7 @@ if(TARGET rex::runtime)
         src/portal_rex/portal_overlay_dialog.cpp
         src/portal_rex/portal_menu.cpp
         src/portal_rex/portal_menu_input.cpp
+        src/portal_rex/network_pad.cpp
         src/portal_rex/menu_draw.cpp
         src/portal_rex/achievements_ui.cpp
         src/portal_rex/discord_presence.cpp

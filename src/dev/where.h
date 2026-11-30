@@ -23,6 +23,10 @@ std::string PlaceText();
 // The level of the last report ("Level_014"), or empty before the first. Any thread.
 std::string CurrentLevel();
 
+// Whether the last report had player 1 in a level (not the title, its menus or a load). Any thread, cheap (the
+// co-op guest's pad stays mute without it: portal_menu_input.cpp).
+bool HasPlayer();
+
 // Logs the "Where:" line now, with the reason ("crash", "problem note"); nothing before the first
 // report.
 void LogPlace(const char* why);
