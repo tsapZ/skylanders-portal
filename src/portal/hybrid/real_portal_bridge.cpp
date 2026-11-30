@@ -673,7 +673,9 @@ void RealPortalBridge::OnLight(const Report& report) {
         trap_light_logged_ = now;
         ++trap_light_lines_;
         static constexpr char kHex[] = "0123456789abcdef";
-        line = report[0] == 'L' ? "Hybrid portal: the game sets the trap light:" : "Hybrid portal: the game fades a light:";
+        line = report[0] == 'J'   ? "Hybrid portal: the game fades a light:"
+               : report[1] == 1 ? "Hybrid portal: the game sets the trap light:"
+                                : "Hybrid portal: the game sets a side light:";
         for (int i = 0; i < 8; ++i) line += {' ', kHex[report[i] >> 4], kHex[report[i] & 0xF]};
         if (trap_light_lines_ == kTrapLightLines) line += " (the last such line)";
       }

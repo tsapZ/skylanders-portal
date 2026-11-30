@@ -383,8 +383,8 @@ int main() {
     bridge.OnLight(Cmd({'L', 0x01, 0xC0, 0xC0, 0xC0}));  // a step within 50 ms: none
     std::this_thread::sleep_for(std::chrono::milliseconds(60));
     bridge.OnLight(Cmd({'L', 0x01, 0x80, 0x80, 0x80}));  // a pulse's lower step after 50 ms: a line
-    bridge.OnLight(Cmd({'L', 0x00, 0x0C, 0x00, 0x00}));  // a side light: none
-    bridge.OnLight(Cmd({'J', 0x01, 0x12, 0x12, 0xE5}));  // J side 1 isn't the trap light: none
+    bridge.OnLight(Cmd({'L', 0x00, 0x0C, 0x00, 0x00}));  // a side light: a line of its own
+    bridge.OnLight(Cmd({'J', 0x01, 0x12, 0x12, 0xE5}));  // a fade on side 1: a line of its own
     bridge.OnLight(Cmd({'L', 0x01, 0x00, 0x00, 0x00}));  // off, within 50 ms: a line all the same
     const auto trap = std::count_if(lines.begin(), lines.end(), [](const std::string& l) {
       return l.find("the game sets the trap light") != std::string::npos;
@@ -395,6 +395,12 @@ int main() {
     }));
     CHECK(std::none_of(lines.begin(), lines.end(), [](const std::string& l) {
       return l.find("trap light: 4c 01 c0") != std::string::npos;
+    }));
+    CHECK(std::any_of(lines.begin(), lines.end(), [](const std::string& l) {
+      return l.find("sets a side light: 4c 00 0c") != std::string::npos;
+    }));
+    CHECK(std::any_of(lines.begin(), lines.end(), [](const std::string& l) {
+      return l.find("fades a light: 4a 01 12 12 e5") != std::string::npos;
     }));
   }
 
