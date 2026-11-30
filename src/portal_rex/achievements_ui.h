@@ -80,4 +80,9 @@ int CheatXpMultiplier();
 // the menu's next opening; greyed right away) and switched off, so achievements unlock again.
 Setting ShowCheatsSetting();
 
+// The Extras page's row after it: cheats_pause_achievements, on by default (the owner's choice, 2026-11-03: while a
+// cheat is on, achievements don't unlock). Off, they unlock with cheats on too (Core of Light Discussion #79: they are
+// only local; the owner 2026-11-30 kept the default and wanted the option). Behind show_cheats like the cheats.
+Setting CheatsPauseAchievementsSetting();
+
 }  // namespace skylanders

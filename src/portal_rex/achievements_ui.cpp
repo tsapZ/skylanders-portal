@@ -36,6 +36,8 @@
 // leaves the Extras page and is switched off (ShowCheatsSetting, SwitchCheatsOffIfHidden).
 REXCVAR_DEFINE_BOOL(show_cheats, true, "Extras",
                     "List the cheats on the Extras page; off also switches them all off");
+REXCVAR_DEFINE_BOOL(cheats_pause_achievements, true, "Extras",
+                    "While a cheat is on, achievements don't unlock; off lets them unlock with cheats on too");
 // Read by the games' own hooks where a Skylander earns gold or XP (CheatGoldMultiplier and
 // CheatXpMultiplier); only the games that have such a hook list the rows.
 REXCVAR_DEFINE_INT32(cheat_gold_multiplier, 1, "Extras",
@@ -607,16 +609,19 @@ void UpdateCheatHold() {
       if (CheatOn(cheat)) on += (on.empty() ? "" : ", ") + cheat.cvar;
     }
   }
+  // Cheats pause achievements off: they unlock with cheats on too (CheatsPauseAchievementsSetting).
+  const bool hold = !on.empty() && REXCVAR_GET(cheats_pause_achievements);
   if (rex::system::AchievementManager* manager = g_manager()) {
-    manager->SetUnlocksHeld(!on.empty(), on.empty() ? std::string() : "cheats on: " + on);
+    manager->SetUnlocksHeld(hold, hold ? "cheats on: " + on : std::string());
   }
 }
 
 }  // namespace
 
 Setting CheatSetting(Setting setting) {
-  setting.help_en += "\n\nWhile this is on, achievements don't unlock.";
-  setting.help_de += "\n\nSolange das an ist, werden keine Erfolge freigeschaltet.";
+  setting.help_en += "\n\nWhile this is on, achievements don't unlock (unless Cheats pause achievements is off).";
+  setting.help_de +=
+      "\n\nSolange das an ist, werden keine Erfolge freigeschaltet (au\xC3\x9F" "er Cheats pausieren Erfolge ist aus).";
   // Behind show_cheats: greyed as soon as it goes off, gone from the page the next time the menu
   // opens.
   setting.shown_by = "show_cheats";
@@ -646,6 +651,23 @@ Setting CheatSetting(Setting setting) {
     SwitchCheatsOffIfHidden();
     UpdateCheatHold();
   }
+  return setting;
+}
+
+Setting CheatsPauseAchievementsSetting() {
+  static bool watched = false;
+  if (!watched) {
+    watched = true;
+    rex::cvar::RegisterChangeCallback("cheats_pause_achievements",
+                                      [](std::string_view, std::string_view) { UpdateCheatHold(); });
+  }
+  Setting setting{"cheats_pause_achievements", "Cheats pause achievements", "Cheats pausieren Erfolge",
+                  "On, achievements don't unlock while a cheat is on. Off, they unlock with cheats on too; "
+                  "they are only on this PC either way.",
+                  "An: Solange ein Cheat an ist, werden keine Erfolge freigeschaltet. Aus: Sie werden auch mit "
+                  "Cheats freigeschaltet; sie bleiben so oder so nur auf diesem PC."};
+  setting.shown_by = "show_cheats";
+  setting.enabled_by = "show_cheats";
   return setting;
 }
 
