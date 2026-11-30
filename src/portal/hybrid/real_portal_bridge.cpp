@@ -656,11 +656,14 @@ void RealPortalBridge::OnLight(const Report& report) {
   std::string line;
   {
     std::lock_guard lock(mu_);
-    // The trap light (L side 1) as the game sets it (Core of Light #153): the portal gets only the
-    // newest value per turn, so a pulse or a fade the game makes shows here, next to what the usb
-    // log says went out. Logged after the lock: the game's thread waits on it.
+    // The lights as the game sets them (Core of Light #153): every J (a side's colour with a fade)
+    // and L (the trap light), any side. The portal gets only the newest value per turn, so a pulse
+    // or a fade the game makes shows here, next to what the usb log says went out. The first look
+    // logged L side 1 only and saw just on and off for the trap light, while a console pulses it:
+    // a fade on another side would have stayed out of sight. Logged after the lock: the game's
+    // thread waits on it.
     const auto old = lights_.find(key);
-    if (report[0] == 'L' && report[1] == 1 && trap_light_lines_ < kTrapLightLines) {
+    if ((report[0] == 'L' || report[0] == 'J') && trap_light_lines_ < kTrapLightLines) {
       const auto lit = [](const Report& r) { return r[2] || r[3] || r[4]; };
       const bool seen = old != lights_.end();
       const bool same = seen && std::equal(report.begin(), report.begin() + 8, old->second.first.begin());
@@ -670,7 +673,7 @@ void RealPortalBridge::OnLight(const Report& report) {
         trap_light_logged_ = now;
         ++trap_light_lines_;
         static constexpr char kHex[] = "0123456789abcdef";
-        line = "Hybrid portal: the game sets the trap light:";
+        line = report[0] == 'L' ? "Hybrid portal: the game sets the trap light:" : "Hybrid portal: the game fades a light:";
         for (int i = 0; i < 8; ++i) line += {' ', kHex[report[i] >> 4], kHex[report[i] & 0xF]};
         if (trap_light_lines_ == kTrapLightLines) line += " (the last such line)";
       }
