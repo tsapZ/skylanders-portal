@@ -6,6 +6,7 @@
 #include <string>
 #include <filesystem>
 #include <string_view>
+#include <utility>
 
 #include <rex/cvar.h>
 #include <rex/logging.h>
@@ -115,6 +116,17 @@ std::string SettingJson(const Setting& s) {
 bool SettingsSchemaRequested() { return !REXCVAR_GET(settings_schema).empty(); }
 
 void ApplyGraphicsDefaults() {
+  // F4 > Game > Frame rate display (and F3) shows the SDK's debug overlay: as the games' FPS display, just the frame
+  // rate, without the "Debug" window and the SDK's build stamp at the bottom (Core of Light issue 175: the build line
+  // distracts; rexglue-sdk fix/overlay-fps-only). Only when nothing set them, so the full overlay stays one setting
+  // away for testing.
+  for (const auto& [cvar, value] : {std::pair<const char*, const char*>{"debug_overlay_compact", "true"},
+                                    std::pair<const char*, const char*>{"debug_overlay_build_stamp", "false"}}) {
+    if (rex::cvar::GetFlagSource(cvar) == rex::cvar::Source::kDefault &&
+        !rex::cvar::SetFlagAsProgramDefault(cvar, value)) {
+      REXLOG_WARN("Could not set {} to {}", cvar, value);
+    }
+  }
   // Only when nothing set it: 4x is the SDK's own default, so a chosen 4x (anisotropic_override = 3
   // in the settings file) counted as unset and became 16x again (a colleague's report and fix,
   // Core of Light #21).
