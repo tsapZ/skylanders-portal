@@ -398,7 +398,7 @@ constexpr const char* kEnglish[] = {
     "SOUL GEM",
     "Soul Gem found: %s joins the run!",
     "Soul Gem run",
-    "The starters at first; Soul Gems and levels finished free the others. One run for all six games",
+    "Starters first; Soul Gems and first level finishes free the rest (all six games)",
     "Team size per level",
     "No limit",
     "New run",
@@ -559,8 +559,7 @@ constexpr const char* kGerman[] = {
     "SEELENSTEIN",
     "Seelenstein gefunden: %s ist jetzt dabei!",
     "Seelenstein-Durchlauf",
-    "Erst die Starter; Seelensteine und abgeschlossene Level befreien die anderen. Ein Durchlauf f\xC3\xBCr alle "
-    "sechs Spiele",
+    "Erst die Starter; Seelensteine und neue Level befreien den Rest (alle sechs Spiele)",
     "Teamgr\xC3\xB6\xC3\x9F" "e pro Level",
     "Kein Limit",
     "Neuer Durchlauf",
