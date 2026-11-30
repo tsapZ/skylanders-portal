@@ -29,6 +29,10 @@ bool IsStarter(std::string_view game, std::string_view character);
 // The starter pack's names of `game` (every game's for an empty `game`).
 std::vector<std::string_view> StartersOf(std::string_view game);
 
+// The run's list `open` with `game`'s starters added: the starters of a game the run was played in stay free in the
+// games after it ("wer im Team war, bleibt", the owner 2026-11-30). An empty `game` (not known) leaves it as it is.
+std::string WithStarters(std::string_view open, std::string_view game);
+
 // A list of names separated by ';', empty parts left out.
 std::vector<std::string> SplitList(std::string_view list);
 // Whether the list has `name` (in any spelling).

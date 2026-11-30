@@ -265,6 +265,8 @@ bool SoulGemFound(std::string_view skylander, bool from_save) {
   }
   if (logic::IsStarter(ThisGame(), skylander) || logic::ListHas(state.open, skylander)) return false;
   state.open = logic::ListAdd(state.open, skylander);
+  // The run was played in this game: its starters stay free in the games after it (run_logic.h WithStarters).
+  state.open = logic::WithStarters(state.open, ThisGame());
   Write(state);
   REXLOG_INFO("Run: {}'s Soul Gem found, {} free in this run", skylander, logic::SplitList(state.open).size());
   return true;
@@ -299,6 +301,7 @@ std::vector<std::string> LevelFinished(std::string_view level) {
     freed.push_back(name);
   }
   state.done = logic::ListAdd(state.done, logic::LevelKey(game, level));
+  state.open = logic::WithStarters(state.open, game);  // this game's starters stay free later (WithStarters)
   Write(state);
   REXLOG_INFO("Run: {} finished for the first time: {} freed ({} still locked, {} story levels to go)", level,
               freed.size(), left - freed.size(), levels_left > 0 ? levels_left - 1 : 0);

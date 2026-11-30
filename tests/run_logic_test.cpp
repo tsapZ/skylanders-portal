@@ -252,5 +252,18 @@ int main() {
     CHECK(PickReward({}, "", 0).empty());
   }
 
+  // A game's starters join the run's list once the run was played there, without doubles, and stay free later.
+  {
+    const std::string after_ssa = WithStarters("Bash", "Spyro's Adventure");
+    CHECK(ListHas(after_ssa, "Bash"));
+    CHECK(ListHas(after_ssa, "Spyro"));
+    CHECK(ListHas(after_ssa, "Gill Grunt"));
+    CHECK(ListHas(after_ssa, "Trigger Happy"));
+    CHECK(SplitList(after_ssa).size() == 4);
+    CHECK(WithStarters(after_ssa, "Spyro's Adventure") == after_ssa);  // nothing twice
+    CHECK(ListHas(after_ssa, "Spyro") && !IsStarter("Giants", "Spyro"));  // free in Giants through the list
+    CHECK(WithStarters("Bash", "") == "Bash");  // no game known: as it is
+  }
+
   return Finish("run_logic");
 }

@@ -55,6 +55,15 @@ std::vector<std::string_view> StartersOf(std::string_view game) {
   return out;
 }
 
+std::string WithStarters(std::string_view open, std::string_view game) {
+  std::string out(open);
+  if (game.empty()) return out;
+  for (const std::string_view name : StartersOf(game)) {
+    if (!ListHas(out, name)) out = ListAdd(out, name);
+  }
+  return out;
+}
+
 bool IsStarter(std::string_view game, std::string_view character) {
   const std::string key = NameKey(character);
   if (key.empty()) return false;
