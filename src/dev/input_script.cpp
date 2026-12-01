@@ -260,7 +260,8 @@ bool ParseButton(const std::string& name, Event& e) {
 
 // Returns false (and logs the line) on a syntax error, so a typo doesn't silently shift the
 // whole rest of the timeline.
-bool ParseScript(std::istream& in, std::vector<Event>& events) {
+// as_pad: where `as <n>` stands before and after (live batches keep it from one batch to the next).
+bool ParseScript(std::istream& in, std::vector<Event>& events, uint8_t* as_pad = nullptr) {
   std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
   for (char& c : text) {
     if (c == ';') c = '\n';
@@ -268,7 +269,7 @@ bool ParseScript(std::istream& in, std::vector<Event>& events) {
   std::istringstream lines(text);
   std::string line;
   double t = 0.0;
-  uint8_t pad = 0;  // as <n>: the scripted controller the next presses go to
+  uint8_t pad = as_pad ? *as_pad : 0;  // as <n>: the scripted controller the next presses go to
   while (std::getline(lines, line)) {
     if (auto hash = line.find('#'); hash != std::string::npos) line.erase(hash);
     std::istringstream words(line);
@@ -288,9 +289,11 @@ bool ParseScript(std::istream& in, std::vector<Event>& events) {
       continue;
     } else if (cmd == "as") {
       int n = 0;
-      ok = bool(words >> n) && n >= 1 && n <= 4;
+      // Nothing after the number: `as 2.5` or `as 3 tap A` is a mistake, not `as 2` / `as 3`.
+      ok = bool(words >> n) && n >= 1 && n <= 4 && (words >> std::ws).eof();
       if (ok) {
         pad = uint8_t(n - 1);
+        if (as_pad) *as_pad = pad;
         continue;
       }
     } else if (cmd == "tap" || cmd == "hold") {
@@ -614,8 +617,14 @@ void RunEvent(const Event& e, const std::function<uint64_t()>& guest_frame_count
   } else if (e.kind == Event::Kind::kRenderDoc) {
     CaptureGuestFrames(e.frames, guest_frame_count);
   } else if (e.kind == Event::Kind::kPlayer) {
-    skylanders::menu_input::SetDevicePlayer(kScriptDevice, e.frames - 1);
-    REXLOG_INFO("Input script: now playing as player {}", e.frames);
+    // The controller `as` points at (controller 1 without one), not always controller 1.
+    skylanders::menu_input::SetDevicePlayer(static_cast<rex::input::DeviceId>(uint64_t(kScriptDevice) + e.pad),
+                                            e.frames - 1);
+    if (e.pad == 0) {
+      REXLOG_INFO("Input script: now playing as player {}", e.frames);
+    } else {
+      REXLOG_INFO("Input script: controller {} now plays as player {}", e.pad + 1, e.frames);
+    }
   } else if (e.kind == Event::Kind::kWatch) {
     uint32_t address;
     if (!ResolveAddress(memory, e, address)) return;
@@ -771,6 +780,9 @@ void RunEvent(const Event& e, const std::function<uint64_t()>& guest_frame_count
 struct LivePresses {
   std::mutex mutex;
   std::vector<std::pair<Event, Clock::time_point>> events;  // the press, when its line was read
+  // The scripted controllers that exist (bit n: controller n + 1), set before the live thread starts: the game only
+  // sees controllers the script itself uses, so a live `as <n>` can only reach one of those.
+  uint32_t used = 1;
 };
 
 // Live commands (the owner, 2026-11-16: teleporting while he plays, without a restart): lines appended to
@@ -786,6 +798,7 @@ void WatchLive(std::shared_ptr<LivePresses> presses, std::function<uint64_t()> g
   std::error_code ec;
   uintmax_t offset = std::filesystem::exists(path, ec) ? std::filesystem::file_size(path, ec) : 0;
   std::string pending;
+  uint8_t as_pad = 0;  // `as <n>` holds across batches, as it does down a script
   REXLOG_INFO("Input script: live commands from '{}'", g_live_path);
   for (;;) {
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
@@ -810,11 +823,16 @@ void WatchLive(std::shared_ptr<LivePresses> presses, std::function<uint64_t()> g
     pending.erase(0, end + 1);
     std::istringstream in(text);
     std::vector<Event> events;
-    if (!ParseScript(in, events)) continue;  // ParseScript logged the line it couldn't read
+    if (!ParseScript(in, events, &as_pad)) continue;  // ParseScript logged the line it couldn't read
     const auto begin = Clock::now();
     REXLOG_INFO("Input script: live, {} event(s)", events.size());
     for (const Event& e : events) {
       if (e.kind == Event::Kind::kPress || e.kind == Event::Kind::kStick) {
+        if (!(presses->used >> e.pad & 1)) {
+          REXLOG_WARN("Input script: live press for controller {} left out: the script itself has to use `as {}` "
+                      "(with a press) so the game sees that controller", e.pad + 1, e.pad + 1);
+          continue;
+        }
         std::lock_guard lock(presses->mutex);
         presses->events.emplace_back(e, begin);
         continue;
@@ -837,13 +855,22 @@ class ScriptInputDriver final : public rex::input::InputDriver {
         memory_(memory),
         run_in_ui_(std::move(run_in_ui)),
         start_(Clock::now()) {
-    for (const Event& e : events_) pads_ = std::max<uint32_t>(pads_, uint32_t(e.pad) + 1);
+    // Only the controllers that press or move a stick exist: an `as 3` before a log line, or before nothing,
+    // makes no idle controller for a player.
+    for (const Event& e : events_) {
+      if (e.kind != Event::Kind::kPress && e.kind != Event::Kind::kStick) continue;
+      used_ |= 1u << e.pad;
+      pads_ = std::max<uint32_t>(pads_, uint32_t(e.pad) + 1);
+    }
+    live_->used = used_;
   }
 
   X_STATUS Setup() override {
     // Scripted controllers 2-4 (as <n>) play as players 2-4 from the start; controller 1 keeps the player the menu and
     // `player` give it.
-    for (uint32_t i = 1; i < pads_; ++i) skylanders::menu_input::SetDevicePlayer(DeviceOf(i), i);
+    for (uint32_t i = 1; i < pads_; ++i) {
+      if (used_ >> i & 1) skylanders::menu_input::SetDevicePlayer(DeviceOf(i), i);
+    }
     // Logs, captures and quit fire at their time even while the game polls no input. The thread
     // works on copies and is detached, so it never outlives what it uses.
     std::thread([events = events_, start = start_, guest_frame_count = guest_frame_count_,
@@ -864,6 +891,7 @@ class ScriptInputDriver final : public rex::input::InputDriver {
 
   void EnumerateDevices(std::vector<rex::input::DeviceInfo>& out) override {
     for (uint32_t i = 0; i < pads_; ++i) {
+      if (!(used_ >> i & 1)) continue;
       rex::input::DeviceInfo info;
       info.id = DeviceOf(i);
       // It plays like an Xbox 360 pad (A/B/X/Y), so the menus draw that pad for it.
@@ -879,7 +907,7 @@ class ScriptInputDriver final : public rex::input::InputDriver {
   // The scripted controller of a device id, or -1 for none of ours.
   int PadOf(rex::input::DeviceId id) const {
     const uint64_t i = uint64_t(id) - uint64_t(kScriptDevice);
-    return i < pads_ ? int(i) : -1;
+    return i < pads_ && (used_ >> i & 1) ? int(i) : -1;
   }
 
   // What the script presses right now.
@@ -990,6 +1018,8 @@ class ScriptInputDriver final : public rex::input::InputDriver {
     double x, y;
     Current(pad, buttons, lt, rt, x, y);
     const uint32_t now = buttons | (lt ? 1u << 16 : 0) | (rt ? 1u << 17 : 0);
+    // Guest threads may poll the same controller at once: one edge per call, none twice.
+    std::lock_guard keys_lock(keys_mutex_);
     uint32_t& keys_down = keys_down_[pad];
     const uint32_t changed = now ^ keys_down;
     for (const Key& k : kKeys) {
@@ -1006,14 +1036,16 @@ class ScriptInputDriver final : public rex::input::InputDriver {
   }
 
  private:
-  uint32_t pads_ = 1;  // scripted controllers: the highest `as <n>` the script uses (1 without any)
+  uint32_t pads_ = 1;  // scripted controllers: the highest `as <n>` the script presses with (1 without any)
+  uint32_t used_ = 1;  // which of them press or move a stick (bit n: controller n + 1); only those exist
+  std::mutex keys_mutex_;  // keys_down_ across polling threads
   std::array<uint32_t, 4> keys_down_{};  // GetDeviceKeystroke's last reported state, per controller
   std::vector<Event> events_;
   std::function<uint64_t()> guest_frame_count_;
   rex::memory::Memory* memory_;
   std::function<void(std::function<void()>)> run_in_ui_;
   Clock::time_point start_;
-  std::array<uint32_t, 4> packet_number_{};
+  std::array<std::atomic<uint32_t>, 4> packet_number_{};
   std::shared_ptr<LivePresses> live_ = std::make_shared<LivePresses>();
 };
 
