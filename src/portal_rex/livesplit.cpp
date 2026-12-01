@@ -126,21 +126,25 @@ void Run() {
       was_on = true;
       REXLOG_INFO("LiveSplit: connected on port {}", port);
       // Tell it where things stand now; a game that is in a level keeps running game time.
-      loading = !dev::HasPlayer();
+      const std::string level = dev::CurrentLevel();
+      loading = level.empty() || !dev::LevelReady(level);
       server.Send(loading ? "pausegametime" : "unpausegametime");
-      split_at = loading ? std::string() : dev::CurrentLevel();
+      split_at = loading ? std::string() : level;
       continue;
     }
-    const bool has_player = dev::HasPlayer();
-    if (loading && has_player) {
-      const std::string level = dev::CurrentLevel();
+    // A load is a level change: from the moment the level's name moves on (in Swap Force, SuperChargers and
+    // Imaginators the new level archive, while the old level's player is still reported: dev/where.h) until the new
+    // level has its player (LevelReady). Not a player gone in the same level: a figure taken off the portal (the
+    // "put a Skylander on" screen) is part of the run, not a load.
+    const std::string level = dev::CurrentLevel();
+    if (!loading && !level.empty() && level != split_at) {
+      server.Send("pausegametime");
+      loading = true;
+    } else if (loading && !level.empty() && dev::LevelReady(level)) {
       server.Send("unpausegametime");
       if (REXCVAR_GET(livesplit_split_levels) && !split_at.empty() && level != split_at) server.Send("split");
       split_at = level;
       loading = false;
-    } else if (!loading && !has_player) {
-      server.Send("pausegametime");
-      loading = true;
     }
   }
 }

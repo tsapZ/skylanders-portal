@@ -7,8 +7,8 @@
 // LiveSplit side: Control > Start TCP Server (port 16834 unless changed in its settings), and compare against Game
 // Time. The timer is started by the runner as usual (a split key or LiveSplit's own auto start).
 //
-// "Loading" is what dev/where.h knows in all six games: from the moment player 1 is no longer in a level (a level
-// change, the title, a load) until a level has its player again.
+// "Loading" is a level change as dev/where.h sees it in all six games: from the moment the level name moves on
+// (a new level, the title) until the new level has its player. A figure taken off mid-level is no load.
 
 #include "portal_rex/settings_menu.h"
 
