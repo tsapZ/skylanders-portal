@@ -370,8 +370,9 @@ int main() {
     CHECK(sent('J') >= 2);
   }
 
-  // Core of Light #153 3: the trap light (L side 1) as the game sends it: going on or off always gets a line, a
-  // value change at most one per 50 ms, a repeat none, and the other lights none (the usb log has their on / off).
+  // Core of Light #153 3: the lights as the game sends them, each on its own: going on or off always gets a line, a
+  // value change at most one per 50 ms, a repeat none; the trap light (L side 1), a side light and a fade (J) are
+  // named apart.
   {
     SoftwarePortal emulated;
     std::vector<std::string> lines;
@@ -401,6 +402,34 @@ int main() {
     }));
     CHECK(std::any_of(lines.begin(), lines.end(), [](const std::string& l) {
       return l.find("fades a light: 4a 01 12 12 e5") != std::string::npos;
+    }));
+  }
+
+  // The pacing and the budget are per light (2026-12-01 review): a side light's line right before the trap light's
+  // next step doesn't hold that step back, and a side light that used up its lines leaves the trap light's alone.
+  {
+    SoftwarePortal emulated;
+    std::vector<std::string> lines;
+    RealPortalBridge::Options options{dir, nullptr, nullptr};
+    options.log = [&](const std::string& line) { lines.push_back(line); };
+    RealPortalBridge bridge(&emulated, options);
+    bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // the trap light on: a line
+    std::this_thread::sleep_for(std::chrono::milliseconds(60));
+    bridge.OnLight(Cmd({'L', 0x00, 0x0C, 0x00, 0x00}));  // a side light: a line
+    bridge.OnLight(Cmd({'L', 0x01, 0x80, 0x80, 0x80}));  // the trap light's step right after it: a line too
+    CHECK(std::count_if(lines.begin(), lines.end(), [](const std::string& l) {
+            return l.find("trap light: 4c 01 80 80 80") != std::string::npos;
+          }) == 1);
+    for (int i = 0; i < 300; ++i) {  // a side light going on and off: a line each, until its own budget is gone
+      bridge.OnLight(Cmd({'L', 0x02, uint8_t(i % 2 ? 0x00 : 0x30), 0x00, 0x00}));
+    }
+    const auto side = std::count_if(lines.begin(), lines.end(), [](const std::string& l) {
+      return l.find("sets a side light: 4c 02") != std::string::npos;
+    });
+    CHECK(side == 200);
+    bridge.OnLight(Cmd({'L', 0x01, 0x00, 0x00, 0x00}));  // the trap light off: still a line
+    CHECK(std::any_of(lines.begin(), lines.end(), [](const std::string& l) {
+      return l.find("trap light: 4c 01 00 00 00") != std::string::npos;
     }));
   }
 

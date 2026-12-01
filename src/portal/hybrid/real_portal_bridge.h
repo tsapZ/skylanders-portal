@@ -200,9 +200,13 @@ class RealPortalBridge {
   // The newest light per command and side (C: one, J / L: per side byte), and whether it still has
   // to go out.
   std::map<uint16_t, std::pair<Report, bool>> lights_;
-  // The trap light's log lines (OnLight): how many, and when the last one went out.
-  int trap_light_lines_ = 0;
-  Clock::time_point trap_light_logged_{};
+  // The light log (OnLight), per light keyed like lights_ (J and L only): how many lines, and when the last one
+  // went out.
+  struct LightLog {
+    int lines = 0;
+    Clock::time_point logged{};
+  };
+  std::map<uint16_t, LightLog> light_log_;
   // The game's newest speaker switch, and whether it still has to go out.
   std::optional<Report> speaker_switch_;
   bool speaker_switch_due_ = false;

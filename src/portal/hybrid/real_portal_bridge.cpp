@@ -31,10 +31,13 @@ constexpr int kReadAttempts = 12;
 constexpr int kEarlyBlocks = 8;
 // The light: at most this often.
 constexpr auto kLightInterval = std::chrono::milliseconds(100);
-// The trap light as the game sets it (OnLight): at most one line per kTrapLightStep for its value
-// changes (going on or off always gets one), kTrapLightLines in all: half a minute of a pulse.
+// The lights as the game sets them (OnLight), each light (command and side) on its own: at most one line per
+// kLightLogStep for its value changes (going on or off always gets one), kTrapLightLines for the trap light (half a
+// minute of a pulse) and kOtherLightLines for each other light, so a busy side light or fade can neither use up the
+// trap light's lines nor hold back its steps (2026-12-01 review).
 constexpr int kTrapLightLines = 600;
-constexpr auto kTrapLightStep = std::chrono::milliseconds(50);
+constexpr int kOtherLightLines = 200;
+constexpr auto kLightLogStep = std::chrono::milliseconds(50);
 // Reports handled per step: the real portal queues a status report every few milliseconds.
 constexpr int kReportsPerStep = 16;
 
@@ -663,21 +666,24 @@ void RealPortalBridge::OnLight(const Report& report) {
     // a fade on another side would have stayed out of sight. Logged after the lock: the game's
     // thread waits on it.
     const auto old = lights_.find(key);
-    if ((report[0] == 'L' || report[0] == 'J') && trap_light_lines_ < kTrapLightLines) {
+    const bool trap = report[0] == 'L' && report[1] == 1;
+    LightLog* log = report[0] == 'C' ? nullptr : &light_log_[key];
+    const int budget = trap ? kTrapLightLines : kOtherLightLines;
+    if (log && log->lines < budget) {
       const auto lit = [](const Report& r) { return r[2] || r[3] || r[4]; };
       const bool seen = old != lights_.end();
       const bool same = seen && std::equal(report.begin(), report.begin() + 8, old->second.first.begin());
       const bool switched = !seen || lit(report) != lit(old->second.first);
       const Clock::time_point now = Clock::now();
-      if (!same && (switched || now - trap_light_logged_ >= kTrapLightStep)) {
-        trap_light_logged_ = now;
-        ++trap_light_lines_;
+      if (!same && (switched || now - log->logged >= kLightLogStep)) {
+        log->logged = now;
+        ++log->lines;
         static constexpr char kHex[] = "0123456789abcdef";
-        line = report[0] == 'J'   ? "Hybrid portal: the game fades a light:"
-               : report[1] == 1 ? "Hybrid portal: the game sets the trap light:"
+        line = report[0] == 'J' ? "Hybrid portal: the game fades a light:"
+               : trap           ? "Hybrid portal: the game sets the trap light:"
                                 : "Hybrid portal: the game sets a side light:";
         for (int i = 0; i < 8; ++i) line += {' ', kHex[report[i] >> 4], kHex[report[i] & 0xF]};
-        if (trap_light_lines_ == kTrapLightLines) line += " (the last such line)";
+        if (log->lines == budget) line += " (the last such line for this light)";
       }
     }
     lights_[key] = {report, true};
