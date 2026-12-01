@@ -293,7 +293,6 @@ bool ParseScript(std::istream& in, std::vector<Event>& events, uint8_t* as_pad =
       ok = bool(words >> n) && n >= 1 && n <= 4 && (words >> std::ws).eof();
       if (ok) {
         pad = uint8_t(n - 1);
-        if (as_pad) *as_pad = pad;
         continue;
       }
     } else if (cmd == "tap" || cmd == "hold") {
@@ -439,6 +438,7 @@ bool ParseScript(std::istream& in, std::vector<Event>& events, uint8_t* as_pad =
     events.push_back(e);
     t += e.duration;
   }
+  if (as_pad) *as_pad = pad;  // only for a batch that parsed: a dropped one leaves `as` where it was
   return true;
 }
 
