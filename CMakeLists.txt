@@ -176,6 +176,7 @@ if(TARGET rex::runtime)
         src/portal_rex/menu_draw.cpp
         src/portal_rex/achievements_ui.cpp
         src/portal_rex/discord_presence.cpp
+        src/portal_rex/livesplit.cpp
         src/portal_rex/input_pictures.cpp
         src/portal_rex/player_menu.cpp
         src/portal_rex/settings_file.cpp
