@@ -1825,6 +1825,17 @@ void AddQuitSettings(SettingsPage& page) {
   fps.help_en = "Shows the game's frame rate in the top left corner. F3 switches it in the game too.";
   fps.help_de = "Zeigt oben links die Bildrate des Spiels. F3 schaltet sie im Spiel auch um.";
   page.settings.push_back(std::move(fps));
+  // Min / avg / max under it (the SDK's debug_overlay_compact_stats, rexglue-sdk feat/overlay-fps-stats; a speedrunner's
+  // wish, Core of Light #175). With an SDK without that cvar the row isn't shown.
+  if (rex::cvar::GetFlagInfo("debug_overlay_compact_stats")) {
+    Setting fps_stats;
+    fps_stats.cvar = "debug_overlay_compact_stats";
+    fps_stats.en = "Frame rate details";
+    fps_stats.de = "FPS-Details";
+    fps_stats.help_en = "Under the frame rate: the lowest, average and highest of the last five seconds.";
+    fps_stats.help_de = "Unter der Bildrate: die niedrigste, mittlere und h\xC3\xB6" "chste der letzten f\xC3\xBC" "nf Sekunden.";
+    page.settings.push_back(std::move(fps_stats));
+  }
   // Problem melden (problem_note.h): the picture of this moment, the kind of problem, a few words.
   Setting report;
   report.en = "Report a problem";
