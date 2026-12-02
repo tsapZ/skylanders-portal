@@ -207,8 +207,12 @@ class RealPortalBridge {
   // The newest light per command and side (C: one, J / L: per side byte), and whether it still has
   // to go out.
   std::map<uint16_t, std::pair<Report, bool>> lights_;
-  // Options::trap_light_like_wiiu: until when the trap light shows a copied side light (then dark).
+  // Options::trap_light_like_wiiu: until when the trap light shows a copied side light (then dark),
+  // the game's own newest trap light (lit while it has a trap read), and whether lights_ holds a
+  // changed trap light that the game's own goes back to when the setting is turned off.
   std::optional<Clock::time_point> trap_flash_until_;
+  std::optional<Report> game_trap_;
+  bool trap_overridden_ = false;
   // The light log (OnLight), per light keyed like lights_ (J and L only): how many lines, and when the last one
   // went out.
   struct LightLog {
