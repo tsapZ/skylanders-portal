@@ -31,6 +31,10 @@ constexpr int kReadAttempts = 12;
 constexpr int kEarlyBlocks = 8;
 // The light: at most this often.
 constexpr auto kLightInterval = std::chrono::milliseconds(100);
+// Options::trap_light_like_wiiu: how long the trap light keeps a copied side light after the game's last step. The
+// Xbox 360 game's summon and talk flashes are four or five steps 50 ms apart, then the side lights go back to their
+// slow fades (Core of Light #153, a player's log); two seconds come close to a villain's line on the Wii U.
+constexpr auto kTrapFlash = std::chrono::milliseconds(2000);
 // The lights as the game sets them (OnLight), each light (command and side) on its own: at most one line per
 // kLightLogStep for its value changes (going on or off always gets one), kTrapLightLines for the trap light (half a
 // minute of a pulse) and kOtherLightLines for each other light, so a busy side light or fade can neither use up the
@@ -375,6 +379,15 @@ void RealPortalBridge::SendNext() {
 }
 
 std::optional<Report> RealPortalBridge::TakeLight(Clock::time_point now) {
+  // A copied flash on the trap light (Options::trap_light_like_wiiu) that has run its time: dark again.
+  if (trap_flash_until_ && now >= *trap_flash_until_) {
+    trap_flash_until_.reset();
+    constexpr uint16_t kTrapKey = uint16_t('L' << 8) | 1;
+    Report dark{};
+    dark[0] = 'L';
+    dark[1] = 1;
+    lights_[kTrapKey] = {dark, true};
+  }
   if (now - last_light_ < kLightInterval) return std::nullopt;
   // The first light due after the one sent last, else the first due one from the start.
   auto due = lights_.end();
@@ -687,6 +700,27 @@ void RealPortalBridge::OnLight(const Report& report) {
       }
     }
     lights_[key] = {report, true};
+    // The trap light like the Wii U / Xbox One (Options::trap_light_like_wiiu, Core of Light #153).
+    if (report[0] == 'L' && options_.trap_light_like_wiiu && options_.trap_light_like_wiiu()) {
+      constexpr uint16_t kTrapKey = uint16_t('L' << 8) | 1;
+      if (trap) {
+        // The game's own trap light: dark, unless a copied flash is on right now (it ends dark).
+        if (!trap_flash_until_) {
+          Report dark = report;
+          dark[2] = dark[3] = dark[4] = 0;
+          lights_[kTrapKey] = {dark, true};
+        } else {
+          lights_[kTrapKey].second = false;  // keep the flash that is showing
+        }
+      } else {
+        // A side light the game sets (its summon and talk flashes come as a few quick steps): the
+        // same colour on the trap light, for kTrapFlash after the last step.
+        Report copy = report;
+        copy[1] = 1;
+        lights_[kTrapKey] = {copy, true};
+        trap_flash_until_ = Clock::now() + kTrapFlash;
+      }
+    }
   }
   if (!line.empty()) Log(line);
 }

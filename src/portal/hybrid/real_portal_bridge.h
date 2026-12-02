@@ -59,6 +59,13 @@ class RealPortalBridge {
     // to kWriteAttempts times; three tries in a row came and went within a moment of an older
     // portal not taking writes (the owner's test 2026-11-12, a Legendary Trigger Happy block).
     std::chrono::milliseconds write_retry_pause{150};
+    // The trap light as on the Wii U and the Xbox One (Core of Light #153, asked per light so the
+    // setting can change while the game runs; null or false: as the Xbox 360 game sends it). The
+    // Xbox 360 Trap Team lights the trap full white once when it reads the trap and sends its
+    // summon and talk flashes to the side lights; the other consoles keep the trap dark while it
+    // just sits there and flash the trap itself. With this on, the game's own trap light commands
+    // keep it dark, and each side light the game sets is copied onto the trap light for a while.
+    std::function<bool()> trap_light_like_wiiu;
   };
 
   RealPortalBridge(SoftwarePortal* emulated, Options options);
@@ -200,6 +207,8 @@ class RealPortalBridge {
   // The newest light per command and side (C: one, J / L: per side byte), and whether it still has
   // to go out.
   std::map<uint16_t, std::pair<Report, bool>> lights_;
+  // Options::trap_light_like_wiiu: until when the trap light shows a copied side light (then dark).
+  std::optional<Clock::time_point> trap_flash_until_;
   // The light log (OnLight), per light keyed like lights_ (J and L only): how many lines, and when the last one
   // went out.
   struct LightLog {
