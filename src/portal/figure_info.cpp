@@ -143,10 +143,9 @@ constexpr CharacterElement kCharacters[] = {
     {"Golden Queen", Element::kEarth},    {"Grave Clobber", Element::kWater},
     {"Hood Sickle", Element::kDark},      {"Pain-Yatta", Element::kMagic},
     {"Tae Kwon Crow", Element::kFire},    {"Wolfgang", Element::kUndead},
-    // Kaos is of his own Kaos element in Imaginators, which the menu doesn't have (yet): no element,
-    // but a character, so the Soul Gem run has a name for him (Core of Light #71, 2026-12-02: he
-    // started unlocked). His gem is in the Lair of Kaos.
-    {"Kaos", Element::kNone},
+    // Kaos, of his own Kaos element (a character so the Soul Gem run has a name for him: Core of
+    // Light #71, 2026-12-02, he started unlocked; his gem is in the Lair of Kaos).
+    {"Kaos", Element::kKaos},
 };
 
 // Imaginators' creation crystals by toy id: their names ("Cy", "Legendary Life Knight") don't
@@ -225,7 +224,8 @@ Element TrapElement(const SkylanderInfo& sky) {
     case 217: return Element::kLife;
     case 218: return Element::kDark;
     case 219: return Element::kLight;
-    default: return Element::kNone;  // 220: the Kaos traps
+    case 220: return Element::kKaos;  // the Kaos traps
+    default: return Element::kNone;
   }
 }
 
@@ -284,6 +284,8 @@ std::string_view ElementName(Element element) {
       return "Light";
     case Element::kDark:
       return "Dark";
+    case Element::kKaos:
+      return "Kaos";
     case Element::kNone:
       break;
   }

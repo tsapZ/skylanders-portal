@@ -600,6 +600,8 @@ std::string_view ElementLabel(Element element) {
         return "Licht";
       case Element::kDark:
         return "Dunkelheit";
+      case Element::kKaos:
+        return "Kaos";
       case Element::kNone:
         return "-";
     }
@@ -644,7 +646,7 @@ std::string ShortBadge(const SkylanderInfo& sky) {
 constexpr Element kElementOrder[] = {Element::kMagic,  Element::kEarth, Element::kWater,
                                      Element::kFire,   Element::kTech,  Element::kUndead,
                                      Element::kLife,   Element::kAir,   Element::kLight,
-                                     Element::kDark,   Element::kNone};
+                                     Element::kDark,   Element::kKaos,  Element::kNone};
 
 int ElementRank(Element element) {
   for (int i = 0; i < int(std::size(kElementOrder)); ++i) {
@@ -677,6 +679,8 @@ ImVec4 ElementRgb(Element element) {
       return {0.98f, 0.90f, 0.50f, 1};
     case Element::kDark:
       return {0.33f, 0.25f, 0.52f, 1};
+    case Element::kKaos:
+      return {0.80f, 0.22f, 0.50f, 1};
     case Element::kNone:
       break;
   }
@@ -700,7 +704,7 @@ std::string_view GameShortName(std::string_view game) {
 // --- Drawing helpers ----------------------------------------------------------------------------
 
 // Self-drawn element symbols (the official ones can't be used): star with sparkles, mountains,
-// drop with a wave, flame, gear, skull, leaf, tornado, sun, crescent. `fill` is the symbol,
+// drop with a wave, flame, gear, skull, leaf, tornado, sun, crescent, chaos star (Kaos). `fill` is the symbol,
 // `detail` the lines and holes cut into it, `glow` the lighter inner parts.
 void DrawElementShape(ImDrawList* dl, ImVec2 c, float r, Element element, ImU32 fill,
                       ImU32 detail, ImU32 glow) {
@@ -865,6 +869,24 @@ void DrawElementShape(ImDrawList* dl, ImVec2 c, float r, Element element, ImU32 
       sparkle(0.62f, 0.42f, 0.22f, fill);
       break;
     }
+    case Element::kKaos: {
+      // The chaos star: eight arrows out of a ring.
+      for (int i = 0; i < 8; ++i) {
+        const float a = i * kPi / 4.0f;
+        const float ca = std::cos(a), sa = std::sin(a), px = -sa, py = ca;
+        const ImVec2 shaft[] = {P(ca * 0.30f + px * 0.07f, sa * 0.30f + py * 0.07f),
+                                P(ca * 0.66f + px * 0.07f, sa * 0.66f + py * 0.07f),
+                                P(ca * 0.66f - px * 0.07f, sa * 0.66f - py * 0.07f),
+                                P(ca * 0.30f - px * 0.07f, sa * 0.30f - py * 0.07f)};
+        dl->AddConvexPolyFilled(shaft, 4, fill);
+        const ImVec2 head[] = {P(ca * 0.98f, sa * 0.98f), P(ca * 0.62f + px * 0.20f, sa * 0.62f + py * 0.20f),
+                               P(ca * 0.62f - px * 0.20f, sa * 0.62f - py * 0.20f)};
+        dl->AddConvexPolyFilled(head, 3, fill);
+      }
+      dl->AddCircleFilled(c, r * 0.36f, fill);
+      dl->AddCircleFilled(c, r * 0.18f, detail);
+      break;
+    }
     case Element::kNone: {
       // A magic item: a cut gem.
       const ImVec2 gem[] = {P(-0.62f, -0.50f), P(0.62f, -0.50f), P(0.95f, -0.12f),
@@ -917,6 +939,7 @@ std::string ElementKey(Element element) {
     case Element::kAir: return "element:air";
     case Element::kLight: return "element:light";
     case Element::kDark: return "element:dark";
+    case Element::kKaos: return "element:kaos";
     default: return {};
   }
 }
@@ -6902,7 +6925,7 @@ void WriteElementPictures(const std::filesystem::path& dir) {
   namespace fs = std::filesystem;
   using namespace std::chrono_literals;
   static constexpr std::string_view kElements[] = {"magic", "earth",  "water", "fire",  "tech",
-                                                   "undead", "life", "air",   "light", "dark"};
+                                                   "undead", "life", "air",   "light", "dark", "kaos"};
   std::error_code ec;
   std::vector<std::string> missing;
   for (const std::string_view element : kElements) {

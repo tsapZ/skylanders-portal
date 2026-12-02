@@ -23,16 +23,17 @@ enum class Element {
   kAir,
   kLight,
   kDark,
+  kKaos,  // Imaginators' Kaos and Trap Team's Kaos traps (Core of Light #71, 2026-12-02)
 };
 
 // The element of a catalog entry. Variants ("Legendary Chop Chop", "Anchors Away Gill Grunt
 // (Series 3)", "Nitro Freeze Blade Top") get the element of the character they are a variant of.
-// Covers every game up to Imaginators (its creation crystals by toy id); kNone for items, traps,
-// unreleased entries and Kaos.
+// Covers every game up to Imaginators (its creation crystals by toy id); kNone for items, traps and
+// unreleased entries; kKaos for Kaos.
 Element FigureElement(const SkylanderInfo& sky);
 
-// A trap's element, by its toy id (210 Magic to 219 Light); kNone for the Kaos traps and anything
-// that isn't a trap.
+// A trap's element, by its toy id (210 Magic to 219 Light, 220 the Kaos traps: kKaos); kNone for
+// anything that isn't a trap.
 Element TrapElement(const SkylanderInfo& sky);
 
 // The character a figure belongs to: "Chop Chop" for "Legendary Chop Chop" and "Twin Blade Chop

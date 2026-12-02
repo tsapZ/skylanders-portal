@@ -60,13 +60,21 @@ int main() {
   CHECK(ElementOf("Cy (@echoseeker715)") == Element::kMagic);
   // Traps have none, though "Fire Torch" contains Torch (Fire).
   CHECK(ElementOf("Fire Torch (Eternal Flame)") == Element::kNone);
-  CHECK(ElementOf("Kaos") == Element::kNone);
+  // Kaos and his traps: the Kaos element (Core of Light #71, 2026-12-02).
+  CHECK(ElementOf("Kaos") == Element::kKaos);
+  CHECK(ElementOf("Kaos Trap") == Element::kNone);  // a trap: no character element
+  {
+    const SkylanderInfo* trap = ByName("Kaos Trap");
+    CHECK(trap && TrapElement(*trap) == Element::kKaos);
+    const SkylanderInfo* water = ByName("Water Tiki (Tidal Tiki)");
+    CHECK(water && TrapElement(*water) == Element::kWater);
+  }
 
-  // Every character entry has an element, but Kaos (an element of his own), the Hand of Fate (a
-  // magic item among Trap Team's variants) and a creation crystal with an id of no element.
+  // Every character entry has an element, but the Hand of Fate (a magic item among Trap Team's
+  // variants) and a creation crystal with an id of no element.
   for (const SkylanderInfo& sky : AllSkylanders()) {
     bool character = sky.category != "Items" && sky.category != "Unreleased" && sky.category != "Traps";
-    bool exception = sky.name == "Kaos" || sky.name == "Legendary Hand of Fate" ||
+    bool exception = sky.name == "Legendary Hand of Fate" ||
                      sky.name == "Earth Quickshot Bebop (@echoseeker715)";
     if (character && !exception && FigureElement(sky) == Element::kNone) {
       std::fprintf(stderr, "no element: %s\n", std::string(sky.name).c_str());
@@ -140,6 +148,7 @@ int main() {
   CHECK(DisplayName("Spyro") == "Spyro");
   CHECK(DisplayName("Eon\xE2\x80\x99s Elite Boomer") == "Eon's Elite Boomer");
   CHECK(ElementName(Element::kTech) == "Tech");
+  CHECK(ElementName(Element::kKaos) == "Kaos");
   CHECK(ElementName(Element::kNone).empty());
   return Finish("figure_info");
 }
