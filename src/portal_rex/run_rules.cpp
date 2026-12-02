@@ -191,6 +191,47 @@ void RefreshOpen() {
   g_cache.built = true;
 }
 
+// SetCrystalClassProvider (any thread), and per class number its Senseis' names and its name once
+// the provider knew them (the game's class table doesn't change while it runs; UI thread).
+std::mutex g_crystal_mutex;
+CrystalClassProvider g_crystal_provider;
+struct KnownClass {
+  std::vector<std::string> senseis;  // CharacterName
+  std::string name_en;
+  std::string name_de;
+};
+std::unordered_map<uint8_t, KnownClass> g_crystal_classes;
+
+// The class of a creation crystal whose Imaginator is locked in this run, else null. UI thread.
+const KnownClass* LockedCrystalClass(const portal::SkylanderInfo& sky, const portal::FigureStats* stats) {
+  if (!REXCVAR_GET(run_soul_gems) || !stats || !stats->creation_class || sky.category != "Creation Crystals") {
+    return nullptr;
+  }
+  const uint8_t number = *stats->creation_class;
+  auto known = g_crystal_classes.find(number);
+  if (known == g_crystal_classes.end()) {
+    CrystalClassProvider provider;
+    {
+      std::lock_guard lock(g_crystal_mutex);
+      provider = g_crystal_provider;
+    }
+    if (!provider) return nullptr;
+    std::optional<CrystalClass> found = provider(number);
+    // Nothing yet (the game's files still loading, or a number no class has): free, asked again.
+    if (!found || found->senseis.empty()) return nullptr;
+    KnownClass entry{{}, std::move(found->name_en), std::move(found->name_de)};
+    for (const uint16_t id : found->senseis) {
+      if (const portal::SkylanderInfo* sensei = portal::FindSkylander(id, 0)) {
+        entry.senseis.emplace_back(portal::CharacterName(*sensei));
+      }
+    }
+    known = g_crystal_classes.emplace(number, std::move(entry)).first;
+  }
+  std::lock_guard lock(g_mutex);
+  RefreshOpen();
+  return logic::CrystalLocked(true, known->second.senseis, g_cache.open_keys) ? &known->second : nullptr;
+}
+
 }  // namespace
 
 void SetStoryLevels(std::vector<std::string> levels) {
@@ -233,6 +274,27 @@ bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& w
                                name)
                  : fmt::format("{} is locked in this run: finish levels for the first time.", name);
   }
+  return true;
+}
+
+void SetCrystalClassProvider(CrystalClassProvider provider) {
+  std::lock_guard lock(g_crystal_mutex);
+  g_crystal_provider = std::move(provider);
+}
+
+bool CrystalLocked(const portal::SkylanderInfo& sky, const portal::FigureStats* stats) {
+  return LockedCrystalClass(sky, stats) != nullptr;
+}
+
+bool CrystalLockedMessage(const portal::SkylanderInfo& sky, const portal::FigureStats* stats, bool german,
+                          std::string& why) {
+  const KnownClass* c = LockedCrystalClass(sky, stats);
+  if (!c) return false;
+  // A Sensei comes free by its Soul Gem or, without one in this game, with a first level finish.
+  why = german ? fmt::format("Dieser Imaginator ist in diesem Durchlauf noch gesperrt: Er braucht einen freien "
+                             "{}-Sensei.",
+                             c->name_de)
+               : fmt::format("This Imaginator is locked in this run: it needs a free {} Sensei.", c->name_en);
   return true;
 }
 

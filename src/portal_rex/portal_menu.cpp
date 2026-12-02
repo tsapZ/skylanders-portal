@@ -3595,6 +3595,14 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       REXLOG_INFO("Portal menu: player {}: {} is locked in this run", user_ + 1, character->name);
       return;
     }
+    if (std::string why; ShownVersion(*character).sky &&
+                         run::CrystalLockedMessage(*ShownVersion(*character).sky,
+                                                   OwnedStats(ShownVersion(*character).sky), g_german, why)) {
+      ShowToast(why, 3.5f);
+      REXLOG_INFO("Portal menu: player {}: {}'s Imaginator is locked in this run (its class)", user_ + 1,
+                  character->name);
+      return;
+    }
     if (character->swapper) {
       // Starts with the version the card shows, whole.
       const Version& v = ShownVersion(*character);
@@ -4083,6 +4091,18 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // The run's rules (run_rules.h): a Soul Gem run's lock; with a team size, a Skylander out of
     // health stays out until the level ends (Core of Light #52; not in a hub, as the team), and a
     // full team takes no one new (the placement is one member, led by its first figure).
+    // A creation crystal by the class of the Imaginator in the file going on (Core of Light #71).
+    for (size_t i = 0; i < figures.size() && i < paths.size(); ++i) {
+      if (!figures[i] || figures[i]->category != "Creation Crystals") continue;
+      std::optional<portal::FigureStats> stats;
+      if (const auto data = portal::LoadFigureFile(paths[i])) stats = portal::ParseFigureStats(*data);
+      if (std::string why; run::CrystalLockedMessage(*figures[i], stats ? &*stats : nullptr, g_german, why)) {
+        ShowToast(why, 3.5f);
+        REXLOG_INFO("Portal menu: player {}: {} not placed (its Imaginator's class is locked in this run)", user_ + 1,
+                    figures[i]->name);
+        return;
+      }
+    }
     for (const SkylanderInfo* sky : figures) {
       if (!sky) continue;
       if (std::string why; run::LockedMessage(*sky, g_german, why)) {
@@ -4570,8 +4590,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     if (auto owner = TakenBy(character)) DrawTaken(dl, a, b, *owner);
     if (IsTired(shown)) DrawTired(dl, a, b);
-    // Companions (sidekicks, traps, vehicles) go on another way and aren't locked (run_rules.h).
-    if (!character.sidekick && run::Locked(*shown)) DrawLocked(dl, a, b);
+    // Companions (sidekicks, traps, vehicles) go on another way and aren't locked (run_rules.h); a
+    // creation crystal by its Imaginator's class (its file played last).
+    if (!character.sidekick && (run::Locked(*shown) || run::CrystalLocked(*shown, OwnedStats(shown)))) {
+      DrawLocked(dl, a, b);
+    }
   }
 
   // Locked in a Soul Gem run: the card dimmed, a padlock and "Soul Gem" over its picture.

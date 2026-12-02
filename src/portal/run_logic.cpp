@@ -317,4 +317,11 @@ bool Teams::Add(uint32_t user, std::string_view key) {
 
 size_t Teams::Count(uint32_t user) const { return user < kPlayers ? teams_[user].size() : 0; }
 
+bool CrystalLocked(bool has_class, const std::vector<std::string>& class_senseis,
+                   const std::unordered_set<std::string>& open) {
+  if (!has_class || class_senseis.empty()) return false;
+  return std::none_of(class_senseis.begin(), class_senseis.end(),
+                      [&open](const std::string& sensei) { return open.contains(NameKey(sensei)); });
+}
+
 }  // namespace skylanders::portal::run

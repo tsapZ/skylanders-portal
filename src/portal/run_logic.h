@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 #include "portal/figure_catalog.h"
@@ -100,6 +101,13 @@ std::string_view SenseiOfGemCode(std::string_view name);
 // traps, items or creation crystals) without a Soul Gem in it and not a starter, each once, in the
 // catalog's order.
 std::vector<std::string> RewardCandidates(std::string_view game);
+// An Imaginators creation crystal in a Soul Gem run (Core of Light #71, plotylty's idea, 2026-12-02): its
+// Imaginator is free once a Sensei of its battle class is (a starter or freed by a Soul Gem), as the Senseis teach
+// their classes in the game. `class_senseis`: that class's Senseis (CharacterName); `open`: the free characters'
+// keys (NameKey). An empty crystal (`has_class` false: no Imaginator made on it yet) and a class without known
+// Senseis are free, so a new Imaginator can always be made.
+bool CrystalLocked(bool has_class, const std::vector<std::string>& class_senseis,
+                   const std::unordered_set<std::string>& open);
 
 // Each player's team in the current level, as character keys (NameKey).
 class Teams {
