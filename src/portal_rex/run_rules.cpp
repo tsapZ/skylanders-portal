@@ -179,8 +179,12 @@ void RefreshOpen() {
   const std::string& open = state.open;
   g_cache.open_keys.clear();
   for (const std::string_view name : logic::StartersOf(ThisGame())) g_cache.open_keys.insert(logic::NameKey(name));
-  for (const std::string& name : logic::SplitList(open)) g_cache.open_keys.insert(logic::NameKey(name));
-  g_cache.sidekicks_are_minis = logic::SidekicksAreMinis(ThisGame());
+  // A run file from before the fix keeps Imaginators' gem code names ("WeedWhacker" for Ambush).
+  for (const std::string& name : logic::SplitList(open)) {
+    const std::string_view sensei = logic::SenseiOfGemCode(name);
+    g_cache.open_keys.insert(logic::NameKey(sensei.empty() ? std::string_view(name) : sensei));
+  }
+  g_cache.sidekicks_are_minis = logic::SidekicksAreMinis(games);
   g_cache.generation = g_file.generation;
   g_cache.games = std::move(games);
   g_cache.built = true;
@@ -199,8 +203,9 @@ bool Locked(const portal::SkylanderInfo& sky) {
   if (key.empty()) return false;
   std::lock_guard lock(g_mutex);
   RefreshOpen();
-  // A sidekick figure is a companion before Trap Team, free like the traps and vehicles.
-  if (sky.category == "Sidekicks" && !g_cache.sidekicks_are_minis) return false;
+  // A Mini's toy (a sidekick figure, a Mini, a variant of one) is a companion in the games with
+  // sidekicks, free like the traps and vehicles.
+  if (!g_cache.sidekicks_are_minis && logic::IsMiniToy(sky)) return false;
   return !g_cache.open_keys.contains(key);
 }
 

@@ -152,9 +152,21 @@ int main() {
     CHECK(mini && IsRunCharacter(*mini) && CharacterName(*mini) == "Barkley");
     CHECK(sidekick && !IsRunCharacter(*sidekick) && IsMiniSidekick(*sidekick));
     CHECK(trap && !IsRunCharacter(*trap) && !IsMiniSidekick(*trap));
-    CHECK(!SidekicksAreMinis("Spyro's Adventure") && !SidekicksAreMinis("Giants") &&
-          !SidekicksAreMinis("Swap Force") && !SidekicksAreMinis(""));
-    CHECK(SidekicksAreMinis("Trap Team") && SidekicksAreMinis("Imaginators"));
+    CHECK(!SidekicksAreMinis("Spyro's Adventure") && !SidekicksAreMinis("Spyro's Adventure;Giants") &&
+          !SidekicksAreMinis("Spyro's Adventure;Giants;Swap Force") && !SidekicksAreMinis(""));
+    CHECK(SidekicksAreMinis("Spyro's Adventure;Giants;Swap Force;Trap Team") && SidekicksAreMinis("Imaginators"));
+    CHECK(SidekicksAreMinis("Trap Team;Giants"));  // any of them, as the menu's companion kind
+    CHECK(IsMiniToy(*mini) && IsMiniToy(*sidekick) && !IsMiniToy(*kaos) && !IsMiniToy(*trap));
+    const auto* gnarly = find("Gnarly Barkley Mini");
+    CHECK(!gnarly || IsMiniToy(*gnarly));
+
+    // Imaginators' gem code names, also as old run files kept them.
+    CHECK(SenseiOfGemCode("WeedWhacker") == "Ambush");
+    CHECK(SenseiOfGemCode("weedwhacker") == "Ambush");
+    CHECK(SenseiOfGemCode("KaosSensei") == "Kaos");
+    CHECK(SenseiOfGemCode("Barrage") == "Flarewolf");
+    CHECK(SenseiOfGemCode("KingPen").empty());  // its own name
+    CHECK(SenseiOfGemCode("Ambush").empty());
   }
 
   // The reward: one of the candidates the run doesn't have yet, by the number drawn; none left: "".

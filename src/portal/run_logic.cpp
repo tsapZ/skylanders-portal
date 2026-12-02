@@ -242,9 +242,36 @@ bool IsMiniSidekick(const SkylanderInfo& sky) {
   return sky.category == "Sidekicks" && IsMini(CharacterName(sky));
 }
 
-bool SidekicksAreMinis(std::string_view game) {
-  const int rank = GameRank(game);
-  return rank >= 0 && rank >= GameRank("Trap Team");
+bool IsMiniToy(const SkylanderInfo& sky) {
+  return IsMini(CharacterName(sky));
+}
+
+bool SidekicksAreMinis(std::string_view games) {
+  const int trap_team = GameRank("Trap Team");
+  for (const std::string& game : SplitList(games)) {
+    if (GameRank(game) >= trap_team) return true;
+  }
+  return false;
+}
+
+std::string_view SenseiOfGemCode(std::string_view name) {
+  // Each SoulGem_<code> tracker in permanent.pak's LooseData/CollectibleTrackers.igz points to
+  // "<design>_AbilityUpgrades", and the design is the toy's Soulgem_S6xx_<design>, S6xx the toy id
+  // in the catalog (debug kit igz_gem_refs.py). Barrage, with no handle, is the one Sensei left
+  // (Flarewolf, S620). The Senseis whose gems carry their own names need no entry.
+  static constexpr std::pair<std::string_view, std::string_view> kCodes[] = {
+      {"Cyclone", "Air Strike"},        {"Atmosfear", "Wild Storm"},   {"Boulderella", "Barbella"},
+      {"Barrage", "Flarewolf"},         {"Aquamarine", "Tidepool"},    {"CopyCat", "Mysticat"},
+      {"Scapegoat", "Buckshot"},        {"ScreenShot", "Ro-Bow"},      {"AwesomeBlossom", "Boom Bloom"},
+      {"WeedWhacker", "Ambush"},        {"GrimCleaver", "Chopscotch"}, {"Viper", "Pit Boss"},
+      {"FlashDash", "Aurora"},          {"DarkStar", "Starcast"},      {"KaosSensei", "Kaos"},
+      {"Cortex", "Dr. Neo Cortex"},
+  };
+  const std::string key = NameKey(name);
+  for (const auto& [code, sensei] : kCodes) {
+    if (NameKey(code) == key) return sensei;
+  }
+  return {};
 }
 
 std::vector<std::string> RewardCandidates(std::string_view game) {

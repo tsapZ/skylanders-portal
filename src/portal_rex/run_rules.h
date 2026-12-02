@@ -8,7 +8,8 @@
 //   spread over the story (all free by the last story level) and picked at random; a level played
 //   again brings nothing. One run for all six games: soul_gem_run.txt in the figures folder they
 //   share keeps who is free and which levels are done, so the Skylanders freed in one game stay
-//   free in the next. Sidekicks, Minis, traps, vehicles and items aren't locked. A Soul Gem found
+//   free in the next. Traps, vehicles and items aren't locked, nor the sidekicks where they are
+//   companions (before Trap Team); from Trap Team on the Minis are (2026-12-02). A Soul Gem found
 //   in a hub doesn't count (the gems are in levels; a hub could show a Soul Gem's movie for other
 //   reasons).
 // - Team size (run_team_size, 0 = off, 1 to 6): in a level, each player puts on at most that many

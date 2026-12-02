@@ -84,8 +84,17 @@ bool IsRunCharacter(const SkylanderInfo& sky);
 // the same toy. A companion in the games with sidekicks, locked with its Mini from Trap Team on
 // (SidekicksAreMinis).
 bool IsMiniSidekick(const SkylanderInfo& sky);
-// Whether `game` takes the sidekick figures as its Minis (Trap Team and later).
-bool SidekicksAreMinis(std::string_view game);
+// Any figure of a Mini's character: the sidekick figures, the Minis and their variants (Gnarly
+// Barkley). The menu of a game with sidekicks shows a Trap Team Mini as a version of the sidekick.
+bool IsMiniToy(const SkylanderInfo& sky);
+// Whether the games of portal_menu_games (a ';' list, as the menu's companion kind reads it: any of
+// them from Trap Team on) take the sidekick figures as Minis.
+bool SidekicksAreMinis(std::string_view games);
+// Imaginators' Soul Gems by code name (the tracker SoulGem_WeedWhacker, the movie SG_WeedWhacker.bk2):
+// the Sensei's name ("Ambush"), or "" for a name that isn't one of the 16. From the game's tracker
+// list: each tracker points to its Sensei's ability upgrades, those to the toy (Core of Light #71,
+// 2026-12-02). Also reads run files written before the fix, which kept the code names.
+std::string_view SenseiOfGemCode(std::string_view name);
 // The Skylanders a first finish can bring in `game`: every character the game can use (the ones of
 // this game and the games before it, the Minis from Trap Team on; no sidekick figures, vehicles,
 // traps, items or creation crystals) without a Soul Gem in it and not a starter, each once, in the
