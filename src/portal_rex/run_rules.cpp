@@ -151,6 +151,7 @@ struct Cache {
   bool built = false;
   std::unordered_set<std::string> open_keys;
   Clock::time_point games_checked{};  // portal_menu_games looked at (once a second)
+  bool sidekicks_are_minis = false;     // this game takes the sidekick figures as Minis (Trap Team on)
 };
 Cache g_cache;  // UI thread
 
@@ -158,7 +159,8 @@ const std::string& KeyOf(const portal::SkylanderInfo& sky) {
   auto it = g_cache.key_of.find(&sky);
   if (it == g_cache.key_of.end()) {
     const std::string_view character = portal::CharacterName(sky);
-    it = g_cache.key_of.emplace(&sky, logic::IsRunCharacter(sky) ? logic::NameKey(character) : std::string()).first;
+    const bool run = logic::IsRunCharacter(sky) || logic::IsMiniSidekick(sky);
+    it = g_cache.key_of.emplace(&sky, run ? logic::NameKey(character) : std::string()).first;
   }
   return it->second;
 }
@@ -178,6 +180,7 @@ void RefreshOpen() {
   g_cache.open_keys.clear();
   for (const std::string_view name : logic::StartersOf(ThisGame())) g_cache.open_keys.insert(logic::NameKey(name));
   for (const std::string& name : logic::SplitList(open)) g_cache.open_keys.insert(logic::NameKey(name));
+  g_cache.sidekicks_are_minis = logic::SidekicksAreMinis(ThisGame());
   g_cache.generation = g_file.generation;
   g_cache.games = std::move(games);
   g_cache.built = true;
@@ -196,6 +199,8 @@ bool Locked(const portal::SkylanderInfo& sky) {
   if (key.empty()) return false;
   std::lock_guard lock(g_mutex);
   RefreshOpen();
+  // A sidekick figure is a companion before Trap Team, free like the traps and vehicles.
+  if (sky.category == "Sidekicks" && !g_cache.sidekicks_are_minis) return false;
   return !g_cache.open_keys.contains(key);
 }
 

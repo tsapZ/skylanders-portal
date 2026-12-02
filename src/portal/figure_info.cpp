@@ -143,6 +143,10 @@ constexpr CharacterElement kCharacters[] = {
     {"Golden Queen", Element::kEarth},    {"Grave Clobber", Element::kWater},
     {"Hood Sickle", Element::kDark},      {"Pain-Yatta", Element::kMagic},
     {"Tae Kwon Crow", Element::kFire},    {"Wolfgang", Element::kUndead},
+    // Kaos is of his own Kaos element in Imaginators, which the menu doesn't have (yet): no element,
+    // but a character, so the Soul Gem run has a name for him (Core of Light #71, 2026-12-02: he
+    // started unlocked). His gem is in the Lair of Kaos.
+    {"Kaos", Element::kNone},
 };
 
 // Imaginators' creation crystals by toy id: their names ("Cy", "Legendary Life Knight") don't

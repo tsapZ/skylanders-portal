@@ -3,9 +3,12 @@
 #include <string>
 #include <vector>
 
+#include "portal/figure_catalog.h"
+#include "portal/figure_info.h"
 #include "portal/run_logic.h"
 #include "test_util.h"
 
+using namespace skylanders::portal;  // the catalog (the figures the run locks)
 using namespace skylanders::portal::run;
 
 int main() {
@@ -91,6 +94,9 @@ int main() {
   CHECK(HasSoulGem("Giants", "Jet-Vac"));
   CHECK(!HasSoulGem("Giants", "Chop Chop"));  // Spyro's Adventure's, no gem in Giants
   CHECK(HasSoulGem("Trap Team", "Snap Shot"));
+  CHECK(!HasSoulGem("Trap Team", "Barkley"));  // a Mini: no game has a gem for them
+  CHECK(!HasSoulGem("Trap Team", "Weeruptor"));
+  CHECK(HasSoulGem("Imaginators", "Kaos"));    // his gem is in the Lair of Kaos (#71)
   CHECK(!HasSoulGem("Unknown game", "Bash"));
   {
     auto list = [](const std::vector<std::string>& v) {
@@ -113,17 +119,42 @@ int main() {
     CHECK(ListHas(list(tt), "Jet-Vac") && ListHas(list(tt), "Wash Buckler") && !ListHas(list(tt), "Food Fight"));
     // The counts (2026-11-13, checked name by name): Spyro's Adventure's four without a gem; Giants
     // the 32 of Spyro's Adventure less Cynder (a starter); Swap Force those 48 less Stealth Elf; Trap
-    // Team 80; SuperChargers with Trap Team's 36; Imaginators with SuperChargers' 10. No sidekicks,
-    // Minis (Weeruptor is no Eruptor), vehicles or the Nintendo-only Bowser and Donkey Kong.
+    // Team 80 and its 16 Minis (Core of Light #71, 2026-12-02: they started unlocked); SuperChargers
+    // with Trap Team's 36; Imaginators with SuperChargers' 10. No sidekick figures (companions before
+    // Trap Team), vehicles or the Nintendo-only Bowser and Donkey Kong; Weeruptor is no Eruptor.
     CHECK(ssa.size() == 4);
     CHECK(giants.size() == 31);
     CHECK(RewardCandidates("Swap Force").size() == 47);
-    CHECK(tt.size() == 80);
-    CHECK(RewardCandidates("SuperChargers").size() == 116);
-    CHECK(RewardCandidates("Imaginators").size() == 126);
+    CHECK(tt.size() == 96);
+    CHECK(RewardCandidates("SuperChargers").size() == 132);
+    CHECK(RewardCandidates("Imaginators").size() == 142);
     CHECK(!ListHas(list(RewardCandidates("Imaginators")), "Tomb Buggy"));
-    CHECK(!ListHas(list(RewardCandidates("SuperChargers")), "Barkley"));
-    CHECK(ListHas(list(tt), "Eruptor"));
+    CHECK(!ListHas(list(RewardCandidates("Imaginators")), "Kaos"));  // has his gem
+    CHECK(ListHas(list(RewardCandidates("SuperChargers")), "Barkley"));
+    CHECK(ListHas(list(tt), "Eruptor") && ListHas(list(tt), "Weeruptor") && ListHas(list(tt), "Gill Runt"));
+    CHECK(!ListHas(list(giants), "Barkley") && !ListHas(list(ssa), "Gill Runt"));  // sidekicks there
+  }
+
+  // The figures the run locks: Minis and Kaos have a character now; a sidekick figure is a Mini's toy,
+  // locked with it only from Trap Team on.
+  {
+    auto find = [](std::string_view name) -> const SkylanderInfo* {
+      for (const SkylanderInfo& s : AllSkylanders()) {
+        if (s.name == name) return &s;
+      }
+      return nullptr;
+    };
+    const SkylanderInfo* kaos = find("Kaos");
+    const SkylanderInfo* mini = find("Barkley Mini");
+    const SkylanderInfo* sidekick = find("Barkley");
+    const SkylanderInfo* trap = find("Kaos Trap");
+    CHECK(kaos && IsRunCharacter(*kaos) && CharacterName(*kaos) == "Kaos");
+    CHECK(mini && IsRunCharacter(*mini) && CharacterName(*mini) == "Barkley");
+    CHECK(sidekick && !IsRunCharacter(*sidekick) && IsMiniSidekick(*sidekick));
+    CHECK(trap && !IsRunCharacter(*trap) && !IsMiniSidekick(*trap));
+    CHECK(!SidekicksAreMinis("Spyro's Adventure") && !SidekicksAreMinis("Giants") &&
+          !SidekicksAreMinis("Swap Force") && !SidekicksAreMinis(""));
+    CHECK(SidekicksAreMinis("Trap Team") && SidekicksAreMinis("Imaginators"));
   }
 
   // The reward: one of the candidates the run doesn't have yet, by the number drawn; none left: "".

@@ -163,20 +163,22 @@ int GameRank(std::string_view game) {
 bool IsRunCategory(std::string_view category) {
   for (const std::string_view c : {"Cores", "Giants", "Swappers", "Trap Masters", "SuperChargers", "Senseis",
                                    "Villain Senseis", "LightCores", "Eon's Elite", "Variants", "Chase Variants",
-                                   "Sensei Variants", "Villain Variants"}) {
+                                   "Sensei Variants", "Villain Variants", "Minis"}) {
     if (c == category) return true;
   }
   return false;
 }
 
-// Each run character's first game (its earliest entry's), by NameKey; built once. Left out: the
-// sidekicks, Minis and vehicles (some come back as a later game's variants: Gnarly Barkley, a gold
-// Tomb Buggy), and the two Nintendo-only SuperChargers, which the Xbox 360 games don't take.
+// Each run character's first game (its earliest entry's), by NameKey; built once. The Minis count from
+// Trap Team on, their first game as figures of their own (Core of Light #71, 2026-12-02: they started
+// unlocked; the sidekick figures before it are companions, IsMiniSidekick). Left out: the vehicles
+// (a gold Tomb Buggy comes back as a variant) and the two Nintendo-only SuperChargers, which the Xbox
+// 360 games don't take.
 const std::vector<std::pair<std::string, int>>& HomeGames() {
   static const std::vector<std::pair<std::string, int>> homes = [] {
     std::vector<std::string> not_run = {NameKey("Hammer Slam Bowser"), NameKey("Turbo Charge Donkey Kong")};
     for (const SkylanderInfo& sky : AllSkylanders()) {
-      for (const std::string_view kind : {"Sidekicks", "Minis", "Vehicles", "Vehicle Variants"}) {
+      for (const std::string_view kind : {"Vehicles", "Vehicle Variants"}) {
         if (sky.category == kind) not_run.push_back(NameKey(CharacterName(sky)));
       }
     }
@@ -203,11 +205,25 @@ int HomeRank(std::string_view character) {
   return -1;
 }
 
+// The Minis' characters, by NameKey: no game has a Soul Gem for them (Trap Team's are toys 450-485,
+// its movies soulGem_450 ... soulGem_485; the Minis are toys 502-543).
+bool IsMini(std::string_view character) {
+  static const std::vector<std::string> minis = [] {
+    std::vector<std::string> out;
+    for (const SkylanderInfo& sky : AllSkylanders()) {
+      if (sky.category == "Minis") out.push_back(NameKey(CharacterName(sky)));
+    }
+    return out;
+  }();
+  const std::string key = NameKey(character);
+  return !key.empty() && std::find(minis.begin(), minis.end(), key) != minis.end();
+}
+
 }  // namespace
 
 bool HasSoulGem(std::string_view game, std::string_view character) {
   const int rank = GameRank(game);
-  if (rank < 0 || HomeRank(character) != rank) return false;
+  if (rank < 0 || HomeRank(character) != rank || IsMini(character)) return false;
   if (rank == 0) {
     const std::string key = NameKey(character);
     // Dark Spyro has none either; CharacterName names its figure Spyro, a starter.
@@ -220,6 +236,15 @@ bool HasSoulGem(std::string_view game, std::string_view character) {
 
 bool IsRunCharacter(const SkylanderInfo& sky) {
   return IsRunCategory(sky.category) && HomeRank(CharacterName(sky)) >= 0;
+}
+
+bool IsMiniSidekick(const SkylanderInfo& sky) {
+  return sky.category == "Sidekicks" && IsMini(CharacterName(sky));
+}
+
+bool SidekicksAreMinis(std::string_view game) {
+  const int rank = GameRank(game);
+  return rank >= 0 && rank >= GameRank("Trap Team");
 }
 
 std::vector<std::string> RewardCandidates(std::string_view game) {
