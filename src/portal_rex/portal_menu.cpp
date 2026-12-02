@@ -874,10 +874,11 @@ void DrawElementShape(ImDrawList* dl, ImVec2 c, float r, Element element, ImU32 
       for (int i = 0; i < 8; ++i) {
         const float a = i * kPi / 4.0f;
         const float ca = std::cos(a), sa = std::sin(a), px = -sa, py = ca;
-        const ImVec2 shaft[] = {P(ca * 0.30f + px * 0.07f, sa * 0.30f + py * 0.07f),
-                                P(ca * 0.66f + px * 0.07f, sa * 0.66f + py * 0.07f),
+        // Clockwise, as ImGui's filled shapes want (the anti-aliased edge goes inward otherwise).
+        const ImVec2 shaft[] = {P(ca * 0.30f - px * 0.07f, sa * 0.30f - py * 0.07f),
                                 P(ca * 0.66f - px * 0.07f, sa * 0.66f - py * 0.07f),
-                                P(ca * 0.30f - px * 0.07f, sa * 0.30f - py * 0.07f)};
+                                P(ca * 0.66f + px * 0.07f, sa * 0.66f + py * 0.07f),
+                                P(ca * 0.30f + px * 0.07f, sa * 0.30f + py * 0.07f)};
         dl->AddConvexPolyFilled(shaft, 4, fill);
         const ImVec2 head[] = {P(ca * 0.98f, sa * 0.98f), P(ca * 0.62f + px * 0.20f, sa * 0.62f + py * 0.20f),
                                P(ca * 0.62f - px * 0.20f, sa * 0.62f - py * 0.20f)};

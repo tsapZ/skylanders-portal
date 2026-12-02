@@ -30,7 +30,7 @@ struct CharacterElement {
 // Turbo Charge Donkey Kong Life); their vehicles have elements of their own, unlike every other
 // SuperChargers pair: the Clown Cruiser Air, the Barrel Blaster Tech (CoL #56, a player's note,
 // matching DarkSpyro's SuperChargers lists). Kaos (Imaginators) has an
-// element of his own the menu doesn't list.
+// element of his own, kKaos (since 2026-12-02; the Kaos traps by TrapElement).
 constexpr CharacterElement kCharacters[] = {
     // Spyro's Adventure
     {"Spyro", Element::kMagic},           {"Voodood", Element::kMagic},

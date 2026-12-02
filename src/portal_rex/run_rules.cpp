@@ -146,6 +146,7 @@ void Write(const logic::RunState& state) {
 // list or portal_menu_games changed.
 struct Cache {
   std::unordered_map<const portal::SkylanderInfo*, std::string> key_of;
+  std::unordered_map<const portal::SkylanderInfo*, bool> mini_of;  // IsMiniToy, once per figure
   uint64_t generation = 0;
   std::string games;
   bool built = false;
@@ -205,7 +206,11 @@ bool Locked(const portal::SkylanderInfo& sky) {
   RefreshOpen();
   // A Mini's toy (a sidekick figure, a Mini, a variant of one) is a companion in the games with
   // sidekicks, free like the traps and vehicles.
-  if (!g_cache.sidekicks_are_minis && logic::IsMiniToy(sky)) return false;
+  if (!g_cache.sidekicks_are_minis) {
+    auto mini = g_cache.mini_of.find(&sky);
+    if (mini == g_cache.mini_of.end()) mini = g_cache.mini_of.emplace(&sky, logic::IsMiniToy(sky)).first;
+    if (mini->second) return false;
+  }
   return !g_cache.open_keys.contains(key);
 }
 

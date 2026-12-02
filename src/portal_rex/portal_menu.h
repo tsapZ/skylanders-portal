@@ -148,7 +148,7 @@ using FigureStatsTraitProvider = std::function<std::optional<FigureTrait>(
 void SetFigureStatsTraitProvider(FigureStatsTraitProvider provider);
 
 // Pictures from the game's own files by key, for the menu's symbols: "element:magic" (the
-// element names in lower case, "light" and "dark" from Trap Team on), "ui:gold" (the game's
+// element names in lower case, "light" and "dark" from Trap Team on, "kaos" in Imaginators), "ui:gold" (the game's
 // gold symbol, for the gold amount and the upgrade prices), and the keys the upgrade and hat
 // data below name. Same rules as the figure pictures: return nullptr while loading; without one
 // the menu draws its own symbols.
