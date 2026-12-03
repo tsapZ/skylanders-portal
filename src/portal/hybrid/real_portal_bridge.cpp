@@ -35,6 +35,12 @@ constexpr auto kLightInterval = std::chrono::milliseconds(100);
 // Xbox 360 game's summon and talk flashes are four or five steps 50 ms apart, then the side lights go back to their
 // slow fades (Core of Light #153, a player's log); two seconds come close to a villain's line on the Wii U.
 constexpr auto kTrapFlash = std::chrono::milliseconds(2000);
+// The Wii U's trap light fades in when the villain starts talking and out in a pause between its lines (a player's
+// clips of his Wii U, Core of Light #153, 2026-12-03): up over kTrapFadeIn at a flash after a dark spell, down over
+// kTrapFadeOut once kTrapFlash has passed since the last step. The portal gets the light at most every kLightInterval,
+// so these are a few steps each.
+constexpr auto kTrapFadeIn = std::chrono::milliseconds(200);
+constexpr auto kTrapFadeOut = std::chrono::milliseconds(600);
 // The trap light's key in lights_: command L, side byte 1.
 constexpr uint16_t kTrapKey = uint16_t('L' << 8) | 1;
 // The lights as the game sets them (OnLight), each light (command and side) on its own: at most one line per
@@ -387,6 +393,7 @@ std::optional<Report> RealPortalBridge::TakeLight(Clock::time_point now) {
   if (!wiiu && trap_overridden_) {
     trap_overridden_ = false;
     trap_flash_until_.reset();
+    trap_lit_since_.reset();
     if (game_trap_) lights_[kTrapKey] = {*game_trap_, true};
   }
   // Turned on while the game runs with a trap read (its trap light lit white): dark now, not only at the game's next
@@ -397,12 +404,30 @@ std::optional<Report> RealPortalBridge::TakeLight(Clock::time_point now) {
     dark[2] = dark[3] = dark[4] = 0;
     lights_[kTrapKey] = {dark, true};
   }
-  if (trap_flash_until_ && now >= *trap_flash_until_) {
-    trap_flash_until_.reset();
-    Report dark{};
-    dark[0] = 'L';
-    dark[1] = 1;
-    lights_[kTrapKey] = {dark, true};
+  if (trap_flash_until_) {
+    // The flash's brightness now: up over kTrapFadeIn, full until trap_flash_until_, down over kTrapFadeOut, then dark
+    // and done. Only a changed value is due again.
+    const Clock::time_point since = trap_lit_since_ ? *trap_lit_since_ : now - kTrapFadeIn;
+    const auto ms = [](Clock::duration d) { return double(std::chrono::duration_cast<std::chrono::milliseconds>(d).count()); };
+    double level = 1.0;
+    if (now < since + kTrapFadeIn) {
+      level = std::max(0.0, ms(now - since)) / ms(kTrapFadeIn);
+    } else if (now >= *trap_flash_until_) {
+      level = 1.0 - ms(now - *trap_flash_until_) / ms(kTrapFadeOut);
+    }
+    const uint8_t value = level <= 0.0 ? 0 : level >= 1.0 ? 0xFF : uint8_t(level * 255.0 + 0.5);
+    if (level <= 0.0 && now >= *trap_flash_until_) {
+      trap_flash_until_.reset();
+      trap_lit_since_.reset();
+    }
+    Report light{};
+    light[0] = 'L';
+    light[1] = 1;
+    light[2] = light[3] = light[4] = value;
+    auto& held = lights_[kTrapKey];
+    if (held.first[0] != 'L' || held.first[2] != value || held.first[3] != value || held.first[4] != value) {
+      held = {light, true};
+    }
   }
   if (now - last_light_ < kLightInterval) return std::nullopt;
   // The first light due after the one sent last, else the first due one from the start.
@@ -738,7 +763,10 @@ void RealPortalBridge::OnLight(const Report& report) {
         // out. Dark either way; a copied flash keeps showing until its time is over, but not past
         // the trap coming out.
         const bool lit = report[2] || report[3] || report[4];
-        if (!lit) trap_flash_until_.reset();
+        if (!lit) {
+          trap_flash_until_.reset();
+          trap_lit_since_.reset();
+        }
         if (trap_flash_until_ && before) {
           lights_[key] = *before;
         } else {
@@ -755,12 +783,17 @@ void RealPortalBridge::OnLight(const Report& report) {
         // brightness looked "sometimes very dark, sometimes full bright": a flash is a ramp from dim to bright (02,
         // 34, 6d, ab, e1, 50 ms apart) and the light goes out at most every kLightInterval with the newest step. A
         // side light going off is no flash step: it leaves the trap light alone.
+        // TakeLight turns it into the fade (in, full while the steps keep coming, out after a pause).
         if (report[2] || report[3] || report[4]) {
-          Report copy = report;
-          copy[1] = 1;
-          copy[2] = copy[3] = copy[4] = 0xFF;
-          lights_[kTrapKey] = {copy, true};
-          trap_flash_until_ = Clock::now() + kTrapFlash;
+          const Clock::time_point now = Clock::now();
+          const bool flashing = trap_flash_until_ && now < *trap_flash_until_;
+          const bool fading = trap_flash_until_ && !flashing && now < *trap_flash_until_ + kTrapFadeOut;
+          if (!flashing && !fading) {
+            trap_lit_since_ = now;  // from dark: fade in
+          } else if (fading) {
+            trap_lit_since_ = now - kTrapFadeIn;  // a new line during the fade out: full again
+          }
+          trap_flash_until_ = now + kTrapFlash;
         }
       }
     }
@@ -773,6 +806,7 @@ void RealPortalBridge::DropLights() {
   lights_.clear();
   // The Wii U trap light's state too: a flash still running would send a dark trap light after the lights went off.
   trap_flash_until_.reset();
+  trap_lit_since_.reset();
   game_trap_.reset();
   trap_overridden_ = false;
 }

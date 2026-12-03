@@ -211,6 +211,9 @@ class RealPortalBridge {
   // the game's own newest trap light (lit while it has a trap read), and whether lights_ holds a
   // changed trap light that the game's own goes back to when the setting is turned off.
   std::optional<Clock::time_point> trap_flash_until_;
+  // When the trap light's present flash began after a dark spell (its fade in; TakeLight computes the brightness:
+  // up over kTrapFadeIn, full until trap_flash_until_, down over kTrapFadeOut).
+  std::optional<Clock::time_point> trap_lit_since_;
   std::optional<Report> game_trap_;
   bool trap_overridden_ = false;
   // The light log (OnLight), per light keyed like lights_ (J and L only): how many lines, and when the last one

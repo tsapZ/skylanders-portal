@@ -537,14 +537,17 @@ int main() {
     }
     bridge.OnLight(Cmd({'L', 0x02, 0x00, 0x00, 0x00}));  // the other side goes off
     RunFor(bridge, &real, std::chrono::milliseconds(300));
-    bool lit_all_full = true;
+    // White all along, rising while it fades in (never back down during the flash), full at the end.
+    bool white_rising = true;
     int lit = 0;
+    uint8_t before = 0, last_lit = 0;
     for (const Report& r : real.sent) {
       if (r[0] != 'L' || r[1] != 1 || !(r[2] || r[3] || r[4])) continue;
       ++lit;
-      lit_all_full = lit_all_full && r[2] == 0xFF && r[3] == 0xFF && r[4] == 0xFF;
+      white_rising = white_rising && r[2] == r[3] && r[3] == r[4] && r[2] >= before;
+      before = last_lit = r[2];
     }
-    CHECK(lit > 0 && lit_all_full);
+    CHECK(lit > 0 && white_rising && last_lit == 0xFF);
     bridge.OnLight(Cmd({'L', 0x00, 0x00, 0x37, 0x2F}));  // a dim mixed colour: white too
     RunFor(bridge, &real, std::chrono::milliseconds(300));
     std::optional<Report> last;
@@ -552,6 +555,35 @@ int main() {
       if (r[0] == 'L' && r[1] == 1) last = r;
     }
     CHECK(last && (*last)[2] == 0xFF && (*last)[3] == 0xFF && (*last)[4] == 0xFF);
+  }
+
+  // Core of Light #153 7 (2026-12-03, the player's Wii U clips): after the villain's last line the trap light stays on
+  // for kTrapFlash, then fades out instead of going off at once; a new line during the fade brings it back to full.
+  {
+    SoftwarePortal inner, emulated;
+    Habits real(&inner);
+    RealPortalBridge::Options options{dir, nullptr, nullptr};
+    options.trap_light_like_wiiu = [] { return true; };
+    RealPortalBridge bridge(&emulated, options);
+    const auto last_trap = [&real]() -> std::optional<Report> {
+      std::optional<Report> out;
+      for (const Report& r : real.sent) {
+        if (r[0] == 'L' && r[1] == 1) out = r;
+      }
+      return out;
+    };
+    bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // the trap is read
+    bridge.OnLight(Cmd({'L', 0x00, 0x00, 0x00, 0xCE}));  // a line
+    RunFor(bridge, &real, std::chrono::milliseconds(2300));  // 2 s on, then 0.3 s into the fade out
+    auto trap = last_trap();
+    CHECK(trap && (*trap)[2] > 0 && (*trap)[2] < 0xFF && (*trap)[2] == (*trap)[4]);  // half way down
+    bridge.OnLight(Cmd({'L', 0x02, 0x18, 0xE6, 0x00}));  // the next line during the fade
+    RunFor(bridge, &real, std::chrono::milliseconds(300));
+    trap = last_trap();
+    CHECK(trap && (*trap)[2] == 0xFF);  // full again
+    RunFor(bridge, &real, std::chrono::milliseconds(3000));  // a long pause: dark
+    trap = last_trap();
+    CHECK(trap && (*trap)[2] == 0 && (*trap)[3] == 0 && (*trap)[4] == 0);
   }
 
   // #62 4: a toy whose backup file is already on the emulated portal through the menu is left out,
