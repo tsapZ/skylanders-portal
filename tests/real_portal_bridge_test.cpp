@@ -514,6 +514,10 @@ int main() {
     RunFor(bridge, &real, std::chrono::milliseconds(400));
     trap = last_trap();
     CHECK(trap && (*trap)[2] == 0xFF && (*trap)[3] == 0xFF && (*trap)[4] == 0xFF);
+    on = true;  // and on again: dark without waiting for the game's next trap light command
+    RunFor(bridge, &real, std::chrono::milliseconds(400));
+    trap = last_trap();
+    CHECK(trap && (*trap)[2] == 0 && (*trap)[3] == 0 && (*trap)[4] == 0);
   }
 
   // #62 4: a toy whose backup file is already on the emulated portal through the menu is left out,

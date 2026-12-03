@@ -389,6 +389,14 @@ std::optional<Report> RealPortalBridge::TakeLight(Clock::time_point now) {
     trap_flash_until_.reset();
     if (game_trap_) lights_[kTrapKey] = {*game_trap_, true};
   }
+  // Turned on while the game runs with a trap read (its trap light lit white): dark now, not only at the game's next
+  // trap light command, which comes when the trap goes out (2026-12-03 review).
+  if (wiiu && !trap_overridden_ && game_trap_ && ((*game_trap_)[2] || (*game_trap_)[3] || (*game_trap_)[4])) {
+    trap_overridden_ = true;
+    Report dark = *game_trap_;
+    dark[2] = dark[3] = dark[4] = 0;
+    lights_[kTrapKey] = {dark, true};
+  }
   if (trap_flash_until_ && now >= *trap_flash_until_) {
     trap_flash_until_.reset();
     Report dark{};
@@ -692,9 +700,18 @@ void RealPortalBridge::OnLight(const Report& report) {
     const int budget = trap ? kTrapLightLines : kOtherLightLines;
     if (log && log->lines < budget) {
       const auto lit = [](const Report& r) { return r[2] || r[3] || r[4]; };
-      const bool seen = old != lights_.end();
-      const bool same = seen && std::equal(report.begin(), report.begin() + 8, old->second.first.begin());
-      const bool switched = !seen || lit(report) != lit(old->second.first);
+      // The game's previous value of this light. For the trap light that is game_trap_: with portal_trap_light =
+      // wiiu, lights_ holds what goes out (dark or a copied flash), and every lit command looked "switched" against
+      // it, so the 50 ms pacing never held (2026-12-03 review).
+      const Report* previous = nullptr;
+      if (trap && game_trap_) {
+        previous = &*game_trap_;
+      } else if (old != lights_.end()) {
+        previous = &old->second.first;
+      }
+      const bool seen = previous != nullptr;
+      const bool same = seen && std::equal(report.begin(), report.begin() + 8, previous->begin());
+      const bool switched = !seen || lit(report) != lit(*previous);
       const Clock::time_point now = Clock::now();
       if (!same && (switched || now - log->logged >= kLightLogStep)) {
         log->logged = now;
@@ -746,6 +763,10 @@ void RealPortalBridge::OnLight(const Report& report) {
 void RealPortalBridge::DropLights() {
   std::lock_guard lock(mu_);
   lights_.clear();
+  // The Wii U trap light's state too: a flash still running would send a dark trap light after the lights went off.
+  trap_flash_until_.reset();
+  game_trap_.reset();
+  trap_overridden_ = false;
 }
 
 std::vector<uint32_t> RealPortalBridge::RealUids() const {
