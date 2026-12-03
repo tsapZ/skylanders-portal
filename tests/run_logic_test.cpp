@@ -308,5 +308,20 @@ int main() {
     CHECK(WithStarters("Bash", "") == "Bash");  // no game known: as it is
   }
 
+  // Imaginators' creation crystals (Core of Light #71): free once a Sensei of their class is; empty crystals and
+  // classes without known Senseis always.
+  {
+    const std::unordered_set<std::string> open = {NameKey("King Pen"), NameKey("Golden Queen")};
+    const std::vector<std::string> with_starter = {"Ambush", "King Pen", "Chopscotch"};
+    const std::vector<std::string> without = {"Ambush", "Chopscotch"};
+    CHECK(!CrystalLocked(true, with_starter, open));  // a starter teaches the class
+    CHECK(CrystalLocked(true, without, open));        // nobody of the class free yet
+    CHECK(!CrystalLocked(false, without, open));      // an empty crystal
+    CHECK(!CrystalLocked(true, {}, open));            // the class's Senseis not known (game files not read)
+    std::unordered_set<std::string> later = open;
+    later.insert(NameKey("Ambush"));  // Ambush's Soul Gem found
+    CHECK(!CrystalLocked(true, without, later));
+  }
+
   return Finish("run_logic");
 }

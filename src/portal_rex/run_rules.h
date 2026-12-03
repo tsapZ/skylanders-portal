@@ -19,6 +19,8 @@
 // co-op. UI thread, but SetStoryLevels.
 
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,6 +28,7 @@
 #include <rex/cvar.h>
 
 #include "portal/figure_catalog.h"
+#include "portal/figure_stats.h"
 
 REXCVAR_DECLARE(bool, run_soul_gems);
 REXCVAR_DECLARE(int32_t, run_team_size);
@@ -44,6 +47,27 @@ bool Locked(const portal::SkylanderInfo& sky);
 
 // Locked, with the player's message (English or German as the menu).
 bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& why);
+
+// Imaginators' creation crystals in a Soul Gem run (Core of Light #71, run_logic.h CrystalLocked): an
+// Imaginator can be played once a Sensei of its battle class is free. The game says which Senseis
+// teach a crystal's class (FigureStats::creation_class, the game's own number) and the class's
+// name; nothing (or no Senseis) while its files aren't read, and then no crystal is locked. Any
+// thread; the provider must not block.
+struct CrystalClass {
+  std::vector<uint16_t> senseis;  // toy ids
+  std::string name_en;
+  std::string name_de;
+};
+using CrystalClassProvider = std::function<std::optional<CrystalClass>(uint8_t creation_class)>;
+void SetCrystalClassProvider(CrystalClassProvider provider);
+
+// Whether a creation crystal's Imaginator is locked in this run; `stats` from the crystal's file
+// (null: not known, free). Other figures: false.
+bool CrystalLocked(const portal::SkylanderInfo& sky, const portal::FigureStats* stats);
+
+// CrystalLocked, with the player's message.
+bool CrystalLockedMessage(const portal::SkylanderInfo& sky, const portal::FigureStats* stats, bool german,
+                          std::string& why);
 
 // Whether the player is in a level now (not a hub, not before the first level).
 bool InPlay();
