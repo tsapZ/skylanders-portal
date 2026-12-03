@@ -457,7 +457,7 @@ int main() {
     bridge.OnLight(Cmd({'L', 0x00, 0x00, 0x00, 0xCE}));  // a summon flash on the left side
     RunFor(bridge, &real, std::chrono::milliseconds(400));
     trap = trap_sent();
-    CHECK(!trap.empty() && trap.back()[2] == 0 && trap.back()[3] == 0 && trap.back()[4] == 0xFF);  // its colour, full
+    CHECK(!trap.empty() && trap.back()[2] == 0xFF && trap.back()[3] == 0xFF && trap.back()[4] == 0xFF);  // white
     bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // the game's trap light meanwhile: the flash stays
     RunFor(bridge, &real, std::chrono::milliseconds(300));
     trap = trap_sent();
@@ -497,7 +497,7 @@ int main() {
     bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // ... and the game's trap light right behind it
     RunFor(bridge, &real, std::chrono::milliseconds(400));
     auto trap = last_trap();
-    CHECK(trap && (*trap)[2] == 0 && (*trap)[4] == 0xFF);  // the flash went out, not dark or white
+    CHECK(trap && (*trap)[2] == 0xFF && (*trap)[3] == 0xFF && (*trap)[4] == 0xFF);  // the flash went out, not dark
     bridge.OnLight(Cmd({'L', 0x01, 0x00, 0x00, 0x00}));  // the trap comes out during the flash
     RunFor(bridge, &real, std::chrono::milliseconds(400));
     trap = last_trap();
@@ -521,8 +521,8 @@ int main() {
   }
 
   // Core of Light #153 6 (2026-12-03): a flash is a ramp from dim to bright, and the portal gets the newest step only
-  // every 100 ms: whatever step that is, the trap light shows its colour at full brightness (a mixed colour keeps its
-  // mix), and a side light going off during the flash doesn't darken it.
+  // every 100 ms: whatever step that is, the trap light is full white (the Wii U's, a player told us), and a side light
+  // going off during the flash doesn't darken it.
   {
     SoftwarePortal inner, emulated;
     Habits real(&inner);
@@ -542,16 +542,16 @@ int main() {
     for (const Report& r : real.sent) {
       if (r[0] != 'L' || r[1] != 1 || !(r[2] || r[3] || r[4])) continue;
       ++lit;
-      lit_all_full = lit_all_full && r[2] == 0xFF && r[3] == 0 && r[4] == 0;
+      lit_all_full = lit_all_full && r[2] == 0xFF && r[3] == 0xFF && r[4] == 0xFF;
     }
     CHECK(lit > 0 && lit_all_full);
-    bridge.OnLight(Cmd({'L', 0x00, 0x00, 0x37, 0x2F}));  // a mixed colour: its mix, the brighter part full
+    bridge.OnLight(Cmd({'L', 0x00, 0x00, 0x37, 0x2F}));  // a dim mixed colour: white too
     RunFor(bridge, &real, std::chrono::milliseconds(300));
     std::optional<Report> last;
     for (const Report& r : real.sent) {
       if (r[0] == 'L' && r[1] == 1) last = r;
     }
-    CHECK(last && (*last)[2] == 0 && (*last)[3] == 0xFF && (*last)[4] == 0xDA);  // 0x2F * 255 / 0x37, rounded
+    CHECK(last && (*last)[2] == 0xFF && (*last)[3] == 0xFF && (*last)[4] == 0xFF);
   }
 
   // #62 4: a toy whose backup file is already on the emulated portal through the menu is left out,

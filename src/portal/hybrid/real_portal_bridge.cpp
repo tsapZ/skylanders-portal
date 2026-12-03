@@ -750,15 +750,15 @@ void RealPortalBridge::OnLight(const Report& report) {
         // A side light the game sets while a trap sits in the portal (the summon and talk flashes
         // come as a few quick steps): the same colour on the trap light, for kTrapFlash after the
         // last step. Without a trap the trap light stays dark, as on the other consoles.
-        // At full brightness in the step's colour: a flash is a ramp from dim to bright (02, 34, 6d, ab, e1, 50 ms
-        // apart), and the light goes out at most every kLightInterval with the newest step, so the trap light caught a
-        // dim first step as often as the bright last one and looked "sometimes very dark, sometimes full bright"
-        // (Core of Light #153, 2026-12-03). A side light going off is no flash step: it leaves the trap light alone.
-        const uint8_t peak = std::max({report[2], report[3], report[4]});
-        if (peak) {
+        // Full white: on the Wii U the trap light is white, lit only while the villain talks (the coloured trap
+        // tints it), a player with both told us (Core of Light #153, 2026-12-03). Copying the side light's colour and
+        // brightness looked "sometimes very dark, sometimes full bright": a flash is a ramp from dim to bright (02,
+        // 34, 6d, ab, e1, 50 ms apart) and the light goes out at most every kLightInterval with the newest step. A
+        // side light going off is no flash step: it leaves the trap light alone.
+        if (report[2] || report[3] || report[4]) {
           Report copy = report;
           copy[1] = 1;
-          for (int i = 2; i <= 4; ++i) copy[i] = uint8_t((unsigned(report[i]) * 255 + peak / 2) / peak);
+          copy[2] = copy[3] = copy[4] = 0xFF;
           lights_[kTrapKey] = {copy, true};
           trap_flash_until_ = Clock::now() + kTrapFlash;
         }
