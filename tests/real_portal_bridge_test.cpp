@@ -457,11 +457,11 @@ int main() {
     bridge.OnLight(Cmd({'L', 0x00, 0x00, 0x00, 0xCE}));  // a summon flash on the left side
     RunFor(bridge, &real, std::chrono::milliseconds(400));
     trap = trap_sent();
-    CHECK(!trap.empty() && trap.back()[4] == 0xCE);  // the trap light shows it
+    CHECK(!trap.empty() && trap.back()[2] == 0 && trap.back()[3] == 0 && trap.back()[4] == 0xFF);  // its colour, full
     bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // the game's trap light meanwhile: the flash stays
     RunFor(bridge, &real, std::chrono::milliseconds(300));
     trap = trap_sent();
-    CHECK(!trap.empty() && trap.back()[4] == 0xCE);
+    CHECK(!trap.empty() && trap.back()[4] == 0xFF);
     RunFor(bridge, &real, std::chrono::milliseconds(2200));  // the flash's time is over
     trap = trap_sent();
     CHECK(!trap.empty() && trap.back()[2] == 0 && trap.back()[3] == 0 && trap.back()[4] == 0);
@@ -497,7 +497,7 @@ int main() {
     bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // ... and the game's trap light right behind it
     RunFor(bridge, &real, std::chrono::milliseconds(400));
     auto trap = last_trap();
-    CHECK(trap && (*trap)[4] == 0x92);  // the flash went out, not dark or white
+    CHECK(trap && (*trap)[2] == 0 && (*trap)[4] == 0xFF);  // the flash went out, not dark or white
     bridge.OnLight(Cmd({'L', 0x01, 0x00, 0x00, 0x00}));  // the trap comes out during the flash
     RunFor(bridge, &real, std::chrono::milliseconds(400));
     trap = last_trap();
@@ -518,6 +518,40 @@ int main() {
     RunFor(bridge, &real, std::chrono::milliseconds(400));
     trap = last_trap();
     CHECK(trap && (*trap)[2] == 0 && (*trap)[3] == 0 && (*trap)[4] == 0);
+  }
+
+  // Core of Light #153 6 (2026-12-03): a flash is a ramp from dim to bright, and the portal gets the newest step only
+  // every 100 ms: whatever step that is, the trap light shows its colour at full brightness (a mixed colour keeps its
+  // mix), and a side light going off during the flash doesn't darken it.
+  {
+    SoftwarePortal inner, emulated;
+    Habits real(&inner);
+    RealPortalBridge::Options options{dir, nullptr, nullptr};
+    options.trap_light_like_wiiu = [] { return true; };
+    RealPortalBridge bridge(&emulated, options);
+    bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // the trap is read
+    RunFor(bridge, &real, std::chrono::milliseconds(300));
+    for (const uint8_t step : {0x02, 0x34, 0x6D, 0xAB, 0xE1}) {
+      bridge.OnLight(Cmd({'L', 0x00, step, 0x00, 0x00}));
+      RunFor(bridge, &real, std::chrono::milliseconds(50));
+    }
+    bridge.OnLight(Cmd({'L', 0x02, 0x00, 0x00, 0x00}));  // the other side goes off
+    RunFor(bridge, &real, std::chrono::milliseconds(300));
+    bool lit_all_full = true;
+    int lit = 0;
+    for (const Report& r : real.sent) {
+      if (r[0] != 'L' || r[1] != 1 || !(r[2] || r[3] || r[4])) continue;
+      ++lit;
+      lit_all_full = lit_all_full && r[2] == 0xFF && r[3] == 0 && r[4] == 0;
+    }
+    CHECK(lit > 0 && lit_all_full);
+    bridge.OnLight(Cmd({'L', 0x00, 0x00, 0x37, 0x2F}));  // a mixed colour: its mix, the brighter part full
+    RunFor(bridge, &real, std::chrono::milliseconds(300));
+    std::optional<Report> last;
+    for (const Report& r : real.sent) {
+      if (r[0] == 'L' && r[1] == 1) last = r;
+    }
+    CHECK(last && (*last)[2] == 0 && (*last)[3] == 0xFF && (*last)[4] == 0xDA);  // 0x2F * 255 / 0x37, rounded
   }
 
   // #62 4: a toy whose backup file is already on the emulated portal through the menu is left out,
