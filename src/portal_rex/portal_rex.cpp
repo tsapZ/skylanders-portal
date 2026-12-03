@@ -56,6 +56,14 @@ REXCVAR_DEFINE_STRING(portal_audio, "auto", "Portal",
                       "speakers with the menu and in hybrid mode), 'pc' (always the PC's speakers, "
                       "also with a real portal in usb mode) or 'off'")
     .allowed({"auto", "pc", "off"});
+// Core of Light #153: a Trap Team portal's trap light. The Xbox 360 game lights it full white while a trap sits in it
+// and flashes the side lights when the villain is summoned or talks; the Wii U and Xbox One versions keep the trap dark
+// and flash the trap itself. 'wiiu' does that with the 360 game's own flashes (RealPortalBridge, hybrid mode).
+REXCVAR_DEFINE_STRING(portal_trap_light, "x360", "Portal",
+                      "A real Trap Team portal's trap light (Automatic mode): 'x360' as the Xbox 360 game "
+                      "lights it, 'wiiu' dark while the trap just sits there and flashing with the villain, as "
+                      "on the Wii U and Xbox One")
+    .allowed({"x360", "wiiu"});
 REXCVAR_DEFINE_DOUBLE(portal_speaker_volume, 1.0, "Portal",
                       "Volume of the portal speaker audio, 0.0 to 1.0: on the PC's speakers (taken when "
                       "the game starts) and on a real HID portal's own speaker (at once)");
@@ -879,6 +887,7 @@ void SwitchPortalMode(std::string_view mode_text) {
     if (!dir_utf8.empty()) options.backup_dir = Utf8ToPath(dir_utf8) / "real";
     options.log = [](const std::string& text) { REXLOG_INFO("{}", text); };
     options.on_backup_in_use = [](const std::string& name) { skylanders::NoteRealToyLeftOut(name); };
+    options.trap_light_like_wiiu = [] { return REXCVAR_GET(portal_trap_light) == "wiiu"; };
     options.on_arrived = [](int slot) {
       std::function<void(int)> handler;
       {

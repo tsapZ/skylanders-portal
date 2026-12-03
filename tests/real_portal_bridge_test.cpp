@@ -433,6 +433,93 @@ int main() {
     }));
   }
 
+  // Core of Light #153 4: the trap light like the Wii U / Xbox One (Options::trap_light_like_wiiu). The game's own
+  // trap light (full white when it reads the trap) reaches the portal dark; a side light the game sets goes onto the
+  // trap light too, and two seconds after the last such step the trap light is dark again. Off: as the game sends it.
+  {
+    SoftwarePortal inner, emulated;
+    Habits real(&inner);
+    bool on = true;
+    RealPortalBridge::Options options{dir, nullptr, nullptr};
+    options.trap_light_like_wiiu = [&on] { return on; };
+    RealPortalBridge bridge(&emulated, options);
+    const auto trap_sent = [&real] {
+      std::vector<Report> out;
+      for (const Report& r : real.sent) {
+        if (r[0] == 'L' && r[1] == 1) out.push_back(r);
+      }
+      return out;
+    };
+    bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // the trap is read: full white from the game
+    RunFor(bridge, &real, std::chrono::milliseconds(700));
+    auto trap = trap_sent();
+    CHECK(!trap.empty() && trap.back()[2] == 0 && trap.back()[3] == 0 && trap.back()[4] == 0);  // dark
+    bridge.OnLight(Cmd({'L', 0x00, 0x00, 0x00, 0xCE}));  // a summon flash on the left side
+    RunFor(bridge, &real, std::chrono::milliseconds(400));
+    trap = trap_sent();
+    CHECK(!trap.empty() && trap.back()[4] == 0xCE);  // the trap light shows it
+    bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // the game's trap light meanwhile: the flash stays
+    RunFor(bridge, &real, std::chrono::milliseconds(300));
+    trap = trap_sent();
+    CHECK(!trap.empty() && trap.back()[4] == 0xCE);
+    RunFor(bridge, &real, std::chrono::milliseconds(2200));  // the flash's time is over
+    trap = trap_sent();
+    CHECK(!trap.empty() && trap.back()[2] == 0 && trap.back()[3] == 0 && trap.back()[4] == 0);
+    on = false;  // off: the game's own trap light goes out as it is
+    bridge.OnLight(Cmd({'L', 0x01, 0x80, 0x80, 0x80}));
+    RunFor(bridge, &real, std::chrono::milliseconds(400));
+    trap = trap_sent();
+    CHECK(!trap.empty() && trap.back()[2] == 0x80);
+  }
+
+  // Core of Light #153 5: the Wii U trap light's edges. No trap read: a side light isn't copied. A flash that hasn't
+  // gone out yet survives the game's own trap light right behind it. The trap coming out ends a flash at once, and
+  // the setting turned off puts the game's own trap light back.
+  {
+    SoftwarePortal inner, emulated;
+    Habits real(&inner);
+    bool on = true;
+    RealPortalBridge::Options options{dir, nullptr, nullptr};
+    options.trap_light_like_wiiu = [&on] { return on; };
+    RealPortalBridge bridge(&emulated, options);
+    const auto last_trap = [&real]() -> std::optional<Report> {
+      std::optional<Report> out;
+      for (const Report& r : real.sent) {
+        if (r[0] == 'L' && r[1] == 1) out = r;
+      }
+      return out;
+    };
+    bridge.OnLight(Cmd({'L', 0x02, 0x18, 0xE6, 0x00}));  // a side light, no trap read yet
+    RunFor(bridge, &real, std::chrono::milliseconds(700));
+    CHECK(!last_trap());  // nothing on the trap light
+    bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // the trap is read
+    bridge.OnLight(Cmd({'L', 0x00, 0x00, 0x00, 0x92}));  // a flash ...
+    bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // ... and the game's trap light right behind it
+    RunFor(bridge, &real, std::chrono::milliseconds(400));
+    auto trap = last_trap();
+    CHECK(trap && (*trap)[4] == 0x92);  // the flash went out, not dark or white
+    bridge.OnLight(Cmd({'L', 0x01, 0x00, 0x00, 0x00}));  // the trap comes out during the flash
+    RunFor(bridge, &real, std::chrono::milliseconds(400));
+    trap = last_trap();
+    CHECK(trap && (*trap)[2] == 0 && (*trap)[3] == 0 && (*trap)[4] == 0);
+    bridge.OnLight(Cmd({'L', 0x00, 0x00, 0x00, 0xCE}));  // a side light with no trap in: not copied
+    RunFor(bridge, &real, std::chrono::milliseconds(400));
+    trap = last_trap();
+    CHECK(trap && (*trap)[4] == 0);
+    bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // a trap again: dark while the setting is on
+    RunFor(bridge, &real, std::chrono::milliseconds(400));
+    trap = last_trap();
+    CHECK(trap && (*trap)[2] == 0);
+    on = false;  // turned off while the game runs: the game's white comes back without a new command
+    RunFor(bridge, &real, std::chrono::milliseconds(400));
+    trap = last_trap();
+    CHECK(trap && (*trap)[2] == 0xFF && (*trap)[3] == 0xFF && (*trap)[4] == 0xFF);
+    on = true;  // and on again: dark without waiting for the game's next trap light command
+    RunFor(bridge, &real, std::chrono::milliseconds(400));
+    trap = last_trap();
+    CHECK(trap && (*trap)[2] == 0 && (*trap)[3] == 0 && (*trap)[4] == 0);
+  }
+
   // #62 4: a toy whose backup file is already on the emulated portal through the menu is left out,
   // and that file isn't renamed or saved over.
   {

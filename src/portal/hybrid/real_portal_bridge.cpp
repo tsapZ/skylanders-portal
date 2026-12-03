@@ -31,6 +31,12 @@ constexpr int kReadAttempts = 12;
 constexpr int kEarlyBlocks = 8;
 // The light: at most this often.
 constexpr auto kLightInterval = std::chrono::milliseconds(100);
+// Options::trap_light_like_wiiu: how long the trap light keeps a copied side light after the game's last step. The
+// Xbox 360 game's summon and talk flashes are four or five steps 50 ms apart, then the side lights go back to their
+// slow fades (Core of Light #153, a player's log); two seconds come close to a villain's line on the Wii U.
+constexpr auto kTrapFlash = std::chrono::milliseconds(2000);
+// The trap light's key in lights_: command L, side byte 1.
+constexpr uint16_t kTrapKey = uint16_t('L' << 8) | 1;
 // The lights as the game sets them (OnLight), each light (command and side) on its own: at most one line per
 // kLightLogStep for its value changes (going on or off always gets one), kTrapLightLines for the trap light (half a
 // minute of a pulse) and kOtherLightLines for each other light, so a busy side light or fade can neither use up the
@@ -375,6 +381,29 @@ void RealPortalBridge::SendNext() {
 }
 
 std::optional<Report> RealPortalBridge::TakeLight(Clock::time_point now) {
+  // Options::trap_light_like_wiiu: a copied flash on the trap light that has run its time goes dark
+  // again; the setting turned off while the game runs puts back the game's own trap light.
+  const bool wiiu = options_.trap_light_like_wiiu && options_.trap_light_like_wiiu();
+  if (!wiiu && trap_overridden_) {
+    trap_overridden_ = false;
+    trap_flash_until_.reset();
+    if (game_trap_) lights_[kTrapKey] = {*game_trap_, true};
+  }
+  // Turned on while the game runs with a trap read (its trap light lit white): dark now, not only at the game's next
+  // trap light command, which comes when the trap goes out (2026-12-03 review).
+  if (wiiu && !trap_overridden_ && game_trap_ && ((*game_trap_)[2] || (*game_trap_)[3] || (*game_trap_)[4])) {
+    trap_overridden_ = true;
+    Report dark = *game_trap_;
+    dark[2] = dark[3] = dark[4] = 0;
+    lights_[kTrapKey] = {dark, true};
+  }
+  if (trap_flash_until_ && now >= *trap_flash_until_) {
+    trap_flash_until_.reset();
+    Report dark{};
+    dark[0] = 'L';
+    dark[1] = 1;
+    lights_[kTrapKey] = {dark, true};
+  }
   if (now - last_light_ < kLightInterval) return std::nullopt;
   // The first light due after the one sent last, else the first due one from the start.
   auto due = lights_.end();
@@ -671,9 +700,18 @@ void RealPortalBridge::OnLight(const Report& report) {
     const int budget = trap ? kTrapLightLines : kOtherLightLines;
     if (log && log->lines < budget) {
       const auto lit = [](const Report& r) { return r[2] || r[3] || r[4]; };
-      const bool seen = old != lights_.end();
-      const bool same = seen && std::equal(report.begin(), report.begin() + 8, old->second.first.begin());
-      const bool switched = !seen || lit(report) != lit(old->second.first);
+      // The game's previous value of this light. For the trap light that is game_trap_: with portal_trap_light =
+      // wiiu, lights_ holds what goes out (dark or a copied flash), and every lit command looked "switched" against
+      // it, so the 50 ms pacing never held (2026-12-03 review).
+      const Report* previous = nullptr;
+      if (trap && game_trap_) {
+        previous = &*game_trap_;
+      } else if (old != lights_.end()) {
+        previous = &old->second.first;
+      }
+      const bool seen = previous != nullptr;
+      const bool same = seen && std::equal(report.begin(), report.begin() + 8, previous->begin());
+      const bool switched = !seen || lit(report) != lit(*previous);
       const Clock::time_point now = Clock::now();
       if (!same && (switched || now - log->logged >= kLightLogStep)) {
         log->logged = now;
@@ -686,7 +724,38 @@ void RealPortalBridge::OnLight(const Report& report) {
         if (log->lines == budget) line += " (the last such line for this light)";
       }
     }
+    // What the trap light holds before this command: a copied flash that hasn't gone out yet must
+    // survive the game's own trap light below.
+    std::optional<std::pair<Report, bool>> before;
+    if (trap && old != lights_.end()) before = old->second;
     lights_[key] = {report, true};
+    if (trap) game_trap_ = report;
+    // The trap light like the Wii U / Xbox One (Options::trap_light_like_wiiu, Core of Light #153).
+    if (report[0] == 'L' && options_.trap_light_like_wiiu && options_.trap_light_like_wiiu()) {
+      trap_overridden_ = true;
+      if (trap) {
+        // The game's own trap light: full white once it has read a trap, off when the trap comes
+        // out. Dark either way; a copied flash keeps showing until its time is over, but not past
+        // the trap coming out.
+        const bool lit = report[2] || report[3] || report[4];
+        if (!lit) trap_flash_until_.reset();
+        if (trap_flash_until_ && before) {
+          lights_[key] = *before;
+        } else {
+          Report dark = report;
+          dark[2] = dark[3] = dark[4] = 0;
+          lights_[key] = {dark, true};
+        }
+      } else if (game_trap_ && ((*game_trap_)[2] || (*game_trap_)[3] || (*game_trap_)[4])) {
+        // A side light the game sets while a trap sits in the portal (the summon and talk flashes
+        // come as a few quick steps): the same colour on the trap light, for kTrapFlash after the
+        // last step. Without a trap the trap light stays dark, as on the other consoles.
+        Report copy = report;
+        copy[1] = 1;
+        lights_[kTrapKey] = {copy, true};
+        trap_flash_until_ = Clock::now() + kTrapFlash;
+      }
+    }
   }
   if (!line.empty()) Log(line);
 }
@@ -694,6 +763,10 @@ void RealPortalBridge::OnLight(const Report& report) {
 void RealPortalBridge::DropLights() {
   std::lock_guard lock(mu_);
   lights_.clear();
+  // The Wii U trap light's state too: a flash still running would send a dark trap light after the lights went off.
+  trap_flash_until_.reset();
+  game_trap_.reset();
+  trap_overridden_ = false;
 }
 
 std::vector<uint32_t> RealPortalBridge::RealUids() const {
