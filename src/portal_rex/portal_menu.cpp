@@ -3318,12 +3318,17 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   // A creation crystal card in a Soul Gem run (Core of Light #71): locked only when every crystal on it is, each by
   // its own file's Imaginator class; one free or empty crystal leaves the card open (its list picks the crystal).
+  // Only the crystals with a file count: a card also lists the catalog's other versions of the toy, which the menu
+  // can't put on (Imaginators' toys are signed), and those, without stats, kept every card open (2026-12-03 test).
   bool CrystalCardLocked(const Character& character) const {
-    if (!REXCVAR_GET(run_soul_gems) || character.versions.empty()) return false;
+    if (!REXCVAR_GET(run_soul_gems)) return false;
+    bool any = false;
     for (const Version& v : character.versions) {
-      if (!v.sky || !run::CrystalLocked(*v.sky, OwnedStats(v.sky))) return false;
+      if (!v.sky || !library_.Owned(v.sky)) continue;
+      if (!run::CrystalLocked(*v.sky, OwnedStats(v.sky))) return false;
+      any = true;
     }
-    return true;
+    return any;
   }
 
   size_t ItemCount() const {
