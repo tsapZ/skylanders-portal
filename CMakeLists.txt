@@ -112,6 +112,7 @@ add_library(skylanders_portal_core STATIC
     src/portal/hybrid/real_portal_bridge.cpp
     src/portal/menu_favourites.cpp
     src/portal/mod_list.cpp
+    src/portal/network_figures.cpp
     src/portal/old_portal_light.cpp
     src/portal/player_ring.cpp
     src/portal/portal_mode.cpp
@@ -152,7 +153,7 @@ if(SKYLANDERS_PORTAL_TESTS)
               old_portal_light_test prompt_icons_test run_logic_test save_medals_test soul_gem_names_test mod_list_test
               vv_save_test vv_tracker_bits_test menu_favourites_test problem_report_test case_path_test font_file_test
               soul_gem_cache_test soul_gem_view_test player_ring_test script_numbers_test tab_row_test
-              player_columns_test data_folder_test)
+              player_columns_test data_folder_test network_figures_test)
         add_executable(skylanders_${t} tests/${t}.cpp)
         target_include_directories(skylanders_${t} PRIVATE tests)
         target_link_libraries(skylanders_${t} PRIVATE skylanders_portal_core)
@@ -189,6 +190,7 @@ if(TARGET rex::runtime)
         src/portal_rex/portal_menu.cpp
         src/portal_rex/portal_menu_input.cpp
         src/portal_rex/network_pad.cpp
+        src/portal_rex/network_figures.cpp
         src/portal_rex/menu_draw.cpp
         src/portal_rex/achievements_ui.cpp
         src/portal_rex/discord_presence.cpp
