@@ -223,8 +223,12 @@ class RealPortalBridge {
   // When the trap light's present flash began after a dark spell (its fade in; TakeLight computes the brightness:
   // up over kTrapFadeIn, full until trap_flash_until_, down over kTrapFadeOut).
   std::optional<Clock::time_point> trap_lit_since_;
-  // Starts or extends the trap light's flash (a side light step or the voice), lit at least until now + hold. Under mu_.
-  void TrapFlash(Clock::time_point now, Clock::duration hold);
+  // Starts or extends the trap light's flash (a side light step or the voice), lit at least until now + hold; with
+  // `exact` (the voice: it knows when the villain stops) until now + hold even when a side light step held it longer.
+  // Under mu_.
+  void TrapFlash(Clock::time_point now, Clock::duration hold, bool exact = false);
+  // The voice's last audible piece (OnVoice): while it is recent, the side light steps hold only as long as the voice.
+  std::optional<Clock::time_point> voice_heard_;
   std::optional<Report> game_trap_;
   bool trap_overridden_ = false;
   // The light log (OnLight), per light keyed like lights_ (J and L only): how many lines, and when the last one

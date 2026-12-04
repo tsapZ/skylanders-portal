@@ -601,6 +601,45 @@ int main() {
     CHECK(dark(last_trap()));
   }
 
+  // Core of Light #153 9 (2026-12-04, the player with the Wii U: "as soon as the talking ends the fade should happen,
+  // not 2 seconds after"): a line with both the game's side light steps and the voice goes down with the voice, not
+  // two seconds after the last step; a step after a long silence still holds the full two seconds (no voice there).
+  {
+    SoftwarePortal inner, emulated;
+    Habits real(&inner);
+    RealPortalBridge::Options options{dir, nullptr, nullptr};
+    options.trap_light_like_wiiu = [] { return true; };
+    RealPortalBridge bridge(&emulated, options);
+    const auto last_trap = [&real]() -> std::optional<Report> {
+      std::optional<Report> out;
+      for (const Report& r : real.sent) {
+        if (r[0] == 'L' && r[1] == 1) out = r;
+      }
+      return out;
+    };
+    const auto dark = [](const std::optional<Report>& r) { return !r || ((*r)[2] == 0 && (*r)[3] == 0 && (*r)[4] == 0); };
+    bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // the trap is read
+    RunFor(bridge, &real, std::chrono::milliseconds(300));
+    bridge.OnLight(Cmd({'L', 0x00, 0x00, 0x00, 0xCE}));  // the game's flash step right as the line starts
+    for (int i = 0; i < 24; ++i) {  // 0.6 s of the line, with one more flash step half way
+      bridge.OnVoice(true);
+      if (i == 12) bridge.OnLight(Cmd({'L', 0x02, 0x18, 0xE6, 0x00}));
+      RunFor(bridge, &real, std::chrono::milliseconds(25));
+    }
+    auto trap = last_trap();
+    CHECK(trap && (*trap)[2] == 0xFF);  // full while it talks
+    for (int i = 0; i < 44; ++i) {  // 1.1 s of quiet: the voice's hold and fade, long before the steps' two seconds
+      bridge.OnVoice(false);
+      RunFor(bridge, &real, std::chrono::milliseconds(25));
+    }
+    CHECK(dark(last_trap()));
+    RunFor(bridge, &real, std::chrono::milliseconds(3000));  // the voice long gone
+    bridge.OnLight(Cmd({'L', 0x00, 0x00, 0x00, 0xCE}));  // a flash step alone (an Xbox 360 portal: no voice here)
+    RunFor(bridge, &real, std::chrono::milliseconds(1500));
+    trap = last_trap();
+    CHECK(trap && (*trap)[2] == 0xFF);  // still full after 1.5 s: the steps' own two seconds
+  }
+
   // Core of Light #153 7 (2026-12-03, the player's Wii U clips): after the villain's last line the trap light stays on
   // for kTrapFlash, then fades out instead of going off at once; a new line during the fade brings it back to full.
   {
