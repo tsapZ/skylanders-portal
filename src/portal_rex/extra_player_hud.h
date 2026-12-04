@@ -18,6 +18,9 @@ namespace skylanders {
 struct ExtraPlayerHud {
   uint16_t figure_id = 0, variant = 0;  // the figure the player plays (its picture), 0 = none known
   float health = 0.0f, max_health = 0.0f;
+  // The game draws its HUD in the middle 16:9 of a wider window (Spyro's Adventure's ultrawide_hud) rather than
+  // stretched across it: the panel goes where the game's HUD is.
+  bool hud_in_middle_16_9 = false;
 };
 
 // Player 3 or 4 (`player`: 3 or 4) is in the world with this state; any thread, cheap (a lock and a copy).
@@ -25,9 +28,11 @@ void SetExtraPlayerHud(int player, const ExtraPlayerHud& hud);
 // The player left: the panel fades out now instead of after the timeout.
 void ClearExtraPlayerHud(int player);
 
-// Where the panels sit, in units of a 1920 x 1080 screen (scaled with the height): the bottom edge of player 3's
-// panel on the left and player 4's on the right, i.e. just above the game's own HUD there; `side` the distance from
-// the screen's edge. Each game sets its own once (its HUD's height); the defaults suit Spyro's Adventure.
+// Where the panels sit, in units of a 1920 x 1080 screen: the bottom edge of player 3's panel on the left and player
+// 4's on the right (scaled with the height), i.e. just above the game's own HUD there; `side` the distance of the
+// picture's edge from the HUD area's side (scaled with its width: the whole window, or its middle 16:9 when the game
+// puts its HUD there, as the game's own HUD is laid out). Each game sets its own once; the defaults suit Spyro's
+// Adventure.
 void SetExtraPlayerHudLayout(float left_bottom, float right_bottom, float side);
 
 // Call once the drawer exists (ReXApp::OnCreateDialogs).

@@ -95,7 +95,15 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
     const bool right = i == 1;
     const float r = S(38);
     const float cy = S(bottom) - r - S(6);
-    const float cx = right ? io.DisplaySize.x - S(side) - r : S(side) + r;
+    // The game's HUD area: the window, or its middle 16:9 on a wider one when the game keeps its HUD there. Across it
+    // the game's HUD is laid out in proportion (stretched on a narrower window), so the picture's centre is too.
+    float area_x = 0.0f, area_w = io.DisplaySize.x;
+    if (shown_[i].hud_in_middle_16_9 && io.DisplaySize.x > io.DisplaySize.y * 16.0f / 9.0f) {
+      area_w = io.DisplaySize.y * 16.0f / 9.0f;
+      area_x = (io.DisplaySize.x - area_w) / 2.0f;
+    }
+    const float from_side = (side + 38.0f) * area_w / 1920.0f;
+    const float cx = right ? area_x + area_w - from_side : area_x + from_side;
     // The ring in the player's colour, the picture inside it (a dark disc while there is none yet).
     dl->AddCircleFilled({cx, cy}, r + S(5), colour, 48);
     dl->AddCircleFilled({cx, cy}, r, Rgba(16, 22, 60, 235), 48);
