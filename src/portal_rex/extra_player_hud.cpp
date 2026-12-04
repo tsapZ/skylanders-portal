@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -11,6 +12,8 @@
 #include <rex/ui/imgui_dialog.h>
 #include <rex/ui/imgui_drawer.h>
 
+#include "portal/figure_catalog.h"
+#include "portal/figure_info.h"
 #include "portal_rex/menu_draw.h"
 
 namespace skylanders {
@@ -88,13 +91,17 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
   }
 
  private:
-  // One player's panel: the round picture, the badge on its rim, the health bar beside it (mirrored on the right).
+  // One player's panel in the look of the game's own HUD (Spyro's Adventure's, from a kit picture): the round picture
+  // in a dark ring (with the player's colour and a P3 / P4 badge), the element symbol low on its outer side, the level
+  // in a yellow badge under it; beside it the gold with its coin, the name, and the green health bar with its number.
+  // Mirrored on the right. About three quarters of the game's size: it sits above the game's own HUD.
   void DrawPanel(ImDrawList* dl, const ImGuiIO& io, int i, float bottom, float side) {
     const uint32_t user = uint32_t(i + 2);  // PlayerColor's guest user: 2 = player 3, 3 = player 4
     const ImU32 colour = PlayerColor(user);
     const bool right = i == 1;
-    const float r = S(38);
-    const float cy = S(bottom) - r - S(6);
+    const float dir = right ? -1.0f : 1.0f;  // towards the screen's middle
+    const float r = S(44);
+    const float cy = S(bottom) - r - S(18);  // room for the level badge under the picture
     // The game's HUD area: the window, or its middle 16:9 on a wider one when the game keeps its HUD there. Across it
     // the game's HUD is laid out in proportion (stretched on a narrower window), so the picture's centre is too.
     float area_x = 0.0f, area_w = io.DisplaySize.x;
@@ -104,35 +111,106 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
     }
     const float from_side = (side + 38.0f) * area_w / 1920.0f;
     const float cx = right ? area_x + area_w - from_side : area_x + from_side;
-    // The ring in the player's colour, the picture inside it (a dark disc while there is none yet).
-    dl->AddCircleFilled({cx, cy}, r + S(5), colour, 48);
-    dl->AddCircleFilled({cx, cy}, r, Rgba(16, 22, 60, 235), 48);
     const ExtraPlayerHud& hud = shown_[i];
+    const portal::SkylanderInfo* sky = hud.figure_id ? portal::FindSkylander(hud.figure_id, hud.variant) : nullptr;
+
+    // The picture: a dark ring as the game's, the player's colour as a thin ring on it, the picture inside.
+    dl->AddCircleFilled({cx, cy + S(3)}, r + S(8), Rgba(0, 0, 0, 90), 48);
+    dl->AddCircleFilled({cx, cy}, r + S(7), Rgba(18, 22, 38, 240), 48);
+    dl->AddCircle({cx, cy}, r + S(4), colour, 48, S(3));
+    dl->AddCircleFilled({cx, cy}, r, Rgba(30, 40, 70, 255), 48);
     if (hud.figure_id) {
       if (ImTextureID t = FigurePictureTexture(hud.figure_id, hud.variant)) {
         dl->AddImageRounded(t, {cx - r, cy - r}, {cx + r, cy + r}, {0, 0}, {1, 1}, IM_COL32_WHITE, r);
       }
     }
-    // "P3" / "P4" on the rim, low on the inner side.
+    // "P3" / "P4" high on the rim, on the inner side.
     const std::string badge = "P" + std::to_string(i + 3);
-    const float bs = S(18);
+    const float bs = S(17);
     const ImVec2 ts = TextSize(BoldFont(), bs, badge);
-    const ImVec2 bc{cx + (right ? -1.0f : 1.0f) * r * 0.75f, cy + r * 0.75f};
-    const ImVec2 ba{bc.x - ts.x / 2 - S(7), bc.y - ts.y / 2 - S(2)}, bb{bc.x + ts.x / 2 + S(7), bc.y + ts.y / 2 + S(2)};
-    dl->AddRectFilled(ba, bb, colour, S(10));
-    Label(dl, BoldFont(), bs, {ba.x + S(7), CapCentredY(bc.y, bs)}, kWhite, badge);
-    // The health bar: a dark trough, the fill green to yellow to red as it drops.
-    const float w = S(200), h = S(16);
-    const float bx = right ? cx - r - S(14) - w : cx + r + S(14);
-    const float by = cy - h / 2;
-    dl->AddRectFilled({bx - S(3), by - S(3)}, {bx + w + S(3), by + h + S(3)}, Rgba(10, 12, 30, 220), S(9));
+    const ImVec2 bc{cx + dir * r * 0.78f, cy - r * 0.78f};
+    const ImVec2 ba{bc.x - ts.x / 2 - S(6), bc.y - ts.y / 2 - S(1)}, bb{bc.x + ts.x / 2 + S(6), bc.y + ts.y / 2 + S(1)};
+    dl->AddRectFilled(ba, bb, colour, S(9));
+    Label(dl, BoldFont(), bs, {ba.x + S(6), CapCentredY(bc.y, bs)}, kWhite, badge);
+    // The element symbol low on the outer side, as the game's skull or leaf.
+    if (sky) {
+      if (ImTextureID t = GameArtTexture(ElementArtKey(portal::FigureElement(*sky)))) {
+        const float er = S(17);
+        const ImVec2 ec{cx - dir * (r + S(4)), cy + r * 0.80f};
+        dl->AddImage(t, {ec.x - er, ec.y - er}, {ec.x + er, ec.y + er});
+      }
+    }
+    // The level in a yellow badge under the picture.
+    if (hud.level > 0) {
+      const std::string level = std::to_string(hud.level);
+      const float ls = S(22);
+      const ImVec2 lt = TextSize(TitleFont(), ls, level);
+      const float lw = std::max(S(34), lt.x + S(18)), lh = S(24);
+      const ImVec2 la{cx - lw / 2, cy + r - S(4)}, lb{cx + lw / 2, cy + r - S(4) + lh};
+      dl->AddRectFilled({la.x - S(2), la.y - S(2)}, {lb.x + S(2), lb.y + S(2)}, Rgba(60, 44, 10, 230), S(8));
+      GradientRect(dl, la, lb, Rgba(255, 228, 92), Rgba(222, 170, 30), S(7));
+      Label(dl, TitleFont(), ls, {cx - lt.x / 2, CapCentredY(la.y + lh / 2, ls)}, kInk, level);
+    }
+
+    // The health bar beside the picture: a dark trough, the fill green (yellow, then red as it drops) with the health
+    // in dark figures on it, as the game's.
+    const float w = S(210), h = S(28);
+    const float bx = right ? cx - r - S(12) - w : cx + r + S(12);
+    const float by = cy + S(2);
+    dl->AddRectFilled({bx - S(3), by - S(3)}, {bx + w + S(3), by + h + S(3)}, Rgba(10, 12, 30, 225), S(8));
     const float ratio = ratio_[i];
-    const ImU32 fill = ratio > 0.5f ? Rgba(92, 200, 70) : ratio > 0.25f ? Rgba(236, 196, 50) : Rgba(226, 64, 44);
+    const bool low = ratio <= 0.25f, mid = ratio <= 0.5f;
     if (ratio > 0.0f) {
-      const float fw = std::max(h, w * ratio);
+      const float fw = std::max(S(10), w * ratio);
       const float fx = right ? bx + w - fw : bx;
-      dl->AddRectFilled({fx, by}, {fx + fw, by + h}, fill, S(8));
-      dl->AddRectFilled({fx + S(3), by + S(2)}, {fx + fw - S(3), by + h * 0.45f}, Rgba(255, 255, 255, 60), S(6));
+      GradientRect(dl, {fx, by}, {fx + fw, by + h}, low ? Rgba(250, 96, 70) : mid ? Rgba(250, 222, 80) : Rgba(132, 255, 70),
+                   low ? Rgba(200, 40, 30) : mid ? Rgba(214, 170, 30) : Rgba(40, 200, 30), S(6));
+    }
+    if (hud.max_health > 0.0f) {
+      const std::string number = std::to_string(int(std::lround(std::max(0.0f, hud.health))));
+      const float ns = S(26);
+      const ImVec2 nt = TextSize(TitleFont(), ns, number);
+      const float nx = right ? bx + w - S(10) - nt.x : bx + S(10);
+      Label(dl, TitleFont(), ns, {nx, CapCentredY(by + h / 2, ns)}, kInk, number);
+    }
+    // The name above the bar, the gold above the name (its coin first), as the game's.
+    float line = by - S(6);
+    if (sky) {
+      const std::string name(sky->name);
+      const float ms = S(22);
+      const ImVec2 mt = TextSize(BoldFont(), ms, name);
+      line -= mt.y;
+      OutlinedLabel(dl, BoldFont(), ms, {right ? bx + w - mt.x : bx + S(2), line}, kWhite, name, S(2));
+    }
+    if (hud.gold >= 0) {
+      const std::string gold = std::to_string(hud.gold);
+      const float gs = S(22), coin = S(22);
+      const ImVec2 gt = TextSize(BoldFont(), gs, gold);
+      line -= gt.y + S(2);
+      const float total = coin + S(6) + gt.x;
+      const float gx = right ? bx + w - total : bx + S(2);
+      if (ImTextureID t = GameArtTexture("ui:gold")) {
+        dl->AddImage(t, {gx, line + (gt.y - coin) / 2}, {gx + coin, line + (gt.y + coin) / 2});
+      }
+      OutlinedLabel(dl, BoldFont(), gs, {gx + coin + S(6), line}, Rgba(250, 214, 120), gold, S(2));
+    }
+  }
+
+  // The art key of an element's symbol (portal_menu.h SetArtImageProvider), empty for none.
+  static std::string ElementArtKey(portal::Element element) {
+    switch (element) {
+      case portal::Element::kMagic: return "element:magic";
+      case portal::Element::kEarth: return "element:earth";
+      case portal::Element::kWater: return "element:water";
+      case portal::Element::kFire: return "element:fire";
+      case portal::Element::kTech: return "element:tech";
+      case portal::Element::kUndead: return "element:undead";
+      case portal::Element::kLife: return "element:life";
+      case portal::Element::kAir: return "element:air";
+      case portal::Element::kLight: return "element:light";
+      case portal::Element::kDark: return "element:dark";
+      case portal::Element::kKaos: return "element:kaos";
+      default: return {};
     }
   }
 
