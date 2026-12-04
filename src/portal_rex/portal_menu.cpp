@@ -6413,6 +6413,10 @@ void NoteFigureSave(const std::filesystem::path& file, bool saved) {
 
 ImTextureID menu_draw::GameArtTexture(const std::string& key) { return ArtTexture(key); }
 
+ImTextureID menu_draw::FigurePictureTexture(uint16_t id, uint16_t variant) {
+  return FigureTexture(portal::FindSkylander(id, variant));
+}
+
 ImTextureID menu_draw::MenuFrameTexture(ImVec2& size) {
   size = {};
   if (!g_immediate_drawer) return ImTextureID{};

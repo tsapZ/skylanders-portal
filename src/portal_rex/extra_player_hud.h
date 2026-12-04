@@ -1,0 +1,39 @@
+#pragma once
+
+// The games' own HUD has two players. With the extra players (Spyro's Adventure's experimental third player, Core of
+// Light #183) players 3 and 4 get a small panel of ours instead: the figure's picture in a ring of the player's
+// colour, a "P3" / "P4" badge and a health bar. The owner's layout (2026-12-04): not more of them along the bottom,
+// but two per side, stacked: player 3 above player 1's HUD on the left, player 4 above player 2's on the right.
+// The game hands each extra player's state over from its own thread (SetExtraPlayerHud, every frame or so); the
+// panel draws it on the UI thread and fades out a moment after the last update (the player left, a level load).
+
+#include <cstdint>
+
+namespace rex::ui {
+class ImGuiDrawer;
+}  // namespace rex::ui
+
+namespace skylanders {
+
+struct ExtraPlayerHud {
+  uint16_t figure_id = 0, variant = 0;  // the figure the player plays (its picture), 0 = none known
+  float health = 0.0f, max_health = 0.0f;
+};
+
+// Player 3 or 4 (`player`: 3 or 4) is in the world with this state; any thread, cheap (a lock and a copy).
+void SetExtraPlayerHud(int player, const ExtraPlayerHud& hud);
+// The player left: the panel fades out now instead of after the timeout.
+void ClearExtraPlayerHud(int player);
+
+// Where the panels sit, in units of a 1920 x 1080 screen (scaled with the height): the bottom edge of player 3's
+// panel on the left and player 4's on the right, i.e. just above the game's own HUD there; `side` the distance from
+// the screen's edge. Each game sets its own once (its HUD's height); the defaults suit Spyro's Adventure.
+void SetExtraPlayerHudLayout(float left_bottom, float right_bottom, float side);
+
+// Call once the drawer exists (ReXApp::OnCreateDialogs).
+void RegisterExtraPlayerHud(rex::ui::ImGuiDrawer* drawer);
+
+// Removes it; call from ReXApp::OnShutdown (the pictures belong to the menu's drawer).
+void ShutdownExtraPlayerHud();
+
+}  // namespace skylanders

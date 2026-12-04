@@ -78,6 +78,10 @@ float HintWidth(std::string_view glyph, std::string_view label, bool round, std:
 // made; a null id while there is none (yet). Lives in portal_menu.cpp, which owns the textures.
 ImTextureID GameArtTexture(const std::string& key);
 
+// A figure's picture (portal_menu.h SetFigureImageProvider) by its id and variant as a texture, the same one the
+// menus show; a null id while there is none (yet). Lives in portal_menu.cpp too.
+ImTextureID FigurePictureTexture(uint16_t id, uint16_t variant);
+
 // The menus' stone frame (morpheus284's card rim from Core of Light, CC BY 4.0, built into the program) as a texture,
 // with its size in pixels; a null id when it couldn't be made (DrawPanel then keeps the gold rim alone). Lives in
 // portal_menu.cpp, which owns the textures.
