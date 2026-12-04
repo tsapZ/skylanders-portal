@@ -100,7 +100,7 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
     const ImU32 colour = PlayerColor(user);
     const bool right = i == 1;
     const float dir = right ? -1.0f : 1.0f;  // towards the screen's middle
-    const float r = S(44);
+    const float r = S(48);
     const float cy = S(bottom) - r - S(18);  // room for the level badge under the picture
     // The game's HUD area: the window, or its middle 16:9 on a wider one when the game keeps its HUD there. Across it
     // the game's HUD is laid out in proportion (stretched on a narrower window), so the picture's centre is too.
@@ -135,7 +135,7 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
     // The element symbol low on the outer side, as the game's skull or leaf.
     if (sky) {
       if (ImTextureID t = GameArtTexture(ElementArtKey(portal::FigureElement(*sky)))) {
-        const float er = S(17);
+        const float er = S(19);
         const ImVec2 ec{cx - dir * (r + S(4)), cy + r * 0.80f};
         dl->AddImage(t, {ec.x - er, ec.y - er}, {ec.x + er, ec.y + er});
       }
@@ -143,9 +143,9 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
     // The level in a yellow badge under the picture.
     if (hud.level > 0) {
       const std::string level = std::to_string(hud.level);
-      const float ls = S(22);
+      const float ls = S(25);
       const ImVec2 lt = TextSize(TitleFont(), ls, level);
-      const float lw = std::max(S(34), lt.x + S(18)), lh = S(24);
+      const float lw = std::max(S(38), lt.x + S(20)), lh = S(27);
       const ImVec2 la{cx - lw / 2, cy + r - S(4)}, lb{cx + lw / 2, cy + r - S(4) + lh};
       dl->AddRectFilled({la.x - S(2), la.y - S(2)}, {lb.x + S(2), lb.y + S(2)}, Rgba(60, 44, 10, 230), S(8));
       GradientRect(dl, la, lb, Rgba(255, 228, 92), Rgba(222, 170, 30), S(7));
@@ -154,7 +154,7 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
 
     // The health bar beside the picture: a dark trough, the fill green (yellow, then red as it drops) with the health
     // in dark figures on it, as the game's.
-    const float w = S(210), h = S(28);
+    const float w = S(232), h = S(31);
     const float bx = right ? cx - r - S(12) - w : cx + r + S(12);
     const float by = cy + S(2);
     dl->AddRectFilled({bx - S(3), by - S(3)}, {bx + w + S(3), by + h + S(3)}, Rgba(10, 12, 30, 225), S(8));
@@ -168,7 +168,7 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
     }
     if (hud.max_health > 0.0f) {
       const std::string number = std::to_string(int(std::lround(std::max(0.0f, hud.health))));
-      const float ns = S(26);
+      const float ns = S(29);
       const ImVec2 nt = TextSize(TitleFont(), ns, number);
       const float nx = right ? bx + w - S(10) - nt.x : bx + S(10);
       Label(dl, TitleFont(), ns, {nx, CapCentredY(by + h / 2, ns)}, kInk, number);
@@ -177,14 +177,14 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
     float line = by - S(6);
     if (sky) {
       const std::string name(sky->name);
-      const float ms = S(22);
+      const float ms = S(25);
       const ImVec2 mt = TextSize(BoldFont(), ms, name);
       line -= mt.y;
       OutlinedLabel(dl, BoldFont(), ms, {right ? bx + w - mt.x : bx + S(2), line}, kWhite, name, S(2));
     }
     if (hud.gold >= 0) {
       const std::string gold = std::to_string(hud.gold);
-      const float gs = S(22), coin = S(22);
+      const float gs = S(25), coin = S(25);
       const ImVec2 gt = TextSize(BoldFont(), gs, gold);
       line -= gt.y + S(2);
       const float total = coin + S(6) + gt.x;
