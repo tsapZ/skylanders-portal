@@ -678,16 +678,31 @@ bool HybridSpeakerToPortal() {
   return bridge && g_bridge_has_real.load() && bridge->RealHasSpeaker() && REXCVAR_GET(portal_audio) == "auto";
 }
 
+// A piece of the villain's voice: its peak well over the stream's own quiet. The game sends speaker frames all the
+// time, silence between lines too, and how loud that decodes was never measured (code review 2026-12-04): the floor
+// is the lowest peak of the last 256 pieces (about 2 s), a voice is over max(1500, 4 x floor), so a steady hiss can't
+// keep the trap light on. Per thread (each speaker path feeds it from one thread).
+static bool VoiceAudible(std::span<const int16_t> pcm) {
+  thread_local int floor = 0, window_min = 1 << 30, pieces = 0;
+  int peak = 0;
+  for (const int16_t sample : pcm) peak = std::max(peak, sample < 0 ? -int(sample) : int(sample));
+  window_min = std::min(window_min, peak);
+  if (++pieces >= 256) {
+    floor = window_min;
+    window_min = 1 << 30;
+    pieces = 0;
+  }
+  return peak > std::max(1500, 4 * floor);
+}
+
 // Decoded (or a game hook's) speaker PCM: to the bridge's HID portal at portal_speaker_volume. For
 // an Xbox 360 portal it is taken but not played: that one gets the game's own frames instead.
 bool RouteHybridSpeakerPcm(std::span<const int16_t> pcm) {
-  // The villain's voice for the Wii U style trap light (RealPortalBridge::OnVoice, Core of Light #153): every piece,
-  // wherever it plays. Audible: a peak over 1000 of 32767 (about -30 dBFS), well under a spoken word; the quiet
-  // between lines (the light's fade out) not measured yet, the player's next clip tells.
-  if (skylanders::portal::RealPortalBridge* bridge = g_bridge.load()) {
-    int peak = 0;
-    for (const int16_t sample : pcm) peak = std::max(peak, sample < 0 ? -int(sample) : int(sample));
-    bridge->OnVoice(peak > 1000);
+  // The villain's voice for the Wii U style trap light (RealPortalBridge::OnVoice, Core of Light #153): every decoded
+  // piece, whether it plays on the PC or a HID portal's speaker. An Xbox 360 portal gets the game's own frames
+  // (RouteHybridSpeakerFrame), nothing decoded: there the light follows the game's side light flashes as before.
+  if (skylanders::portal::RealPortalBridge* bridge = g_bridge.load(); bridge && bridge->TrapLightFollowsVoice()) {
+    if (VoiceAudible(pcm)) bridge->OnVoice(true);
   }
   if (!HybridSpeakerToPortal()) return false;
   if (skylanders::portal::UsbPortal* usb = g_usb_portal.load()) {

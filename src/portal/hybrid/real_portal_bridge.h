@@ -101,6 +101,9 @@ class RealPortalBridge {
   // flash (fade in, full while it talks, fade out after a pause), as on the Wii U, also for lines without the
   // game's side light flashes (Core of Light #153, 2026-12-04). Any thread.
   void OnVoice(bool audible);
+  // Whether OnVoice does anything now (Options::trap_light_like_wiiu), without the lock: the speaker path asks first
+  // and skips the peak and the lock otherwise (code review 2026-12-04). Any thread.
+  bool TrapLightFollowsVoice() const { return options_.trap_light_like_wiiu && options_.trap_light_like_wiiu(); }
 
   // Waiting for the real portal's reply to a command: the caller polls again soon instead of sleeping.
   bool Busy() const { return pending_.has_value() || wake_ != Wake::kActive; }
