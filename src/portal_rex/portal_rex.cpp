@@ -30,6 +30,7 @@
 #include "portal/figure_catalog.h"
 #include "portal/figure_file.h"
 #include "portal/figure_stats.h"
+#include "portal_rex/network_figures.h"
 #include "portal_rex/settings_menu.h"
 #include "portal_rex/settings_schema.h"
 #include "portal/hybrid/real_portal_bridge.h"
@@ -791,7 +792,11 @@ skylanders::portal::SoftwarePortal* SetUpSoftwarePortal() {
     if (skylanders::portal::RealPortalBridge* bridge = g_bridge.load()) {
       bridge->OnEmulatedWrite(slot, data);
     }
-    if (!source) return;  // this slot's figure did not come from a file
+    if (!source) {
+      // Not from a file: a co-op guest's figure goes back to the co-op add-on (network_figures.h).
+      skylanders::NoteNetworkFigureWrite(data);
+      return;
+    }
     BackUpBeforeFirstSave(*source);
     if (skylanders::portal::SaveFigureFileAtomic(*source, data)) {
       REXLOG_INFO("Portal: saved changes back to slot {}'s figure file", slot);
@@ -1052,6 +1057,9 @@ void InstallPortal(const std::filesystem::path& default_figures_dir) {
       REXLOG_WARN("Portal: placed an all-zero test figure in slot 0");
     }
   }
+
+  // A co-op guest's own figure from the co-op add-on, when there is one (network_figures.h).
+  skylanders::StartNetworkFigures();
 
   // Live-switch: whenever portal_mode changes after startup (e.g. from the F4 Settings overlay),
   // swap the active portal the same way. Registered once, here, at process lifetime -- never
