@@ -202,5 +202,48 @@ int main() {
     }
   }
 
+  // Core of Light #193: a figure never played (both areas raw zeros) gets the save area the games write at a first
+  // save, in the second area with sequence 1, holding only the gold; its three checksums as the games write them
+  // (data blocks without the sector trailers: +0x0E the header with 05 00, +0x0C blocks 1-3, +0x0A blocks 4-6 and
+  // 0xE0 zeros). Then it's an ordinary figure: a second call refuses, SetFigureGold works on it.
+  {
+    FigureData d = CreateBlankFigure(1, 0);
+    CHECK(!ParseFigureStats(d).has_value());
+    CHECK(CreateFigureSaveArea(d, kMaxFigureGold));
+    auto stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(stats->gold == kMaxFigureGold);
+    CHECK(stats->xp == 0);
+    CHECK(stats->level == 1);
+    for (uint8_t block = 0x08; block < 0x24; ++block) {  // the first area untouched
+      bool zero = true;
+      for (size_t k = 0; k < kBlockSize; ++k) zero = zero && d[size_t(block) * kBlockSize + k] == 0;
+      CHECK(zero || (block + 1) % 4 == 0);
+    }
+    std::array<uint8_t, 7 * kBlockSize> area{};
+    const uint8_t blocks[7] = {0x24, 0x25, 0x26, 0x28, 0x29, 0x2A, 0x2C};
+    for (size_t i = 0; i < 7; ++i) {
+      const auto plain = DecryptFigureBlock(d, blocks[i]);
+      REQUIRE_OR_RETURN(plain.has_value());
+      std::memcpy(area.data() + i * kBlockSize, plain->data(), kBlockSize);
+    }
+    CHECK(area[0x09] == 1);
+    CHECK((area[0x03] | (area[0x04] << 8)) == kMaxFigureGold);
+    FigureBlock header{};
+    std::memcpy(header.data(), area.data(), kBlockSize);
+    header[0x0E] = 0x05;
+    header[0x0F] = 0x00;
+    CHECK((area[0x0E] | (area[0x0F] << 8)) == FigureCrc16(header.data(), header.size()));
+    CHECK((area[0x0C] | (area[0x0D] << 8)) == FigureCrc16(area.data() + kBlockSize, 3 * kBlockSize));
+    std::array<uint8_t, 0x110> tail{};
+    std::memcpy(tail.data(), area.data() + 4 * kBlockSize, 3 * kBlockSize);
+    CHECK((area[0x0A] | (area[0x0B] << 8)) == FigureCrc16(tail.data(), tail.size()));
+    CHECK(!CreateFigureSaveArea(d, 100));  // not blank any more
+    CHECK(SetFigureGold(d, 100));
+    stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(stats->gold == 100);
+  }
+
   return Finish("figure_stats");
 }
