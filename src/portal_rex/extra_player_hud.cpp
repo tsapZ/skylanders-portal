@@ -30,7 +30,10 @@ struct Shared {
 };
 std::mutex g_mutex;
 std::array<Shared, 2> g_shared;  // players 3 and 4
-float g_left_bottom = 1080.0f - 200.0f, g_right_bottom = 1080.0f - 200.0f, g_side = 40.0f;
+// Spyro's Adventure's: its HUD's portraits are centred about 300 units from the sides and its blocks start about 790
+// units down (gold counter included; the kit's picture of three players, 2026-12-04), so the panel sits right above,
+// its picture over the game's portrait.
+float g_left_bottom = 780.0f, g_right_bottom = 780.0f, g_side = 262.0f;
 
 int Index(int player) { return player == 3 ? 0 : player == 4 ? 1 : -1; }
 
