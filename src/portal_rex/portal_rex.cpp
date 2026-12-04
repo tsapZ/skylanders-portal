@@ -681,6 +681,14 @@ bool HybridSpeakerToPortal() {
 // Decoded (or a game hook's) speaker PCM: to the bridge's HID portal at portal_speaker_volume. For
 // an Xbox 360 portal it is taken but not played: that one gets the game's own frames instead.
 bool RouteHybridSpeakerPcm(std::span<const int16_t> pcm) {
+  // The villain's voice for the Wii U style trap light (RealPortalBridge::OnVoice, Core of Light #153): every piece,
+  // wherever it plays. Audible: a peak over 1000 of 32767 (about -30 dBFS), well under a spoken word; the quiet
+  // between lines (the light's fade out) not measured yet, the player's next clip tells.
+  if (skylanders::portal::RealPortalBridge* bridge = g_bridge.load()) {
+    int peak = 0;
+    for (const int16_t sample : pcm) peak = std::max(peak, sample < 0 ? -int(sample) : int(sample));
+    bridge->OnVoice(peak > 1000);
+  }
   if (!HybridSpeakerToPortal()) return false;
   if (skylanders::portal::UsbPortal* usb = g_usb_portal.load()) {
     // The portal's speaker took no sound (Core of Light #102): the usual way, the software portal's

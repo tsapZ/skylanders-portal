@@ -96,6 +96,12 @@ class RealPortalBridge {
   // portal. Any thread.
   bool RealHasSpeaker() const { return real_speaker_.load(); }
 
+  // A piece of the game's speaker sound as it is played (on the real portal or the PC): audible = loud enough to
+  // hear. Options::trap_light_like_wiiu: while a trap is read, the villain's voice lights the trap light like a
+  // flash (fade in, full while it talks, fade out after a pause), as on the Wii U, also for lines without the
+  // game's side light flashes (Core of Light #153, 2026-12-04). Any thread.
+  void OnVoice(bool audible);
+
   // Waiting for the real portal's reply to a command: the caller polls again soon instead of sleeping.
   bool Busy() const { return pending_.has_value() || wake_ != Wake::kActive; }
 
@@ -214,6 +220,8 @@ class RealPortalBridge {
   // When the trap light's present flash began after a dark spell (its fade in; TakeLight computes the brightness:
   // up over kTrapFadeIn, full until trap_flash_until_, down over kTrapFadeOut).
   std::optional<Clock::time_point> trap_lit_since_;
+  // Starts or extends the trap light's flash (a side light step or the voice), lit at least until now + hold. Under mu_.
+  void TrapFlash(Clock::time_point now, Clock::duration hold);
   std::optional<Report> game_trap_;
   bool trap_overridden_ = false;
   // The light log (OnLight), per light keyed like lights_ (J and L only): how many lines, and when the last one

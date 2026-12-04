@@ -41,6 +41,9 @@ constexpr auto kTrapFlash = std::chrono::milliseconds(2000);
 // so these are a few steps each.
 constexpr auto kTrapFadeIn = std::chrono::milliseconds(200);
 constexpr auto kTrapFadeOut = std::chrono::milliseconds(600);
+// OnVoice: how long the trap light stays full after the voice's last audible piece, before kTrapFadeOut. Short: the
+// Wii U's light goes down in the pauses between a villain's lines, and the voice says exactly when it talks.
+constexpr auto kVoiceHold = std::chrono::milliseconds(500);
 // The trap light's key in lights_: command L, side byte 1.
 constexpr uint16_t kTrapKey = uint16_t('L' << 8) | 1;
 // The lights as the game sets them (OnLight), each light (command and side) on its own: at most one line per
@@ -784,21 +787,33 @@ void RealPortalBridge::OnLight(const Report& report) {
         // 34, 6d, ab, e1, 50 ms apart) and the light goes out at most every kLightInterval with the newest step. A
         // side light going off is no flash step: it leaves the trap light alone.
         // TakeLight turns it into the fade (in, full while the steps keep coming, out after a pause).
-        if (report[2] || report[3] || report[4]) {
-          const Clock::time_point now = Clock::now();
-          const bool flashing = trap_flash_until_ && now < *trap_flash_until_;
-          const bool fading = trap_flash_until_ && !flashing && now < *trap_flash_until_ + kTrapFadeOut;
-          if (!flashing && !fading) {
-            trap_lit_since_ = now;  // from dark: fade in
-          } else if (fading) {
-            trap_lit_since_ = now - kTrapFadeIn;  // a new line during the fade out: full again
-          }
-          trap_flash_until_ = now + kTrapFlash;
-        }
+        if (report[2] || report[3] || report[4]) TrapFlash(Clock::now(), kTrapFlash);
       }
     }
   }
   if (!line.empty()) Log(line);
+}
+
+void RealPortalBridge::TrapFlash(Clock::time_point now, Clock::duration hold) {
+  const bool flashing = trap_flash_until_ && now < *trap_flash_until_;
+  const bool fading = trap_flash_until_ && !flashing && now < *trap_flash_until_ + kTrapFadeOut;
+  if (!flashing && !fading) {
+    trap_lit_since_ = now;  // from dark: fade in
+  } else if (fading) {
+    trap_lit_since_ = now - kTrapFadeIn;  // a new line during the fade out: full again
+  }
+  // Never shorter than a flash already running (a side light step holds longer than a piece of the voice).
+  if (!trap_flash_until_ || *trap_flash_until_ < now + hold) trap_flash_until_ = now + hold;
+}
+
+void RealPortalBridge::OnVoice(bool audible) {
+  if (!audible) return;  // a pause: the hold and the fade out run on by themselves (TakeLight)
+  std::lock_guard lock(mu_);
+  if (!options_.trap_light_like_wiiu || !options_.trap_light_like_wiiu()) return;
+  // Only while a trap is read (the game's own trap light lit), as for the side light flashes: Kaos talking through
+  // the portal without a trap leaves it dark, as on the other consoles.
+  if (!game_trap_ || !((*game_trap_)[2] || (*game_trap_)[3] || (*game_trap_)[4])) return;
+  TrapFlash(Clock::now(), kVoiceHold);  // TakeLight turns it into the fade (and the game's own white into dark)
 }
 
 void RealPortalBridge::DropLights() {

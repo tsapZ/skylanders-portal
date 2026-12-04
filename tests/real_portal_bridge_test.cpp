@@ -557,6 +557,50 @@ int main() {
     CHECK(last && (*last)[2] == 0xFF && (*last)[3] == 0xFF && (*last)[4] == 0xFF);
   }
 
+  // Core of Light #153 8 (2026-12-04, the player's clip: dark through a whole line): a line without the game's side
+  // light flashes lights the trap light from the voice alone (OnVoice), full while it talks, dark again after the
+  // pause; silence never lights it, and without a trap read the voice (Kaos) leaves it dark.
+  {
+    SoftwarePortal inner, emulated;
+    Habits real(&inner);
+    RealPortalBridge::Options options{dir, nullptr, nullptr};
+    options.trap_light_like_wiiu = [] { return true; };
+    RealPortalBridge bridge(&emulated, options);
+    const auto last_trap = [&real]() -> std::optional<Report> {
+      std::optional<Report> out;
+      for (const Report& r : real.sent) {
+        if (r[0] == 'L' && r[1] == 1) out = r;
+      }
+      return out;
+    };
+    const auto dark = [](const std::optional<Report>& r) { return !r || ((*r)[2] == 0 && (*r)[3] == 0 && (*r)[4] == 0); };
+    for (int i = 0; i < 8; ++i) {  // Kaos without a trap: no light
+      bridge.OnVoice(true);
+      RunFor(bridge, &real, std::chrono::milliseconds(25));
+    }
+    RunFor(bridge, &real, std::chrono::milliseconds(200));
+    CHECK(dark(last_trap()));
+    bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // the trap is read
+    RunFor(bridge, &real, std::chrono::milliseconds(300));
+    CHECK(dark(last_trap()));
+    for (int i = 0; i < 8; ++i) {  // silence: still dark
+      bridge.OnVoice(false);
+      RunFor(bridge, &real, std::chrono::milliseconds(25));
+    }
+    CHECK(dark(last_trap()));
+    for (int i = 0; i < 24; ++i) {  // 0.6 s of a line, no side light at all
+      bridge.OnVoice(true);
+      RunFor(bridge, &real, std::chrono::milliseconds(25));
+    }
+    auto trap = last_trap();
+    CHECK(trap && (*trap)[2] == 0xFF && (*trap)[3] == 0xFF && (*trap)[4] == 0xFF);  // full white while it talks
+    for (int i = 0; i < 60; ++i) {  // 1.5 s of quiet: the hold, then the fade out
+      bridge.OnVoice(false);
+      RunFor(bridge, &real, std::chrono::milliseconds(25));
+    }
+    CHECK(dark(last_trap()));
+  }
+
   // Core of Light #153 7 (2026-12-03, the player's Wii U clips): after the villain's last line the trap light stays on
   // for kTrapFlash, then fades out instead of going off at once; a new line during the fade brings it back to full.
   {
