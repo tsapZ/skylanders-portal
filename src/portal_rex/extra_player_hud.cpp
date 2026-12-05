@@ -30,6 +30,9 @@ using Clock = std::chrono::steady_clock;
 // An update older than this hides the panel: the game hands the state over every frame while the player is in the
 // world, so a pause this long means a level load, a cutscene's world change or the player gone.
 constexpr auto kStale = std::chrono::milliseconds(500);
+// How long the pot of gold stays in place of the picture after the gold went up (each rise starts it again), about as
+// long as the game's own HUD keeps its pot up for a coin (Spyro's Adventure's potGold01/02 in hudmenu.lxb).
+constexpr auto kPotGoldTime = std::chrono::milliseconds(1500);
 
 struct Shared {
   ExtraPlayerHud hud;
@@ -101,10 +104,16 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
       alpha_[i] = std::clamp(alpha_[i] + (show ? dt / 0.2f : -dt / 0.3f), 0.0f, 1.0f);
       if (show) {
         shown_[i] = shared[i].hud;
+        // The pot of gold for a rise, not for the first value after the panel came back (a level load, a new player).
+        const int gold = shown_[i].gold;
+        if (gold >= 0 && last_gold_[i] >= 0 && gold > last_gold_[i]) gold_rise_[i] = now;
+        last_gold_[i] = gold;
         // The bar eases towards the health as the game's own does, instead of jumping.
         const float target = shown_[i].max_health > 0 ? std::clamp(shown_[i].health / shown_[i].max_health, 0.f, 1.f)
                                                        : 0.0f;
         ratio_[i] += (target - ratio_[i]) * std::min(1.0f, dt * 10.0f);
+      } else {
+        last_gold_[i] = -1;
       }
       any = any || alpha_[i] > 0.0f;
     }
@@ -156,7 +165,12 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
     dl->AddCircleFilled({cx, cy}, r + S(7), Rgba(18, 22, 38, 240), 48);
     dl->AddCircle({cx, cy}, r + S(4), colour, 48, S(3));
     dl->AddCircleFilled({cx, cy}, r, Rgba(30, 40, 70, 255), 48);
-    if (hud.figure_id) {
+    ImTextureID pot = nullptr;
+    if (Clock::now() - gold_rise_[i] < kPotGoldTime) pot = GameArtTexture("ui:potgold");
+    if (pot) {
+      const float pr = r * 0.9f;
+      dl->AddImage(pot, {cx - pr, cy - pr}, {cx + pr, cy + pr});
+    } else if (hud.figure_id) {
       if (ImTextureID t = FigurePictureTexture(hud.figure_id, hud.variant)) {
         dl->AddImageRounded(t, {cx - r, cy - r}, {cx + r, cy + r}, {0, 0}, {1, 1}, IM_COL32_WHITE, r);
       }
@@ -255,6 +269,8 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
   Clock::time_point last_frame_ = Clock::now();
   std::array<float, 2> alpha_{}, ratio_{};
   std::array<ExtraPlayerHud, 2> shown_{};
+  std::array<int, 2> last_gold_{-1, -1};
+  std::array<Clock::time_point, 2> gold_rise_{};
 };
 
 std::unique_ptr<ExtraPlayerHudOverlay> g_overlay;  // UI thread only

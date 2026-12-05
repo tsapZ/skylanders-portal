@@ -20,7 +20,8 @@ struct ExtraPlayerHud {
   uint16_t figure_id = 0, variant = 0;  // the figure the player plays (its picture), 0 = none known
   float health = 0.0f, max_health = 0.0f;
   int level = 0;  // the level the game shows, 0 = not known (no badge)
-  int gold = -1;  // the gold the game shows, -1 = not known (no coin row)
+  int gold = -1;  // the gold the game shows, -1 = not known (no coin row); a rise shows the game's pot of gold
+                  // (art key "ui:potgold", if the game has one) in place of the picture for a moment, as its own HUD
   // The game draws its HUD in the middle 16:9 of a wider window (Spyro's Adventure's ultrawide_hud) rather than
   // stretched across it: the panel goes where the game's HUD is.
   bool hud_in_middle_16_9 = false;
