@@ -144,15 +144,19 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
   void DrawRing(ImDrawList* dl, const ImGuiIO& io, int i) {
     const ExtraPlayerHud& hud = shown_[i];
     if (!hud.ring) return;
-    float x0 = 0.0f, w = io.DisplaySize.x;
-    const float h = io.DisplaySize.y;
+    // The game's 16:9 picture: bars left and right in a wider window, above and below in a taller one (code review
+    // 2026-12-05: 16:10 and 4:3 windows).
+    float x0 = 0.0f, y0 = 0.0f, w = io.DisplaySize.x, h = io.DisplaySize.y;
     if (hud.ring_in_middle_16_9 && w > h * 16.0f / 9.0f) {
       x0 = (w - h * 16.0f / 9.0f) / 2.0f;
       w = h * 16.0f / 9.0f;
+    } else if (hud.ring_in_middle_16_9 && h > w * 9.0f / 16.0f) {
+      y0 = (h - w * 9.0f / 16.0f) / 2.0f;
+      h = w * 9.0f / 16.0f;
     }
-    const ImVec2 c{x0 + hud.ring_centre[0] * w, hud.ring_centre[1] * h};
-    const ImVec2 a{x0 + hud.ring_a[0] * w - c.x, hud.ring_a[1] * h - c.y};
-    const ImVec2 b{x0 + hud.ring_b[0] * w - c.x, hud.ring_b[1] * h - c.y};
+    const ImVec2 c{x0 + hud.ring_centre[0] * w, y0 + hud.ring_centre[1] * h};
+    const ImVec2 a{x0 + hud.ring_a[0] * w - c.x, y0 + hud.ring_a[1] * h - c.y};
+    const ImVec2 b{x0 + hud.ring_b[0] * w - c.x, y0 + hud.ring_b[1] * h - c.y};
     const float size = std::min(std::hypot(a.x, a.y), std::hypot(b.x, b.y));
     if (!(size > 2.0f) || size > h) return;  // nothing to see, or a projection gone wrong
     constexpr int kPoints = 48;

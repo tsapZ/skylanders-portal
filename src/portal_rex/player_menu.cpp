@@ -101,8 +101,13 @@ void Move(const menu_input::ConnectedDevice& device, int delta) {
   // Back at its own slot, it follows the connection order again.
   menu_input::SetDevicePlayer(
       device.id, device.natural_user == user ? std::nullopt : std::optional<uint32_t>(user));
-  REXLOG_INFO("Player menu: {} plays as player {}", device.keyboard ? "keyboard" : device.name,
-              user + 1);
+  // The column, not the guest user: with a third player, user 3 is the Player 3 column (code review 2026-12-05).
+  if (ColumnOf(user) == Players()) {
+    REXLOG_INFO("Player menu: {} is not playing", device.keyboard ? "keyboard" : device.name);
+  } else {
+    REXLOG_INFO("Player menu: {} plays as player {}", device.keyboard ? "keyboard" : device.name,
+                ColumnOf(user) + 1);
+  }
 }
 
 // A small controller (or keyboard) drawing for the device cards.
