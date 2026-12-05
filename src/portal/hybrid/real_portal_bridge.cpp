@@ -774,6 +774,7 @@ void RealPortalBridge::OnLight(const Report& report) {
         if (!lit) {
           trap_flash_until_.reset();
           trap_lit_since_.reset();
+          voice_heard_.reset();  // the next trap's summon flash holds its own two seconds (code review 2026-12-05)
         }
         if (trap_flash_until_ && before) {
           lights_[key] = *before;
@@ -834,6 +835,7 @@ void RealPortalBridge::DropLights() {
   // The Wii U trap light's state too: a flash still running would send a dark trap light after the lights went off.
   trap_flash_until_.reset();
   trap_lit_since_.reset();
+  voice_heard_.reset();
   game_trap_.reset();
   trap_overridden_ = false;
 }
