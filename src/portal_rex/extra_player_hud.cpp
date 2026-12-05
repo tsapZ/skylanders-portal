@@ -15,6 +15,7 @@
 #include "portal/figure_catalog.h"
 #include "portal/figure_info.h"
 #include "portal_rex/menu_draw.h"
+#include "portal_rex/portal_menu_input.h"
 
 namespace skylanders {
 namespace {
@@ -60,7 +61,9 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
     }
     bool any = false;
     for (int i = 0; i < 2; ++i) {
-      const bool show = shared[i].present && now - shared[i].updated < kStale;
+      // Not over our own menus (portal, players, settings: the game keeps running and handing the state over beneath
+      // them; code review 2026-12-05), as the achievements overlay keeps out of them.
+      const bool show = shared[i].present && now - shared[i].updated < kStale && !menu_input::MenuOpen();
       alpha_[i] = std::clamp(alpha_[i] + (show ? dt / 0.2f : -dt / 0.3f), 0.0f, 1.0f);
       if (show) {
         shown_[i] = shared[i].hud;
