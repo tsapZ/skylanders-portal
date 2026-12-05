@@ -1130,10 +1130,23 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path) {
   }
   auto figure = portal::LoadFigureFile(path);
   if (!figure) {
+    // Which of LoadFigureFile's refusals (review): no file, a folder, the wrong size, or a file of the right size it
+    // couldn't read (another program holding it).
     std::error_code ec;
-    const bool file = std::filesystem::is_regular_file(path, ec);
-    REXLOG_WARN("Portal: '{}' not placed: {}", name,
-                file ? "not a figure file (a figure dump has 1024 bytes)" : "the file isn't there");
+    const std::filesystem::file_status status = std::filesystem::status(path, ec);
+    std::string why;
+    if (ec && ec != std::errc::no_such_file_or_directory) {
+      why = "can't look at it (" + ec.message() + ")";
+    } else if (!std::filesystem::exists(status)) {
+      why = "the file isn't there";
+    } else if (!std::filesystem::is_regular_file(status)) {
+      why = "it isn't a file";
+    } else if (const uintmax_t size = std::filesystem::file_size(path, ec); !ec && size != 1024) {
+      why = "not a figure file (" + std::to_string(size) + " bytes; a figure dump has 1024)";
+    } else {
+      why = "the file couldn't be read (another program may hold it)";
+    }
+    REXLOG_WARN("Portal: '{}' not placed: {}", name, why);
     return false;
   }
   if (REXCVAR_GET(cheat_full_gold)) FillGold(slot, *figure);
