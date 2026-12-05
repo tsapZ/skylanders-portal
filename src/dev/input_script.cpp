@@ -894,11 +894,30 @@ class ScriptInputDriver final : public rex::input::InputDriver {
       if (!(used_ >> i & 1)) continue;
       rex::input::DeviceInfo info;
       info.id = DeviceOf(i);
-      // It plays like an Xbox 360 pad (A/B/X/Y), so the menus draw that pad for it.
-      info.name = i == 0 ? "Input script (Xbox 360 pad)" : "Input script " + std::to_string(i + 1) + " (Xbox 360 pad)";
+      // It plays like an Xbox 360 pad (A/B/X/Y), so the menus draw that pad for it. INPUT_SCRIPT_PAD_NAMES
+      // ("2=PS4 Controller,3=Pro Controller") names one like another controller, for tests of what follows the
+      // controller's kind (button prompts, the menus' button pictures).
+      const std::string kind = PadNameOverride(i + 1);
+      info.name = (i == 0 ? std::string("Input script") : "Input script " + std::to_string(i + 1)) + " (" +
+                  (kind.empty() ? std::string("Xbox 360 pad") : kind) + ")";
       info.synthetic = true;
       out.push_back(info);
     }
+  }
+
+  // INPUT_SCRIPT_PAD_NAMES' name for scripted controller `pad` (1-4), or empty.
+  static std::string PadNameOverride(uint32_t pad) {
+    const char* env = std::getenv("INPUT_SCRIPT_PAD_NAMES");
+    if (!env) return {};
+    const std::string all(env), key = std::to_string(pad) + "=";
+    size_t at = 0;
+    while (at < all.size()) {
+      size_t end = all.find(',', at);
+      if (end == std::string::npos) end = all.size();
+      if (all.compare(at, key.size(), key) == 0) return all.substr(at + key.size(), end - at - key.size());
+      at = end + 1;
+    }
+    return {};
   }
 
   static rex::input::DeviceId DeviceOf(uint32_t pad) {
