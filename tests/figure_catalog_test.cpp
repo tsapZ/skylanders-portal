@@ -145,6 +145,28 @@ int main() {
     CHECK(FindSkylander(0xFFFF, 0xFFFF) == nullptr);
   }
 
+  // Unreleased figures: only the checked ones are playable, each is in the catalog as
+  // "Unreleased", and one joins the released character with its id (Core of Light #194).
+  {
+    const SkylanderInfo* food_fight = FindSkylander(476, 17679);
+    CHECK(food_fight && food_fight->name == "Instant Food Fight" && IsPlayableUnreleased(*food_fight));
+    const SkylanderInfo* twin = food_fight ? ReleasedTwin(*food_fight) : nullptr;
+    CHECK(twin && twin->name == "Food Fight" && twin->category == "Cores");
+    const SkylanderInfo* legacy = FindSkylander(3999, 0);  // crashes Swap Force
+    CHECK(legacy && legacy->name == "Template Legacy" && !IsPlayableUnreleased(*legacy));
+    const SkylanderInfo* minion = FindSkylander(999, 4096);
+    CHECK(minion && ReleasedTwin(*minion) == nullptr);
+    const SkylanderInfo* released = FindSkylander(476, 12288);
+    CHECK(released && !IsPlayableUnreleased(*released));
+    size_t playable = 0;
+    for (const SkylanderInfo& sky : AllSkylanders()) {
+      if (!IsPlayableUnreleased(sky)) continue;
+      ++playable;
+      CHECK(sky.category == "Unreleased");
+    }
+    CHECK(playable == 10);  // every entry of the list is in the catalog as "Unreleased"
+  }
+
   // A variant the catalog doesn't list gets the plainest version of the same character (Core of
   // Light #92: RPCS3's adventure packs carry variant 0, the toys 0x3000 and 0x2000).
   {

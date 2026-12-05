@@ -38,6 +38,39 @@ const SkylanderInfo* FindSkylander(uint16_t id, uint16_t variant, bool* exact) {
   return plainest;
 }
 
+bool IsPlayableUnreleased(const SkylanderInfo& sky) {
+  if (sky.category != "Unreleased") return false;
+  // id, variant of each one a scripted run placed (a blank figure on the portal in a hub or level of
+  // its game) and saw on screen, playable, with no crash in the log (2026-12-05, runs fig194).
+  static constexpr std::pair<uint16_t, uint16_t> kChecked[] = {
+      {999, 4096},    // Giants: Debug Minion (a placeholder creature, "DEBUG" on the panel)
+      {3011, 9220},   // Swap Force: VVind-Up (Wind-Up)
+      {476, 17679},   // Trap Team: Instant Food Fight (looks like Food Fight)
+      {462, 17679},   // Trap Team: Instant Snap Shot (looks like Snap Shot)
+      {3425, 17679},  // SuperChargers: Instant Dive-Clops
+      {3412, 17679},  // SuperChargers: Instant Spitfire (in gold)
+      {3415, 17679},  // SuperChargers: Instant Super Shot Stealth Elf (in gold)
+      {3231, 17679},  // SuperChargers: Instant Dive Bomber (vehicles: taken, shown in the portal
+      {3224, 17679},  // SuperChargers: Instant Hot Streak   intro; not driven in a race yet)
+      {3228, 17679},  // SuperChargers: Instant Stealth Stinger
+  };
+  for (const auto& [id, variant] : kChecked) {
+    if (sky.id == id && sky.variant == variant) return true;
+  }
+  return false;
+}
+
+const SkylanderInfo* ReleasedTwin(const SkylanderInfo& sky) {
+  // FindSkylander's plainest version, among the released ones only.
+  auto rank = [](const SkylanderInfo& s) { return std::make_tuple(s.variant & 0x0FFF, s.variant); };
+  const SkylanderInfo* twin = nullptr;
+  for (const auto& other : kSkylanderCatalog) {
+    if (other.id != sky.id || other.category == "Unreleased") continue;
+    if (!twin || rank(other) < rank(*twin)) twin = &other;
+  }
+  return twin;
+}
+
 namespace {
 
 std::string Lower(std::string s) {

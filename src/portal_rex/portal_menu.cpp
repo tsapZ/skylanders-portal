@@ -1482,11 +1482,26 @@ class Library {
         continue;
       }
       if (IsNintendoOnly(sky) && !REXCVAR_GET(portal_menu_nintendo)) continue;
+      // Unreleased figures only in their own game (the last of portal_menu_games), and only the
+      // ones a test run saw play there (portal::IsPlayableUnreleased; no later game was tried with
+      // them), as a version of the character with their id: Instant Food Fight is listed under
+      // Food Fight with the "Unreleased" badge (Core of Light #194). Imaginators' unreleased toys
+      // only as the player's own files, untested: the menu can't make an Imaginators toy (see
+      // `listed` above).
+      const bool unreleased = sky.category == "Unreleased";
+      if (unreleased) {
+        const bool own_game = !games.empty() && sky.game == games.back();
+        const bool own_toy = sky.game == "Imaginators" && Owned(&sky);
+        if (!own_game || !(portal::IsPlayableUnreleased(sky) || own_toy)) continue;
+      }
       // Kinds the game can't read (sidekicks in Spyro's Adventure) aren't listed, and their ids
       // stay unknown, so a later game's figure with such an id isn't either.
-      if (!IsPlayableCategory(sky.category) || IsHiddenCategory(sky.category)) {
+      if ((!unreleased && !IsPlayableCategory(sky.category)) || IsHiddenCategory(sky.category)) {
         continue;
       }
+      // Whose name and element a version takes: an unreleased figure its released twin's.
+      const SkylanderInfo* twin = unreleased ? portal::ReleasedTwin(sky) : nullptr;
+      const SkylanderInfo& as = twin ? *twin : sky;
       if (portal::GetSwapperHalf(sky) == SwapperHalf::kBottom) {
         // Bottoms belong to their swapper's character; only listed through it.
         if (game_allowed) known_ids_.emplace(sky.id, portal::FavouriteName(sky));
@@ -1496,7 +1511,7 @@ class Library {
       // figure library takes the same).
       std::string name;
       if (game_allowed) {
-        name = portal::FavouriteName(sky);
+        name = portal::FavouriteName(as);
         known_ids_.emplace(sky.id, name);
       } else if (auto known = known_ids_.find(sky.id); known != known_ids_.end()) {
         name = known->second;  // a later game's version of a character this game knows
@@ -1513,7 +1528,7 @@ class Library {
       if (inserted) {
         Character character;
         character.name = name;
-        character.element = portal::FigureElement(sky);
+        character.element = portal::FigureElement(as);
         character.debut_game = debut[name];
         character.swapper = portal::GetSwapperHalf(sky) == SwapperHalf::kTop;
         character.sidekick = IsCompanion(&sky);
