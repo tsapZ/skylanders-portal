@@ -130,6 +130,7 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
     for (int i = 0; i < 2; ++i) {
       if (alpha_[i] <= 0.0f) continue;
       const int first = dl->VtxBuffer.Size;
+      DrawRing(dl, io, i);
       DrawPanel(dl, io, i, i == 0 ? left_bottom : right_bottom, side);
       FadeVertices(dl, first, alpha_[i]);
     }
@@ -137,6 +138,37 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
   }
 
  private:
+  // The ring under the player (ExtraPlayerHud::ring): the ellipse through the projected centre and radius ends, a dark
+  // edge and the player's colour as the game's band, his "P3" / "P4" at its front (the point lowest on the screen) as
+  // the game writes P1 / P2 there. The band's width follows the ring's size on the screen, so it thins with distance.
+  void DrawRing(ImDrawList* dl, const ImGuiIO& io, int i) {
+    const ExtraPlayerHud& hud = shown_[i];
+    if (!hud.ring) return;
+    const float w = io.DisplaySize.x, h = io.DisplaySize.y;
+    const ImVec2 c{hud.ring_centre[0] * w, hud.ring_centre[1] * h};
+    const ImVec2 a{hud.ring_a[0] * w - c.x, hud.ring_a[1] * h - c.y};
+    const ImVec2 b{hud.ring_b[0] * w - c.x, hud.ring_b[1] * h - c.y};
+    const float size = std::min(std::hypot(a.x, a.y), std::hypot(b.x, b.y));
+    if (!(size > 2.0f) || size > h) return;  // nothing to see, or a projection gone wrong
+    constexpr int kPoints = 48;
+    std::array<ImVec2, kPoints> points;
+    int front = 0;
+    for (int k = 0; k < kPoints; ++k) {
+      const float t = 6.2831853f * float(k) / float(kPoints);
+      points[k] = {c.x + a.x * std::cos(t) + b.x * std::sin(t), c.y + a.y * std::cos(t) + b.y * std::sin(t)};
+      if (points[k].y > points[front].y) front = k;
+    }
+    const float band = std::clamp(size * 0.14f, 1.5f, S(9));
+    const ImU32 colour = PlayerColor(uint32_t(i + 2));
+    dl->AddPolyline(points.data(), kPoints, Rgba(0, 0, 0, 120), ImDrawFlags_Closed, band + std::max(1.5f, band * 0.5f));
+    dl->AddPolyline(points.data(), kPoints, colour, ImDrawFlags_Closed, band);
+    const std::string badge = "P" + std::to_string(i + 3);
+    const float bs = std::clamp(size * 0.42f, S(12), S(26));
+    const ImVec2 ts = TextSize(BoldFont(), bs, badge);
+    OutlinedLabel(dl, BoldFont(), bs, {points[front].x - ts.x / 2, points[front].y - ts.y * 0.15f}, colour, badge,
+                  std::max(1.0f, bs / 12.0f));
+  }
+
   // One player's panel in the look of the game's own HUD (Spyro's Adventure's, from a kit picture): the round picture
   // in a dark ring (with the player's colour and a P3 / P4 badge), the element symbol low on its outer side, the level
   // in a yellow badge under it; beside it the gold with its coin, the name, and the green health bar with its number.

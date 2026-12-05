@@ -25,6 +25,12 @@ struct ExtraPlayerHud {
   // The game draws its HUD in the middle 16:9 of a wider window (Spyro's Adventure's ultrawide_hud) rather than
   // stretched across it: the panel goes where the game's HUD is.
   bool hud_in_middle_16_9 = false;
+  // The ring on the ground under the player, as the game draws players 1 and 2's (Spyro's Adventure: its models
+  // player01_icon / player02_icon, none for more players): the ring's centre and the ends of two radii at right angles,
+  // projected by the game onto the window (0..1 across and down). ring = false: none (a game without it, the player
+  // behind the camera).
+  bool ring = false;
+  float ring_centre[2]{}, ring_a[2]{}, ring_b[2]{};
 };
 
 // Player 3 or 4 (`player`: 3 or 4) is in the world with this state; any thread, cheap (a lock and a copy).
