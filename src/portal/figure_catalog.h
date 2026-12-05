@@ -30,6 +30,18 @@ std::span<const SkylanderInfo> AllSkylanders();
 // Returns nullptr only for an id the catalog doesn't know (e.g. a homebrew figure).
 const SkylanderInfo* FindSkylander(uint16_t id, uint16_t variant, bool* exact = nullptr);
 
+// An "Unreleased" figure its own game has the data for: a blank figure of it, placed in that game
+// by a scripted test run, loaded and played (Core of Light #194, 2026-12-05). The rest of the
+// category isn't offered: Swap Force's Template Legacy crashes the game (it loads a package that
+// isn't on the disc), and others weren't tried yet. (Imaginators' unreleased toys can't be made, so
+// none is here; the portal menu lists them only as the player's own files, untested.)
+bool IsPlayableUnreleased(const SkylanderInfo& sky);
+
+// The released figure with an unreleased one's id, the character it plays as (the game goes by the
+// id: Instant Food Fight plays as Food Fight); its plainest version, as FindSkylander
+// picks it. nullptr when no released figure has the id (Giants' Debug Minion).
+const SkylanderInfo* ReleasedTwin(const SkylanderInfo& sky);
+
 // The name to show for a figure: for a Trap Team trap holding a villain, the villain's name
 // ("Bad Juju"); otherwise the catalog name. Empty if the catalog doesn't know the figure's exact
 // id/variant: the plainest version FindSkylander falls back to can be another trap shape, or the
