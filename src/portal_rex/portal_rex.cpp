@@ -1119,13 +1119,30 @@ void FillGold(int slot, portal::FigureData& data) {
 
 }  // namespace
 
+// Each refusal says why in the log (the dev kit's live 'place' only said "could not place", 2026-12-05: three
+// different causes looked the same). The file's name only: players share their logs, and a full path has their name.
 bool PlaceFigureFromFile(int slot, const std::filesystem::path& path) {
+  const std::string name = Utf8Path(path.filename());
   portal::SoftwarePortal* software = g_software_portal.load();
-  if (!software) return false;
+  if (!software) {
+    REXLOG_WARN("Portal: '{}' not placed: the software portal isn't in use", name);
+    return false;
+  }
   auto figure = portal::LoadFigureFile(path);
-  if (!figure) return false;
+  if (!figure) {
+    std::error_code ec;
+    const bool file = std::filesystem::is_regular_file(path, ec);
+    REXLOG_WARN("Portal: '{}' not placed: {}", name,
+                file ? "not a figure file (a figure dump has 1024 bytes)" : "the file isn't there");
+    return false;
+  }
   if (REXCVAR_GET(cheat_full_gold)) FillGold(slot, *figure);
-  return software->PlaceFigure(slot, *figure, path);
+  if (!software->PlaceFigure(slot, *figure, path)) {
+    REXLOG_WARN("Portal: '{}' not placed in slot {}: the same file is on another slot, or there is no slot {}", name,
+                slot, slot);
+    return false;
+  }
+  return true;
 }
 
 void TurnRealPortalLightsOff() {
