@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <functional>
 #include <iterator>
 #include <system_error>
 #include <tuple>
@@ -81,7 +82,9 @@ bool SameLetters(std::string_view a, std::string_view b) {
 std::span<const SkylanderInfo> ChaseTwins() { return kChaseTwins; }
 
 bool IsChaseTwin(const SkylanderInfo* sky) {
-  return sky && sky >= std::begin(kChaseTwins) && sky < std::end(kChaseTwins);
+  // std::less: a total order also for pointers into other arrays (the catalog, split copies), where < is unspecified.
+  const std::less<const SkylanderInfo*> before;
+  return sky && !before(sky, std::begin(kChaseTwins)) && before(sky, std::end(kChaseTwins));
 }
 
 const SkylanderInfo* ChaseTwinBase(const SkylanderInfo& twin) {

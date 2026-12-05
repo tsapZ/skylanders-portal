@@ -1099,6 +1099,7 @@ struct OwnedFigure {
   std::filesystem::path path;
   const SkylanderInfo* sky = nullptr;      // what it stands for: `catalog`, or a copy (SplitToys)
   const SkylanderInfo* catalog = nullptr;  // the catalog's entry for the file's id and variant
+  uint16_t id = 0, variant = 0;            // the file's own (`catalog` may be the plainest of another variant)
   uint32_t uid = 0;                        // the toy's serial number (RealPortalBridge::UidOf)
   std::optional<portal::FigureStats> stats;
   std::optional<portal::TrapContents> trap;  // a trap's villain (TrapTeamRecomp #17)
@@ -1839,7 +1840,9 @@ class Library {
  private:
   static void Read(OwnedFigure& figure, const portal::FigureData& data) {
     std::error_code ec;
-    figure.catalog = portal::FindSkylander(portal::ReadFigureId(data), portal::ReadFigureVariant(data));
+    figure.id = portal::ReadFigureId(data);
+    figure.variant = portal::ReadFigureVariant(data);
+    figure.catalog = portal::FindSkylander(figure.id, figure.variant);
     figure.sky = figure.catalog;
     figure.uid = portal::RealPortalBridge::UidOf(data);
     figure.stats = portal::ParseFigureStats(data);
@@ -1903,10 +1906,11 @@ class Library {
     std::unordered_map<const SkylanderInfo*, uint32_t> first_uid;  // catalog entry -> its UID
     std::unordered_map<std::string, const SkylanderInfo*> file_skies;
     // A file named like one of Spyro's Adventure's chase figures and holding its data is that figure (Core of Light
-    // #195: "Chrome Spyro.dump" is Chrome Spyro on the cards and the portal, not Spyro).
+    // #195: "Chrome Spyro.dump" is Chrome Spyro on the cards and the portal, not Spyro). The file's own id and variant:
+    // another variant of the base falls back to the base's entry, and isn't the chase figure (review).
     for (OwnedFigure& figure : storage_) {
       if (!figure.catalog) continue;
-      if (const SkylanderInfo* twin = portal::ChaseTwinOfFile(figure.path, figure.catalog->id, figure.catalog->variant)) {
+      if (const SkylanderInfo* twin = portal::ChaseTwinOfFile(figure.path, figure.id, figure.variant)) {
         figure.sky = twin;
         file_skies[PathUtf8(figure.path.lexically_normal())] = twin;
       }
@@ -4083,6 +4087,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           path = owned->path;
         } else {
           path = CreateFigureFile(*sky);
+          // A chase figure's new file is that figure for SkyOfFile at once (the lift, the toasts), not only after the
+          // next IndexOwned: its data is the base's (review).
+          if (path && portal::IsChaseTwin(sky)) {
+            std::lock_guard lock(g_file_skies_mutex);
+            g_file_skies[PathUtf8(path->lexically_normal())] = sky;
+          }
         }
       }
       if (!path) {
