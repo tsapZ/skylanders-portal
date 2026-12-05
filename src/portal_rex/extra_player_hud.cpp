@@ -165,7 +165,7 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
     dl->AddCircleFilled({cx, cy}, r + S(7), Rgba(18, 22, 38, 240), 48);
     dl->AddCircle({cx, cy}, r + S(4), colour, 48, S(3));
     dl->AddCircleFilled({cx, cy}, r, Rgba(30, 40, 70, 255), 48);
-    ImTextureID pot = nullptr;
+    ImTextureID pot{};
     if (Clock::now() - gold_rise_[i] < kPotGoldTime) pot = GameArtTexture("ui:potgold");
     if (pot) {
       const float pr = r * 0.9f;
