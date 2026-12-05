@@ -205,6 +205,7 @@ class RealPortalBridge {
   Clock::time_point last_alive_{};  // the last sign of an active real portal
   bool restart_logged_ = false;
   int speaker_known_ = -1;  // what NoteSpeaker last logged: -1 nothing yet, 0 no speaker, 1 speaker
+  int speaker_misses_ = 0;  // speaker switches in a row a portal with a speaker left unanswered (each sent again)
 
   // Shared with OnEmulatedWrite / OnLight / the queries (any thread).
   mutable std::mutex mu_;

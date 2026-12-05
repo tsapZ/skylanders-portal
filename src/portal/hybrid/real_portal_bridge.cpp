@@ -16,6 +16,8 @@ namespace {
 
 // How long the real portal gets to answer a block read or write before it is asked again.
 constexpr auto kReplyTimeout = std::chrono::milliseconds(250);
+// Speaker switches in a row a portal that answered one before may leave unanswered before it counts as speakerless.
+constexpr int kSpeakerMissesAllowed = 3;
 // A block write, refused or unanswered, is tried this often (Options::write_retry_pause apart) before
 // the block is given up (it stays in the backup file). Three tries in a row were all used up within
 // a moment of an older portal not taking writes (the owner's test 2026-11-12).
@@ -142,6 +144,7 @@ void RealPortalBridge::Step(PortalDevice* real) {
     // Another portal (or none): whether it has a speaker is asked again.
     real_speaker_.store(false);
     speaker_known_ = -1;
+    speaker_misses_ = 0;
     {
       std::lock_guard lock(mu_);
       if (speaker_switch_) speaker_switch_due_ = true;
@@ -185,12 +188,19 @@ void RealPortalBridge::Step(PortalDevice* real) {
       }
     } else if (timed_out.cmd == 'M') {
       // A portal from before Trap Team doesn't know the command: no speaker. One that answered it before keeps its
-      // speaker: a busy Trap Team portal misses an answer now and then (Core of Light #153, 2026-12-05: about one
-      // switch in four, no reconnect), and each miss sent the game's speaker sound to the PC until the next answer.
-      // Another portal, or the same one plugged in again, is asked anew (above).
-      if (speaker_known_ == 1) {
-        Log("Hybrid portal: the real portal missed an answer to the speaker switch; it keeps its speaker");
+      // speaker and gets the switch again: a busy Trap Team portal misses an answer now and then (Core of Light #153,
+      // 2026-12-05: about one switch in four, no reconnect), and each miss sent the game's speaker sound to the PC
+      // until the next answer. The switch itself may be what got lost, so it goes out again; after
+      // kSpeakerMissesAllowed in a row the portal has no speaker after all. Another portal, or the same one plugged in
+      // again, is asked anew (above).
+      if (speaker_known_ == 1 && ++speaker_misses_ < kSpeakerMissesAllowed) {
+        if (speaker_misses_ == 1) {
+          Log("Hybrid portal: the real portal missed an answer to the speaker switch; sending it again");
+        }
+        std::lock_guard lock(mu_);
+        if (speaker_switch_) speaker_switch_due_ = true;
       } else {
+        speaker_misses_ = 0;
         NoteSpeaker(false, "didn't answer the speaker switch");
       }
     }
@@ -224,6 +234,7 @@ void RealPortalBridge::Handle(const Report& report) {
       last_alive_ = Clock::now();
       if (!pending_ || pending_->cmd != 'M') break;
       pending_.reset();
+      speaker_misses_ = 0;
       // Any answer to the speaker switch means a portal with a speaker. kAudioCapableVersion (01 19) is what the
       // emulated portal answers; real Trap Team portals answer without it: the Xbox 360 one 4D 01 00 00 switched on
       // and 4D 00 00 00 off (TrapTeamRecomp #22, 2026-11-14), a Wii/PS3 Trap Team portal 4D 01 00 00 too (Core of
