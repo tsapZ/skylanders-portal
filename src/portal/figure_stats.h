@@ -69,4 +69,17 @@ inline constexpr uint16_t kMaxFigureGold = 65000;
 // areas are encrypted before any is written, so a failure cannot leave a half-written figure.
 bool SetFigureGold(FigureData& data, uint16_t gold);
 
+// For a figure never played (both save areas still raw zeros, as a figure from the portal menu's
+// Create): writes the save area the games write at a figure's first save, holding `gold` and
+// nothing else (no XP, upgrades, hat or name), so SetFigureGold's job can be done for it too
+// (Core of Light #193: full gold skipped such figures, and a swap to one showed its 0 gold). As the
+// games do, the first save goes into the second area (blocks 0x24 on) with sequence 1, the first
+// stays empty; the three checksums as the games write them, checked against the owner's dumps
+// of Spyro's Adventure to SuperChargers (2026-12-04): +0x0E over the header block with 05 00 in
+// its place, +0x0C over data blocks 1-3, +0x0A over data blocks 4-6 and 0xE0 zero bytes (data
+// blocks: the sector trailers skipped). Not for traps, vehicles' or Imaginators' own figures
+// (other layouts or keys); the caller picks Skylanders of Spyro's Adventure to SuperChargers.
+// Returns false, `data` unchanged, when an area isn't blank or the crypto provider fails.
+bool CreateFigureSaveArea(FigureData& data, uint16_t gold);
+
 }  // namespace skylanders::portal

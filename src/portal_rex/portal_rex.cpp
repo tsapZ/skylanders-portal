@@ -1102,7 +1102,16 @@ void FillGold(int slot, portal::FigureData& data) {
     if (sky->category == none) return;
   }
   const auto stats = portal::ParseFigureStats(data);
-  if (!stats || stats->gold >= portal::kMaxFigureGold) return;
+  if (!stats) {
+    // Never played (the portal menu's Create): no save area to put the gold in, so the one the game
+    // writes at a figure's first save is made with it (Core of Light #193: a swap to such a figure
+    // showed 0 gold). Imaginators' own figures use other keys: left alone.
+    if (sky->game != "Imaginators" && portal::CreateFigureSaveArea(data, portal::kMaxFigureGold)) {
+      REXLOG_INFO("Extras: full gold for slot {}'s figure (never played: its first save area made)", slot);
+    }
+    return;
+  }
+  if (stats->gold >= portal::kMaxFigureGold) return;
   if (portal::SetFigureGold(data, portal::kMaxFigureGold)) {
     REXLOG_INFO("Extras: full gold for slot {}'s figure (it had {})", slot, stats->gold);
   }

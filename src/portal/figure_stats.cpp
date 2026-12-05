@@ -201,6 +201,54 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
   return stats;
 }
 
+bool CreateFigureSaveArea(FigureData& data, uint16_t gold) {
+  // An area's 7 data blocks from its first block on, the sector trailers (every 4th block) skipped.
+  const auto data_blocks = [](uint8_t start) {
+    std::array<uint8_t, 7> out{};
+    size_t n = 0;
+    for (int b = start; n < out.size(); ++b) {
+      if (b % 4 != 3) out[n++] = uint8_t(b);
+    }
+    return out;
+  };
+  for (const uint8_t start : kAreas) {
+    for (const uint8_t b : data_blocks(start)) {
+      if (!RawBlockEmpty(data, b)) return false;
+    }
+  }
+  std::array<uint8_t, 7 * kBlockSize> area{};
+  area[0x03] = uint8_t(gold);
+  area[0x04] = uint8_t(gold >> 8);
+  area[0x09] = 1;  // the sequence of a first save
+  std::array<uint8_t, 0x110> tail{};  // data blocks 4-6, then zeros
+  std::memcpy(tail.data(), area.data() + 4 * kBlockSize, 3 * kBlockSize);
+  const uint16_t crc_tail = FigureCrc16(tail.data(), tail.size());
+  area[0x0A] = uint8_t(crc_tail);
+  area[0x0B] = uint8_t(crc_tail >> 8);
+  const uint16_t crc_body = FigureCrc16(area.data() + kBlockSize, 3 * kBlockSize);
+  area[0x0C] = uint8_t(crc_body);
+  area[0x0D] = uint8_t(crc_body >> 8);
+  area[0x0E] = 0x05;
+  area[0x0F] = 0x00;
+  const uint16_t crc_header = FigureCrc16(area.data(), kBlockSize);
+  area[0x0E] = uint8_t(crc_header);
+  area[0x0F] = uint8_t(crc_header >> 8);
+  // Every block encrypted before any is written: a provider failure leaves the figure as it was.
+  const auto blocks = data_blocks(kAreas[1]);
+  std::array<Block, 7> encrypted{};
+  for (size_t i = 0; i < blocks.size(); ++i) {
+    Block plain{};
+    std::memcpy(plain.data(), area.data() + i * kBlockSize, kBlockSize);
+    const auto enc = EncryptFigureBlock(data, blocks[i], plain);
+    if (!enc) return false;
+    encrypted[i] = *enc;
+  }
+  for (size_t i = 0; i < blocks.size(); ++i) {
+    std::memcpy(data.data() + size_t(blocks[i]) * kBlockSize, encrypted[i].data(), kBlockSize);
+  }
+  return true;
+}
+
 bool SetFigureGold(FigureData& data, uint16_t gold) {
   struct PendingWrite {
     uint8_t start;
