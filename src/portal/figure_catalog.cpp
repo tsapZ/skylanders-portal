@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <iterator>
 #include <system_error>
 #include <tuple>
 #include <unordered_map>
@@ -36,6 +37,74 @@ const SkylanderInfo* FindSkylander(uint16_t id, uint16_t variant, bool* exact) {
   }
   if (exact) *exact = false;
   return plainest;
+}
+
+namespace {
+
+// From Rexxy1015's list in Core of Light #195 (2026-12-05: "every SSA chase is the exact same as the original
+// figures from SSA, same IDs and all"), named in the catalog's style ("Glow-in-the-Dark"). Each base is the Spyro's
+// Adventure core with that id (figure_catalog_test checks it).
+constexpr SkylanderInfo kChaseTwins[] = {
+    {4, 0, "Blue Bash", "Spyro's Adventure", "Chase Variants"},
+    {16, 0, "Chrome Spyro", "Spyro's Adventure", "Chase Variants"},
+    {32, 0, "Crystal Clear Cynder", "Spyro's Adventure", "Chase Variants"},
+    {26, 0, "Crystal Clear Stealth Elf", "Spyro's Adventure", "Chase Variants"},
+    {13, 0, "Crystal Clear Wham-Shell", "Spyro's Adventure", "Chase Variants"},
+    {0, 0, "Crystal Clear Whirlwind", "Spyro's Adventure", "Chase Variants"},
+    {27, 0, "Flocked Stump Smash", "Spyro's Adventure", "Chase Variants"},
+    {2, 0, "Glow-in-the-Dark Warnado", "Spyro's Adventure", "Chase Variants"},
+    {23, 0, "Glow-in-the-Dark Wrecking Ball", "Spyro's Adventure", "Chase Variants"},
+    {12, 0, "Glow-in-the-Dark Zap", "Spyro's Adventure", "Chase Variants"},
+    {30, 0, "Gold Chop Chop", "Spyro's Adventure", "Chase Variants"},
+    {21, 0, "Gold Drill Sergeant", "Spyro's Adventure", "Chase Variants"},
+    {11, 0, "Gold Flameslinger", "Spyro's Adventure", "Chase Variants"},
+    {14, 0, "Green Gill Grunt", "Spyro's Adventure", "Chase Variants"},
+    {32, 0, "Metallic Purple Cynder", "Spyro's Adventure", "Chase Variants"},
+    {29, 0, "Pearl Hex", "Spyro's Adventure", "Chase Variants"},
+    {24, 0, "Red Camo", "Spyro's Adventure", "Chase Variants"},
+    {21, 0, "Red Drill Sergeant", "Spyro's Adventure", "Chase Variants"},
+    {22, 0, "Silver Boomer", "Spyro's Adventure", "Chase Variants"},
+    {6, 0, "Silver Dino-Rang", "Spyro's Adventure", "Chase Variants"},
+    {9, 0, "Silver Eruptor", "Spyro's Adventure", "Chase Variants"},
+};
+
+bool SameLetters(std::string_view a, std::string_view b) {
+  if (a.size() != b.size()) return false;
+  for (size_t i = 0; i < a.size(); ++i) {
+    if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i]))) return false;
+  }
+  return true;
+}
+
+}  // namespace
+
+std::span<const SkylanderInfo> ChaseTwins() { return kChaseTwins; }
+
+bool IsChaseTwin(const SkylanderInfo* sky) {
+  return sky && sky >= std::begin(kChaseTwins) && sky < std::end(kChaseTwins);
+}
+
+const SkylanderInfo* ChaseTwinBase(const SkylanderInfo& twin) {
+  bool exact = false;
+  const SkylanderInfo* base = FindSkylander(twin.id, twin.variant, &exact);
+  return exact ? base : nullptr;
+}
+
+const SkylanderInfo* ChaseTwinOfFile(const std::filesystem::path& path, uint16_t id, uint16_t variant) {
+  const std::u8string u8 = path.stem().u8string();
+  std::string_view stem(reinterpret_cast<const char*>(u8.data()), u8.size());
+  // UniqueFigurePath's " (2)", " (3)", ... for a second file of one name.
+  if (stem.size() > 4 && stem.back() == ')') {
+    const size_t open = stem.rfind(" (");
+    if (open != std::string_view::npos && open + 3 < stem.size() &&
+        std::all_of(stem.begin() + open + 2, stem.end() - 1, [](char c) { return c >= '0' && c <= '9'; })) {
+      stem = stem.substr(0, open);
+    }
+  }
+  for (const SkylanderInfo& twin : kChaseTwins) {
+    if (twin.id == id && twin.variant == variant && SameLetters(stem, twin.name)) return &twin;
+  }
+  return nullptr;
 }
 
 namespace {
