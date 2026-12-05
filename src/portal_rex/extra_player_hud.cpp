@@ -13,9 +13,13 @@
 #include <rex/ui/imgui_drawer.h>
 
 #include "portal/figure_catalog.h"
+#include "portal/figure_file.h"
 #include "portal/figure_info.h"
+#include "portal/figure_stats.h"
+#include "portal/software/software_portal.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/portal_menu_input.h"
+#include "portal_rex/portal_rex.h"
 
 namespace skylanders {
 namespace {
@@ -40,6 +44,36 @@ std::array<Shared, 2> g_shared;  // players 3 and 4
 float g_left_bottom = 780.0f, g_right_bottom = 780.0f, g_side = 262.0f;
 
 int Index(int player) { return player == 3 ? 0 : player == 4 ? 1 : -1; }
+
+// The name the game's own HUD shows is the figure's nickname (CoL #183, Toadbros2000 2026-12-05: player 3's panel had
+// the Skylander's name). It is read from the figure on the software portal with the panel's figure and variant (the
+// first such figure: two of the same figure on one portal may swap names), decoded at most every 2 s per panel since
+// the figure's save data only changes when the game writes it. Empty without a software portal (a real USB portal),
+// without save data or without a nickname: then the catalog's name stays.
+struct NicknameCache {
+  uint16_t id = 0, variant = 0;
+  Clock::time_point read{};
+  std::string nickname;
+};
+std::array<NicknameCache, 2> g_nicknames;  // the UI thread's only
+
+const std::string& Nickname(int index, uint16_t id, uint16_t variant, Clock::time_point now) {
+  NicknameCache& cache = g_nicknames[index];
+  if (cache.id == id && cache.variant == variant && now - cache.read < std::chrono::seconds(2)) return cache.nickname;
+  cache.id = id;
+  cache.variant = variant;
+  cache.read = now;
+  cache.nickname.clear();
+  if (portal::SoftwarePortal* portal = GetSoftwarePortal()) {
+    for (int slot = 0; slot < portal::kMaxFigures; ++slot) {
+      const std::optional<portal::FigureData> data = portal->Figure(slot);
+      if (!data || portal::ReadFigureId(*data) != id || portal::ReadFigureVariant(*data) != variant) continue;
+      if (const auto stats = portal::ParseFigureStats(*data)) cache.nickname = stats->nickname;
+      break;
+    }
+  }
+  return cache.nickname;
+}
 
 class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
  public:
@@ -178,8 +212,9 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
     }
     // The name above the bar, the gold above the name (its coin first), as the game's.
     float line = by - S(6);
-    if (sky) {
-      const std::string name(sky->name);
+    const std::string nickname = hud.figure_id ? Nickname(i, hud.figure_id, hud.variant, Clock::now()) : std::string();
+    if (sky || !nickname.empty()) {
+      const std::string name = !nickname.empty() ? nickname : std::string(sky->name);
       const float ms = S(30);
       const ImVec2 mt = TextSize(BoldFont(), ms, name);
       line -= mt.y;
