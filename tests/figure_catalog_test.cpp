@@ -6,6 +6,7 @@
 
 #include "portal/figure_catalog.h"
 #include "portal/figure_file.h"
+#include "portal/figure_info.h"
 #include "portal/trap_villain.h"
 #include "test_util.h"
 
@@ -294,6 +295,34 @@ int main() {
     auto entries = ScanFigureCatalog(dir);
     CHECK(entries.size() == 1 && entries[0].display_name == "Bad Juju");
     fs::remove_all(dir);
+  }
+
+  // Spyro's Adventure's chase twins (Core of Light #195): each is made as a Spyro's Adventure core whose name is in
+  // the twin's, none is in the catalog or found by FindSkylander, and a file is one by its name and data.
+  {
+    CHECK(ChaseTwins().size() == 21);
+    for (const SkylanderInfo& twin : ChaseTwins()) {
+      const SkylanderInfo* base = ChaseTwinBase(twin);
+      CHECK(base != nullptr);
+      if (!base) continue;
+      CHECK(base->game == "Spyro's Adventure" && base->category == "Cores");
+      CHECK(twin.game == base->game && twin.category == "Chase Variants");
+      CHECK(twin.name.find(base->name) != std::string_view::npos);
+      // The menu puts a twin on its base's card by character name and element (FavouriteName, FigureElement).
+      CHECK(CharacterName(twin) == CharacterName(*base) && !CharacterName(twin).empty());
+      CHECK(FigureElement(twin) == FigureElement(*base));
+      CHECK(!IsChaseTwin(base) && IsChaseTwin(&twin));
+      CHECK(FindSkylander(twin.id, twin.variant) == base);
+      for (const SkylanderInfo& other : ChaseTwins()) CHECK(&other == &twin || other.name != twin.name);
+    }
+    const SkylanderInfo* chrome = ChaseTwinOfFile(L"Chrome Spyro.dump", 16, 0);
+    CHECK(chrome && chrome->name == "Chrome Spyro");
+    CHECK(ChaseTwinOfFile(L"chrome spyro (2).sky", 16, 0) == chrome);
+    CHECK(ChaseTwinOfFile(L"Chrome Spyro (x).dump", 16, 0) == nullptr);
+    CHECK(ChaseTwinOfFile(L"Spyro.dump", 16, 0) == nullptr);
+    CHECK(ChaseTwinOfFile(L"Chrome Spyro.dump", 16, 0x1206) == nullptr);  // another variant: not the SSA toy
+    CHECK(ChaseTwinOfFile(L"Chrome Spyro.dump", 32, 0) == nullptr);
+    CHECK(!IsChaseTwin(nullptr));
   }
 
   return Finish("figure_catalog");

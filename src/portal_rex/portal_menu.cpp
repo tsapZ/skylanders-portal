@@ -1099,6 +1099,7 @@ struct OwnedFigure {
   std::filesystem::path path;
   const SkylanderInfo* sky = nullptr;      // what it stands for: `catalog`, or a copy (SplitToys)
   const SkylanderInfo* catalog = nullptr;  // the catalog's entry for the file's id and variant
+  uint16_t id = 0, variant = 0;            // the file's own (`catalog` may be the plainest of another variant)
   uint32_t uid = 0;                        // the toy's serial number (RealPortalBridge::UidOf)
   std::optional<portal::FigureStats> stats;
   std::optional<portal::TrapContents> trap;  // a trap's villain (TrapTeamRecomp #17)
@@ -1485,11 +1486,19 @@ class Library {
     std::unordered_map<std::string, std::string> debut;  // character -> first game, unfiltered
     known_ids_.clear();
     std::vector<size_t> items;
-    // The catalog, each entry followed by the toys split off it (SplitToys).
+    // The catalog, each entry followed by the toys split off it (SplitToys) and the chase figures made as it
+    // (portal::ChaseTwins, Core of Light #195: Spyro's Adventure's, versions of their character under their own name).
+    std::unordered_map<const SkylanderInfo*, std::vector<const SkylanderInfo*>> twins;
+    for (const SkylanderInfo& twin : portal::ChaseTwins()) {
+      if (const SkylanderInfo* base = portal::ChaseTwinBase(twin)) twins[base].push_back(&twin);
+    }
     std::vector<const SkylanderInfo*> entries;
     for (const SkylanderInfo& sky : portal::AllSkylanders()) {
       entries.push_back(&sky);
       if (auto it = splits_.find(&sky); it != splits_.end()) {
+        entries.insert(entries.end(), it->second.begin(), it->second.end());
+      }
+      if (auto it = twins.find(&sky); it != twins.end()) {
         entries.insert(entries.end(), it->second.begin(), it->second.end());
       }
     }
@@ -1793,7 +1802,8 @@ class Library {
 
   const OwnedFigure* Owned(const SkylanderInfo* sky) const {
     if (!sky) return nullptr;
-    if (g_split_set.contains(sky)) {
+    // A chase twin is owned by a file of its name only, not by every file of its base figure (SplitToys).
+    if (g_split_set.contains(sky) || portal::IsChaseTwin(sky)) {
       auto it = split_owned_.find(sky);
       return it == split_owned_.end() ? nullptr : &it->second;
     }
@@ -1867,7 +1877,9 @@ class Library {
  private:
   static void Read(OwnedFigure& figure, const portal::FigureData& data) {
     std::error_code ec;
-    figure.catalog = portal::FindSkylander(portal::ReadFigureId(data), portal::ReadFigureVariant(data));
+    figure.id = portal::ReadFigureId(data);
+    figure.variant = portal::ReadFigureVariant(data);
+    figure.catalog = portal::FindSkylander(figure.id, figure.variant);
     figure.sky = figure.catalog;
     figure.uid = portal::RealPortalBridge::UidOf(data);
     figure.stats = portal::ParseFigureStats(data);
@@ -1930,6 +1942,16 @@ class Library {
               [](const OwnedFigure* a, const OwnedFigure* b) { return a->path < b->path; });
     std::unordered_map<const SkylanderInfo*, uint32_t> first_uid;  // catalog entry -> its UID
     std::unordered_map<std::string, const SkylanderInfo*> file_skies;
+    // A file named like one of Spyro's Adventure's chase figures and holding its data is that figure (Core of Light
+    // #195: "Chrome Spyro.dump" is Chrome Spyro on the cards and the portal, not Spyro). The file's own id and variant:
+    // another variant of the base falls back to the base's entry, and isn't the chase figure (review).
+    for (OwnedFigure& figure : storage_) {
+      if (!figure.catalog) continue;
+      if (const SkylanderInfo* twin = portal::ChaseTwinOfFile(figure.path, figure.id, figure.variant)) {
+        figure.sky = twin;
+        file_skies[PathUtf8(figure.path.lexically_normal())] = twin;
+      }
+    }
     for (OwnedFigure* figure : toys) {
       auto [first, inserted] = first_uid.emplace(figure->catalog, figure->uid);
       if (inserted || first->second == figure->uid) continue;
@@ -2073,6 +2095,8 @@ ImTextureID FigureTexture(const SkylanderInfo* sky) {
 
 // The name the game shows for the figure in its language, else the catalog's.
 std::string FigureName(const SkylanderInfo& sky) {
+  // The game knows a chase twin only as its base figure (same id and variant); its own name is the catalog's.
+  if (portal::IsChaseTwin(&sky)) return portal::DisplayName(sky.name);
   FigureNameProvider provider;
   {
     std::lock_guard lock(g_provider_mutex);
@@ -4100,6 +4124,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           path = owned->path;
         } else {
           path = CreateFigureFile(*sky);
+          // A chase figure's new file is that figure for SkyOfFile at once (the lift, the toasts), not only after the
+          // next IndexOwned: its data is the base's (review).
+          if (path && portal::IsChaseTwin(sky)) {
+            std::lock_guard lock(g_file_skies_mutex);
+            g_file_skies[PathUtf8(path->lexically_normal())] = sky;
+          }
         }
       }
       if (!path) {

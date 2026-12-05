@@ -42,6 +42,18 @@ bool IsPlayableUnreleased(const SkylanderInfo& sky);
 // picks it. nullptr when no released figure has the id (Giants' Debug Minion).
 const SkylanderInfo* ReleasedTwin(const SkylanderInfo& sky);
 
+// Spyro's Adventure's chase figures (Core of Light #195): their toys differ from the figure they come from, their
+// data doesn't (same id and variant 0), so neither the game nor FindSkylander can tell them apart, and they aren't in
+// AllSkylanders. Menus list them under their own name (category "Chase Variants") and make the base figure's file
+// with that name; a file is one of them by its name (ChaseTwinOfFile).
+std::span<const SkylanderInfo> ChaseTwins();
+bool IsChaseTwin(const SkylanderInfo* sky);
+// The catalog's entry a chase twin is made as (its base figure).
+const SkylanderInfo* ChaseTwinBase(const SkylanderInfo& twin);
+// The chase twin a figure file stands for: the file holds the twin's id and variant and is named like it, any case,
+// with or without the " (2)" UniqueFigurePath adds; else nullptr.
+const SkylanderInfo* ChaseTwinOfFile(const std::filesystem::path& path, uint16_t id, uint16_t variant);
+
 // The name to show for a figure: for a Trap Team trap holding a villain, the villain's name
 // ("Bad Juju"); otherwise the catalog name. Empty if the catalog doesn't know the figure's exact
 // id/variant: the plainest version FindSkylander falls back to can be another trap shape, or the
