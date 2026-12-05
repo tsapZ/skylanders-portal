@@ -904,6 +904,40 @@ int main() {
     CHECK(!bridge.RealHasSpeaker());
     CHECK(FirstFigure(emulated) == kMaxFigures - 1);
   }
+  // One that answered before keeps its speaker when a later answer goes missing (Core of Light #153, 2026-12-05: a
+  // busy Trap Team portal misses one now and then; each miss sent the game's speaker sound to the PC).
+  {
+    class MissesSecondSwitch final : public PortalDevice {
+     public:
+      explicit MissesSecondSwitch(SoftwarePortal* inner) : inner_(inner) {}
+      void Write(const Report& report) override {
+        if (report[0] == 'M' && ++switches_ == 2) return;
+        inner_->Write(report);
+      }
+      Report Read() override { return inner_->Read(); }
+
+     private:
+      SoftwarePortal* inner_;
+      int switches_ = 0;
+    };
+    SoftwarePortal inner, emulated;
+    MissesSecondSwitch real(&inner);
+    std::vector<std::string> lines;
+    RealPortalBridge bridge(&emulated, {dir, [&](const std::string& l) { lines.push_back(l); }, nullptr});
+    bridge.OnSpeakerSwitch(Cmd({'M', 0x01}));
+    Run(bridge, &real);
+    CHECK(bridge.RealHasSpeaker());
+    bridge.OnSpeakerSwitch(Cmd({'M', 0x00}));
+    RunFor(bridge, &real, std::chrono::milliseconds(600));
+    CHECK(bridge.RealHasSpeaker());
+    CHECK(std::any_of(lines.begin(), lines.end(), [](const std::string& l) {
+      return l.find("missed an answer to the speaker switch") != std::string::npos;
+    }));
+    // The next switch is answered again.
+    bridge.OnSpeakerSwitch(Cmd({'M', 0x01}));
+    Run(bridge, &real);
+    CHECK(bridge.RealHasSpeaker());
+  }
   // An Xbox 360 Trap Team portal has a speaker, though its answer has no audio version.
   {
     class Xbox360Speaker final : public PortalDevice {

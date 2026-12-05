@@ -184,8 +184,15 @@ void RealPortalBridge::Step(PortalDevice* real) {
                             " could not be written to the real figure; it is in the backup file");
       }
     } else if (timed_out.cmd == 'M') {
-      // A portal from before Trap Team doesn't know the command: no speaker.
-      NoteSpeaker(false, "didn't answer the speaker switch");
+      // A portal from before Trap Team doesn't know the command: no speaker. One that answered it before keeps its
+      // speaker: a busy Trap Team portal misses an answer now and then (Core of Light #153, 2026-12-05: about one
+      // switch in four, no reconnect), and each miss sent the game's speaker sound to the PC until the next answer.
+      // Another portal, or the same one plugged in again, is asked anew (above).
+      if (speaker_known_ == 1) {
+        Log("Hybrid portal: the real portal missed an answer to the speaker switch; it keeps its speaker");
+      } else {
+        NoteSpeaker(false, "didn't answer the speaker switch");
+      }
     }
   }
   TrackCopies();
