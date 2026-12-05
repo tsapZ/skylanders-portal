@@ -144,10 +144,15 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
   void DrawRing(ImDrawList* dl, const ImGuiIO& io, int i) {
     const ExtraPlayerHud& hud = shown_[i];
     if (!hud.ring) return;
-    const float w = io.DisplaySize.x, h = io.DisplaySize.y;
-    const ImVec2 c{hud.ring_centre[0] * w, hud.ring_centre[1] * h};
-    const ImVec2 a{hud.ring_a[0] * w - c.x, hud.ring_a[1] * h - c.y};
-    const ImVec2 b{hud.ring_b[0] * w - c.x, hud.ring_b[1] * h - c.y};
+    float x0 = 0.0f, w = io.DisplaySize.x;
+    const float h = io.DisplaySize.y;
+    if (hud.ring_in_middle_16_9 && w > h * 16.0f / 9.0f) {
+      x0 = (w - h * 16.0f / 9.0f) / 2.0f;
+      w = h * 16.0f / 9.0f;
+    }
+    const ImVec2 c{x0 + hud.ring_centre[0] * w, hud.ring_centre[1] * h};
+    const ImVec2 a{x0 + hud.ring_a[0] * w - c.x, hud.ring_a[1] * h - c.y};
+    const ImVec2 b{x0 + hud.ring_b[0] * w - c.x, hud.ring_b[1] * h - c.y};
     const float size = std::min(std::hypot(a.x, a.y), std::hypot(b.x, b.y));
     if (!(size > 2.0f) || size > h) return;  // nothing to see, or a projection gone wrong
     constexpr int kPoints = 48;
@@ -160,8 +165,15 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
     }
     const float band = std::clamp(size * 0.14f, 1.5f, S(9));
     const ImU32 colour = PlayerColor(uint32_t(i + 2));
-    dl->AddPolyline(points.data(), kPoints, Rgba(0, 0, 0, 120), ImDrawFlags_Closed, band + std::max(1.5f, band * 0.5f));
-    dl->AddPolyline(points.data(), kPoints, colour, ImDrawFlags_Closed, band);
+    // Segment by segment: the back half (above the centre on the screen, behind the feet) at a third, a soft shadow.
+    const ImU32 faint = (colour & ~IM_COL32_A_MASK) | (ImU32(((colour >> IM_COL32_A_SHIFT) & 0xFF) / 3) << IM_COL32_A_SHIFT);
+    for (int k = 0; k < kPoints; ++k) {
+      const ImVec2& p = points[k];
+      const ImVec2& q = points[(k + 1) % kPoints];
+      const bool back = (p.y + q.y) / 2.0f < c.y;
+      if (!back) dl->AddLine(p, q, Rgba(0, 0, 0, 70), band + std::max(1.5f, band * 0.5f));
+      dl->AddLine(p, q, back ? faint : colour, band);
+    }
     const std::string badge = "P" + std::to_string(i + 3);
     const float bs = std::clamp(size * 0.42f, S(12), S(26));
     const ImVec2 ts = TextSize(BoldFont(), bs, badge);

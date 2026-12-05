@@ -31,6 +31,8 @@ struct ExtraPlayerHud {
   // behind the camera).
   bool ring = false;
   float ring_centre[2]{}, ring_a[2]{}, ring_b[2]{};
+  // The game draws its 3D picture in the middle 16:9 of a wider window (black bars): the ring's 0..1 are of that part.
+  bool ring_in_middle_16_9 = false;
 };
 
 // Player 3 or 4 (`player`: 3 or 4) is in the world with this state; any thread, cheap (a lock and a copy).
