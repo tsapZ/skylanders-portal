@@ -70,6 +70,19 @@ int main() {
     CHECK(water && TrapElement(*water) == Element::kWater);
   }
 
+  // An unreleased figure is its released twin's character, with that element (Core of Light
+  // #194); one without a twin has neither.
+  {
+    const SkylanderInfo* food_fight = ByName("Instant Food Fight");
+    CHECK(food_fight && CharacterName(*food_fight) == "Food Fight");
+    CHECK(food_fight && FigureElement(*food_fight) == FigureElement(*ByName("Food Fight")));
+    CHECK(food_fight && FigureElement(*food_fight) != Element::kNone);
+    const SkylanderInfo* hot_streak = ByName("Instant Hot Streak");
+    CHECK(hot_streak && CharacterName(*hot_streak) == CharacterName(*ByName("Hot Streak")));
+    const SkylanderInfo* minion = ByName("Debug Minion");
+    CHECK(minion && CharacterName(*minion).empty() && FigureElement(*minion) == Element::kNone);
+  }
+
   // Every character entry has an element, but the Hand of Fate (a magic item among Trap Team's
   // variants) and a creation crystal with an id of no element.
   for (const SkylanderInfo& sky : AllSkylanders()) {

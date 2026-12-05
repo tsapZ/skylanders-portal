@@ -1217,6 +1217,11 @@ CompanionKind GameCompanionKind() {
 
 bool IsCompanion(const SkylanderInfo* sky) {
   if (!sky) return false;
+  // An unreleased figure is the kind of its released twin: Instant Hot Streak is a vehicle, not a
+  // player's Skylander (Core of Light #194; else it lifted the driver, Core of Light #32).
+  if (sky->category == "Unreleased") {
+    if (const SkylanderInfo* twin = portal::ReleasedTwin(*sky)) sky = twin;
+  }
   switch (GameCompanionKind()) {
     case CompanionKind::kSidekick: return sky->category == "Sidekicks";
     case CompanionKind::kTrap: return sky->category == "Traps";
@@ -1272,6 +1277,26 @@ bool IsHiddenCategory(std::string_view category) {
 
 bool IsPlayableCategory(std::string_view category) {
   return category != "Items" && category != "Unreleased";
+}
+
+// The game the menu runs in: the newest of portal_menu_games by release order (the catalog's game
+// order), whatever order the list was written in; empty when the list is (no game known).
+std::string RunningGame() {
+  const std::vector<std::string> games = SplitList(REXCVAR_GET(portal_menu_games));
+  std::string newest;
+  for (const SkylanderInfo& sky : portal::AllSkylanders()) {
+    if (sky.game != newest && Contains(games, sky.game)) newest = std::string(sky.game);
+  }
+  return newest;
+}
+
+// Whether an unreleased figure is offered (Core of Light #194): only in its own game, where a test
+// run saw it play (portal::IsPlayableUnreleased; no other game was tried with them). Imaginators'
+// unreleased toys are offered as the player's own files only, and untested: the menu can't make an
+// Imaginators toy, and a player who has the file may try it. `owned`: the player has a file of it.
+bool OfferUnreleased(const SkylanderInfo& sky, const std::string& running_game, bool owned) {
+  if (sky.category != "Unreleased" || running_game.empty() || sky.game != running_game) return false;
+  return portal::IsPlayableUnreleased(sky) || (sky.game == "Imaginators" && owned);
 }
 
 // Where the menu saves its options (portal_menu_hidden_games, portal_menu_owned_only); empty: not
@@ -1432,6 +1457,7 @@ class Library {
     ScanOwned();
     const std::vector<std::string> games = AllowedGames();
     const std::vector<std::string> shown = ShownGames(games);
+    const std::string running_game = RunningGame();  // for OfferUnreleased
     const bool owned_only = REXCVAR_GET(portal_menu_owned_only);
     // A version is listed unless its game is hidden or, with "only my figures", neither of its
     // figures has a file.
@@ -1482,26 +1508,16 @@ class Library {
         continue;
       }
       if (IsNintendoOnly(sky) && !REXCVAR_GET(portal_menu_nintendo)) continue;
-      // Unreleased figures only in their own game (the last of portal_menu_games), and only the
-      // ones a test run saw play there (portal::IsPlayableUnreleased; no later game was tried with
-      // them), as a version of the character with their id: Instant Food Fight is listed under
-      // Food Fight with the "Unreleased" badge (Core of Light #194). Imaginators' unreleased toys
-      // only as the player's own files, untested: the menu can't make an Imaginators toy (see
-      // `listed` above).
+      // Unreleased figures only where OfferUnreleased allows, as a version of the character with
+      // their id (FavouriteName and FigureElement go by it): Instant Food Fight is listed under
+      // Food Fight with the "Unreleased" badge (Core of Light #194).
       const bool unreleased = sky.category == "Unreleased";
-      if (unreleased) {
-        const bool own_game = !games.empty() && sky.game == games.back();
-        const bool own_toy = sky.game == "Imaginators" && Owned(&sky);
-        if (!own_game || !(portal::IsPlayableUnreleased(sky) || own_toy)) continue;
-      }
+      if (unreleased && !OfferUnreleased(sky, running_game, Owned(&sky) != nullptr)) continue;
       // Kinds the game can't read (sidekicks in Spyro's Adventure) aren't listed, and their ids
       // stay unknown, so a later game's figure with such an id isn't either.
       if ((!unreleased && !IsPlayableCategory(sky.category)) || IsHiddenCategory(sky.category)) {
         continue;
       }
-      // Whose name and element a version takes: an unreleased figure its released twin's.
-      const SkylanderInfo* twin = unreleased ? portal::ReleasedTwin(sky) : nullptr;
-      const SkylanderInfo& as = twin ? *twin : sky;
       if (portal::GetSwapperHalf(sky) == SwapperHalf::kBottom) {
         // Bottoms belong to their swapper's character; only listed through it.
         if (game_allowed) known_ids_.emplace(sky.id, portal::FavouriteName(sky));
@@ -1511,7 +1527,7 @@ class Library {
       // figure library takes the same).
       std::string name;
       if (game_allowed) {
-        name = portal::FavouriteName(as);
+        name = portal::FavouriteName(sky);
         known_ids_.emplace(sky.id, name);
       } else if (auto known = known_ids_.find(sky.id); known != known_ids_.end()) {
         name = known->second;  // a later game's version of a character this game knows
@@ -1528,7 +1544,7 @@ class Library {
       if (inserted) {
         Character character;
         character.name = name;
-        character.element = portal::FigureElement(as);
+        character.element = portal::FigureElement(sky);
         character.debut_game = debut[name];
         character.swapper = portal::GetSwapperHalf(sky) == SwapperHalf::kTop;
         character.sidekick = IsCompanion(&sky);
@@ -1592,7 +1608,13 @@ class Library {
         entry.paths.push_back(path);
         entry.figures.push_back(it->second->sky);
       }
-      if (!entry.figures.empty() && known_ids_.contains(entry.figures[0]->id)) {
+      // An unreleased figure's file only where the list offers it (OfferUnreleased): its id is a
+      // released character's that later games know, but they weren't tried with it.
+      const bool unoffered =
+          std::any_of(entry.figures.begin(), entry.figures.end(), [&](const SkylanderInfo* sky) {
+            return sky->category == "Unreleased" && !OfferUnreleased(*sky, running_game, true);
+          });
+      if (!entry.figures.empty() && !unoffered && known_ids_.contains(entry.figures[0]->id)) {
         recent_.push_back(std::move(entry));
       }
     };

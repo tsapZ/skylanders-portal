@@ -182,6 +182,13 @@ bool IsCharacterCategory(std::string_view category) {
 // The character entry whose name the figure's name contains; the longest match wins, so a variant
 // name that happens to contain a shorter name as well still maps to its own character.
 const CharacterElement* FindCharacter(const SkylanderInfo& sky) {
+  // An unreleased figure is the character of the released one with its id (Instant Food Fight is
+  // Food Fight, the game goes by the id), so it gets that character's name and element everywhere
+  // (Core of Light #194); one without a released twin (Debug Minion) has none.
+  if (sky.category == "Unreleased") {
+    const SkylanderInfo* twin = ReleasedTwin(sky);
+    return twin ? FindCharacter(*twin) : nullptr;
+  }
   if (!IsCharacterCategory(sky.category)) {
     return nullptr;
   }

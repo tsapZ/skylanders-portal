@@ -34,7 +34,7 @@ const SkylanderInfo* FindSkylander(uint16_t id, uint16_t variant, bool* exact = 
 // by a scripted test run, loaded and played (Core of Light #194, 2026-12-05). The rest of the
 // category isn't offered: Swap Force's Template Legacy crashes the game (it loads a package that
 // isn't on the disc), and others weren't tried yet. (Imaginators' unreleased toys can't be made, so
-// none is here; the portal menu lists them only as the player's own files.)
+// none is here; the portal menu lists them only as the player's own files, untested.)
 bool IsPlayableUnreleased(const SkylanderInfo& sky);
 
 // The released figure with an unreleased one's id, the character it plays as (the game goes by the
