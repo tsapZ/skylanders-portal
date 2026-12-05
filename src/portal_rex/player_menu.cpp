@@ -2,6 +2,7 @@
 #include "portal_rex/settings_menu.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <functional>
@@ -31,13 +32,21 @@ using namespace menu_draw;
 using rex::input::DeviceId;
 using Clock = std::chrono::steady_clock;
 
-// The games have two players. A third column holds the controllers that don't play (guest users
-// 2 and 3: a third controller, or one moved out of the way).
-constexpr uint32_t kPlayers = 2;
-constexpr uint32_t kColumns = kPlayers + 1;
-static_assert(kPlayers < rex::input::kMaxGuestUsers);
+// The games have two players (guest users 0 and 1). A last column holds the controllers that don't
+// play (guest user 2, the slot the games keep for nobody, and any other a controller isn't playing
+// in). With a third player (SetPlayerMenuThirdPlayer) his column, guest user 3, comes before it.
+constexpr uint32_t kThirdUser = 3;
+static_assert(kThirdUser < rex::input::kMaxGuestUsers);
+std::atomic<bool> g_third_player{false};
 
-uint32_t ColumnOf(uint32_t user) { return std::min(user, kPlayers); }
+uint32_t Players() { return g_third_player.load(std::memory_order_relaxed) ? 3 : 2; }
+uint32_t Columns() { return Players() + 1; }
+
+uint32_t ColumnOf(uint32_t user) {
+  if (user < 2) return user;
+  if (Players() == 3 && user == kThirdUser) return 2;
+  return Players();  // not playing
+}
 
 bool g_german = false;
 
@@ -81,12 +90,13 @@ class PadState {
 };
 
 void Move(const menu_input::ConnectedDevice& device, int delta) {
-  const uint32_t column =
-      uint32_t((int(ColumnOf(device.user)) + int(kColumns) + delta) % int(kColumns));
+  const uint32_t columns = Columns();
+  const uint32_t column = uint32_t((int(ColumnOf(device.user)) + int(columns) + delta) % int(columns));
   uint32_t user = column;
-  if (column == kPlayers) {
+  if (column == 2 && Players() == 3) user = kThirdUser;
+  if (column == Players()) {
     // Out of the game: its own slot if that is one of the non-playing ones, else the first of them.
-    user = device.natural_user >= kPlayers ? device.natural_user : kPlayers;
+    user = ColumnOf(device.natural_user) == Players() ? device.natural_user : 2;
   }
   // Back at its own slot, it follows the connection order again.
   menu_input::SetDevicePlayer(
@@ -233,10 +243,11 @@ class PlayerMenuDialog final : public rex::ui::ImGuiDialog {
   void DrawColumns(ImDrawList* dl, ImVec2 a, ImVec2 b,
                    const std::vector<menu_input::ConnectedDevice>& devices) {
     const float gap = S(18);
-    const float col_w = (b.x - a.x - gap * (kColumns - 1)) / kColumns;
-    for (uint32_t column = 0; column < kColumns; ++column) {
+    const uint32_t columns = Columns();
+    const float col_w = (b.x - a.x - gap * float(columns - 1)) / float(columns);
+    for (uint32_t column = 0; column < columns; ++column) {
       const ImVec2 c0{a.x + column * (col_w + gap), a.y}, c1{c0.x + col_w, b.y};
-      const bool playing = column < kPlayers;
+      const bool playing = column < Players();
       dl->AddRectFilled(c0, c1, Rgba(255, 255, 255, playing ? 14 : 8), S(18));
       // Header in the player's colour.
       const ImVec2 h1{c1.x, c0.y + S(56)};
@@ -327,6 +338,8 @@ void RegisterPlayerMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
 }
 
 void ShutdownPlayerMenu() { g_menu.reset(); }
+
+void SetPlayerMenuThirdPlayer(bool on) { g_third_player.store(on, std::memory_order_relaxed); }
 
 Setting PlayerMenuSetting() {
   Setting s;
