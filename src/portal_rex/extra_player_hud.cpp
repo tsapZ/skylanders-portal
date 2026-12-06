@@ -141,6 +141,8 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
   // The ring under the player (ExtraPlayerHud::ring): the ellipse through the projected centre and radius ends, a dark
   // edge and the player's colour as the game's band, his "P3" / "P4" at its front (the point lowest on the screen) as
   // the game writes P1 / P2 there. The band's width follows the ring's size on the screen, so it thins with distance.
+  // With ring_badge_only the game draws the ring itself and only the badge comes from here, placed by the same
+  // projection (the game projects it at its ring's height).
   void DrawRing(ImDrawList* dl, const ImGuiIO& io, int i) {
     const ExtraPlayerHud& hud = shown_[i];
     if (!hud.ring) return;
@@ -171,7 +173,7 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
     const ImU32 colour = PlayerColor(uint32_t(i + 2));
     // Segment by segment: the back half (above the centre on the screen, behind the feet) at a third, a soft shadow.
     const ImU32 faint = (colour & ~IM_COL32_A_MASK) | (ImU32(((colour >> IM_COL32_A_SHIFT) & 0xFF) / 3) << IM_COL32_A_SHIFT);
-    for (int k = 0; k < kPoints; ++k) {
+    for (int k = 0; k < kPoints && !hud.ring_badge_only; ++k) {
       const ImVec2& p = points[k];
       const ImVec2& q = points[(k + 1) % kPoints];
       const bool back = (p.y + q.y) / 2.0f < c.y;
