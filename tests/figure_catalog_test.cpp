@@ -325,5 +325,27 @@ int main() {
     CHECK(!IsChaseTwin(nullptr));
   }
 
+  // The one-off toys known by a file's name (Core of Light #195): twins of the figure whose data they hold, on its
+  // card, found by a file's name and data only, and never among the twins menus make.
+  {
+    CHECK(FileNameTwins().size() == 2);
+    for (const SkylanderInfo& twin : FileNameTwins()) {
+      const SkylanderInfo* base = ChaseTwinBase(twin);
+      CHECK(base != nullptr);
+      if (!base) continue;
+      CHECK(base->name == "Clear Starcast" && twin.game == base->game);
+      CHECK(IsChaseTwin(&twin) && !IsChaseTwin(base));
+      CHECK(CharacterName(twin) == CharacterName(*base) && !CharacterName(twin).empty());
+      CHECK(FigureElement(twin) == FigureElement(*base));
+      for (const SkylanderInfo& chase : ChaseTwins()) CHECK(chase.name != twin.name);
+    }
+    const SkylanderInfo* ben = ChaseTwinOfFile(L"Happy Birthday Ben Starcast.bin", 617, 20513);
+    CHECK(ben && ben->name == "Happy Birthday Ben Starcast");
+    const SkylanderInfo* short_name = ChaseTwinOfFile(L"birthday ben starcast (2).dump", 617, 20513);
+    CHECK(short_name && short_name->name == "Birthday Ben Starcast");
+    CHECK(ChaseTwinOfFile(L"Happy Birthday Ben Starcast.bin", 617, 20480) == nullptr);  // the plain Starcast's data
+    CHECK(ChaseTwinOfFile(L"Clear Starcast.bin", 617, 20513) == nullptr);              // the base's own name
+  }
+
   return Finish("figure_catalog");
 }

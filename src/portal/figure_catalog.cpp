@@ -102,6 +102,15 @@ constexpr SkylanderInfo kChaseTwins[] = {
     {9, 0, "Silver Eruptor", "Spyro's Adventure", "Chase Variants"},
 };
 
+// Figures known only by the name a player gives the file: one-off toys that hold another figure's data exactly
+// (Core of Light #195, Rexxy1015: a "Happy Birthday Ben" Starcast is Clear Starcast's id and variant). A file named
+// like one is that figure on the cards and the portal; no menu makes one (they aren't in ChaseTwins), as nothing on
+// the toy tells it from its base.
+constexpr SkylanderInfo kFileNameTwins[] = {
+    {617, 20513, "Happy Birthday Ben Starcast", "Imaginators", "Chase Variants"},
+    {617, 20513, "Birthday Ben Starcast", "Imaginators", "Chase Variants"},
+};
+
 bool SameLetters(std::string_view a, std::string_view b) {
   if (a.size() != b.size()) return false;
   for (size_t i = 0; i < a.size(); ++i) {
@@ -114,10 +123,15 @@ bool SameLetters(std::string_view a, std::string_view b) {
 
 std::span<const SkylanderInfo> ChaseTwins() { return kChaseTwins; }
 
+std::span<const SkylanderInfo> FileNameTwins() { return kFileNameTwins; }
+
 bool IsChaseTwin(const SkylanderInfo* sky) {
   // std::less: a total order also for pointers into other arrays (the catalog, split copies), where < is unspecified.
   const std::less<const SkylanderInfo*> before;
-  return sky && !before(sky, std::begin(kChaseTwins)) && before(sky, std::end(kChaseTwins));
+  auto in = [&](std::span<const SkylanderInfo> twins) {
+    return !before(sky, twins.data()) && before(sky, twins.data() + twins.size());
+  };
+  return sky && (in(kChaseTwins) || in(kFileNameTwins));
 }
 
 const SkylanderInfo* ChaseTwinBase(const SkylanderInfo& twin) {
@@ -137,8 +151,11 @@ const SkylanderInfo* ChaseTwinOfFile(const std::filesystem::path& path, uint16_t
       stem = stem.substr(0, open);
     }
   }
-  for (const SkylanderInfo& twin : kChaseTwins) {
-    if (twin.id == id && twin.variant == variant && SameLetters(stem, twin.name)) return &twin;
+  for (std::span<const SkylanderInfo> twins : {std::span<const SkylanderInfo>(kChaseTwins),
+                                               std::span<const SkylanderInfo>(kFileNameTwins)}) {
+    for (const SkylanderInfo& twin : twins) {
+      if (twin.id == id && twin.variant == variant && SameLetters(stem, twin.name)) return &twin;
+    }
   }
   return nullptr;
 }

@@ -47,6 +47,10 @@ const SkylanderInfo* ReleasedTwin(const SkylanderInfo& sky);
 // AllSkylanders. Menus list them under their own name (category "Chase Variants") and make the base figure's file
 // with that name; a file is one of them by its name (ChaseTwinOfFile).
 std::span<const SkylanderInfo> ChaseTwins();
+// One-off toys known only by a file's name (a "Happy Birthday Ben" Starcast holds Clear Starcast's data): chase twins
+// for ChaseTwinOfFile, IsChaseTwin and ChaseTwinBase, but no menu makes one; lists show them only where such a file is.
+std::span<const SkylanderInfo> FileNameTwins();
+// A chase twin or a file-name twin.
 bool IsChaseTwin(const SkylanderInfo* sky);
 // The catalog's entry a chase twin is made as (its base figure).
 const SkylanderInfo* ChaseTwinBase(const SkylanderInfo& twin);
