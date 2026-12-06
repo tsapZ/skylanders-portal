@@ -740,6 +740,22 @@ void SleepUntilPrecise(std::chrono::steady_clock::time_point when) {
 // 30 ms passed), those go out at once to fill the portal's buffer, then one packet each 4 ms; a gap
 // in the game's stream longer than the lead restarts the clock (Core of Light #67: a HID Traptanium
 // portal that stutters; the game's own stream is real time, 7.5 ms frames up to ~12 ms apart).
+// The queue drops its oldest packets when the portal takes them slower than the game sends (a full 256 ms): the
+// start of a sound is lost and its end heard. Said in the log, at most every 5 s (Core of Light #153: on the HID
+// driver each trap's first line, which plays while the trap is still being read, was heard only at its end).
+void UsbPortal::NoteDroppedAudio() {
+  const size_t dropped = audio_queue_.Dropped();
+  if (dropped == audio_dropped_logged_) return;
+  const auto now = std::chrono::steady_clock::now();
+  if (now < audio_drop_log_next_) return;
+  REXLOG_WARN("Portal: {} speaker packets ({} ms of sound) dropped, the portal took them slower than they came ({} "
+              "in all, {})", dropped - audio_dropped_logged_,
+              (dropped - audio_dropped_logged_) * 1000 * kAudioSamplesPerPacket / kAudioSampleRate, dropped,
+              winusb_ ? "WinUSB" : (audio_device_ != nullptr ? "HID, own handle" : "HID, shared handle"));
+  audio_dropped_logged_ = dropped;
+  audio_drop_log_next_ = now + std::chrono::seconds(5);
+}
+
 void UsbPortal::AudioWriterLoop() {
   OpenAudioHandle();
   using Clock = std::chrono::steady_clock;
@@ -777,6 +793,7 @@ void UsbPortal::AudioWriterLoop() {
     if (!packet) {
       if (audio_stopping_.load()) return;
       playing = false;
+      NoteDroppedAudio();  // a sound ended: what it lost
       continue;
     }
     if (lead > 0) {
@@ -788,6 +805,7 @@ void UsbPortal::AudioWriterLoop() {
       next += kPacketTime;
     }
     WriteAudioPacket(*packet);
+    NoteDroppedAudio();
   }
 }
 

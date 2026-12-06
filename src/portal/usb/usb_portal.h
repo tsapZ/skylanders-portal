@@ -143,6 +143,11 @@ class UsbPortal final : public PortalDevice {
   std::atomic<int> audio_pacing_lead_{0};  // SetAudioPacing
   std::atomic<bool> audio_hid_split_{false};  // SetAudioHidSplit
   bool audio_first_write_logged_ = false;     // writer thread only
+  // Speaker packets the full queue dropped (oldest first), as last logged, and when the next line may come (writer
+  // thread only; NoteDroppedAudio).
+  size_t audio_dropped_logged_ = 0;
+  std::chrono::steady_clock::time_point audio_drop_log_next_{};
+  void NoteDroppedAudio();
   void WriteAudioPacket(const AudioPacket& packet);  // io_mutex_ only when audio_device_ didn't open
   void OpenAudioHandle();                             // writer thread, once
   SpeakerWriteHealth speaker_health_;
