@@ -171,7 +171,7 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
     const ImU32 colour = PlayerColor(uint32_t(i + 2));
     // Segment by segment: the back half (above the centre on the screen, behind the feet) at a third, a soft shadow.
     const ImU32 faint = (colour & ~IM_COL32_A_MASK) | (ImU32(((colour >> IM_COL32_A_SHIFT) & 0xFF) / 3) << IM_COL32_A_SHIFT);
-    for (int k = 0; k < kPoints; ++k) {
+    for (int k = 0; k < kPoints && !hud.ring_badge_only; ++k) {
       const ImVec2& p = points[k];
       const ImVec2& q = points[(k + 1) % kPoints];
       const bool back = (p.y + q.y) / 2.0f < c.y;

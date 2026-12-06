@@ -33,6 +33,9 @@ struct ExtraPlayerHud {
   float ring_centre[2]{}, ring_a[2]{}, ring_b[2]{};
   // The game draws its 3D picture in the middle 16:9 of a wider window (black bars): the ring's 0..1 are of that part.
   bool ring_in_middle_16_9 = false;
+  // The game draws the ring itself, in the scene where rocks and feet hide it (Spyro's Adventure, Core of Light #183:
+  // an overlay ring drew over them): only the "P3" / "P4" badge at the ring's front comes from here.
+  bool ring_badge_only = false;
 };
 
 // Player 3 or 4 (`player`: 3 or 4) is in the world with this state; any thread, cheap (a lock and a copy).
