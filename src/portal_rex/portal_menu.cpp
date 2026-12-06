@@ -1492,6 +1492,12 @@ class Library {
     for (const SkylanderInfo& twin : portal::ChaseTwins()) {
       if (const SkylanderInfo* base = portal::ChaseTwinBase(twin)) twins[base].push_back(&twin);
     }
+    // The one-off toys known by a file's name (a "Happy Birthday Ben" Starcast) only where such a file is: no menu
+    // makes one.
+    for (const SkylanderInfo& twin : portal::FileNameTwins()) {
+      if (!Owned(&twin)) continue;
+      if (const SkylanderInfo* base = portal::ChaseTwinBase(twin)) twins[base].push_back(&twin);
+    }
     std::vector<const SkylanderInfo*> entries;
     for (const SkylanderInfo& sky : portal::AllSkylanders()) {
       entries.push_back(&sky);
