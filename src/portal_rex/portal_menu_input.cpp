@@ -334,7 +334,13 @@ uint16_t VisibleButtonsLocked(DeviceRecord& record, uint16_t buttons, uint16_t p
   for (int bit = 0; bit < 16; ++bit) {
     const uint16_t mask = uint16_t(1u << bit);
     const bool down = buttons & mask;
-    if (guard[bit] == Clock::duration::zero()) {
+    if (record.swallowed & mask) {
+      // Part of an entry that fired: hidden until released, and never kept back for a tap on release. A chord whose
+      // buttons all went down in one poll (a script, or a quick press) fired in that poll, came in here as newly
+      // pressed and was kept back again; let go within the guard time, Back came out as a tap and opened Spyro's
+      // Adventure's stats screen (Core of Light #183's gather button, kit run 2026-12-06).
+      record.withheld &= uint16_t(~mask);
+    } else if (guard[bit] == Clock::duration::zero()) {
       record.withheld &= uint16_t(~mask);
     } else if (down && !(previous & mask)) {
       record.withheld |= mask;
