@@ -2,6 +2,8 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <cstdlib>
 #include <cstdint>
 #include <mutex>
 #include <optional>
@@ -98,22 +100,49 @@ const char* StyleText(int style) {
   return style < 0 ? "the game's own" : style == int(PromptStyle::kPlayStation) ? "playstation" : "nintendo";
 }
 
+// FollowLastPad's thread, stopped at exit (StopFollowing): it reads menu_input's devices, which the static destructors
+// take away (code review 2026-12-06).
+std::mutex g_follow_mutex;
+std::condition_variable g_follow_wake;
+bool g_follow_stop = false;  // guarded by g_follow_mutex
+std::thread g_follow;
+
 // auto, after the first choice: the controller that pressed a button last decides (Core of Light #183: a DualShock 3
 // in slot 1 kept PlayStation prompts for the whole session while another pad was played). Looked at four times a
-// second on a thread of its own (menu_input::LastPadName takes a lock); on a change of kind the SDK draws every prompt
-// texture again (RefreshTexturePatches: they load anew at its next frame).
+// second on a thread of its own (menu_input::LastPadName takes a lock). Another kind takes over only once it was the
+// last one pressed for 2 s, so two players with different controllers don't make the prompts flip back and forth
+// (each change draws every prompt texture again: RefreshTexturePatches, they load anew at the SDK's next frame).
+constexpr int kSteadySamples = 8;  // 2 s at 250 ms
 void FollowLastPad() {
-  std::string last;
-  for (;;) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(250));
+  int candidate = g_auto_style.load();
+  int steady = 0;
+  std::unique_lock lock(g_follow_mutex);
+  while (!g_follow_wake.wait_for(lock, std::chrono::milliseconds(250), [] { return g_follow_stop; })) {
+    lock.unlock();
     const std::string name = menu_input::LastPadName();
-    if (name.empty() || name == last) continue;
-    last = name;
-    const int style = StyleOfPad(name);
-    if (g_auto_style.exchange(style) == style) continue;
-    REXLOG_INFO("Button prompts: automatic, {} pressed last -> {}", name, StyleText(style));
-    rex::graphics::RefreshTexturePatches();
+    const int style = name.empty() ? g_auto_style.load() : StyleOfPad(name);
+    if (style == g_auto_style.load()) {
+      steady = 0;
+    } else if (style != candidate) {
+      candidate = style;
+      steady = 1;
+    } else if (++steady >= kSteadySamples) {
+      steady = 0;
+      g_auto_style.store(style);
+      REXLOG_INFO("Button prompts: automatic, {} pressed last for 2 s -> {}", name, StyleText(style));
+      rex::graphics::RefreshTexturePatches();
+    }
+    lock.lock();
   }
+}
+
+void StopFollowing() {
+  {
+    std::lock_guard lock(g_follow_mutex);
+    g_follow_stop = true;
+  }
+  g_follow_wake.notify_all();
+  if (g_follow.joinable()) g_follow.join();
 }
 
 // The style to draw: the setting's, or with auto first the one of the controller that came first, chosen when the
@@ -142,7 +171,10 @@ std::optional<PromptStyle> StyleNow() {
     g_auto_style.store(style);
     REXLOG_INFO("Button prompts: automatic, {} -> {}", name.empty() ? std::string("no controller") : name,
                 StyleText(style));
-    std::thread(FollowLastPad).detach();
+    // Registered after g_follow was made, so it runs before g_follow's destructor (which would end the program on a
+    // thread still running).
+    g_follow = std::thread(FollowLastPad);
+    std::atexit(StopFollowing);
   });
   const int style = g_auto_style.load();
   if (style < 0) return std::nullopt;

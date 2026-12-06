@@ -147,6 +147,7 @@ struct DeviceRecord {
   uint16_t tap = 0;
   Clock::time_point tap_from{}, tap_until{};
   uint16_t menu_tap = 0;  // TapButtonThroughMenu: reaches the game while a menu is open
+  uint16_t pad_seen = 0;  // the buttons NoteLastPadLocked saw last
   Clock::time_point menu_tap_from{}, menu_tap_until{};
 };
 
@@ -211,6 +212,15 @@ uint16_t ButtonBit(const std::string& name) {
     }
   }
   return 0;
+}
+
+// The controller that pressed a button last (g_last_pad): only a new press counts, so two players holding buttons
+// don't take turns at every poll (code review 2026-12-06: the automatic prompts flipped four times a second), and
+// never the co-op guest's network pad (its real controller is unknown here). Called with g_mutex held.
+void NoteLastPadLocked(uint64_t id, DeviceRecord& record, uint16_t buttons) {
+  const uint16_t fresh = uint16_t(buttons & ~record.pad_seen);
+  record.pad_seen = buttons;
+  if (fresh && !record.keyboard && !record.guest) g_last_pad.store(id, std::memory_order_relaxed);
 }
 
 // Parses one *_buttons setting into `entries`. Unknown names are skipped with a warning.
@@ -554,10 +564,11 @@ class MenuInputDriver final : public InputDriver {
       if (!synthetic) skylanders::dev::RecordPad(uint64_t(id), state.gamepad);
     }
     bool hide = !is_active() || g_menu_open.load();
-    if (!keyboard_ && state.gamepad.buttons) {
-      g_last_pad.store(uint64_t(id));
+    if (!keyboard_) {
       std::lock_guard lock(g_mutex);
-      FirstPadIsPlayerOne(uint64_t(id), g_devices[uint64_t(id)]);
+      DeviceRecord& record = g_devices[uint64_t(id)];
+      NoteLastPadLocked(uint64_t(id), record, state.gamepad.buttons);
+      if (state.gamepad.buttons) FirstPadIsPlayerOne(uint64_t(id), record);
     }
     uint16_t visible = state.gamepad.buttons;
     if (Observe(id, state.gamepad, &hide, &visible)) {
@@ -736,9 +747,10 @@ class MenuInputDriver final : public InputDriver {
     }
     {
       std::lock_guard lock(g_mutex);
-      NintendoLayout(g_devices[uint64_t(id)], state.gamepad);
+      DeviceRecord& record = g_devices[uint64_t(id)];
+      NintendoLayout(record, state.gamepad);
+      if (!keyboard_) NoteLastPadLocked(uint64_t(id), record, state.gamepad.buttons);
     }
-    if (!keyboard_ && state.gamepad.buttons) g_last_pad.store(uint64_t(id));
     return state.gamepad;
   }
 

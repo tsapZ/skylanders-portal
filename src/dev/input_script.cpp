@@ -912,6 +912,7 @@ class ScriptInputDriver final : public rex::input::InputDriver {
     const std::string all(env), key = std::to_string(pad) + "=";
     size_t at = 0;
     while (at < all.size()) {
+      while (at < all.size() && all[at] == ' ') ++at;  // "2=PS4 Controller, 3=Pro Controller"
       size_t end = all.find(',', at);
       if (end == std::string::npos) end = all.size();
       if (all.compare(at, key.size(), key) == 0) return all.substr(at + key.size(), end - at - key.size());
