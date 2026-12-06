@@ -141,6 +141,8 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
   // The ring under the player (ExtraPlayerHud::ring): the ellipse through the projected centre and radius ends, a dark
   // edge and the player's colour as the game's band, his "P3" / "P4" at its front (the point lowest on the screen) as
   // the game writes P1 / P2 there. The band's width follows the ring's size on the screen, so it thins with distance.
+  // With ring_badge_only the game draws the ring itself and only the badge comes from here, placed by the same
+  // projection (the game projects it at its ring's height).
   void DrawRing(ImDrawList* dl, const ImGuiIO& io, int i) {
     const ExtraPlayerHud& hud = shown_[i];
     if (!hud.ring) return;
