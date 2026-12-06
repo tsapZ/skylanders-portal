@@ -156,6 +156,16 @@ struct Cache {
 };
 Cache g_cache;  // UI thread
 
+// The figure a run judges: an unreleased one by the released Skylander of its toy id, whose character
+// it plays as (Core of Light #71, 2026-12-06: VVind-Up, a variant on Wind-Up's toy, gave Wind-Up
+// before his Soul Gem; unreleased figures had no run key, so they were never locked). One without a
+// released twin (Giants' Debug Minion) stays as it is.
+const portal::SkylanderInfo& RunFigure(const portal::SkylanderInfo& sky) {
+  if (sky.category != "Unreleased") return sky;
+  const portal::SkylanderInfo* twin = portal::ReleasedTwin(sky);
+  return twin ? *twin : sky;
+}
+
 const std::string& KeyOf(const portal::SkylanderInfo& sky) {
   auto it = g_cache.key_of.find(&sky);
   if (it == g_cache.key_of.end()) {
@@ -239,8 +249,9 @@ void SetStoryLevels(std::vector<std::string> levels) {
   g_story = std::move(levels);
 }
 
-bool Locked(const portal::SkylanderInfo& sky) {
+bool Locked(const portal::SkylanderInfo& figure) {
   if (!REXCVAR_GET(run_soul_gems)) return false;
+  const portal::SkylanderInfo& sky = RunFigure(figure);
   const std::string& key = KeyOf(sky);
   if (key.empty()) return false;
   std::lock_guard lock(g_mutex);
@@ -257,7 +268,7 @@ bool Locked(const portal::SkylanderInfo& sky) {
 
 bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& why) {
   if (!Locked(sky)) return false;
-  const std::string name(portal::CharacterName(sky));
+  const std::string name(portal::CharacterName(RunFigure(sky)));
   // What frees this one: a Skylander with a Soul Gem in this game only by it (never a level's reward),
   // the others only by levels.
   std::string game;
