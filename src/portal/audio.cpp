@@ -42,8 +42,7 @@ size_t AudioPacketQueue::Size() const {
 }
 
 size_t AudioPacketQueue::Dropped() const {
-  std::lock_guard<std::mutex> lock(mu_);
-  return dropped_;
+  return dropped_.load(std::memory_order_relaxed);
 }
 
 void AudioPacketQueue::Close() {

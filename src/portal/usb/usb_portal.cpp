@@ -743,11 +743,13 @@ void SleepUntilPrecise(std::chrono::steady_clock::time_point when) {
 // The queue drops its oldest packets when the portal takes them slower than the game sends (a full 256 ms): the
 // start of a sound is lost and its end heard. Said in the log, at most every 5 s (Core of Light #153: on the HID
 // driver each trap's first line, which plays while the trap is still being read, was heard only at its end).
-void UsbPortal::NoteDroppedAudio() {
+// now_or_never: a sound ended, the thread sits idle or stops: what wasn't said yet is said regardless of the 5 s
+// (else a sound's last drops would wait for the next sound, or never come).
+void UsbPortal::NoteDroppedAudio(bool now_or_never) {
   const size_t dropped = audio_queue_.Dropped();
   if (dropped == audio_dropped_logged_) return;
   const auto now = std::chrono::steady_clock::now();
-  if (now < audio_drop_log_next_) return;
+  if (!now_or_never && now < audio_drop_log_next_) return;
   REXLOG_WARN("Portal: {} speaker packets ({} ms of sound) dropped, the portal took them slower than they came ({} "
               "in all, {})", dropped - audio_dropped_logged_,
               (dropped - audio_dropped_logged_) * 1000 * kAudioSamplesPerPacket / kAudioSampleRate, dropped,
@@ -768,6 +770,7 @@ void UsbPortal::AudioWriterLoop() {
       // Wait for the sound's first packets to collect.
       auto first = audio_queue_.PopWait(std::chrono::milliseconds(500));
       if (!first) {
+        NoteDroppedAudio(true);
         if (audio_stopping_.load()) return;
         continue;
       }
@@ -791,9 +794,9 @@ void UsbPortal::AudioWriterLoop() {
     const auto wait = lead > 0 ? std::chrono::milliseconds(4 * lead + 8) : std::chrono::milliseconds(500);
     auto packet = audio_queue_.PopWait(wait);
     if (!packet) {
+      NoteDroppedAudio(true);  // a sound ended (or the thread stops): what it lost
       if (audio_stopping_.load()) return;
       playing = false;
-      NoteDroppedAudio();  // a sound ended: what it lost
       continue;
     }
     if (lead > 0) {
