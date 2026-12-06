@@ -4293,6 +4293,14 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (a.back || a.accept) StartCancel();
   }
 
+  // The details view of a swapper: LB / RB switches between its top and bottom half (HandleInput). Said in the
+  // footer since CoL #201: a player looked for the bottom half's upgrade paths, and only the small Top / Bottom
+  // chips over the panel hinted that there was another page. Nothing for a figure with one half.
+  float DetailHalfHint(ImDrawList* dl, ImVec2 at, ImU32 grey) {
+    if (PreviewFigures().size() < 2) return 0;
+    return Hint(dl, at, "LB / RB", grey, T(Text::kHalf), false, "1 / 3");
+  }
+
   void DrawFooter(ImDrawList* dl, ImVec2 p0, ImVec2 p1) {
     float x = p0.x + S(38);
     const float y = p1.y - S(54);
@@ -4313,13 +4321,15 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         x += Hint(dl, {x, y}, "A", Rgba(76, 175, 80), T(Text::kRestore), true, "Enter");
       }
       x += Hint(dl, {x, y}, "B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
+      if (!backups_open_) x += DetailHalfHint(dl, {x, y}, grey);
       if (!backups_open_ && DetailFile()) {
         Hint(dl, {x, y}, "Y", Rgba(230, 180, 40), T(Text::kBackups), true, "P");
       }
       return;
     }
     if (state_ == State::kMessage || state_ == State::kDetails || !software_) {
-      Hint(dl, {x, y}, "B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
+      x += Hint(dl, {x, y}, "B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
+      if (state_ == State::kDetails) DetailHalfHint(dl, {x, y}, grey);
       return;
     }
     if (state_ == State::kOptions) {
