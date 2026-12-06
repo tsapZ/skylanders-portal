@@ -89,7 +89,8 @@ class AudioPacketQueue {
   mutable std::mutex mu_;
   std::condition_variable cv_;
   std::deque<AudioPacket> packets_;
-  size_t dropped_ = 0;
+  // Counted under mu_ by Push, read without it by Dropped (the writer thread asks after every packet).
+  std::atomic<size_t> dropped_{0};
   bool closed_ = false;
 };
 

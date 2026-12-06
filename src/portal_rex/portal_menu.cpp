@@ -4126,6 +4126,16 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         if (keep->figures[i] == sky) path = keep->paths[i];
       }
       if (!path) {
+        // A toy known only by a file's name is never made: when its file went away after the list was built
+        // (renamed or deleted outside the game), the base figure goes on instead (review).
+        const auto name_twins = portal::FileNameTwins();
+        if (!library_.Owned(sky) && std::any_of(name_twins.begin(), name_twins.end(),
+                                                [&](const SkylanderInfo& t) { return &t == sky; })) {
+          if (const SkylanderInfo* base = portal::ChaseTwinBase(*sky)) {
+            REXLOG_WARN("Portal menu: {}'s file is gone, placing {} instead", sky->name, base->name);
+            sky = base;
+          }
+        }
         if (const OwnedFigure* owned = library_.Owned(sky)) {
           path = owned->path;
         } else {

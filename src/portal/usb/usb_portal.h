@@ -147,7 +147,7 @@ class UsbPortal final : public PortalDevice {
   // thread only; NoteDroppedAudio).
   size_t audio_dropped_logged_ = 0;
   std::chrono::steady_clock::time_point audio_drop_log_next_{};
-  void NoteDroppedAudio();
+  void NoteDroppedAudio(bool now_or_never = false);
   void WriteAudioPacket(const AudioPacket& packet);  // io_mutex_ only when audio_device_ didn't open
   void OpenAudioHandle();                             // writer thread, once
   SpeakerWriteHealth speaker_health_;
