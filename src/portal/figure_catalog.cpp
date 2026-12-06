@@ -105,11 +105,34 @@ constexpr SkylanderInfo kChaseTwins[] = {
 // Figures known only by the name a player gives the file: one-off toys that hold another figure's data exactly
 // (Core of Light #195, Rexxy1015: a "Happy Birthday Ben" Starcast is Clear Starcast's id and variant). A file named
 // like one is that figure on the cards and the portal; no menu makes one (they aren't in ChaseTwins), as nothing on
-// the toy tells it from its base.
+// the toy tells it from its base. Its category is its base's (Clear Starcast is a chase variant itself).
 constexpr SkylanderInfo kFileNameTwins[] = {
     {617, 20513, "Happy Birthday Ben Starcast", "Imaginators", "Chase Variants"},
-    {617, 20513, "Birthday Ben Starcast", "Imaginators", "Chase Variants"},
 };
+
+// Other names a player may give such a file: the same toy, so the same entry (one version on its card, not two).
+struct FileNameAlias {
+  std::string_view name;
+  size_t twin;  // index into kFileNameTwins
+};
+constexpr FileNameAlias kFileNameAliases[] = {
+    {"Birthday Ben Starcast", 0},
+};
+
+// A player's own file name: letters and digits only, case folded ("Happy-Birthday-Ben Starcast", "happy birthday
+// ben's starcast" -> "happybirthdaybensstarcast"; the apostrophe goes, its s stays).
+bool SameWords(std::string_view a, std::string_view b) {
+  auto next = [](std::string_view s, size_t& i) {
+    while (i < s.size() && !std::isalnum(static_cast<unsigned char>(s[i]))) ++i;
+    return i < s.size() ? std::tolower(static_cast<unsigned char>(s[i++])) : -1;
+  };
+  size_t i = 0, j = 0;
+  for (;;) {
+    const int x = next(a, i), y = next(b, j);
+    if (x != y) return false;
+    if (x < 0) return true;
+  }
+}
 
 bool SameLetters(std::string_view a, std::string_view b) {
   if (a.size() != b.size()) return false;
@@ -151,11 +174,15 @@ const SkylanderInfo* ChaseTwinOfFile(const std::filesystem::path& path, uint16_t
       stem = stem.substr(0, open);
     }
   }
-  for (std::span<const SkylanderInfo> twins : {std::span<const SkylanderInfo>(kChaseTwins),
-                                               std::span<const SkylanderInfo>(kFileNameTwins)}) {
-    for (const SkylanderInfo& twin : twins) {
-      if (twin.id == id && twin.variant == variant && SameLetters(stem, twin.name)) return &twin;
-    }
+  for (const SkylanderInfo& twin : kChaseTwins) {
+    if (twin.id == id && twin.variant == variant && SameLetters(stem, twin.name)) return &twin;
+  }
+  for (const SkylanderInfo& twin : kFileNameTwins) {
+    if (twin.id == id && twin.variant == variant && SameWords(stem, twin.name)) return &twin;
+  }
+  for (const FileNameAlias& alias : kFileNameAliases) {
+    const SkylanderInfo& twin = kFileNameTwins[alias.twin];
+    if (twin.id == id && twin.variant == variant && SameWords(stem, alias.name)) return &twin;
   }
   return nullptr;
 }
