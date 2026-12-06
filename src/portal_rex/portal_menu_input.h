@@ -13,7 +13,8 @@
 // Besides the portal menu, the same kind of button entries take the item off the portal
 // (portal_item_off_buttons), open the player menu (player_menu_buttons) and the settings menu
 // (settings_menu_buttons), and swap back to the Skylander played before
-// (portal_quick_swap_buttons).
+// (portal_quick_swap_buttons). A game can add an action of its own setting (SetButtonEntries), e.g.
+// Spyro's Adventure's gather_buttons.
 
 #include <cstdint>
 #include <functional>
@@ -60,12 +61,17 @@ enum class ButtonAction {
   kPlayerMenu,  // player_menu_buttons
   kSettingsMenu,  // settings_menu_buttons
   kQuickSwap,     // portal_quick_swap_buttons
+  kGather,        // the game's own setting (SetButtonEntries): every player to the one who pressed it
 };
 
 // Called on a game input thread when a controller's button entry for `action` fires while no menu
 // is open, with the device and the player (guest user index) it belongs to.
 void SetButtonHandler(ButtonAction action,
                       std::function<void(rex::input::DeviceId device, uint32_t user)> handler);
+// The button entries of an action whose setting the game defines itself (kGather; Spyro's Adventure's
+// gather_buttons), in the *_buttons format, read at each check like the others. Without one the action has no
+// entries, so a game that doesn't have it keeps no button back for it.
+void SetButtonEntries(ButtonAction action, std::function<std::string()> value);
 // Same as SetButtonHandler(ButtonAction::kPortalMenu, handler).
 void SetOpenHandler(std::function<void(rex::input::DeviceId device, uint32_t user)> handler);
 

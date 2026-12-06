@@ -116,7 +116,8 @@ using rex::input::X_INPUT_STATE;
 using skylanders::menu_input::ButtonAction;
 using Clock = std::chrono::steady_clock;
 
-constexpr size_t kActionCount = 5;
+constexpr size_t kActionCount = 6;
+constexpr size_t kBuiltInActions = 5;  // the ones with a setting of their own here; the rest come from the game
 
 class MenuInputDriver;
 
@@ -246,18 +247,30 @@ void ParseEntries(const std::string& value, ButtonAction action, std::vector<Ope
   }
 }
 
+// The game's own settings for the actions after the built-in ones (SetButtonEntries), and OpenEntries' cache. Its
+// own mutex: OpenEntries runs with g_mutex held on the input threads and without it on the UI thread
+// (IsActionChord); this one is taken last, never the other way round.
+std::mutex g_entries_mutex;
+std::array<std::function<std::string()>, kActionCount> g_entry_sources;
+
 // Every button entry: portal_menu_open_buttons, portal_item_off_buttons, player_menu_buttons,
-// settings_menu_buttons, portal_quick_swap_buttons. Parsed again only when one of them changes, so
-// the warnings come once per value.
+// settings_menu_buttons, portal_quick_swap_buttons, and the game's own (SetButtonEntries). Parsed
+// again only when one of them changes, so the warnings come once per value.
 std::vector<OpenEntry> OpenEntries() {
-  static std::optional<std::string> cached_value;
-  static std::vector<OpenEntry> cached;
   const std::string open = REXCVAR_GET(portal_menu_open_buttons);
   const std::string item_off = REXCVAR_GET(portal_item_off_buttons);
   const std::string players = REXCVAR_GET(player_menu_buttons);
   const std::string settings = REXCVAR_GET(settings_menu_buttons);
   const std::string quick_swap = REXCVAR_GET(portal_quick_swap_buttons);
-  const std::string value = open + "|" + item_off + "|" + players + "|" + settings + "|" + quick_swap;
+  std::lock_guard lock(g_entries_mutex);
+  static std::optional<std::string> cached_value;
+  static std::vector<OpenEntry> cached;
+  std::array<std::string, kActionCount> own;
+  std::string value = open + "|" + item_off + "|" + players + "|" + settings + "|" + quick_swap;
+  for (size_t a = kBuiltInActions; a < kActionCount; ++a) {
+    if (g_entry_sources[a]) own[a] = g_entry_sources[a]();
+    value += "|" + own[a];
+  }
   if (value == cached_value) {
     return cached;
   }
@@ -267,6 +280,9 @@ std::vector<OpenEntry> OpenEntries() {
   ParseEntries(players, ButtonAction::kPlayerMenu, entries);
   ParseEntries(settings, ButtonAction::kSettingsMenu, entries);
   ParseEntries(quick_swap, ButtonAction::kQuickSwap, entries);
+  for (size_t a = kBuiltInActions; a < kActionCount; ++a) {
+    ParseEntries(own[a], ButtonAction(a), entries);
+  }
   cached_value = value;
   cached = entries;
   return entries;
@@ -884,6 +900,12 @@ namespace menu_input {
 void SetButtonHandler(ButtonAction action, std::function<void(DeviceId, uint32_t)> handler) {
   std::lock_guard lock(g_mutex);
   g_handlers[size_t(action)] = std::move(handler);
+}
+
+void SetButtonEntries(ButtonAction action, std::function<std::string()> value) {
+  if (size_t(action) < kBuiltInActions) return;  // those have their settings here
+  std::lock_guard lock(g_entries_mutex);
+  g_entry_sources[size_t(action)] = std::move(value);
 }
 
 void SetOpenHandler(std::function<void(DeviceId, uint32_t)> handler) {
