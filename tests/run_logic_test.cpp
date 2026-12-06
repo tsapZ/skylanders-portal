@@ -323,5 +323,26 @@ int main() {
     CHECK(!CrystalLocked(true, without, later));
   }
 
+  // An unreleased figure is judged by its released twin in a run (run_rules RunFigure, Core of Light
+  // #71, 2026-12-06: VVind-Up gave Wind-Up before his Soul Gem). The data that rests on: the twin is
+  // a run character with the name the figure plays as; one without a twin stays free.
+  {
+    auto find = [](std::string_view name) -> const SkylanderInfo* {
+      for (const SkylanderInfo& s : AllSkylanders()) {
+        if (s.name == name) return &s;
+      }
+      return nullptr;
+    };
+    const SkylanderInfo* vvind = find("VVind-Up");
+    CHECK(vvind && IsPlayableUnreleased(*vvind) && !IsRunCharacter(*vvind));
+    const SkylanderInfo* twin = vvind ? ReleasedTwin(*vvind) : nullptr;
+    CHECK(twin && twin->id == vvind->id && IsRunCharacter(*twin) && CharacterName(*twin) == "Wind-Up");
+    const SkylanderInfo* minion = find("Debug Minion");
+    CHECK(minion && IsPlayableUnreleased(*minion) && ReleasedTwin(*minion) == nullptr);
+    const SkylanderInfo* food = find("Instant Food Fight");
+    const SkylanderInfo* food_twin = food ? ReleasedTwin(*food) : nullptr;
+    CHECK(food_twin && IsRunCharacter(*food_twin) && CharacterName(*food_twin) == "Food Fight");
+  }
+
   return Finish("run_logic");
 }
