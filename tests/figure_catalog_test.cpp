@@ -328,7 +328,7 @@ int main() {
   // The one-off toys known by a file's name (Core of Light #195): twins of the figure whose data they hold, on its
   // card, found by a file's name and data only, and never among the twins menus make.
   {
-    CHECK(FileNameTwins().size() == 2);
+    CHECK(FileNameTwins().size() == 1);
     for (const SkylanderInfo& twin : FileNameTwins()) {
       const SkylanderInfo* base = ChaseTwinBase(twin);
       CHECK(base != nullptr);
@@ -341,8 +341,15 @@ int main() {
     }
     const SkylanderInfo* ben = ChaseTwinOfFile(L"Happy Birthday Ben Starcast.bin", 617, 20513);
     CHECK(ben && ben->name == "Happy Birthday Ben Starcast");
-    const SkylanderInfo* short_name = ChaseTwinOfFile(L"birthday ben starcast (2).dump", 617, 20513);
-    CHECK(short_name && short_name->name == "Birthday Ben Starcast");
+    // The other name is the same toy: the same entry.
+    CHECK(ChaseTwinOfFile(L"birthday ben starcast (2).dump", 617, 20513) == ben);
+    // Spaces, dashes and apostrophes don't count; letters do.
+    CHECK(ChaseTwinOfFile(L"Happy-Birthday-Ben_Starcast.bin", 617, 20513) == ben);
+    CHECK(ChaseTwinOfFile(L"HappyBirthdayBen Starcast.sky", 617, 20513) == ben);
+    CHECK(ChaseTwinOfFile(L"Happy Birthday Ben Starcasts.bin", 617, 20513) == nullptr);
+    CHECK(ChaseTwinOfFile(L"Birthday Starcast.bin", 617, 20513) == nullptr);
+    // A chase twin still needs its catalog name as it is written (letters only would also take "ChromeSpyro").
+    CHECK(ChaseTwinOfFile(L"Chrome-Spyro.bin", 16, 0) == nullptr);
     CHECK(ChaseTwinOfFile(L"Happy Birthday Ben Starcast.bin", 617, 20480) == nullptr);  // the plain Starcast's data
     CHECK(ChaseTwinOfFile(L"Clear Starcast.bin", 617, 20513) == nullptr);              // the base's own name
   }
