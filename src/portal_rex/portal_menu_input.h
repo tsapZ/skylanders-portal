@@ -70,7 +70,8 @@ void SetButtonHandler(ButtonAction action,
                       std::function<void(rex::input::DeviceId device, uint32_t user)> handler);
 // The button entries of an action whose setting the game defines itself (kGather; Spyro's Adventure's
 // gather_buttons), in the *_buttons format, read at each check like the others. Without one the action has no
-// entries, so a game that doesn't have it keeps no button back for it.
+// entries, so a game that doesn't have it keeps no button back for it. `value` runs on the input threads with this
+// file's locks held: it may read settings, but must not call back into menu_input (that would deadlock).
 void SetButtonEntries(ButtonAction action, std::function<std::string()> value);
 // Same as SetButtonHandler(ButtonAction::kPortalMenu, handler).
 void SetOpenHandler(std::function<void(rex::input::DeviceId device, uint32_t user)> handler);
