@@ -168,6 +168,32 @@ int main() {
     CHECK(stats->level == 10);
   }
 
+  // The upgrade bits as the game puts them together: Flags1's first ten, then Flags2's first four
+  // (the Wow Pow or Sky-Chi, the other path's three). The element collection after them in both,
+  // and the accolade rank in Flags2, are not upgrades.
+  {
+    FigureData d = CreateBlankFigure(30, 0, {0x21, 0x22, 0x23, 0x24});
+    Area a = MakeArea(1000, 0, 0, 1);
+    Put16(&a[0x10], 0x0C08);  // one basic upgrade, two elements collected
+    WriteArea(d, 0x08, a);
+    auto stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(stats->upgrades == 0x0008);
+    CHECK(UpgradeCount(*stats) == 1);
+
+    Put16(&a[0x10], 0x0FFD);  // the first path, everything on it, two elements collected
+    WriteArea(d, 0x08, a);
+    FigureBlock extra{};
+    extra[0x02] = 1;
+    Put16(&extra[0x06], 0x024F);  // Wow Pow, the second path's three; an element, an accolade rank
+    WriteBlock(d, 0x11, extra);
+    stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(stats->upgrades == 0x3FFD);
+    CHECK(UpgradePath(*stats) == 1);
+    CHECK(UpgradeCount(*stats) == 12);
+  }
+
   // Full gold (Extras): both copies get it, everything else stays, and the headers still check
   // out; a figure never played is left alone.
   {

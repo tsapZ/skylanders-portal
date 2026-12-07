@@ -19,12 +19,16 @@ using Block = FigureBlock;
 // trailer) holds no save data, so an area spans blocks 0..6 of its start.
 //   +0x00 u24 XP (Spyro's Adventure part, up to 33000)  +0x03 u16 gold  +0x05 u32 play time (s)
 //   +0x09 u8 sequence  +0x0E u16 header CRC
-//   +0x10 u16 upgrades  +0x13 u8 platforms  +0x14 u8 hat (Spyro's Adventure)
+//   +0x10 u24 Flags1: upgrade bits 0-9, then the element collection
+//   +0x13 u8 platforms  +0x14 u8 hat (Spyro's Adventure)
 //   +0x16 bit 0: the second area pair's XP counts
 //   +0x20, +0x40 nickname, UTF-16LE, 8 characters each
 //   +0x50 last placed: u8 minute, hour, day, month, u16 year  +0x5A u16 hero points
 // Second pair, from its first block:
 //   +0x02 u8 sequence  +0x03 u16 XP (Giants part, up to 63500)  +0x05 u8 hat (Giants)
+//   +0x06 u16 Flags2: upgrade bits 10-13 in its bits 0-3 (Wow Pow, Sky-Chi on a Sensei, and the
+//        other path's three, kept when a path is switched), then more of the element collection
+//        and the accolade rank
 //   +0x08 u32 XP (Swap Force part)  +0x0C u8 hat (Swap Force, Trap Team)
 //   +0x0E u8 hat (SuperChargers on, its number minus 256: Enigma's 13 is hat 269, the game's
 //        "Gold Rusher-Zahnradkappe"; minus 255 gave its neighbour 268, SuperChargersRecomp #9)
@@ -139,7 +143,6 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
   FigureStats stats{};
   stats.gold = ReadU16LE(&area[0x03]);
   stats.play_seconds = ReadU32LE(&area[0x05]);
-  stats.upgrades = ReadU16LE(&area[0x10]);
   stats.platforms = area[0x13];
   stats.hat = area[0x14];
   stats.hero_points = ReadU16LE(&area[0x5A]);
@@ -166,6 +169,11 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
     stats.last_played = date;
   }
 
+  // The game's upgrade bits (AbilityFlags, Skylanders Imaginators' CPortalTag): Flags1's first ten
+  // and Flags2's first four after them. Flags1's bits 10 and up and Flags2's bits 4 and up hold the
+  // element collection and the accolade rank, not upgrades.
+  const uint32_t flags1 = uint32_t(area[0x10]) | (uint32_t(area[0x11]) << 8) | (uint32_t(area[0x12]) << 16);
+  uint16_t flags2 = 0;
   uint32_t xp = uint32_t(area[0x00]) | (uint32_t(area[0x01]) << 8) | (uint32_t(area[0x02]) << 16);
   // The second pair has its own sequence; an empty copy (raw zeros) never counts.
   const bool extra0 = !RawBlockEmpty(data, kExtraAreas[0]);
@@ -179,6 +187,7 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
     const auto extra_area = ReadArea(data, kExtraAreas[newer1 ? 1 : 0]);
     if (!extra_area) return std::nullopt;
     stats.creation_class = (*extra_area)[0x56];
+    flags2 = ReadU16LE(&extra[0x06]);
     if (area[0x16] & 1) xp += ReadU16LE(&extra[0x03]) + ReadU32LE(&extra[0x08]);
     // The newest game's hat slot that is set wins.
     if (crystal) {
@@ -194,6 +203,8 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
   // Vehicles wear no hat: those bytes mean something else on them (Shield Striker showed a
   // "Kampfhut", SuperChargersRecomp #9).
   if (sky && (sky->category == "Vehicles" || sky->category == "Vehicle Variants")) stats.hat = 0;
+  // A creation crystal keeps all fourteen bits in Flags1, its element collection after them.
+  stats.upgrades = crystal ? uint16_t(flags1 & 0x3FFF) : uint16_t((flags1 & 0x3FF) | ((flags2 & 0xF) << 10));
   stats.xp = xp;
   stats.level = LevelForXp(xp);
   stats.level_xp = kLevelXpTable[stats.level - 1];
