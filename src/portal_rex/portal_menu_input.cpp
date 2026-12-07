@@ -131,6 +131,7 @@ struct DeviceRecord {
   std::optional<uint32_t> forced_user;  // set by SetDevicePlayer
   bool pressed = false;  // has pressed a button since the game started (FirstPadIsPlayerOne)
   bool guest = false;    // the co-op add-on's network pad (SetDeviceGuest): mute until the game first has a player
+  bool log_next_press = false;  // the window came back: its next press is logged (NoteFocus)
   // Open-button tracking.
   uint16_t last_buttons = 0;
   bool chord_fired = false;  // an open chord fired and its buttons are still down
@@ -534,6 +535,38 @@ void FirstPadIsPlayerOne(uint64_t id, DeviceRecord& record) {
   REXLOG_INFO("Input: {} pressed first while player 1's controller was idle: it plays as player 1 now", record.name);
 }
 
+// Core of Light #206: after the window lost focus (a click on another screen) a player's controller seemed to move
+// the other player's character, and nothing in the log showed when. Each focus change is logged once, with every
+// controller's player, and so is each controller's first press after the window is back. Called on every poll:
+// only an atomic load unless the focus changed. Not with g_mutex held.
+std::atomic<int> g_window_active{-1};  // -1 before the first poll
+
+void NoteFocus(bool active) {
+  const int now = active ? 1 : 0;
+  if (g_window_active.load(std::memory_order_relaxed) == now) return;
+  const int before = g_window_active.exchange(now);
+  if (before == now) return;
+  std::string players;
+  {
+    std::lock_guard lock(g_mutex);
+    for (DeviceId id : g_connected) {
+      auto it = g_devices.find(uint64_t(id));
+      if (it == g_devices.end() || it->second.synthetic || it->second.remapped_twin) continue;
+      DeviceRecord& record = it->second;
+      record.log_next_press = active && before == 0;
+      if (!players.empty()) players += ", ";
+      players += (record.keyboard ? std::string("keyboard") : record.name) + " player " +
+                 std::to_string(UserOfLocked(record) + 1);
+    }
+  }
+  if (players.empty()) players = "no controllers";
+  if (active) {
+    REXLOG_INFO("Input: the window has focus ({})", players);
+  } else {
+    REXLOG_INFO("Input: the window lost focus, the game gets no input ({})", players);
+  }
+}
+
 class MenuInputDriver final : public InputDriver {
  public:
   // `keyboard`: the inner driver is the keyboard/mouse emulation, whose device plays as player 0.
@@ -585,10 +618,17 @@ class MenuInputDriver final : public InputDriver {
       }
       if (!synthetic) skylanders::dev::RecordPad(uint64_t(id), state.gamepad);
     }
-    bool hide = !is_active() || g_menu_open.load();
+    const bool active = is_active();
+    NoteFocus(active);
+    bool hide = !active || g_menu_open.load();
     if (!keyboard_) {
       std::lock_guard lock(g_mutex);
       DeviceRecord& record = g_devices[uint64_t(id)];
+      if (state.gamepad.buttons && record.log_next_press) {
+        record.log_next_press = false;
+        REXLOG_INFO("Input: first press since the window came back: {} (player {})", record.name,
+                    UserOfLocked(record) + 1);
+      }
       NoteLastPadLocked(uint64_t(id), record, state.gamepad.buttons);
       if (state.gamepad.buttons) FirstPadIsPlayerOne(uint64_t(id), record);
     }
