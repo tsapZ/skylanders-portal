@@ -194,6 +194,24 @@ int main() {
     CHECK(UpgradeCount(*stats) == 12);
   }
 
+  // A vehicle's Flags2 bits are mods unlocked: they add no upgrade bits, and its upgrades stay the
+  // u16 at +0x10 as before (Barrel Blaster).
+  {
+    FigureData d = CreateBlankFigure(3240, 0x4000, {0x51, 0x52, 0x53, 0x54});
+    Area a = MakeArea(1000, 0, 0, 1);
+    a[0x16] = 0x01;
+    Put16(&a[0x10], 0x0805);
+    WriteArea(d, 0x08, a);
+    FigureBlock extra{};
+    extra[0x02] = 1;
+    Put16(&extra[0x06], 0x0003);
+    WriteBlock(d, 0x11, extra);
+    const auto stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(stats->upgrades == 0x0805);
+    CHECK(stats->hat == 0);
+  }
+
   // A creation crystal (Air, Angel design): its second area pair holds the creation, the copy
   // after the main area in use, from the byte '0' on. Its class is read there, its XP is the first
   // part alone, and its upgrade bits are Flags1's fourteen.
@@ -210,6 +228,29 @@ int main() {
     CHECK(!stats->creation_class.has_value());  // blank: no creation yet
     CHECK(stats->xp == 24800);
     CHECK(stats->upgrades == 0x3FFF);
+
+    // Only the copy after the older main area holds anything: the one in use is raw zeros, which
+    // decrypt to noise, so there is no creation to read, even when that noise starts with '0' (a
+    // figure whose key makes it so, found by trying serials).
+    {
+      FigureData lone{};
+      for (uint16_t serial = 0;; ++serial) {
+        lone = CreateBlankFigure(682, 0x5202, {0x61, 0x62, uint8_t(serial >> 8), uint8_t(serial)});
+        const auto noise = DecryptFigureBlock(lone, 0x2D);
+        REQUIRE_OR_RETURN(noise.has_value());
+        if ((*noise)[0x00] == '0') break;
+        REQUIRE_OR_RETURN(serial != 0xFFFF);
+      }
+      WriteArea(lone, 0x08, older);
+      WriteArea(lone, 0x24, a);
+      FigureBlock head{};
+      head[0x00] = '0';
+      Put32(&head[0x08], 0x89ABCDEF);
+      WriteBlock(lone, 0x11, head);
+      stats = ParseFigureStats(lone);
+      REQUIRE_OR_RETURN(stats.has_value());
+      CHECK(!stats->creation_class.has_value());
+    }
 
     // A creation in each copy; its third byte is no sequence, so only the main area decides.
     for (const uint8_t start : {uint8_t(0x11), uint8_t(0x2D)}) {
@@ -250,6 +291,15 @@ int main() {
     stats = ParseFigureStats(d);
     REQUIRE_OR_RETURN(stats.has_value());
     CHECK(stats->nickname == std::string(name, 16) + "X");
+
+    const char c1[] = "A\xC2\x85" "B\xC2\xA0" "C";  // a C1 control (NEL) goes, a no-break space stays
+    std::memset(&a[0x20], 0, 0x10);
+    std::memset(&a[0x40], 0, 0x10);
+    std::memcpy(&a[0x20], c1, sizeof(c1) - 1);
+    WriteArea(d, 0x08, a);
+    stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(stats->nickname == "AB\xC2\xA0" "C");
   }
 
   // Full gold (Extras): both copies get it, everything else stays, and the headers still check

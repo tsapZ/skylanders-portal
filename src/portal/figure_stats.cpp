@@ -19,10 +19,11 @@ using Block = FigureBlock;
 // trailer) holds no save data, so an area spans blocks 0..6 of its start.
 //   +0x00 u24 XP (Spyro's Adventure part, up to 33000)  +0x03 u16 gold  +0x05 u32 play time (s)
 //   +0x09 u8 sequence  +0x0E u16 header CRC
-//   +0x10 u24 Flags1: upgrade bits 0-9, then the element collection
+//   +0x10 u24 Flags1: upgrade bits 0-9, then the element collection (on a creation crystal all
+//        fourteen upgrade bits, then the element collection)
 //   +0x13 u8 platforms  +0x14 u8 hat (Spyro's Adventure)
 //   +0x16 bit 0: the second area pair's XP counts
-//   +0x20, +0x40 nickname, UTF-16LE, 8 characters each
+//   +0x20, +0x40 nickname, UTF-16LE, 8 characters each (UTF-8 on a creation crystal)
 //   +0x50 last placed: u8 minute, hour, day, month, u16 year  +0x5A u16 hero points
 // Second pair, from its first block:
 //   +0x02 u8 sequence  +0x03 u16 XP (Giants part, up to 63500)  +0x05 u8 hat (Giants)
@@ -118,7 +119,7 @@ std::string Utf16ToUtf8(const uint8_t* p, size_t max_chars) {
 }
 
 // A created figure's name is UTF-8 (CPortalTag), so letters with accents are kept. Up to the
-// first zero; control characters and bytes that are not well-formed UTF-8 are left out.
+// first zero; control characters (C0 and C1) and bytes that are not well-formed UTF-8 are left out.
 std::string CleanUtf8(const uint8_t* p, size_t size) {
   std::string out;
   size_t i = 0;
@@ -139,7 +140,8 @@ std::string CleanUtf8(const uint8_t* p, size_t size) {
       ++i;
       continue;
     }
-    out.append(reinterpret_cast<const char*>(p + i), length);
+    // C1 controls (U+0080 to U+009F) are left out like the C0 ones.
+    if (!(c == 0xC2 && p[i + 1] < 0xA0)) out.append(reinterpret_cast<const char*>(p + i), length);
     i += length;
   }
   return out;
@@ -217,7 +219,9 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
     const Block& extra = newer1 ? *e1 : *e0;
     const auto extra_area = ReadArea(data, kExtraAreas[newer1 ? 1 : 0]);
     if (!extra_area) return std::nullopt;
-    if (crystal && (*extra_area)[0x00] == '0') stats.creation_class = (*extra_area)[0x56];
+    // A raw-empty copy decrypts to noise, which could start with '0' by chance.
+    const bool creation = crystal && (newer1 ? extra1 : extra0) && (*extra_area)[0x00] == '0';
+    if (creation) stats.creation_class = (*extra_area)[0x56];
     flags2 = ReadU16LE(&extra[0x06]);
     // A crystal counts only the first part: the later games' parts would be bytes of its creation.
     if (!crystal && (area[0x16] & 1)) xp += ReadU16LE(&extra[0x03]) + ReadU32LE(&extra[0x08]);
@@ -234,9 +238,13 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
   }
   // Vehicles wear no hat: those bytes mean something else on them (Shield Striker showed a
   // "Kampfhut", SuperChargersRecomp #9).
-  if (sky && (sky->category == "Vehicles" || sky->category == "Vehicle Variants")) stats.hat = 0;
+  // Their Flags2 bits are mods unlocked, not upgrades, so a vehicle's upgrades stay the u16 at +0x10.
+  const bool vehicle = sky && (sky->category == "Vehicles" || sky->category == "Vehicle Variants");
+  if (vehicle) stats.hat = 0;
   // A creation crystal keeps all fourteen bits in Flags1, its element collection after them.
-  stats.upgrades = crystal ? uint16_t(flags1 & 0x3FFF) : uint16_t((flags1 & 0x3FF) | ((flags2 & 0xF) << 10));
+  stats.upgrades = vehicle   ? uint16_t(flags1)
+                   : crystal ? uint16_t(flags1 & 0x3FFF)
+                             : uint16_t((flags1 & 0x3FF) | ((flags2 & 0xF) << 10));
   stats.xp = xp;
   stats.level = LevelForXp(xp);
   stats.level_xp = kLevelXpTable[stats.level - 1];
