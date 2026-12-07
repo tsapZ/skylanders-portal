@@ -537,15 +537,40 @@ void FirstPadIsPlayerOne(uint64_t id, DeviceRecord& record) {
 
 // Core of Light #206: after the window lost focus (a click on another screen) a player's controller seemed to move
 // the other player's character, and nothing in the log showed when. Each focus change is logged once, with every
-// controller's player, and so is each controller's first press after the window is back. Called on every poll:
-// only an atomic load unless the focus changed. Not with g_mutex held.
-std::atomic<int> g_window_active{-1};  // -1 before the first poll
+// controller's player, and so is each controller's first press after the window is back.
+// The focus comes from the game window's own focus events (FocusWatch): is_active() is no focus, the SDK's
+// callback only says whether an ImGui overlay takes the mouse (code review 2026-12-07).
+std::atomic<int> g_window_focus{-1};   // set on the UI thread; -1 until a window is there
+std::atomic<int> g_focus_logged{-1};   // the focus NoteFocus last logged
 
-void NoteFocus(bool active) {
-  const int now = active ? 1 : 0;
-  if (g_window_active.load(std::memory_order_relaxed) == now) return;
-  const int before = g_window_active.exchange(now);
+class FocusWatch final : public rex::ui::WindowListener {
+ public:
+  // Once, for the first wrapped driver that gets the window (on the thread that attaches it).
+  void Attach(rex::ui::Window* window) {
+    if (!window || window_) return;
+    window_ = window;
+    g_window_focus.store(window->HasFocus() ? 1 : 0, std::memory_order_relaxed);
+    window->AddListener(this);
+  }
+  void OnGotFocus(rex::ui::UISetupEvent&) override { g_window_focus.store(1, std::memory_order_relaxed); }
+  void OnLostFocus(rex::ui::UISetupEvent&) override { g_window_focus.store(0, std::memory_order_relaxed); }
+  void OnClosing(rex::ui::UIEvent&) override {
+    if (window_) window_->RemoveListener(this);
+    window_ = nullptr;
+  }
+
+ private:
+  rex::ui::Window* window_ = nullptr;
+};
+FocusWatch g_focus_watch;
+
+// Called on every poll, not with g_mutex held: two atomic loads unless the focus changed.
+void NoteFocus() {
+  const int now = g_window_focus.load(std::memory_order_relaxed);
+  if (now < 0 || g_focus_logged.load(std::memory_order_relaxed) == now) return;
+  const int before = g_focus_logged.exchange(now);
   if (before == now) return;
+  const bool active = now == 1;
   std::string players;
   {
     std::lock_guard lock(g_mutex);
@@ -553,7 +578,7 @@ void NoteFocus(bool active) {
       auto it = g_devices.find(uint64_t(id));
       if (it == g_devices.end() || it->second.synthetic || it->second.remapped_twin) continue;
       DeviceRecord& record = it->second;
-      record.log_next_press = active && before == 0;
+      record.log_next_press = active && before == 0 && !record.keyboard;
       if (!players.empty()) players += ", ";
       players += (record.keyboard ? std::string("keyboard") : record.name) + " player " +
                  std::to_string(UserOfLocked(record) + 1);
@@ -561,9 +586,9 @@ void NoteFocus(bool active) {
   }
   if (players.empty()) players = "no controllers";
   if (active) {
-    REXLOG_INFO("Input: the window has focus ({})", players);
+    REXLOG_INFO("Input: the game window has focus ({})", players);
   } else {
-    REXLOG_INFO("Input: the window lost focus, the game gets no input ({})", players);
+    REXLOG_INFO("Input: the game window lost focus ({})", players);
   }
 }
 
@@ -576,7 +601,10 @@ class MenuInputDriver final : public InputDriver {
   // The inner driver was set up by whoever created it.
   X_STATUS Setup() override { return X_STATUS_SUCCESS; }
 
-  void OnWindowAvailable(rex::ui::Window* window) override { inner_->OnWindowAvailable(window); }
+  void OnWindowAvailable(rex::ui::Window* window) override {
+    inner_->OnWindowAvailable(window);
+    g_focus_watch.Attach(window);
+  }
 
   void EnumerateDevices(std::vector<DeviceInfo>& out) override {
     const size_t first = out.size();
@@ -596,6 +624,7 @@ class MenuInputDriver final : public InputDriver {
   }
 
   X_RESULT GetDeviceState(DeviceId id, X_INPUT_STATE* out_state) override {
+    NoteFocus();
     X_INPUT_STATE state{};
     X_RESULT result = inner_->GetDeviceState(id, &state);
     if (result != X_ERROR_SUCCESS) {
@@ -618,19 +647,20 @@ class MenuInputDriver final : public InputDriver {
       }
       if (!synthetic) skylanders::dev::RecordPad(uint64_t(id), state.gamepad);
     }
-    const bool active = is_active();
-    NoteFocus(active);
-    bool hide = !active || g_menu_open.load();
+    bool hide = !is_active() || g_menu_open.load();
     if (!keyboard_) {
       std::lock_guard lock(g_mutex);
       DeviceRecord& record = g_devices[uint64_t(id)];
-      if (state.gamepad.buttons && record.log_next_press) {
-        record.log_next_press = false;
-        REXLOG_INFO("Input: first press since the window came back: {} (player {})", record.name,
-                    UserOfLocked(record) + 1);
-      }
+      // A new press only (last_buttons is the previous poll's, Observe sets it): a button held through the
+      // focus change is no press.
+      const bool new_press = (state.gamepad.buttons & uint16_t(~record.last_buttons)) != 0;
       NoteLastPadLocked(uint64_t(id), record, state.gamepad.buttons);
       if (state.gamepad.buttons) FirstPadIsPlayerOne(uint64_t(id), record);
+      if (new_press && record.log_next_press) {
+        record.log_next_press = false;
+        REXLOG_INFO("Input: first press since the window came back: {} (player {}){}", record.name,
+                    UserOfLocked(record) + 1, g_menu_open.load() ? ", into the portal menu" : "");
+      }
     }
     uint16_t visible = state.gamepad.buttons;
     if (Observe(id, state.gamepad, &hide, &visible)) {
