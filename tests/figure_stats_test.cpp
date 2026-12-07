@@ -231,6 +231,27 @@ int main() {
     CHECK(stats->level == 9);
   }
 
+  // A crystal's name is UTF-8, in the two halves of the main area: accents stay, broken bytes go.
+  {
+    FigureData d = CreateBlankFigure(682, 0x5202, {0x41, 0x42, 0x43, 0x44});
+    Area a = MakeArea(0, 0, 0, 1);
+    const char name[] = "CHEVALIER T\xC3\x89" "N\xC3\x89" "BREUX";  // 22 bytes, past the first half
+    std::memcpy(&a[0x20], name, 16);
+    std::memcpy(&a[0x40], name + 16, sizeof(name) - 1 - 16);
+    WriteArea(d, 0x08, a);
+    auto stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(stats->nickname == name);
+
+    a[0x40] = 0xC3;  // a lead byte without its continuation
+    a[0x41] = 'X';
+    a[0x42] = 0x00;
+    WriteArea(d, 0x08, a);
+    stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(stats->nickname == std::string(name, 16) + "X");
+  }
+
   // Full gold (Extras): both copies get it, everything else stays, and the headers still check
   // out; a figure never played is left alone.
   {

@@ -117,6 +117,34 @@ std::string Utf16ToUtf8(const uint8_t* p, size_t max_chars) {
   return out;
 }
 
+// A created figure's name is UTF-8 (CPortalTag), so letters with accents are kept. Up to the
+// first zero; control characters and bytes that are not well-formed UTF-8 are left out.
+std::string CleanUtf8(const uint8_t* p, size_t size) {
+  std::string out;
+  size_t i = 0;
+  while (i < size && p[i] != 0) {
+    const uint8_t c = p[i];
+    if (c < 0x80) {
+      if (c >= 0x20 && c != 0x7F) out.push_back(char(c));
+      ++i;
+      continue;
+    }
+    const size_t length = c >= 0xC2 && c <= 0xDF ? 2 : c >= 0xE0 && c <= 0xEF ? 3 : c >= 0xF0 && c <= 0xF4 ? 4 : 0;
+    bool ok = length != 0 && i + length <= size;
+    for (size_t k = 1; ok && k < length; ++k) ok = (p[i + k] & 0xC0) == 0x80;
+    // No overlong forms, surrogates or code points past U+10FFFF.
+    if (ok && length == 3) ok = !(c == 0xE0 && p[i + 1] < 0xA0) && !(c == 0xED && p[i + 1] >= 0xA0);
+    if (ok && length == 4) ok = !(c == 0xF0 && p[i + 1] < 0x90) && !(c == 0xF4 && p[i + 1] >= 0x90);
+    if (!ok) {
+      ++i;
+      continue;
+    }
+    out.append(reinterpret_cast<const char*>(p + i), length);
+    i += length;
+  }
+  return out;
+}
+
 }  // namespace
 
 int UpgradeCount(const FigureStats& stats) { return std::popcount(uint16_t(stats.upgrades & ~3u)); }
@@ -150,7 +178,8 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
   stats.hero_points = ReadU16LE(&area[0x5A]);
   // Imaginators' creation crystals keep their Imaginator's own name there, and their second area
   // pair holds the creation, not the later games' hats (seen on 54 premade crystals: the names as
-  // 8-bit text, "DARK KNIGHT", up to 32 characters; hat bytes all over the range).
+  // 8-bit text, "DARK KNIGHT", up to 32 characters; hat bytes all over the range). The text is
+  // UTF-8, as for every created figure.
   const SkylanderInfo* sky = FindSkylander(ReadFigureId(data), ReadFigureVariant(data));
   const bool crystal = sky && sky->category == "Creation Crystals";
   // The nickname's two halves sit in blocks +2 and +4 (block +3 is the sector trailer).
@@ -158,10 +187,7 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
   std::memcpy(nick.data(), &area[0x20], 0x10);
   std::memcpy(nick.data() + 0x10, &area[0x40], 0x10);
   if (crystal) {
-    for (uint8_t c : nick) {
-      if (c == 0) break;
-      if (c >= 0x20 && c < 0x7F) stats.nickname.push_back(char(c));
-    }
+    stats.nickname = CleanUtf8(nick.data(), nick.size());
   } else {
     stats.nickname = Utf16ToUtf8(nick.data(), 16);
   }
