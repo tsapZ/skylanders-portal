@@ -18,6 +18,9 @@ namespace skylanders {
 
 struct ExtraPlayerHud {
   uint16_t figure_id = 0, variant = 0;  // the figure the player plays (its picture), 0 = none known
+  // That figure's first four bytes (its serial, byte 0 lowest), 0 = not known. Picks his own figure for the nickname
+  // when the portal holds two of the same (Core of Light #183: player 3 showed player 2's nickname).
+  uint32_t serial = 0;
   float health = 0.0f, max_health = 0.0f;
   int level = 0;  // the level the game shows, 0 = not known (no badge)
   int gold = -1;  // the gold the game shows, -1 = not known (no coin row); a rise shows the game's pot of gold
