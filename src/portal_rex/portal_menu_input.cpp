@@ -585,7 +585,9 @@ void NoteFocus() {
     }
   }
   if (players.empty()) players = "no controllers";
-  if (active) {
+  if (before < 0) {
+    REXLOG_INFO("Input: the game window starts {} focus ({})", active ? "with" : "without", players);
+  } else if (active) {
     REXLOG_INFO("Input: the game window has focus ({})", players);
   } else {
     REXLOG_INFO("Input: the game window lost focus ({})", players);
