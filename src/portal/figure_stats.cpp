@@ -32,6 +32,8 @@ using Block = FigureBlock;
 //   +0x08 u32 XP (Swap Force part)  +0x0C u8 hat (Swap Force, Trap Team)
 //   +0x0E u8 hat (SuperChargers on, its number minus 256: Enigma's 13 is hat 269, the game's
 //        "Gold Rusher-Zahnradkappe"; minus 255 gave its neighbour 268, SuperChargersRecomp #9)
+//   On a creation crystal the second pair holds its creation, the copy after the main area in use,
+//   from the byte '0' on; empty or without that byte on a blank crystal.
 //   +0x56 u8 a creation crystal's battle class (Imaginators; block +5, byte 6). Found 2026-10-22
 //        from 54 premade crystals with their class in the file name: the one byte that is the
 //        same within each of the ten classes and different between them, in both copies.
@@ -182,13 +184,17 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
     const auto e0 = DecryptFigureBlock(data, kExtraAreas[0]);
     const auto e1 = DecryptFigureBlock(data, kExtraAreas[1]);
     if (!e0 || !e1) return std::nullopt;
-    const bool newer1 = !extra0 || (extra1 && Newer((*e0)[0x02], (*e1)[0x02]));
+    // On a creation crystal these blocks hold its creation instead: CPortalTag::getCreatorData takes
+    // the 0xD0 bytes right after the main area in use, so the copy follows that area and has no
+    // sequence of its own. A blank crystal's doesn't start with '0' (CCYOSParamsComponent::findFormat).
+    const bool newer1 = crystal ? which == 1 : !extra0 || (extra1 && Newer((*e0)[0x02], (*e1)[0x02]));
     const Block& extra = newer1 ? *e1 : *e0;
     const auto extra_area = ReadArea(data, kExtraAreas[newer1 ? 1 : 0]);
     if (!extra_area) return std::nullopt;
-    stats.creation_class = (*extra_area)[0x56];
+    if (crystal && (*extra_area)[0x00] == '0') stats.creation_class = (*extra_area)[0x56];
     flags2 = ReadU16LE(&extra[0x06]);
-    if (area[0x16] & 1) xp += ReadU16LE(&extra[0x03]) + ReadU32LE(&extra[0x08]);
+    // A crystal counts only the first part: the later games' parts would be bytes of its creation.
+    if (!crystal && (area[0x16] & 1)) xp += ReadU16LE(&extra[0x03]) + ReadU32LE(&extra[0x08]);
     // The newest game's hat slot that is set wins.
     if (crystal) {
       // (no hat slot known on a crystal)

@@ -33,8 +33,8 @@ struct FigureStats {
   std::optional<FigureDate> last_played;
   // Imaginators: the battle class a creation crystal's Imaginator was made with, the game's own
   // number (0 Knight, 1 Swashbuckler, 2 Brawler, 3 Sentinel, 5 Quickshot, 6 Bowslinger,
-  // 7 Bazooker, 8 Sorcerer, 10 Smasher, 11 Ninja). Read for every figure with the second area
-  // pair; it means that only on a creation crystal.
+  // 7 Bazooker, 8 Sorcerer, 10 Smasher, 11 Ninja). Only on a crystal holding an Imaginator; none on a
+  // blank crystal or any other figure.
   std::optional<uint8_t> creation_class;
 };
 

@@ -194,6 +194,43 @@ int main() {
     CHECK(UpgradeCount(*stats) == 12);
   }
 
+  // A creation crystal (Air, Angel design): its second area pair holds the creation, the copy
+  // after the main area in use, from the byte '0' on. Its class is read there, its XP is the first
+  // part alone, and its upgrade bits are Flags1's fourteen.
+  {
+    FigureData d = CreateBlankFigure(682, 0x5202, {0x31, 0x32, 0x33, 0x34});
+    Area older = MakeArea(500, 0, 0, 1);
+    Area a = MakeArea(24800, 0, 0, 2);  // the newer copy, in the second area
+    a[0x16] = 0x01;
+    Put16(&a[0x10], 0xFFFF);  // all fourteen upgrade bits, then two of the element collection
+    WriteArea(d, 0x08, older);
+    WriteArea(d, 0x24, a);
+    auto stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(!stats->creation_class.has_value());  // blank: no creation yet
+    CHECK(stats->xp == 24800);
+    CHECK(stats->upgrades == 0x3FFF);
+
+    // A creation in each copy; its third byte is no sequence, so only the main area decides.
+    for (const uint8_t start : {uint8_t(0x11), uint8_t(0x2D)}) {
+      FigureBlock head{};
+      head[0x00] = '0';
+      head[0x02] = start == 0x11 ? 5 : 4;
+      Put16(&head[0x03], 0x1234);
+      Put32(&head[0x08], 0x89ABCDEF);
+      WriteBlock(d, start, head);
+      FigureBlock with_class{};
+      with_class[0x06] = start == 0x11 ? 2 : 11;  // Brawler in the older copy, Ninja in the newer
+      WriteBlock(d, uint8_t(start + 5), with_class);
+    }
+    stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    REQUIRE_OR_RETURN(stats->creation_class.has_value());
+    CHECK(*stats->creation_class == 11);
+    CHECK(stats->xp == 24800);
+    CHECK(stats->level == 9);
+  }
+
   // Full gold (Extras): both copies get it, everything else stays, and the headers still check
   // out; a figure never played is left alone.
   {
