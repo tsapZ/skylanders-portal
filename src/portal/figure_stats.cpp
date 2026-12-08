@@ -19,15 +19,22 @@ using Block = FigureBlock;
 // trailer) holds no save data, so an area spans blocks 0..6 of its start.
 //   +0x00 u24 XP (Spyro's Adventure part, up to 33000)  +0x03 u16 gold  +0x05 u32 play time (s)
 //   +0x09 u8 sequence  +0x0E u16 header CRC
-//   +0x10 u16 upgrades  +0x13 u8 platforms  +0x14 u8 hat (Spyro's Adventure)
+//   +0x10 u24 Flags1: upgrade bits 0-9, then the element collection (on a creation crystal all
+//        fourteen upgrade bits, then the element collection)
+//   +0x13 u8 platforms  +0x14 u8 hat (Spyro's Adventure)
 //   +0x16 bit 0: the second area pair's XP counts
-//   +0x20, +0x40 nickname, UTF-16LE, 8 characters each
+//   +0x20, +0x40 nickname, UTF-16LE, 8 characters each (UTF-8 on a creation crystal)
 //   +0x50 last placed: u8 minute, hour, day, month, u16 year  +0x5A u16 hero points
 // Second pair, from its first block:
 //   +0x02 u8 sequence  +0x03 u16 XP (Giants part, up to 63500)  +0x05 u8 hat (Giants)
+//   +0x06 u16 Flags2: upgrade bits 10-13 in its bits 0-3 (Wow Pow, Sky-Chi on a Sensei, and the
+//        other path's three, kept when a path is switched), then more of the element collection
+//        and the accolade rank
 //   +0x08 u32 XP (Swap Force part)  +0x0C u8 hat (Swap Force, Trap Team)
 //   +0x0E u8 hat (SuperChargers on, its number minus 256: Enigma's 13 is hat 269, the game's
 //        "Gold Rusher-Zahnradkappe"; minus 255 gave its neighbour 268, SuperChargersRecomp #9)
+//   On a creation crystal the second pair holds its creation, the copy after the main area in use,
+//   from the byte '0' on; empty or without that byte on a blank crystal.
 //   +0x56 u8 a creation crystal's battle class (Imaginators; block +5, byte 6). Found 2026-10-22
 //        from 54 premade crystals with their class in the file name: the one byte that is the
 //        same within each of the ten classes and different between them, in both copies.
@@ -111,6 +118,45 @@ std::string Utf16ToUtf8(const uint8_t* p, size_t max_chars) {
   return out;
 }
 
+// Whether a toy is a vehicle: an entry with its id is under "Vehicles" or "Vehicle Variants". A
+// vehicle's own entry may be elsewhere ("Chase Variants": Patina Shield Striker), and neither that
+// category nor an id range tells vehicles apart (it also holds Skylanders; 3200-3204 are items).
+bool IsVehicle(uint16_t id) {
+  const auto all = AllSkylanders();
+  return std::any_of(all.begin(), all.end(), [id](const SkylanderInfo& s) {
+    return s.id == id && (s.category == "Vehicles" || s.category == "Vehicle Variants");
+  });
+}
+
+// A created figure's name is UTF-8 (CPortalTag), so letters with accents are kept. Up to the
+// first zero; control characters (C0 and C1) and bytes that are not well-formed UTF-8 are left out.
+std::string CleanUtf8(const uint8_t* p, size_t size) {
+  std::string out;
+  size_t i = 0;
+  while (i < size && p[i] != 0) {
+    const uint8_t c = p[i];
+    if (c < 0x80) {
+      if (c >= 0x20 && c != 0x7F) out.push_back(char(c));
+      ++i;
+      continue;
+    }
+    const size_t length = c >= 0xC2 && c <= 0xDF ? 2 : c >= 0xE0 && c <= 0xEF ? 3 : c >= 0xF0 && c <= 0xF4 ? 4 : 0;
+    bool ok = length != 0 && i + length <= size;
+    for (size_t k = 1; ok && k < length; ++k) ok = (p[i + k] & 0xC0) == 0x80;
+    // No overlong forms, surrogates or code points past U+10FFFF.
+    if (ok && length == 3) ok = !(c == 0xE0 && p[i + 1] < 0xA0) && !(c == 0xED && p[i + 1] >= 0xA0);
+    if (ok && length == 4) ok = !(c == 0xF0 && p[i + 1] < 0x90) && !(c == 0xF4 && p[i + 1] >= 0x90);
+    if (!ok) {
+      ++i;
+      continue;
+    }
+    // C1 controls (U+0080 to U+009F) are left out like the C0 ones.
+    if (!(c == 0xC2 && p[i + 1] < 0xA0)) out.append(reinterpret_cast<const char*>(p + i), length);
+    i += length;
+  }
+  return out;
+}
+
 }  // namespace
 
 int UpgradeCount(const FigureStats& stats) { return std::popcount(uint16_t(stats.upgrades & ~3u)); }
@@ -139,13 +185,13 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
   FigureStats stats{};
   stats.gold = ReadU16LE(&area[0x03]);
   stats.play_seconds = ReadU32LE(&area[0x05]);
-  stats.upgrades = ReadU16LE(&area[0x10]);
   stats.platforms = area[0x13];
   stats.hat = area[0x14];
   stats.hero_points = ReadU16LE(&area[0x5A]);
   // Imaginators' creation crystals keep their Imaginator's own name there, and their second area
   // pair holds the creation, not the later games' hats (seen on 54 premade crystals: the names as
-  // 8-bit text, "DARK KNIGHT", up to 32 characters; hat bytes all over the range).
+  // 8-bit text, "DARK KNIGHT", up to 32 characters; hat bytes all over the range). The text is
+  // UTF-8, as for every created figure.
   const SkylanderInfo* sky = FindSkylander(ReadFigureId(data), ReadFigureVariant(data));
   const bool crystal = sky && sky->category == "Creation Crystals";
   // The nickname's two halves sit in blocks +2 and +4 (block +3 is the sector trailer).
@@ -153,10 +199,7 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
   std::memcpy(nick.data(), &area[0x20], 0x10);
   std::memcpy(nick.data() + 0x10, &area[0x40], 0x10);
   if (crystal) {
-    for (uint8_t c : nick) {
-      if (c == 0) break;
-      if (c >= 0x20 && c < 0x7F) stats.nickname.push_back(char(c));
-    }
+    stats.nickname = CleanUtf8(nick.data(), nick.size());
   } else {
     stats.nickname = Utf16ToUtf8(nick.data(), 16);
   }
@@ -166,6 +209,11 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
     stats.last_played = date;
   }
 
+  // The game's upgrade bits (AbilityFlags, Skylanders Imaginators' CPortalTag): Flags1's first ten
+  // and Flags2's first four after them. Flags1's bits 10 and up and Flags2's bits 4 and up hold the
+  // element collection and the accolade rank, not upgrades.
+  const uint32_t flags1 = uint32_t(area[0x10]) | (uint32_t(area[0x11]) << 8) | (uint32_t(area[0x12]) << 16);
+  uint16_t flags2 = 0;
   uint32_t xp = uint32_t(area[0x00]) | (uint32_t(area[0x01]) << 8) | (uint32_t(area[0x02]) << 16);
   // The second pair has its own sequence; an empty copy (raw zeros) never counts.
   const bool extra0 = !RawBlockEmpty(data, kExtraAreas[0]);
@@ -174,12 +222,19 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
     const auto e0 = DecryptFigureBlock(data, kExtraAreas[0]);
     const auto e1 = DecryptFigureBlock(data, kExtraAreas[1]);
     if (!e0 || !e1) return std::nullopt;
-    const bool newer1 = !extra0 || (extra1 && Newer((*e0)[0x02], (*e1)[0x02]));
+    // On a creation crystal these blocks hold its creation instead: CPortalTag::getCreatorData takes
+    // the 0xD0 bytes right after the main area in use, so the copy follows that area and has no
+    // sequence of its own. A blank crystal's doesn't start with '0' (CCYOSParamsComponent::findFormat).
+    const bool newer1 = crystal ? which == 1 : !extra0 || (extra1 && Newer((*e0)[0x02], (*e1)[0x02]));
     const Block& extra = newer1 ? *e1 : *e0;
     const auto extra_area = ReadArea(data, kExtraAreas[newer1 ? 1 : 0]);
     if (!extra_area) return std::nullopt;
-    stats.creation_class = (*extra_area)[0x56];
-    if (area[0x16] & 1) xp += ReadU16LE(&extra[0x03]) + ReadU32LE(&extra[0x08]);
+    // A raw-empty copy decrypts to noise, which could start with '0' by chance.
+    const bool creation = crystal && (newer1 ? extra1 : extra0) && (*extra_area)[0x00] == '0';
+    if (creation) stats.creation_class = (*extra_area)[0x56];
+    flags2 = ReadU16LE(&extra[0x06]);
+    // A crystal counts only the first part: the later games' parts would be bytes of its creation.
+    if (!crystal && (area[0x16] & 1)) xp += ReadU16LE(&extra[0x03]) + ReadU32LE(&extra[0x08]);
     // The newest game's hat slot that is set wins.
     if (crystal) {
       // (no hat slot known on a crystal)
@@ -193,7 +248,13 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
   }
   // Vehicles wear no hat: those bytes mean something else on them (Shield Striker showed a
   // "Kampfhut", SuperChargersRecomp #9).
-  if (sky && (sky->category == "Vehicles" || sky->category == "Vehicle Variants")) stats.hat = 0;
+  // Their Flags2 bits are mods unlocked, not upgrades, so a vehicle's upgrades stay the u16 at +0x10.
+  const bool vehicle = sky && IsVehicle(sky->id);
+  if (vehicle) stats.hat = 0;
+  // A creation crystal keeps all fourteen bits in Flags1, its element collection after them.
+  stats.upgrades = vehicle   ? uint16_t(flags1)
+                   : crystal ? uint16_t(flags1 & 0x3FFF)
+                             : uint16_t((flags1 & 0x3FF) | ((flags2 & 0xF) << 10));
   stats.xp = xp;
   stats.level = LevelForXp(xp);
   stats.level_xp = kLevelXpTable[stats.level - 1];
