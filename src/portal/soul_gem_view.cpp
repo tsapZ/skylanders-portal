@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <utility>
 
 #include "portal/figure_catalog.h"
@@ -24,10 +25,21 @@ std::string ShortLabel(const std::string& label) {
   return out;
 }
 
-// The options entry first, then by the slot's number, then by name.
+// Slots in their order: "Slot 2" before "Slot 10" (by the trailing number when the rest is the same), the shared
+// options entry first.
 bool SlotBefore(const SoulGemViewSlot& a, const SoulGemViewSlot& b) {
   if (a.shared != b.shared) return a.shared;
-  if (a.number != b.number) return a.number < b.number;
+  auto split = [](const std::string& s) {
+    size_t digits = s.size();
+    while (digits > 0 && s[digits - 1] >= '0' && s[digits - 1] <= '9') --digits;
+    const std::string number = s.substr(digits);
+    return std::pair<std::string, unsigned long long>(
+        s.substr(0, digits), number.empty() || number.size() > 18 ? 0 : std::stoull(number));
+  };
+  const auto [pa, na] = split(a.label);
+  const auto [pb, nb] = split(b.label);
+  if (pa != pb) return pa < pb;
+  if (na != nb) return na < nb;
   return a.label < b.label;
 }
 
