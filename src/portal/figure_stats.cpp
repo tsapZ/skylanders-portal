@@ -118,6 +118,16 @@ std::string Utf16ToUtf8(const uint8_t* p, size_t max_chars) {
   return out;
 }
 
+// Whether a toy is a vehicle: an entry with its id is under "Vehicles" or "Vehicle Variants". A
+// vehicle's own entry may be elsewhere ("Chase Variants": Patina Shield Striker), and neither that
+// category nor an id range tells vehicles apart (it also holds Skylanders; 3200-3204 are items).
+bool IsVehicle(uint16_t id) {
+  const auto all = AllSkylanders();
+  return std::any_of(all.begin(), all.end(), [id](const SkylanderInfo& s) {
+    return s.id == id && (s.category == "Vehicles" || s.category == "Vehicle Variants");
+  });
+}
+
 // A created figure's name is UTF-8 (CPortalTag), so letters with accents are kept. Up to the
 // first zero; control characters (C0 and C1) and bytes that are not well-formed UTF-8 are left out.
 std::string CleanUtf8(const uint8_t* p, size_t size) {
@@ -239,7 +249,7 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
   // Vehicles wear no hat: those bytes mean something else on them (Shield Striker showed a
   // "Kampfhut", SuperChargersRecomp #9).
   // Their Flags2 bits are mods unlocked, not upgrades, so a vehicle's upgrades stay the u16 at +0x10.
-  const bool vehicle = sky && (sky->category == "Vehicles" || sky->category == "Vehicle Variants");
+  const bool vehicle = sky && IsVehicle(sky->id);
   if (vehicle) stats.hat = 0;
   // A creation crystal keeps all fourteen bits in Flags1, its element collection after them.
   stats.upgrades = vehicle   ? uint16_t(flags1)

@@ -212,6 +212,25 @@ int main() {
     CHECK(stats->hat == 0);
   }
 
+  // A chase vehicle is filed under "Chase Variants", and is a vehicle all the same: no hat, no
+  // upgrade bits from Flags2 (Patina Shield Striker).
+  {
+    FigureData d = CreateBlankFigure(3235, 0x401E, {0x71, 0x72, 0x73, 0x74});
+    Area a = MakeArea(1000, 0, 0, 1);
+    a[0x16] = 0x01;
+    Put16(&a[0x10], 0x0805);
+    WriteArea(d, 0x08, a);
+    FigureBlock extra{};
+    extra[0x02] = 1;
+    Put16(&extra[0x06], 0x0003);
+    extra[0x0C] = 22;
+    WriteBlock(d, 0x11, extra);
+    const auto stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(stats->upgrades == 0x0805);
+    CHECK(stats->hat == 0);
+  }
+
   // A creation crystal (Air, Angel design): its second area pair holds the creation, the copy
   // after the main area in use, from the byte '0' on. Its class is read there, its XP is the first
   // part alone, and its upgrade bits are Flags1's fourteen.
