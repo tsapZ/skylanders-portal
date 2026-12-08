@@ -39,6 +39,9 @@ struct ExtraPlayerHud {
   // The game draws the ring itself, in the scene where rocks and feet hide it (Spyro's Adventure, Core of Light #183:
   // an overlay ring drew over them): only the "P3" / "P4" badge at the ring's front comes from here.
   bool ring_badge_only = false;
+  // The game draws the player's panel itself (Spyro's Adventure: a second copy of its own HUD for players 3 and 4):
+  // only the ring (or its badge) comes from here.
+  bool panel = true;
 };
 
 // Player 3 or 4 (`player`: 3 or 4) is in the world with this state; any thread, cheap (a lock and a copy).

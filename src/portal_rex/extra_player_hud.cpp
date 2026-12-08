@@ -150,7 +150,7 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
       if (alpha_[i] <= 0.0f) continue;
       const int first = dl->VtxBuffer.Size;
       DrawRing(dl, io, i);
-      DrawPanel(dl, io, i, i == 0 ? left_bottom : right_bottom, side);
+      if (shown_[i].panel) DrawPanel(dl, io, i, i == 0 ? left_bottom : right_bottom, side);
       FadeVertices(dl, first, alpha_[i]);
     }
     ImGui::End();
