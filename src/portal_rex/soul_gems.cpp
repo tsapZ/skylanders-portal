@@ -63,7 +63,8 @@ struct GemCache {
   std::vector<std::string> all;
   std::vector<std::string> (*in_save)(std::span<const uint8_t>) = nullptr;
   std::map<std::string, std::vector<std::string>> slots;  // by the slot's folder name
-  bool written = false;
+  bool current = false;  // the file holds `slots`
+  bool logged = false, warned = false;  // one log line each per session
 };
 GemCache g_cache;
 
@@ -75,12 +76,18 @@ void NoteSlot(const std::filesystem::path& slot, std::span<const uint8_t> data) 
   const std::string label(folder.begin(), folder.end());
   std::vector<std::string> gems = g_cache.in_save(data);
   auto it = g_cache.slots.find(label);
-  if (it != g_cache.slots.end() && it->second == gems && g_cache.written) return;
+  if (it != g_cache.slots.end() && it->second == gems && g_cache.current) return;
   g_cache.slots[label] = std::move(gems);
+  // Until the file is in place it doesn't hold what `slots` says: a failed write is tried again at the next read,
+  // also of an unchanged save (code review 2026-12-08).
+  g_cache.current = false;
   portal::SoulGemCache cache;
   cache.all = g_cache.all;
   for (const auto& [name, found] : g_cache.slots) cache.slots.push_back({name, found});
   const std::string text = portal::SoulGemCacheText(cache);
+  // UTF-8 for the log: path::string() throws for a name the ANSI code page can't hold (code review 2026-12-08).
+  const std::u8string file8 = g_cache.file.u8string();
+  const std::string file(file8.begin(), file8.end());
   std::error_code ec;
   std::filesystem::create_directories(g_cache.file.parent_path(), ec);
   std::filesystem::path side = g_cache.file;
@@ -93,12 +100,14 @@ void NoteSlot(const std::filesystem::path& slot, std::span<const uint8_t> data) 
   }
   std::filesystem::rename(side, g_cache.file, ec);
   if (ec) {
-    REXLOG_WARN("Soul Gem cache: {} not written ({})", g_cache.file.string(), ec.message());
+    if (!g_cache.warned) REXLOG_WARN("Soul Gem cache: {} not written ({})", file, ec.message());
+    g_cache.warned = true;
     std::filesystem::remove(side, ec);
     return;
   }
-  if (!g_cache.written) REXLOG_INFO("Soul Gem cache: {} ({} slots)", g_cache.file.string(), cache.slots.size());
-  g_cache.written = true;
+  if (!g_cache.logged) REXLOG_INFO("Soul Gem cache: {} ({} slots)", file, cache.slots.size());
+  g_cache.logged = true;
+  g_cache.current = true;
 }
 
 }  // namespace
