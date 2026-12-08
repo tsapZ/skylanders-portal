@@ -23,15 +23,18 @@ struct FigureStats {
   uint32_t gold;
   std::string nickname;
   uint32_t play_seconds;
-  uint16_t upgrades;   // the raw upgrade bits (bit 0: a path is chosen, bit 1: the second path)
+  // The upgrade bits as the game puts them together (AbilityFlags): 0 a path is chosen, 1 the second
+  // path, 2-5 the basic upgrades, 6-8 the chosen path's, 9 the Soul Gem, 10 the Wow Pow (Sky-Chi on
+  // a Sensei), 11-13 the other path's.
+  uint16_t upgrades;
   uint16_t hat;        // the game's hat number (kTfbSpyroTag_Hat_*), 0 = none
   uint16_t hero_points;
   uint8_t platforms;   // bit 0 Wii, bit 1 Xbox 360, bit 2 PS3
   std::optional<FigureDate> last_played;
   // Imaginators: the battle class a creation crystal's Imaginator was made with, the game's own
   // number (0 Knight, 1 Swashbuckler, 2 Brawler, 3 Sentinel, 5 Quickshot, 6 Bowslinger,
-  // 7 Bazooker, 8 Sorcerer, 10 Smasher, 11 Ninja). Read for every figure with the second area
-  // pair; it means that only on a creation crystal.
+  // 7 Bazooker, 8 Sorcerer, 10 Smasher, 11 Ninja). Only on a crystal holding an Imaginator; none on a
+  // blank crystal or any other figure.
   std::optional<uint8_t> creation_class;
 };
 

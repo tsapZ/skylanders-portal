@@ -168,6 +168,159 @@ int main() {
     CHECK(stats->level == 10);
   }
 
+  // The upgrade bits as the game puts them together: Flags1's first ten, then Flags2's first four
+  // (the Wow Pow or Sky-Chi, the other path's three). The element collection after them in both,
+  // and the accolade rank in Flags2, are not upgrades.
+  {
+    FigureData d = CreateBlankFigure(30, 0, {0x21, 0x22, 0x23, 0x24});
+    Area a = MakeArea(1000, 0, 0, 1);
+    Put16(&a[0x10], 0x0C08);  // one basic upgrade, two elements collected
+    WriteArea(d, 0x08, a);
+    auto stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(stats->upgrades == 0x0008);
+    CHECK(UpgradeCount(*stats) == 1);
+
+    Put16(&a[0x10], 0x0FFD);  // the first path, everything on it, two elements collected
+    WriteArea(d, 0x08, a);
+    FigureBlock extra{};
+    extra[0x02] = 1;
+    Put16(&extra[0x06], 0x024F);  // Wow Pow, the second path's three; an element, an accolade rank
+    WriteBlock(d, 0x11, extra);
+    stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(stats->upgrades == 0x3FFD);
+    CHECK(UpgradePath(*stats) == 1);
+    CHECK(UpgradeCount(*stats) == 12);
+  }
+
+  // A vehicle's Flags2 bits are mods unlocked: they add no upgrade bits, and its upgrades stay the
+  // u16 at +0x10 as before (Barrel Blaster).
+  {
+    FigureData d = CreateBlankFigure(3240, 0x4000, {0x51, 0x52, 0x53, 0x54});
+    Area a = MakeArea(1000, 0, 0, 1);
+    a[0x16] = 0x01;
+    Put16(&a[0x10], 0x0805);
+    WriteArea(d, 0x08, a);
+    FigureBlock extra{};
+    extra[0x02] = 1;
+    Put16(&extra[0x06], 0x0003);
+    WriteBlock(d, 0x11, extra);
+    const auto stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(stats->upgrades == 0x0805);
+    CHECK(stats->hat == 0);
+  }
+
+  // A chase vehicle is filed under "Chase Variants", and is a vehicle all the same: no hat, no
+  // upgrade bits from Flags2 (Patina Shield Striker).
+  {
+    FigureData d = CreateBlankFigure(3235, 0x401E, {0x71, 0x72, 0x73, 0x74});
+    Area a = MakeArea(1000, 0, 0, 1);
+    a[0x16] = 0x01;
+    Put16(&a[0x10], 0x0805);
+    WriteArea(d, 0x08, a);
+    FigureBlock extra{};
+    extra[0x02] = 1;
+    Put16(&extra[0x06], 0x0003);
+    extra[0x0C] = 22;
+    WriteBlock(d, 0x11, extra);
+    const auto stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(stats->upgrades == 0x0805);
+    CHECK(stats->hat == 0);
+  }
+
+  // A creation crystal (Air, Angel design): its second area pair holds the creation, the copy
+  // after the main area in use, from the byte '0' on. Its class is read there, its XP is the first
+  // part alone, and its upgrade bits are Flags1's fourteen.
+  {
+    FigureData d = CreateBlankFigure(682, 0x5202, {0x31, 0x32, 0x33, 0x34});
+    Area older = MakeArea(500, 0, 0, 1);
+    Area a = MakeArea(24800, 0, 0, 2);  // the newer copy, in the second area
+    a[0x16] = 0x01;
+    Put16(&a[0x10], 0xFFFF);  // all fourteen upgrade bits, then two of the element collection
+    WriteArea(d, 0x08, older);
+    WriteArea(d, 0x24, a);
+    auto stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(!stats->creation_class.has_value());  // blank: no creation yet
+    CHECK(stats->xp == 24800);
+    CHECK(stats->upgrades == 0x3FFF);
+
+    // Only the copy after the older main area holds anything: the one in use is raw zeros, which
+    // decrypt to noise, so there is no creation to read, even when that noise starts with '0' (a
+    // figure whose key makes it so, found by trying serials).
+    {
+      FigureData lone{};
+      for (uint16_t serial = 0;; ++serial) {
+        lone = CreateBlankFigure(682, 0x5202, {0x61, 0x62, uint8_t(serial >> 8), uint8_t(serial)});
+        const auto noise = DecryptFigureBlock(lone, 0x2D);
+        REQUIRE_OR_RETURN(noise.has_value());
+        if ((*noise)[0x00] == '0') break;
+        REQUIRE_OR_RETURN(serial != 0xFFFF);
+      }
+      WriteArea(lone, 0x08, older);
+      WriteArea(lone, 0x24, a);
+      FigureBlock head{};
+      head[0x00] = '0';
+      Put32(&head[0x08], 0x89ABCDEF);
+      WriteBlock(lone, 0x11, head);
+      stats = ParseFigureStats(lone);
+      REQUIRE_OR_RETURN(stats.has_value());
+      CHECK(!stats->creation_class.has_value());
+    }
+
+    // A creation in each copy; its third byte is no sequence, so only the main area decides.
+    for (const uint8_t start : {uint8_t(0x11), uint8_t(0x2D)}) {
+      FigureBlock head{};
+      head[0x00] = '0';
+      head[0x02] = start == 0x11 ? 5 : 4;
+      Put16(&head[0x03], 0x1234);
+      Put32(&head[0x08], 0x89ABCDEF);
+      WriteBlock(d, start, head);
+      FigureBlock with_class{};
+      with_class[0x06] = start == 0x11 ? 2 : 11;  // Brawler in the older copy, Ninja in the newer
+      WriteBlock(d, uint8_t(start + 5), with_class);
+    }
+    stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    REQUIRE_OR_RETURN(stats->creation_class.has_value());
+    CHECK(*stats->creation_class == 11);
+    CHECK(stats->xp == 24800);
+    CHECK(stats->level == 9);
+  }
+
+  // A crystal's name is UTF-8, in the two halves of the main area: accents stay, broken bytes go.
+  {
+    FigureData d = CreateBlankFigure(682, 0x5202, {0x41, 0x42, 0x43, 0x44});
+    Area a = MakeArea(0, 0, 0, 1);
+    const char name[] = "CHEVALIER T\xC3\x89" "N\xC3\x89" "BREUX";  // 22 bytes, past the first half
+    std::memcpy(&a[0x20], name, 16);
+    std::memcpy(&a[0x40], name + 16, sizeof(name) - 1 - 16);
+    WriteArea(d, 0x08, a);
+    auto stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(stats->nickname == name);
+
+    a[0x40] = 0xC3;  // a lead byte without its continuation
+    a[0x41] = 'X';
+    a[0x42] = 0x00;
+    WriteArea(d, 0x08, a);
+    stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(stats->nickname == std::string(name, 16) + "X");
+
+    const char c1[] = "A\xC2\x85" "B\xC2\xA0" "C";  // a C1 control (NEL) goes, a no-break space stays
+    std::memset(&a[0x20], 0, 0x10);
+    std::memset(&a[0x40], 0, 0x10);
+    std::memcpy(&a[0x20], c1, sizeof(c1) - 1);
+    WriteArea(d, 0x08, a);
+    stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(stats->nickname == "AB\xC2\xA0" "C");
+  }
+
   // Full gold (Extras): both copies get it, everything else stays, and the headers still check
   // out; a figure never played is left alone.
   {
