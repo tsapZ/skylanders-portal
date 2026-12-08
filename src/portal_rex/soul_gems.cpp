@@ -12,6 +12,7 @@
 
 #include <rex/logging.h>
 
+#include "portal/soul_gem_cache.h"
 #include "portal_rex/file_watch.h"
 
 namespace skylanders {
@@ -56,7 +57,58 @@ std::vector<uint8_t> ReadAll(const std::filesystem::path& path) {
   return std::vector<uint8_t>(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
+// CacheSoulGems: set before WatchSoulGemSaves starts its thread, then used only on that thread.
+struct GemCache {
+  std::filesystem::path file;
+  std::vector<std::string> all;
+  std::vector<std::string> (*in_save)(std::span<const uint8_t>) = nullptr;
+  std::map<std::string, std::vector<std::string>> slots;  // by the slot's folder name
+  bool written = false;
+};
+GemCache g_cache;
+
+// A good read of a slot: its gems into the cache file when they changed (or the file isn't written yet in this
+// session). Written to a side file first, then put in place, so the launcher never reads half a file.
+void NoteSlot(const std::filesystem::path& slot, std::span<const uint8_t> data) {
+  if (!g_cache.in_save || g_cache.file.empty()) return;
+  const std::u8string folder = slot.parent_path().filename().u8string();
+  const std::string label(folder.begin(), folder.end());
+  std::vector<std::string> gems = g_cache.in_save(data);
+  auto it = g_cache.slots.find(label);
+  if (it != g_cache.slots.end() && it->second == gems && g_cache.written) return;
+  g_cache.slots[label] = std::move(gems);
+  portal::SoulGemCache cache;
+  cache.all = g_cache.all;
+  for (const auto& [name, found] : g_cache.slots) cache.slots.push_back({name, found});
+  const std::string text = portal::SoulGemCacheText(cache);
+  std::error_code ec;
+  std::filesystem::create_directories(g_cache.file.parent_path(), ec);
+  std::filesystem::path side = g_cache.file;
+  side += ".new";
+  {
+    std::ofstream out(side, std::ios::binary | std::ios::trunc);
+    if (!out) return;
+    out.write(text.data(), static_cast<std::streamsize>(text.size()));
+    if (!out) return;
+  }
+  std::filesystem::rename(side, g_cache.file, ec);
+  if (ec) {
+    REXLOG_WARN("Soul Gem cache: {} not written ({})", g_cache.file.string(), ec.message());
+    std::filesystem::remove(side, ec);
+    return;
+  }
+  if (!g_cache.written) REXLOG_INFO("Soul Gem cache: {} ({} slots)", g_cache.file.string(), cache.slots.size());
+  g_cache.written = true;
+}
+
 }  // namespace
+
+void CacheSoulGems(std::filesystem::path file, std::vector<std::string> all,
+                   std::vector<std::string> (*in_save)(std::span<const uint8_t> slot)) {
+  g_cache.file = std::move(file);
+  g_cache.all = std::move(all);
+  g_cache.in_save = in_save;
+}
 
 void WatchSoulGems(std::string (*skylander_of)(std::string_view path)) {
   g_skylander_of.store(skylander_of, std::memory_order_release);
@@ -99,6 +151,7 @@ void WatchSoulGemSaves(std::vector<std::filesystem::path> (*slots)(),
             s.data = ReadAll(path);
             s.based = good(s.data);
             if (!s.based) s.data.clear();
+            if (s.based) NoteSlot(path, s.data);
           } else {
             s.pending = true;
             s.changed = time;
@@ -124,6 +177,7 @@ void WatchSoulGemSaves(std::vector<std::filesystem::path> (*slots)(),
         if (s.based) {
           for (const std::string& name : finds(s.data, now)) Found(name, "save", true);
         }
+        NoteSlot(path, now);
         s.data = std::move(now);
         s.time = time;
         s.pending = false;

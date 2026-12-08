@@ -41,6 +41,16 @@ void WatchSoulGemSaves(std::vector<std::filesystem::path> (*slots)(),
                                                          std::span<const uint8_t> after),
                        bool (*valid)(std::span<const uint8_t> slot) = nullptr);
 
+// Core of Light's Soul Gem overview (Core of Light #214): after each good read of a slot (WatchSoulGemSaves, also a
+// slot's first read at the start), the gems that slot holds go into `file`, a small text file the launcher reads
+// without the game (the game's user data, soul_gems\<title id>.txt, beside the SDK's achievements\). `all`: the
+// game's Soul Gem Skylanders in its order. `in_save`: the gems a slot holds, with no side effects (no log lines, no
+// unlocks); an entry "A|B" stands for one of the two (a Spyro's Adventure level with two gems and one found). Slots
+// are named by their folder ("Skylanders - Slot 4"). The text: portal/soul_gem_cache.h. Set once, before
+// WatchSoulGemSaves.
+void CacheSoulGems(std::filesystem::path file, std::vector<std::string> all,
+                   std::vector<std::string> (*in_save)(std::span<const uint8_t> slot));
+
 // A Soul Gem the game's own scripts just handed out (Giants and Trap Team: their pickup script, the game's
 // soul_gem_hook.cpp, naming the Skylander), the same way as a save's: a log line "Soul Gem script: <name>",
 // SoulGemsSeen, OnSoulGem as a real pickup. Any thread.
