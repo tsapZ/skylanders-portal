@@ -284,6 +284,9 @@ class AchievementsMenu final : public rex::ui::ImGuiDialog {
         }
         if (gems_->slots[i].count > gems_->slots[gem_slot_].count) gem_slot_ = i;
       }
+      // Kept from now on, also when the player never switches (code review 2026-12-08: else a save with more finds
+      // later took its place at the next opening).
+      if (!gems_->slots.empty()) g_gem_slot_label = gems_->slots[gem_slot_].label;
       show_gems_ = g_show_gems;
     }
     menu_input::SetMenuOpen(true);
@@ -727,10 +730,12 @@ Setting AchievementsSetting() {
   Setting s;
   s.en = "Achievements";
   s.de = "Erfolge";
-  s.help_en = "Every achievement of the game, the unlocked ones first (also with F7). Y there shows the Soul Gems "
-              "your saves hold.";
-  s.help_de = "Alle Erfolge des Spiels, die freigeschalteten zuerst (auch mit F7). Y zeigt dort die Seelensteine "
-              "deiner Spielst\xC3\xA4nde.";
+  // The Soul Gem page is only in the games that leave the Soul Gem list (CacheSoulGems; not Giants yet, code review
+  // 2026-12-08); the help says so instead of promising it everywhere.
+  s.help_en = "Every achievement of the game, the unlocked ones first (also with F7). In the games that list them, Y "
+              "there shows the Soul Gems your saves hold.";
+  s.help_de = "Alle Erfolge des Spiels, die freigeschalteten zuerst (auch mit F7). In den Spielen, die sie auflisten, "
+              "zeigt Y dort die Seelensteine deiner Spielst\xC3\xA4nde.";
   s.action = [] { ToggleAchievementsMenu(); };
   return s;
 }

@@ -67,7 +67,8 @@ struct GemCache {
   bool logged = false, warned = false;  // one log line each per session
 };
 GemCache g_cache;
-// What the cache file holds, for the in-game page (CurrentSoulGems): set with the file, read on the UI thread.
+// What the slot saves hold, for the in-game page (CurrentSoulGems): set on the watcher thread before the file is
+// written (so also when the write fails: the page still shows the saves), read on the UI thread.
 std::mutex g_snapshot_mutex;
 std::optional<portal::SoulGemCache> g_snapshot;
 
