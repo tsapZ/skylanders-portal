@@ -67,6 +67,9 @@ struct GemCache {
   bool logged = false, warned = false;  // one log line each per session
 };
 GemCache g_cache;
+// What the cache file holds, for the in-game page (CurrentSoulGems): set with the file, read on the UI thread.
+std::mutex g_snapshot_mutex;
+std::optional<portal::SoulGemCache> g_snapshot;
 
 // A good read of a slot: its gems into the cache file when they changed (or the file isn't written yet in this
 // session). Written to a side file first, then put in place, so the launcher never reads half a file.
@@ -87,6 +90,10 @@ void NoteSlot(const std::filesystem::path& slot, std::span<const uint8_t> data) 
   cache.all = g_cache.all;
   for (const auto& [name, found] : g_cache.slots) cache.slots.push_back({name, found});
   const std::string text = portal::SoulGemCacheText(cache);
+  {
+    std::lock_guard lock(g_snapshot_mutex);
+    g_snapshot = cache;
+  }
   // UTF-8 for the log: path::string() throws for a name the ANSI code page can't hold (code review 2026-12-08).
   const std::u8string file8 = g_cache.file.u8string();
   const std::string file(file8.begin(), file8.end());
@@ -118,6 +125,13 @@ void CacheSoulGems(std::filesystem::path file, std::vector<std::string> all, Sou
   g_cache.file = std::move(file);
   g_cache.all = std::move(all);
   g_cache.in_save = in_save;
+  std::lock_guard lock(g_snapshot_mutex);
+  g_snapshot = portal::SoulGemCache{g_cache.all, {}};
+}
+
+std::optional<portal::SoulGemCache> CurrentSoulGems() {
+  std::lock_guard lock(g_snapshot_mutex);
+  return g_snapshot;
 }
 
 void WatchSoulGems(std::string (*skylander_of)(std::string_view path)) {

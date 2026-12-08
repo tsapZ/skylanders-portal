@@ -15,6 +15,7 @@
 #include <string_view>
 #include <vector>
 
+#include "portal/soul_gem_cache.h"
 #include "portal/soul_gem_names.h"
 
 namespace skylanders {
@@ -54,6 +55,9 @@ void WatchSoulGemSaves(std::vector<std::filesystem::path> (*slots)(),
 using SoulGemsInFile = std::optional<std::vector<std::string>> (*)(const std::filesystem::path& file,
                                                                    std::span<const uint8_t> data);
 void CacheSoulGems(std::filesystem::path file, std::vector<std::string> all, SoulGemsInFile in_save);
+// What the cache file holds now (its slots once read), for the in-game Soul Gem page (achievements_ui.cpp); nothing
+// in a game that doesn't call CacheSoulGems. Any thread.
+std::optional<portal::SoulGemCache> CurrentSoulGems();
 
 // A Soul Gem the game's own scripts just handed out (Giants and Trap Team: their pickup script, the game's
 // soul_gem_hook.cpp, naming the Skylander), the same way as a save's: a log line "Soul Gem script: <name>",
