@@ -707,7 +707,8 @@ class MenuInputDriver final : public InputDriver {
       // A press made in a menu stays there. A short Enter that picks a figure is also the
       // keyboard's Start; kept back as a possible chord, it came back as a tap on release, just
       // after the menu closed, and opened the game's pause menu.
-      if (g_menu_open.load() || record.hidden_until_release) {
+      const bool menu_hides = g_menu_open.load() || record.hidden_until_release;
+      if (menu_hides) {
         record.withheld = 0;
         record.replay = 0;
         shown = 0;
@@ -719,7 +720,9 @@ class MenuInputDriver final : public InputDriver {
         if (pressed && player < g_user_presses.size()) {
           g_user_presses[player].fetch_or(pressed, std::memory_order_relaxed);
         }
-        record.last_shown = shown;
+        // While hidden, what is held counts as seen: a button held through the menu isn't a new press once it closes
+        // (code review 2026-12-08).
+        record.last_shown = menu_hides ? pad.buttons : shown;
       }
       if (record.hidden_until_release && hide) {
         if (AnyButtonDown(pad)) {
