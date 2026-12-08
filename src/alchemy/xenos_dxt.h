@@ -23,6 +23,11 @@ struct RgbaImage {
 std::optional<RgbaImage> DecodeXenosDxt(const uint8_t* data, size_t size, int width, int height,
                                         Dxt kind, bool tiled);
 
+// The other way: `image` as DXT5 the way the GPU reads it (16-bit words big-endian, tiled or linear, rows padded to
+// 32 blocks, a tiled picture's height too), the top level only. Empty for an empty picture or a width or height that
+// isn't a multiple of 4. For a texture made at run time in place of a game's own (Spyro's Adventure's player 3 ring).
+std::vector<uint8_t> EncodeXenosDxt5(const RgbaImage& image, bool tiled);
+
 // Turns the picture upside down. Giants and Trap Team store their model textures (upgrade poses,
 // HUD portraits, element symbols) bottom row first; their UI sprites are the right way up.
 void FlipVertically(RgbaImage& image);
