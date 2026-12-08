@@ -722,7 +722,7 @@ class MenuInputDriver final : public InputDriver {
         }
         // While hidden, what is held counts as seen: a button held through the menu isn't a new press once it closes
         // (code review 2026-12-08).
-        record.last_shown = menu_hides ? pad.buttons : shown;
+        record.last_shown = menu_hides ? uint16_t(pad.buttons) : shown;  // pad.buttons is big-endian storage
       }
       if (record.hidden_until_release && hide) {
         if (AnyButtonDown(pad)) {
