@@ -7,6 +7,8 @@
 // but two per side, stacked: player 3 above player 1's HUD on the left, player 4 above player 2's on the right.
 // The game hands each extra player's state over from its own thread (SetExtraPlayerHud, every frame or so); the
 // panel draws it on the UI thread and fades out a moment after the last update (the player left, a level load).
+// A game that can show the player in a copy of its own HUD (Spyro's Adventure, 2026-12-08) sets panel = false: then
+// only the ring under the player (or its badge) comes from here.
 
 #include <cstdint>
 
