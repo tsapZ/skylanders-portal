@@ -267,7 +267,14 @@ void ShowPortalToast(std::string text);
 // code, see magic_moment_watch.cpp): opens the portal check. It lists everything on the emulated
 // portal, marks what there is too much of, and takes off what the player picks, so a stuck error
 // screen can always be left. Only with the emulated portal and while no other menu is open.
+// Not for "too many Skylanders" while the portal holds no more Skylanders than the game has players
+// (SetPortalCheckPlayers): with one player in, a second figure brings up that screen with the game's own
+// "Press A to join", and the check's window took the second controller's A (it marked player 1's figure
+// to take off) so nobody could join that way (kit run 2026-12-08, Spyro's Adventure).
 void ShowPortalCheck(uint32_t reason);
+// How many players the game can have at once, for ShowPortalCheck: 2 (the default), 3 with Spyro's
+// Adventure's experimental third player. Any thread.
+void SetPortalCheckPlayers(int players);
 // The game left its error screen: closes the portal check if it is still open.
 void ClosePortalCheck();
 
