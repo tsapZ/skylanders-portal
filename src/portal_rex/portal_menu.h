@@ -261,6 +261,9 @@ void LevelFinished(std::string_view level);
 bool CaptureGamePicture(int& width, int& height, std::vector<uint8_t>& rgba);
 std::string PortalFiguresText();
 void ShowPortalToast(std::string text);
+// The same from any thread (a game hook's hint), in English or German as the menus are: the message goes to the UI
+// thread. Spyro's Adventure's "Player 3: press A to join" (Core of Light #183).
+void PostPortalToast(const char* en, const char* de);
 
 // For a game integration that knows when the game shows its portal error screen ("too many
 // Skylanders / items on the portal", a figure it can't read; `reason` is the game's own reason

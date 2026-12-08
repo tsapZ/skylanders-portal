@@ -6452,6 +6452,12 @@ std::string PortalFiguresText() {
 
 void ShowPortalToast(std::string text) { ShowToast(std::move(text)); }
 
+void PostPortalToast(const char* en, const char* de) {
+  if (!g_app_context || !en || !de) return;
+  std::string text = menu_draw::GermanText() ? de : en;
+  g_app_context->CallInUIThreadDeferred([text] { ShowToast(text); });
+}
+
 bool NotePortalDriverUnusable(const char* driver) {
   if (!g_app_context || driver == nullptr) return false;
   const std::string name = driver;
