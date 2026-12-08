@@ -161,6 +161,13 @@ if(SKYLANDERS_PORTAL_TESTS)
     if(MSVC)
         target_link_options(skylanders_real_portal_bridge_test PRIVATE /STACK:8388608)
     endif()
+    # The alchemy library's own (only where it is built: an SDK tree or SKYLANDERS_STB_DIR for stb).
+    if(TARGET skylanders_alchemy)
+        add_executable(skylanders_xenos_dxt_test tests/xenos_dxt_test.cpp)
+        target_include_directories(skylanders_xenos_dxt_test PRIVATE tests)
+        target_link_libraries(skylanders_xenos_dxt_test PRIVATE skylanders_alchemy)
+        add_test(NAME skylanders_xenos_dxt_test COMMAND skylanders_xenos_dxt_test)
+    endif()
 endif()
 
 # skylanders_portal_rex: ReXGlue glue (settings, XAM handler, F6 overlay, USB portal, audio).
