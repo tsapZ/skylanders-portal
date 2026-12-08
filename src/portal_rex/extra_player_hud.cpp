@@ -49,30 +49,49 @@ float g_left_bottom = 780.0f, g_right_bottom = 780.0f, g_side = 262.0f;
 int Index(int player) { return player == 3 ? 0 : player == 4 ? 1 : -1; }
 
 // The name the game's own HUD shows is the figure's nickname (CoL #183, Toadbros2000 2026-12-05: player 3's panel had
-// the Skylander's name). It is read from the figure on the software portal with the panel's figure and variant (the
-// first such figure: two of the same figure on one portal may swap names), decoded at most every 2 s per panel since
-// the figure's save data only changes when the game writes it. Empty without a software portal (a real USB portal),
+// the Skylander's name). It is read from the figure on the software portal with the panel's figure and variant, and,
+// when the game said which toy it is (hud.serial), the one with that serial: with two of the same figure on the portal
+// the first one was player 2's, and player 3 showed its nickname (CoL #183, Toadbros2000 2026-12-07). No figure with
+// that serial (or none given): the first of that kind, as before. Decoded at most every 2 s per panel since the
+// figure's save data only changes when the game writes it. Empty without a software portal (a real USB portal),
 // without save data or without a nickname: then the catalog's name stays.
 struct NicknameCache {
   uint16_t id = 0, variant = 0;
+  uint32_t serial = 0;
   Clock::time_point read{};
   std::string nickname;
 };
 std::array<NicknameCache, 2> g_nicknames;  // the UI thread's only
 
-const std::string& Nickname(int index, uint16_t id, uint16_t variant, Clock::time_point now) {
+uint32_t FigureSerial(const portal::FigureData& data) {
+  return uint32_t(data[0]) | uint32_t(data[1]) << 8 | uint32_t(data[2]) << 16 | uint32_t(data[3]) << 24;
+}
+
+const std::string& Nickname(int index, uint16_t id, uint16_t variant, uint32_t serial, Clock::time_point now) {
   NicknameCache& cache = g_nicknames[index];
-  if (cache.id == id && cache.variant == variant && now - cache.read < std::chrono::seconds(2)) return cache.nickname;
+  if (cache.id == id && cache.variant == variant && cache.serial == serial &&
+      now - cache.read < std::chrono::seconds(2)) {
+    return cache.nickname;
+  }
   cache.id = id;
   cache.variant = variant;
+  cache.serial = serial;
   cache.read = now;
   cache.nickname.clear();
   if (portal::SoftwarePortal* portal = GetSoftwarePortal()) {
+    std::optional<portal::FigureData> pick;
     for (int slot = 0; slot < portal::kMaxFigures; ++slot) {
-      const std::optional<portal::FigureData> data = portal->Figure(slot);
+      std::optional<portal::FigureData> data = portal->Figure(slot);
       if (!data || portal::ReadFigureId(*data) != id || portal::ReadFigureVariant(*data) != variant) continue;
-      if (const auto stats = portal::ParseFigureStats(*data)) cache.nickname = stats->nickname;
-      break;
+      if (serial != 0 && FigureSerial(*data) == serial) {
+        pick = std::move(data);
+        break;
+      }
+      if (!pick) pick = std::move(data);
+      if (serial == 0) break;
+    }
+    if (pick) {
+      if (const auto stats = portal::ParseFigureStats(*pick)) cache.nickname = stats->nickname;
     }
   }
   return cache.nickname;
@@ -276,9 +295,11 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
     }
     // The name above the bar, the gold above the name (its coin first), as the game's.
     float line = by - S(6);
-    const std::string nickname = hud.figure_id ? Nickname(i, hud.figure_id, hud.variant, Clock::now()) : std::string();
+    const std::string nickname =
+        hud.figure_id ? Nickname(i, hud.figure_id, hud.variant, hud.serial, Clock::now()) : std::string();
     if (sky || !nickname.empty()) {
-      const std::string name = !nickname.empty() ? nickname : std::string(sky->name);
+      // A nickname in quotation marks, as the game's own HUD shows one (CoL #183, Toadbros2000 2026-12-07).
+      const std::string name = !nickname.empty() ? "\"" + nickname + "\"" : std::string(sky->name);
       const float ms = S(30);
       const ImVec2 mt = TextSize(BoldFont(), ms, name);
       line -= mt.y;

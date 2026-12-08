@@ -6704,10 +6704,55 @@ void RealFigureArrived(int slot) {
 
 }  // namespace
 
+namespace {
+
+std::atomic<int> g_check_players{2};  // SetPortalCheckPlayers
+
+// The Skylanders on the emulated portal, for "too many Skylanders": a player's entry once (its swapper
+// halves are one Skylander), every other Skylander figure once, but loose swapper halves by the more
+// numerous kind (a top and a bottom make one).
+size_t SkylandersOn(const std::vector<PortalEntry>& entries) {
+  size_t count = 0, tops = 0, bottoms = 0;
+  for (const PortalEntry& e : entries) {
+    if (e.kind != PortalEntry::Kind::kSkylander) continue;
+    const SkylanderInfo* sky = !e.player && !e.figures.empty() ? e.figures[0] : nullptr;
+    const SwapperHalf half = sky ? portal::GetSwapperHalf(*sky) : SwapperHalf::kNone;
+    if (half == SwapperHalf::kTop) {
+      ++tops;
+    } else if (half == SwapperHalf::kBottom) {
+      ++bottoms;
+    } else {
+      ++count;
+    }
+  }
+  return count + std::max(tops, bottoms);
+}
+
+}  // namespace
+
+void SetPortalCheckPlayers(int players) { g_check_players.store(std::clamp(players, 1, 4)); }
+
 void ShowPortalCheck(uint32_t reason) {
   if (!g_app_context) return;
   g_app_context->CallInUIThread([reason] {
     if (g_check || g_menu || !g_drawer || menu_input::MenuOpen() || !GetSoftwarePortal()) return;
+    // No more Skylanders than players: the game's "too many" screen is the one the next player joins from
+    // (its "Press A to join"), and the check's window would take that press (see the header). Said once per
+    // count; the game integrations ask again every 8 s while the screen stays, so a figure more opens it.
+    if (reason == kReasonTooManyCharacters) {
+      static std::pair<size_t, int> told{0, 0};  // UI thread only
+      const std::pair<size_t, int> now{SkylandersOn(PortalEntries()), g_check_players.load()};
+      if (now.first <= size_t(now.second)) {
+        if (now != told) {
+          REXLOG_INFO("Portal check: {} Skylanders on the portal for {} players: the game's screen lets the next "
+                      "player join, no check over it",
+                      now.first, now.second);
+        }
+        told = now;
+        return;
+      }
+      told = {0, 0};
+    }
     g_check = std::make_unique<PortalCheckDialog>(g_drawer, reason, [] {
       g_app_context->CallInUIThreadDeferred([] { g_check.reset(); });
     });
