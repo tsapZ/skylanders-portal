@@ -137,6 +137,10 @@ uint16_t ButtonByName(const std::string& name);
 // The buttons pressed (down after up) on any controller or the keyboard since the last call, as
 // X_INPUT_GAMEPAD_* bits; the game sees them as usual. For the movie skip (movie_skip.h).
 uint16_t TakeNewPresses();
+// The buttons newly pressed since the last call on the devices that play as this player (0-3), as the game sees
+// them: not a press made while a menu is open. Any thread. For Spyro's Adventure's player 3, who joins with A
+// (Core of Light #183); the game itself reads that player's controller only once player 3 is in.
+uint16_t TakeUserPresses(uint32_t user);
 // Lets SDL pass controller events on while the game window is in the background, as the setting
 // controller_in_background says (Core of Light #111); at the input system's start and when the setting changes.
 void ApplyControllerBackground();

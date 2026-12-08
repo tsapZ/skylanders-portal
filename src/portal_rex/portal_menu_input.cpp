@@ -149,6 +149,7 @@ struct DeviceRecord {
   Clock::time_point tap_from{}, tap_until{};
   uint16_t menu_tap = 0;  // TapButtonThroughMenu: reaches the game while a menu is open
   uint16_t pad_seen = 0;  // the buttons NoteLastPadLocked saw last
+  uint16_t last_shown = 0;  // the buttons shown to the game last (TakeUserPresses)
   Clock::time_point menu_tap_from{}, menu_tap_until{};
 };
 
@@ -160,6 +161,8 @@ std::atomic<uint16_t> g_new_presses{0};
 // The same for the games' Skip talks option (TakeNewSkipPresses): its own copy, so that neither takes the other's
 // presses (the Vicarious Visions games ask it every frame, also while a movie plays).
 std::atomic<uint16_t> g_new_skip_presses{0};
+// Buttons newly shown to the game per player (TakeUserPresses): none from a press made in a menu.
+std::array<std::atomic<uint16_t>, 4> g_user_presses{};
 std::atomic<bool> g_menu_open{false};
 // The controller that pressed a button last (a DeviceId), for the hints' button pictures.
 std::atomic<uint64_t> g_last_pad{0};
@@ -710,6 +713,14 @@ class MenuInputDriver final : public InputDriver {
         shown = 0;
       }
       if (visible) *visible = shown;
+      {
+        const uint32_t player = UserOfLocked(record);
+        const uint16_t pressed = uint16_t(shown & ~record.last_shown);
+        if (pressed && player < g_user_presses.size()) {
+          g_user_presses[player].fetch_or(pressed, std::memory_order_relaxed);
+        }
+        record.last_shown = shown;
+      }
       if (record.hidden_until_release && hide) {
         if (AnyButtonDown(pad)) {
           *hide = true;
@@ -1091,6 +1102,10 @@ void ApplyControllerBackground() {
 }
 
 uint16_t TakeNewPresses() { return g_new_presses.exchange(0, std::memory_order_relaxed); }
+
+uint16_t TakeUserPresses(uint32_t user) {
+  return user < g_user_presses.size() ? g_user_presses[user].exchange(0, std::memory_order_relaxed) : 0;
+}
 uint16_t TakeNewSkipPresses() { return g_new_skip_presses.exchange(0, std::memory_order_relaxed); }
 
 bool IsActionChord(ButtonAction action, uint16_t buttons) {
