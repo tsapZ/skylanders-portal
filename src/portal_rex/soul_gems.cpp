@@ -61,7 +61,7 @@ std::vector<uint8_t> ReadAll(const std::filesystem::path& path) {
 struct GemCache {
   std::filesystem::path file;
   std::vector<std::string> all;
-  std::vector<std::string> (*in_save)(std::span<const uint8_t>) = nullptr;
+  SoulGemsInFile in_save = nullptr;
   std::map<std::string, std::vector<std::string>> slots;  // by the slot's folder name
   bool current = false;  // the file holds `slots`
   bool logged = false, warned = false;  // one log line each per session
@@ -74,7 +74,9 @@ void NoteSlot(const std::filesystem::path& slot, std::span<const uint8_t> data) 
   if (!g_cache.in_save || g_cache.file.empty()) return;
   const std::u8string folder = slot.parent_path().filename().u8string();
   const std::string label(folder.begin(), folder.end());
-  std::vector<std::string> gems = g_cache.in_save(data);
+  std::optional<std::vector<std::string>> found = g_cache.in_save(slot, data);
+  if (!found) return;  // a file without Soul Gems (SuperChargers' slots)
+  std::vector<std::string> gems = std::move(*found);
   auto it = g_cache.slots.find(label);
   if (it != g_cache.slots.end() && it->second == gems && g_cache.current) return;
   g_cache.slots[label] = std::move(gems);
@@ -112,8 +114,7 @@ void NoteSlot(const std::filesystem::path& slot, std::span<const uint8_t> data) 
 
 }  // namespace
 
-void CacheSoulGems(std::filesystem::path file, std::vector<std::string> all,
-                   std::vector<std::string> (*in_save)(std::span<const uint8_t> slot)) {
+void CacheSoulGems(std::filesystem::path file, std::vector<std::string> all, SoulGemsInFile in_save) {
   g_cache.file = std::move(file);
   g_cache.all = std::move(all);
   g_cache.in_save = in_save;
