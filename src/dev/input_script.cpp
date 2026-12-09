@@ -18,6 +18,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "dev/script_numbers.h"
 #include "portal_rex/utf8_path.h"
 #include <thread>
 #include <vector>
@@ -284,10 +285,13 @@ bool ParseScript(std::istream& in, std::vector<Event>& events, uint8_t* as_pad =
     // syntax error like any other, not an exception that ends the game before the script starts.
     try {
     if (cmd == "wait") {
+      // (A wait that didn't parse used to `continue` past the error below, so it was left out without a word.)
       double seconds = 0.0;
-      ok = bool(words >> seconds);
-      t += seconds;
-      continue;
+      ok = bool(words >> seconds) && ScriptWait(t, seconds);
+      if (ok) {
+        t += seconds;
+        continue;
+      }
     } else if (cmd == "as") {
       int n = 0;
       // Nothing after the number: `as 2.5` or `as 3 tap A` is a mistake, not `as 2` / `as 3`.
@@ -300,14 +304,15 @@ bool ParseScript(std::istream& in, std::vector<Event>& events, uint8_t* as_pad =
       std::string button;
       double ms = 120.0;
       ok = bool(words >> button) && ParseButton(button, e);
-      if (cmd == "hold") ok = ok && bool(words >> ms);
+      if (cmd == "hold") ok = ok && bool(words >> ms) && ScriptLength(ms);
       e.kind = Event::Kind::kPress;
       e.duration = ms / 1000.0;
     } else if (cmd == "pad") {
       // A recorded state (--input_record): buttons and the left stick held together.
       std::string buttons;
       double ms = 0.0;
-      ok = bool(words >> buttons >> e.x >> e.y >> ms) && (buttons == "-" || ParseButton(buttons, e));
+      ok = bool(words >> buttons >> e.x >> e.y >> ms) && ScriptAxis(e.x) && ScriptAxis(e.y) && ScriptLength(ms) &&
+           (buttons == "-" || ParseButton(buttons, e));
       e.duration = ms / 1000.0;
       if (ok) {
         Event stick = e;
@@ -317,7 +322,7 @@ bool ParseScript(std::istream& in, std::vector<Event>& events, uint8_t* as_pad =
       e.kind = Event::Kind::kPress;
     } else if (cmd == "stick" || cmd == "rstick") {
       double ms = 0.0;
-      ok = bool(words >> e.x >> e.y >> ms);
+      ok = bool(words >> e.x >> e.y >> ms) && ScriptAxis(e.x) && ScriptAxis(e.y) && ScriptLength(ms);
       e.kind = Event::Kind::kStick;
       e.right_stick = cmd == "rstick";
       e.duration = ms / 1000.0;

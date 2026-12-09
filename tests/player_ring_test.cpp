@@ -107,6 +107,26 @@ int main() {
   CHECK(!MakePlayerRing(broken, 3).has_value());
   CHECK(!MakePlayerRing(RingImage{}, 3).has_value());
 
+  // White off the arc that isn't in its gap: no ring (the letters' box would reach over the arc).
+  RingImage stray = p1;
+  for (int y = 20; y <= 24; ++y) {
+    for (int x = 20; x <= 24; ++x) Set(stray, x, y, 255, 255, 255, 153);
+  }
+  CHECK(!MakePlayerRing(stray, 3).has_value());
+  // Letters too small for the new ones (two pixels high): no ring rather than mirrored ones.
+  RingImage tiny = MadeUpRing(false);
+  for (int x = 58; x <= 68; ++x) {
+    Set(tiny, x, 110, 255, 255, 255, 153);
+    Set(tiny, x, 111, 255, 255, 255, 153);
+  }
+  CHECK(!MakePlayerRing(tiny, 3).has_value());
+  // Letters off the middle (inside the arc, clear of it, left of the gap): no ring.
+  RingImage aside = MadeUpRing(false);
+  for (int y = 80; y <= 98; ++y) {
+    for (int x = 40; x <= 46; ++x) Set(aside, x, y, 255, 255, 255, 153);
+  }
+  CHECK(!MakePlayerRing(aside, 3).has_value());
+
   // Colours.
   CHECK(PlayerRingColour(3).b > PlayerRingColour(3).r);
   CHECK(PlayerRingColour(4).r > PlayerRingColour(4).b);

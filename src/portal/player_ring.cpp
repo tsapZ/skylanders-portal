@@ -170,6 +170,15 @@ std::optional<RingImage> MakePlayerRing(const RingImage& p1, int player) {
     ++letter_pixels;
   }
   if (letter_pixels == 0 || sizes[arc] < 2 * letter_pixels) return std::nullopt;
+  // The letters sit in the arc's gap: below the middle, centred, smaller than a third of the picture each way, and
+  // tall enough for the new ones (below 6 pixels the stroke takes their whole height and they come out mirrored).
+  // Anything else isn't player 1's ring as the game has it (a white spot elsewhere would widen the box over the arc).
+  const float mid_x = (w - 1) / 2.0f, mid_y = (h - 1) / 2.0f;
+  const int box_w = x1 - x0 + 1, box_tall = y1 - y0 + 1;
+  if (y0 <= mid_y || std::abs((x0 + x1) / 2.0f - mid_x) > w / 8.0f || box_w > w / 3 || box_tall > h / 3 ||
+      box_tall < 6) {
+    return std::nullopt;
+  }
 
   // The letters and their glow (grown by kGrow) taken out; the glow behind them rebuilt per distance from the middle
   // from the median alpha of the gap's other pixels at that distance (the middle's glow is round).
