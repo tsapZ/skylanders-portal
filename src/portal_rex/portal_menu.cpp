@@ -1225,7 +1225,9 @@ bool IsCompanion(const SkylanderInfo* sky) {
     if (const SkylanderInfo* twin = portal::ReleasedTwin(*sky)) sky = twin;
   }
   switch (GameCompanionKind()) {
-    case CompanionKind::kSidekick: return sky->category == "Sidekicks";
+    // Trap Team's Minis in an older game are its sidekicks: the game takes them as one (it counts them on its "too
+    // many magic items" screen), so they go on next to a player's Skylander, not as player 2's (Core of Light #216).
+    case CompanionKind::kSidekick: return sky->category == "Sidekicks" || sky->category == "Minis";
     case CompanionKind::kTrap: return sky->category == "Traps";
     case CompanionKind::kVehicle: return sky->category == "Vehicles" || sky->category == "Vehicle Variants";
   }
