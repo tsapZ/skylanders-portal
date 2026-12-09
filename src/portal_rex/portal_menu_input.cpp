@@ -501,7 +501,7 @@ uint32_t UserOfLocked(const DeviceRecord& record) {
     return *record.forced_user;
   }
   if (record.keyboard) {
-    // The games have two players (player_menu.cpp's kPlayers).
+    // The keyboard plays as player 1 or 2 (keyboard_player), also in a game with extra players.
     return uint32_t(std::clamp(REXCVAR_GET(keyboard_player), 1, 2) - 1);
   }
   if (record.synthetic) {

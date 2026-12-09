@@ -10,6 +10,8 @@
 // The assignment lasts for this session (controllers get new ids when they reconnect).
 // Needs the input system from CreatePortalMenuInputSystem (portal_menu_input.h).
 
+#include <cstdint>
+
 namespace rex::ui {
 class ImGuiDrawer;
 class WindowedAppContext;
@@ -32,7 +34,12 @@ void ShutdownPlayerMenu();
 // four players every guest user plays, so there is no "Not playing" column). 0 by default; set once
 // at the start.
 void SetPlayerMenuExtraPlayers(int extras);
-// The same with one extra player or none (SetPlayerMenuExtraPlayers(on ? 1 : 0)).
+// The same with one extra player or none (SetPlayerMenuExtraPlayers(on ? 1 : 0)); on leaves a setting of two alone.
 void SetPlayerMenuThirdPlayer(bool on);
+
+// The player (0 = player 1) a controller on guest user `user` plays as, for labels and colours: players 1 and 2 on
+// guest users 0 and 1, the extra players as SetPlayerMenuExtraPlayers set them (player 3 on guest user 3, player 4 on
+// 2). A guest user no player has keeps its own index, as before there were extra players.
+uint32_t PlayerIndexOfUser(uint32_t user);
 
 }  // namespace skylanders

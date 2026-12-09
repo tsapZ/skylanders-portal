@@ -108,11 +108,13 @@ std::optional<TakenOffFigure> TakenOffFrom(int slot);
 // game subfolder if needed; an existing file of that name is never overwritten -- a " (2)", " (3)"
 // suffix is added instead), then places it into `slot` exactly like PlaceFigureFromFile. Returns
 // false, and creates nothing, if there is no active software portal, portal_figures_dir is unset,
-// or the folder can't be created.
+// or the folder can't be created. A Spyro's Adventure chase twin starts at level 5 with 2100 gold
+// (CreateFigureFile).
 bool CreateAndPlaceFigure(int slot, const portal::SkylanderInfo& sky);
 
-// Creates a new blank figure file for `sky` like CreateAndPlaceFigure, without placing it.
-// Returns its path, or nullopt if portal_figures_dir is unset or the file can't be written.
+// Creates a new blank figure file for `sky` like CreateAndPlaceFigure, without placing it. A Spyro's
+// Adventure chase twin's file comes with a first save area instead: level 5 and 2100 gold, as the toy
+// (Core of Light #215). Returns its path, or nullopt if portal_figures_dir is unset or the file can't be written.
 std::optional<std::filesystem::path> CreateFigureFile(const portal::SkylanderInfo& sky);
 
 // Like CreateAndPlaceFigure, but a Trap Team trap holding `villain`: the first crystal trap shape

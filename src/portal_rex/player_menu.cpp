@@ -343,7 +343,17 @@ void SetPlayerMenuExtraPlayers(int extras) {
   g_extra_players.store(std::clamp(extras, 0, 2), std::memory_order_relaxed);
 }
 
-void SetPlayerMenuThirdPlayer(bool on) { SetPlayerMenuExtraPlayers(on ? 1 : 0); }
+void SetPlayerMenuThirdPlayer(bool on) {
+  // A game that set four players and then this (code review 2026-12-09) keeps them.
+  if (on && g_extra_players.load(std::memory_order_relaxed) == 2) return;
+  SetPlayerMenuExtraPlayers(on ? 1 : 0);
+}
+
+uint32_t PlayerIndexOfUser(uint32_t user) {
+  const portal::PlayerColumns cols = Cols();
+  const uint32_t column = cols.ColumnOf(user);
+  return column < cols.Players() ? column : user;
+}
 
 Setting PlayerMenuSetting() {
   Setting s;

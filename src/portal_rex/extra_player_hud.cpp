@@ -211,7 +211,7 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
   // in a yellow badge under it; beside it the gold with its coin, the name, and the green health bar with its number.
   // Mirrored on the right. About three quarters of the game's size: it sits above the game's own HUD.
   void DrawPanel(ImDrawList* dl, const ImGuiIO& io, int i, float bottom, float side) {
-    const uint32_t user = uint32_t(i + 2);  // PlayerColor's guest user: 2 = player 3, 3 = player 4
+    const uint32_t user = uint32_t(i + 2);  // PlayerColor's player index (not a guest user): 2 = player 3, 3 = player 4
     const ImU32 colour = PlayerColor(user);
     const bool right = i == 1;
     const float dir = right ? -1.0f : 1.0f;  // towards the screen's middle

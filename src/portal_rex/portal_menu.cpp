@@ -53,6 +53,7 @@
 #include "portal_rex/dev_overlay.h"
 #include "portal_rex/achievements_ui.h"
 #include "portal_rex/menu_draw.h"
+#include "portal_rex/player_menu.h"
 #include "portal_rex/portal_menu_input.h"
 #include "portal_rex/portal_rex.h"
 #include "portal_rex/png_file.h"
@@ -3014,6 +3015,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         on_done_(std::move(on_done)),
         device_(device),
         user_(user),
+        player_(PlayerIndexOfUser(user)),
         keyboard_(from_keyboard),
         auto_opened_(auto_opened) {
     g_german = menu_draw::GermanText();
@@ -3080,8 +3082,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const bool real_half_left = software_ && !lifted_.empty() && RealLoneSwapperHalfOf(user_) != nullptr;
     revealed_ = auto_opened_ || !software_ || lifted_.empty() || real_half_left;
     if (revealed_) reveal_time_ = Clock::now();
-    if (real_half_left) REXLOG_INFO("Portal menu: a real half stays on for player {}, the menu comes up at once", user_ + 1);
-    REXLOG_INFO("Portal menu: opened for player {}{}", user_ + 1,
+    if (real_half_left) REXLOG_INFO("Portal menu: a real half stays on for player {}, the menu comes up at once", player_ + 1);
+    REXLOG_INFO("Portal menu: opened for player {}{}", player_ + 1,
                 quick_               ? " (quick swap)"
                 : companion_request_ ? " (the game asks for a trap or a vehicle)"
                 : auto_opened_     ? " (the game asks for a Skylander)"
@@ -3112,7 +3114,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     item_change_ = sidekick_change_ = false;
     ResumeGame();
     state_ = State::kWaiting;
-    REXLOG_INFO("Portal menu: player {} put a figure on the real portal", user_ + 1);
+    REXLOG_INFO("Portal menu: player {} put a figure on the real portal", player_ + 1);
   }
 
   // The game started zooming out to the portal: come up shortly before its portal screen.
@@ -3145,7 +3147,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     Reveal();
     state_ = State::kMessage;
     REXLOG_INFO("Portal menu: the game wants {} back from player {}",
-                wanted_name_.empty() ? std::string("the Skylander") : wanted_name_, user_ + 1);
+                wanted_name_.empty() ? std::string("the Skylander") : wanted_name_, player_ + 1);
   }
 
  protected:
@@ -3674,7 +3676,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // Locked in a Soul Gem run: the message at once, not after the list of its versions.
     if (std::string why; ShownVersion(*character).sky && run::LockedMessage(*ShownVersion(*character).sky, g_german, why)) {
       ShowToast(why, 3.5f);
-      REXLOG_INFO("Portal menu: player {}: {} is locked in this run", user_ + 1, character->name);
+      REXLOG_INFO("Portal menu: player {}: {} is locked in this run", player_ + 1, character->name);
       return;
     }
     // A creation crystal's lock is checked by the file that goes on (ConfirmFiles), not here: a card with several
@@ -3955,7 +3957,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     leave_ = true;
     ResumeGame();  // before the leave: the game has to see the figure go and show its screen
     state_ = State::kWaiting;
-    REXLOG_INFO("Portal menu: player {} leaves the game", user_ + 1);
+    REXLOG_INFO("Portal menu: player {} leaves the game", player_ + 1);
   }
 
   void DrawOptions(ImDrawList* dl, ImVec2 area0, ImVec2 area1) {
@@ -3992,8 +3994,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       switch (row.kind) {
         case OptionRow::Kind::kLeave: {
           char text[96];
-          std::snprintf(text, sizeof(text), T(Text::kLeaveInfo), user_ + 1);
-          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, PlayerColor(user_), T(Text::kLeave));
+          std::snprintf(text, sizeof(text), T(Text::kLeaveInfo), player_ + 1);
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, PlayerColor(player_), T(Text::kLeave));
           if (roomy) Label(dl, BoldFont(), S(16), {r0.x + S(20), r0.y + S(36)}, kDim, text);
           continue;
         }
@@ -4043,7 +4045,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   void ToggleItem(const SkylanderInfo& item) {
     if (current_item_ == &item) {
       item_path_.reset();
-      REXLOG_INFO("Portal menu: player {} takes off {}", user_ + 1, item.name);
+      REXLOG_INFO("Portal menu: player {} takes off {}", player_ + 1, item.name);
     } else {
       if (RealPortalHas(IsItem)) {
         ShowToast(T(Text::kRealItem));
@@ -4064,7 +4066,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         return;
       }
       item_path_ = path;
-      REXLOG_INFO("Portal menu: player {} puts on {}", user_ + 1, item.name);
+      REXLOG_INFO("Portal menu: player {} puts on {}", player_ + 1, item.name);
     }
     item_change_ = true;
     StartCancel();
@@ -4075,7 +4077,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   void ToggleSidekick(const SkylanderInfo& sidekick) {
     if (current_sidekick_ && current_sidekick_->id == sidekick.id) {
       sidekick_path_.reset();
-      REXLOG_INFO("Portal menu: player {} takes off companion {}", user_ + 1, sidekick.name);
+      REXLOG_INFO("Portal menu: player {} takes off companion {}", player_ + 1, sidekick.name);
     } else {
       if (RealPortalHas(IsCompanion)) {
         ShowToast(T(Text::kRealSidekick));
@@ -4096,7 +4098,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         return;
       }
       sidekick_path_ = path;
-      REXLOG_INFO("Portal menu: player {} brings companion {}", user_ + 1, sidekick.name);
+      REXLOG_INFO("Portal menu: player {} brings companion {}", player_ + 1, sidekick.name);
     }
     sidekick_change_ = true;
     StartCancel();
@@ -4191,7 +4193,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       if (const auto data = portal::LoadFigureFile(paths[i])) stats = portal::ParseFigureStats(*data);
       if (std::string why; run::CrystalLockedMessage(*figures[i], stats ? &*stats : nullptr, g_german, why)) {
         ShowToast(why, 3.5f);
-        REXLOG_INFO("Portal menu: player {}: {} not placed (its Imaginator's class is locked in this run)", user_ + 1,
+        REXLOG_INFO("Portal menu: player {}: {} not placed (its Imaginator's class is locked in this run)", player_ + 1,
                     figures[i]->name);
         return;
       }
@@ -4200,21 +4202,21 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       if (!sky) continue;
       if (std::string why; run::LockedMessage(*sky, g_german, why)) {
         ShowToast(why, 3.5f);
-        REXLOG_INFO("Portal menu: player {}: {} not placed (locked in this run)", user_ + 1, sky->name);
+        REXLOG_INFO("Portal menu: player {}: {} not placed (locked in this run)", player_ + 1, sky->name);
         return;
       }
       if (run::KeepsTiredOut() && run::InPlay() && IsTired(sky)) {
         char line[256];
         std::snprintf(line, sizeof(line), T(Text::kTiredStays), FigureName(*sky).c_str());
         ShowToast(line, 3.5f);
-        REXLOG_INFO("Portal menu: player {}: {} not placed (out of health in this level)", user_ + 1, sky->name);
+        REXLOG_INFO("Portal menu: player {}: {} not placed (out of health in this level)", player_ + 1, sky->name);
         return;
       }
     }
     if (std::string why; !figures.empty() && figures.front() &&
                          run::TeamRefuses(user_, *figures.front(), g_german, why)) {
       ShowToast(why, 3.5f);
-      REXLOG_INFO("Portal menu: player {}: {} not placed (the level's team is full)", user_ + 1,
+      REXLOG_INFO("Portal menu: player {}: {} not placed (the level's team is full)", player_ + 1,
                   figures.front()->name);
       return;
     }
@@ -4226,7 +4228,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       std::snprintf(line, sizeof(line), T(Text::kRealOtherHalf), FigureName(*real_half).c_str(),
                     FigureName(*figures.front()).c_str());
       ShowToast(line, 3.5f);
-      REXLOG_INFO("Portal menu: player {}: only {} goes on, next to {} on the real portal", user_ + 1,
+      REXLOG_INFO("Portal menu: player {}: only {} goes on, next to {} on the real portal", player_ + 1,
                   figures.front()->name, real_half->name);
     } else if (const std::optional<std::string> real = RealSkylanderOf(user_)) {
       if (real->empty()) {
@@ -4237,7 +4239,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         ShowToast(line, 3.5f);
       }
       REXLOG_INFO("Portal menu: player {}'s Skylander stands on the real portal; nothing placed",
-                  user_ + 1);
+                  player_ + 1);
       return;
     }
     if (!real_half) AddRecent(user_, paths);
@@ -4251,7 +4253,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       lift_time_ = Clock::now();
     }
     state_ = State::kWaiting;
-    REXLOG_INFO("Portal menu: player {} places {}", user_ + 1,
+    REXLOG_INFO("Portal menu: player {} places {}", player_ + 1,
                 figures.empty() ? std::string("?") : ComboName(figures));
   }
 
@@ -4282,11 +4284,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     OutlinedLabel(dl, TitleFont(), S(46), {p0.x + S(38), p0.y + S(20)}, kGold, T(Text::kTitle),
                   S(2.5f));
     char player[32];
-    std::snprintf(player, sizeof(player), T(Text::kPlayer), user_ + 1);
+    std::snprintf(player, sizeof(player), T(Text::kPlayer), player_ + 1);
     const ImVec2 ts = TextSize(BoldFont(), S(24), player);
     const ImVec2 c1{p1.x - S(38), p0.y + S(26)};
     const ImVec2 c0{c1.x - ts.x - S(40), c1.y};
-    dl->AddRectFilled(c0, {c1.x, c1.y + S(42)}, PlayerColor(user_), S(21));
+    dl->AddRectFilled(c0, {c1.x, c1.y + S(42)}, PlayerColor(player_), S(21));
     dl->AddRect(c0, {c1.x, c1.y + S(42)}, Rgba(255, 255, 255, 120), S(21), 0, S(2));
     Label(dl, BoldFont(), S(24), {c0.x + S(20), CapCentredY(c0.y + S(21), S(24))}, kWhite, player);
   }
@@ -5513,7 +5515,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       LoadBackups();
       return;
     }
-    REXLOG_INFO("Portal menu: player {} restored {} from its backup of {}", user_ + 1,
+    REXLOG_INFO("Portal menu: player {} restored {} from its backup of {}", player_ + 1,
                 backups_sky_ ? std::string(backups_sky_->name) : std::string("a figure"),
                 PathUtf8(entry.path.stem()));
     // The details view shows what the file holds now.
@@ -5625,6 +5627,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   std::function<void()> on_done_;
   DeviceId device_;
   uint32_t user_;
+  // The player's number for the header, its colour and the log lines (PlayerIndexOfUser): Spyro's Adventure's player 3
+  // plays on guest user 3 and player 4 on 2, so player_ + 1 named them "Player 4" and "Player 3" (code review 2026-12-09).
+  // user_ stays the key for the input, the recent figures and the game.
+  uint32_t player_;
   bool keyboard_;
   bool auto_opened_;
   bool quick_ = false;  // a quick swap: never shown
