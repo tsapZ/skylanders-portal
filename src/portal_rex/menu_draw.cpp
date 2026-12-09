@@ -605,7 +605,8 @@ int DrawTabRow(ImDrawList* dl, ImVec2 a, float right, const std::vector<std::str
   float x = a.x + (row.more_left ? arrow : 0.0f);
   for (size_t i = row.first; i < row.last; ++i) {
     const ImVec2 t0{x, a.y}, t1{x + (text[i] + pad) * row.scale, a.y + h};
-    const bool chosen = i == active;
+    // The layout keeps a chosen index past the end on the last tab (a page list that got shorter): mark that one too.
+    const bool chosen = i == std::min(active, titles.size() - 1);
     dl->AddRectFilled(t0, t1, chosen ? kGold : IM_COL32(255, 255, 255, 26), S(23));
     if (chosen) dl->AddRect(t0, t1, IM_COL32(255, 240, 190, 255), S(23), 0, S(2));
     Label(dl, BoldFont(), size, {t0.x + pad * row.scale / 2, CapCentredY(t0.y + h / 2, size)}, chosen ? kInk : kDim,
