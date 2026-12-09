@@ -27,8 +27,12 @@ Setting PlayerMenuSetting();
 // Closes the menu; call from ReXApp::OnShutdown.
 void ShutdownPlayerMenu();
 
-// A game with a third player (guest user 3, e.g. Spyro's Adventure's extra_players) gets a Player 3
-// column between Player 2 and "Not playing". Off by default; set once at the start.
+// A game with extra players (Spyro's Adventure's extra_players and extra_players_four) gets their
+// columns after Player 2: 1 = Player 3 (guest user 3), 2 = Players 3 and 4 (guest user 2 too; with
+// four players every guest user plays, so there is no "Not playing" column). 0 by default; set once
+// at the start.
+void SetPlayerMenuExtraPlayers(int extras);
+// The same with one extra player or none (SetPlayerMenuExtraPlayers(on ? 1 : 0)).
 void SetPlayerMenuThirdPlayer(bool on);
 
 }  // namespace skylanders

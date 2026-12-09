@@ -22,6 +22,7 @@
 #include <rex/ui/keybinds.h>
 #include <rex/ui/windowed_app_context.h>
 
+#include "portal/player_columns.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/portal_menu_input.h"
 
@@ -34,19 +35,16 @@ using Clock = std::chrono::steady_clock;
 
 // The games have two players (guest users 0 and 1). A last column holds the controllers that don't
 // play (guest user 2, the slot the games keep for nobody, and any other a controller isn't playing
-// in). With a third player (SetPlayerMenuThirdPlayer) his column, guest user 3, comes before it.
-constexpr uint32_t kThirdUser = 3;
-static_assert(kThirdUser < rex::input::kMaxGuestUsers);
-std::atomic<bool> g_third_player{false};
+// in). With extra players (SetPlayerMenuExtraPlayers) their columns come before it: player 3 on guest
+// user 3, player 4 on guest user 2; with four players every guest user plays and that last column
+// goes (portal/player_columns.h).
+static_assert(rex::input::kMaxGuestUsers >= 4, "the columns use guest users 0..3");
+std::atomic<int> g_extra_players{0};
 
-uint32_t Players() { return g_third_player.load(std::memory_order_relaxed) ? 3 : 2; }
-uint32_t Columns() { return Players() + 1; }
-
-uint32_t ColumnOf(uint32_t user) {
-  if (user < 2) return user;
-  if (Players() == 3 && user == kThirdUser) return 2;
-  return Players();  // not playing
-}
+portal::PlayerColumns Cols() { return portal::PlayerColumns{g_extra_players.load(std::memory_order_relaxed)}; }
+uint32_t Players() { return Cols().Players(); }
+uint32_t Columns() { return Cols().Columns(); }
+uint32_t ColumnOf(uint32_t user) { return Cols().ColumnOf(user); }
 
 bool g_german = false;
 
@@ -90,23 +88,20 @@ class PadState {
 };
 
 void Move(const menu_input::ConnectedDevice& device, int delta) {
-  const uint32_t columns = Columns();
-  const uint32_t column = uint32_t((int(ColumnOf(device.user)) + int(columns) + delta) % int(columns));
-  uint32_t user = column;
-  if (column == 2 && Players() == 3) user = kThirdUser;
-  if (column == Players()) {
-    // Out of the game: its own slot if that is one of the non-playing ones, else the first of them.
-    user = ColumnOf(device.natural_user) == Players() ? device.natural_user : 2;
-  }
+  const portal::PlayerColumns cols = Cols();
+  const uint32_t columns = cols.Columns();
+  const uint32_t column = uint32_t((int(cols.ColumnOf(device.user)) + int(columns) + delta) % int(columns));
+  // A player's guest user; out of the game, its own slot if that one doesn't play, else guest user 2.
+  const uint32_t user = cols.UserOfColumn(column, device.natural_user);
   // Back at its own slot, it follows the connection order again.
   menu_input::SetDevicePlayer(
       device.id, device.natural_user == user ? std::nullopt : std::optional<uint32_t>(user));
   // The column, not the guest user: with a third player, user 3 is the Player 3 column (code review 2026-12-05).
-  if (ColumnOf(user) == Players()) {
+  if (cols.ColumnOf(user) >= cols.Players()) {
     REXLOG_INFO("Player menu: {} is not playing", device.keyboard ? "keyboard" : device.name);
   } else {
     REXLOG_INFO("Player menu: {} plays as player {}", device.keyboard ? "keyboard" : device.name,
-                ColumnOf(user) + 1);
+                cols.ColumnOf(user) + 1);
   }
 }
 
@@ -344,7 +339,11 @@ void RegisterPlayerMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
 
 void ShutdownPlayerMenu() { g_menu.reset(); }
 
-void SetPlayerMenuThirdPlayer(bool on) { g_third_player.store(on, std::memory_order_relaxed); }
+void SetPlayerMenuExtraPlayers(int extras) {
+  g_extra_players.store(std::clamp(extras, 0, 2), std::memory_order_relaxed);
+}
+
+void SetPlayerMenuThirdPlayer(bool on) { SetPlayerMenuExtraPlayers(on ? 1 : 0); }
 
 Setting PlayerMenuSetting() {
   Setting s;
