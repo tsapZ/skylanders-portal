@@ -47,6 +47,13 @@ const SkylanderInfo* ReleasedTwin(const SkylanderInfo& sky);
 // AllSkylanders. Menus list them under their own name (category "Chase Variants") and make the base figure's file
 // with that name; a file is one of them by its name (ChaseTwinOfFile).
 std::span<const SkylanderInfo> ChaseTwins();
+// A chase figure new from its pack is level 5 with 2100 gold, written on the toy (Core of Light #215: the reporter's
+// real Red Drill Sergeant; collectors' lists say the same for every Spyro's Adventure chase): the menus make their
+// files with that much (level 5 starts at 6000 XP in the games' table, figure_stats.cpp).
+inline constexpr uint32_t kChaseStartXp = 6000;
+inline constexpr uint16_t kChaseStartGold = 2100;
+// One of ChaseTwins() (not a file-name twin below: no menu makes those).
+bool IsMadeChaseTwin(const SkylanderInfo* sky);
 // One-off toys known only by a file's name (a "Happy Birthday Ben" Starcast holds Clear Starcast's data): chase twins
 // for ChaseTwinOfFile, IsChaseTwin and ChaseTwinBase, but no menu makes one; lists show them only where such a file is.
 std::span<const SkylanderInfo> FileNameTwins();

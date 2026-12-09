@@ -262,7 +262,8 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
   return stats;
 }
 
-bool CreateFigureSaveArea(FigureData& data, uint16_t gold) {
+bool CreateFigureSaveArea(FigureData& data, uint16_t gold, uint32_t xp) {
+  xp = std::min<uint32_t>(xp, 33000);  // Spyro's Adventure's part ends at its level 10
   // An area's 7 data blocks from its first block on, the sector trailers (every 4th block) skipped.
   const auto data_blocks = [](uint8_t start) {
     std::array<uint8_t, 7> out{};
@@ -278,6 +279,9 @@ bool CreateFigureSaveArea(FigureData& data, uint16_t gold) {
     }
   }
   std::array<uint8_t, 7 * kBlockSize> area{};
+  area[0x00] = uint8_t(xp);
+  area[0x01] = uint8_t(xp >> 8);
+  area[0x02] = uint8_t(xp >> 16);
   area[0x03] = uint8_t(gold);
   area[0x04] = uint8_t(gold >> 8);
   area[0x09] = 1;  // the sequence of a first save

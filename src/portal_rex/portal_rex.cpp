@@ -1198,7 +1198,13 @@ std::optional<std::filesystem::path> CreateFigureFile(const portal::SkylanderInf
   if (ec) return std::nullopt;
 
   const std::filesystem::path path = portal::UniqueFigurePath(game_dir, sky.name);
-  const portal::FigureData data = portal::CreateBlankFigure(sky.id, sky.variant);
+  portal::FigureData data = portal::CreateBlankFigure(sky.id, sky.variant);
+  // A Spyro's Adventure chase figure comes as it leaves its pack: level 5, 2100 gold (Core of Light #215). Without
+  // that save area (crypto failed) it is still a good blank figure, as before.
+  if (portal::IsMadeChaseTwin(&sky) &&
+      !portal::CreateFigureSaveArea(data, portal::kChaseStartGold, portal::kChaseStartXp)) {
+    REXLOG_WARN("Portal menu: {} made without its level 5 and gold", sky.name);
+  }
   if (!portal::SaveFigureFileAtomic(path, data)) return std::nullopt;
   return path;
 }

@@ -323,6 +323,8 @@ int main() {
     CHECK(ChaseTwinOfFile(L"Chrome Spyro.dump", 16, 0x1206) == nullptr);  // another variant: not the SSA toy
     CHECK(ChaseTwinOfFile(L"Chrome Spyro.dump", 32, 0) == nullptr);
     CHECK(!IsChaseTwin(nullptr));
+    CHECK(!IsMadeChaseTwin(nullptr));
+    for (const SkylanderInfo& twin : ChaseTwins()) CHECK(IsMadeChaseTwin(&twin));
   }
 
   // The one-off toys known by a file's name (Core of Light #195): twins of the figure whose data they hold, on its
@@ -335,6 +337,7 @@ int main() {
       if (!base) continue;
       CHECK(base->name == "Clear Starcast" && twin.game == base->game);
       CHECK(IsChaseTwin(&twin) && !IsChaseTwin(base));
+      CHECK(!IsMadeChaseTwin(&twin) && !IsMadeChaseTwin(base));  // Core of Light #215: no level 5 for these
       CHECK(CharacterName(twin) == CharacterName(*base) && !CharacterName(twin).empty());
       CHECK(FigureElement(twin) == FigureElement(*base));
       for (const SkylanderInfo& chase : ChaseTwins()) CHECK(chase.name != twin.name);

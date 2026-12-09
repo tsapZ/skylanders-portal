@@ -157,6 +157,11 @@ bool IsChaseTwin(const SkylanderInfo* sky) {
   return sky && (in(kChaseTwins) || in(kFileNameTwins));
 }
 
+bool IsMadeChaseTwin(const SkylanderInfo* sky) {
+  const std::less<const SkylanderInfo*> before;
+  return sky && !before(sky, std::begin(kChaseTwins)) && before(sky, std::end(kChaseTwins));
+}
+
 const SkylanderInfo* ChaseTwinBase(const SkylanderInfo& twin) {
   bool exact = false;
   const SkylanderInfo* base = FindSkylander(twin.id, twin.variant, &exact);
