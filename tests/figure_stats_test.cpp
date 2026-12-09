@@ -1,6 +1,7 @@
 #include <array>
 #include <cstring>
 
+#include "portal/figure_catalog.h"
 #include "portal/figure_crypto.h"
 #include "portal/figure_file.h"
 #include "portal/figure_stats.h"
@@ -396,6 +397,24 @@ int main() {
     stats = ParseFigureStats(d);
     REQUIRE_OR_RETURN(stats.has_value());
     CHECK(stats->gold == 100);
+  }
+
+  // Core of Light #215: a chase figure as it leaves its pack, level 5 (6000 XP) and 2100 gold, in the same first save
+  // area; XP past Spyro's Adventure's part (33000) is cut there.
+  {
+    FigureData d = CreateBlankFigure(21, 0);
+    CHECK(CreateFigureSaveArea(d, kChaseStartGold, kChaseStartXp));
+    auto stats = ParseFigureStats(d);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(stats->xp == 6000);
+    CHECK(stats->level == 5);
+    CHECK(stats->gold == 2100);
+    FigureData big = CreateBlankFigure(21, 0);
+    CHECK(CreateFigureSaveArea(big, 0, 99999));
+    stats = ParseFigureStats(big);
+    REQUIRE_OR_RETURN(stats.has_value());
+    CHECK(stats->xp == 33000);
+    CHECK(stats->level == 10);
   }
 
   return Finish("figure_stats");
