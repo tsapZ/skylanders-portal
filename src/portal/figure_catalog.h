@@ -62,7 +62,7 @@ bool IsChaseTwin(const SkylanderInfo* sky);
 // The catalog's entry a chase twin is made as (its base figure).
 const SkylanderInfo* ChaseTwinBase(const SkylanderInfo& twin);
 // The chase twin a figure file stands for: the file holds the twin's id and variant and is named like it, any case,
-// with or without the " (2)" UniqueFigurePath adds; else nullptr.
+// with or without the " (2)" UniqueFigurePath adds or a real toy copy's " <uid>" (eight hex digits); else nullptr.
 const SkylanderInfo* ChaseTwinOfFile(const std::filesystem::path& path, uint16_t id, uint16_t variant);
 
 // The name to show for a figure: for a Trap Team trap holding a villain, the villain's name

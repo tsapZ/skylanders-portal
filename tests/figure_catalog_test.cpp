@@ -322,6 +322,13 @@ int main() {
     CHECK(ChaseTwinOfFile(L"Spyro.dump", 16, 0) == nullptr);
     CHECK(ChaseTwinOfFile(L"Chrome Spyro.dump", 16, 0x1206) == nullptr);  // another variant: not the SSA toy
     CHECK(ChaseTwinOfFile(L"Chrome Spyro.dump", 32, 0) == nullptr);
+    // A real toy's copy renamed to its chase name, "<name> <uid>" (Core of Light #219).
+    CHECK(ChaseTwinOfFile(L"Chrome Spyro 44332211.dump", 16, 0) == chrome);
+    CHECK(ChaseTwinOfFile(L"chrome spyro 4433221a.dump", 16, 0) == chrome);
+    CHECK(ChaseTwinOfFile(L"Chrome Spyro 4433221.dump", 16, 0) == nullptr);   // seven digits: no uid
+    CHECK(ChaseTwinOfFile(L"Chrome Spyro 4433221G.dump", 16, 0) == nullptr);  // not hex
+    CHECK(ChaseTwinOfFile(L"Spyro 44332211.dump", 16, 0) == nullptr);
+    CHECK(ChaseTwinOfFile(L"Chrome Spyro 44332211 before.dump", 16, 0) == nullptr);
     CHECK(!IsChaseTwin(nullptr));
     CHECK(!IsMadeChaseTwin(nullptr));
     for (const SkylanderInfo& twin : ChaseTwins()) CHECK(IsMadeChaseTwin(&twin));

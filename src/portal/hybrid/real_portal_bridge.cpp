@@ -1,6 +1,7 @@
 #include "portal/hybrid/real_portal_bridge.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <initializer_list>
 #include <system_error>
@@ -500,6 +501,32 @@ void RealPortalBridge::Place(int real_slot) {
     std::error_code ec;
     std::filesystem::create_directories(options_.backup_dir, ec);
     s.source = options_.backup_dir / (s.name + " " + Hex(s.uid) + ".dump");
+    // A Spyro's Adventure chase toy holds its base figure's data, so it comes in under the base's name. Its copy
+    // renamed to the chase name with the same uid ("Red Drill Sergeant 44332211.dump", Core of Light #219) says
+    // which toy it is: that copy and that name from then on. Any case, as ChaseTwinOfFile reads names.
+    if (sky) {
+      const std::string uid = Hex(s.uid);
+      auto same_uid = [&](const std::string& stem) {
+        return stem.size() > 9 && std::equal(uid.begin(), uid.end(), stem.end() - 8, [](char a, char b) {
+                 return std::toupper(static_cast<unsigned char>(a)) == std::toupper(static_cast<unsigned char>(b));
+               });
+      };
+      std::error_code list_ec;
+      for (std::filesystem::directory_iterator it(options_.backup_dir, list_ec), end; !list_ec && it != end;
+           it.increment(list_ec)) {
+        const std::filesystem::path& file = it->path();
+        std::error_code type_ec;
+        if (file.extension() != ".dump" || !it->is_regular_file(type_ec)) continue;
+        const std::u8string stem8 = file.stem().u8string();
+        if (!same_uid(std::string(stem8.begin(), stem8.end()))) continue;
+        const SkylanderInfo* twin = ChaseTwinOfFile(file, sky->id, sky->variant);
+        if (IsMadeChaseTwin(twin)) {
+          s.name = std::string(twin->name);
+          s.source = file;
+          break;
+        }
+      }
+    }
     // Its backup file already on the emulated portal through the menu (it lists that folder): the
     // toy would take over that slot and the game's writes from another state would go onto it
     // (#62). Left out, before the file in use is renamed or saved over.

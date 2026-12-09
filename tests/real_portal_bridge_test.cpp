@@ -1127,6 +1127,31 @@ int main() {
     }));
   }
 
+  // A Spyro's Adventure chase toy (Core of Light #219) holds its base's data and comes in under the base's name; its
+  // copy renamed to the chase name with the same uid (any case) is the one used from then on.
+  {
+    const FigureData spyro = CreateBlankFigure(16, 0, {0x55, 0x66, 0x77, 0x88});
+    auto put_on = [&](const char* expected) {
+      SoftwarePortal real, emulated;
+      RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+      real.PlaceFigure(0, spyro);
+      Run(bridge, &real);
+      const int copy = FirstFigure(emulated);
+      const auto source = copy >= 0 ? emulated.Source(copy) : std::nullopt;
+      CHECK(source && source->filename() == expected);
+      CHECK(source && LoadFigureFile(*source) == spyro);
+      real.RemoveFigure(0);
+      Run(bridge, &real);
+    };
+    put_on("Spyro 88776655.dump");
+    std::filesystem::rename(dir / "Spyro 88776655.dump", dir / "chrome spyro 88776655.dump");
+    put_on("chrome spyro 88776655.dump");
+    CHECK(!std::filesystem::exists(dir / "Spyro 88776655.dump"));
+    // Another toy's renamed copy (another uid) is not this one's.
+    std::filesystem::rename(dir / "chrome spyro 88776655.dump", dir / "Chrome Spyro 11111111.dump");
+    put_on("Spyro 88776655.dump");
+  }
+
   std::filesystem::remove_all(dir);
   return Finish("real portal bridge");
 }
