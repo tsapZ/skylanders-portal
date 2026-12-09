@@ -4407,26 +4407,18 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const ImVec2 grid0{prev1.x + S(36), p0.y + S(100)};
     const ImVec2 grid1{p1.x - S(38), p1.y - S(86)};
 
-    // Category tabs: Recent, the games, Items.
-    float tx = grid0.x;
+    // Category tabs: Recent, the games, Items; inside the grid's width (SkylandersCoreOfLight #201: with every tab
+    // the row ran past the menu's edge).
     const float tab_h = S(46);
-    for (size_t t = 0; t < library_.tabs().size(); ++t) {
-      const std::string& title = library_.tabs()[t].title;
-      const ImVec2 ts = TextSize(BoldFont(), S(22), title);
-      const ImVec2 a{tx, grid0.y}, b{tx + ts.x + S(40), grid0.y + tab_h};
-      const bool active = t == tab_;
-      dl->AddRectFilled(a, b, active ? kGold : Rgba(255, 255, 255, 26), S(23));
-      if (active) dl->AddRect(a, b, Rgba(255, 240, 190), S(23), 0, S(2));
-      Label(dl, BoldFont(), S(22), {a.x + S(20), CapCentredY(a.y + tab_h / 2, S(22))},
-            active ? kInk : kDim, title);
-      if (ImGui::IsMouseHoveringRect(a, b) && ImGui::IsMouseClicked(0) && state_ == State::kBrowsing) {
-        tab_ = t;
-        element_ = 0;
-        selected_ = 0;
-        scroll_row_ = 0;
-        followed_row_ = SIZE_MAX;  // follow the choice again
-      }
-      tx = b.x + S(12);
+    std::vector<std::string> titles;
+    titles.reserve(library_.tabs().size());
+    for (const Tab& t : library_.tabs()) titles.push_back(t.title);
+    if (const int t = DrawTabRow(dl, grid0, grid1.x, titles, tab_, tab_first_, state_ == State::kBrowsing); t >= 0) {
+      tab_ = size_t(t);
+      element_ = 0;
+      selected_ = 0;
+      scroll_row_ = 0;
+      followed_row_ = SIZE_MAX;  // follow the choice again
     }
 
     ImVec2 area0{grid0.x, grid0.y + tab_h + S(20)};
@@ -5694,6 +5686,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   bool sidekick_change_ = false;
   std::optional<std::filesystem::path> sidekick_path_;
   size_t tab_ = 0;
+  size_t tab_first_ = 0;  // the first tab shown while the row scrolls (DrawTabRow)
   size_t element_ = 0;  // row of the current tab
   size_t selected_ = 0;
   size_t scroll_row_ = 0;

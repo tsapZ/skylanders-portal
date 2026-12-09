@@ -74,6 +74,14 @@ float Hint(ImDrawList* dl, ImVec2 pos, std::string_view glyph, ImU32 glyph_col,
            std::string_view label, bool round, std::string_view key = {});
 float HintWidth(std::string_view glyph, std::string_view label, bool round, std::string_view key = {});
 
+// A row of tabs from `a` to `right`, 46 high (the portal menu's categories, the settings pages;
+// portal/tab_row.h, SkylandersCoreOfLight #201): full size when all fit, else smaller type, else a
+// window that holds the chosen tab with an arrow at each end that has more. `first` keeps the
+// window from frame to frame. Returns the tab clicked this frame (on an arrow: the next hidden tab
+// that way) when `clickable`, else -1.
+int DrawTabRow(ImDrawList* dl, ImVec2 a, float right, const std::vector<std::string>& titles, size_t active,
+               size_t& first, bool clickable);
+
 // The game's picture for an art key (portal_menu.h SetArtImageProvider) as a texture, kept once
 // made; a null id while there is none (yet). Lives in portal_menu.cpp, which owns the textures.
 ImTextureID GameArtTexture(const std::string& key);

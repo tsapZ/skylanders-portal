@@ -1136,25 +1136,16 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     }
   }
 
+  // The pages' tabs (DrawTabRow: smaller, then scrolling when they don't fit; before, the ones past the edge were left
+  // out, the chosen one too).
   void DrawTabs(ImDrawList* dl, ImVec2 a, float right) {
-    float x = a.x;
-    const float h = S(46);
-    for (size_t i = 0; i < g_state.pages.size(); ++i) {
-      const std::string& title = Tr(g_state.pages[i].en, g_state.pages[i].de);
-      const ImVec2 ts = TextSize(BoldFont(), S(22), title);
-      const ImVec2 t0{x, a.y}, t1{x + ts.x + S(40), a.y + h};
-      if (t1.x > right) break;
-      const bool active = i == page_;
-      dl->AddRectFilled(t0, t1, active ? kGold : Rgba(255, 255, 255, 26), S(23));
-      if (active) dl->AddRect(t0, t1, Rgba(255, 240, 190), S(23), 0, S(2));
-      Label(dl, BoldFont(), S(22), {t0.x + S(20), CapCentredY(t0.y + h / 2, S(22))},
-            active ? kInk : kDim, title);
-      if (!confirm_ && !ask_ && ImGui::IsMouseHoveringRect(t0, t1) && ImGui::IsMouseClicked(0)) {
-        page_ = i;
-        row_ = scroll_ = 0;
-        followed_row_ = SIZE_MAX;  // follow the choice again
-      }
-      x = t1.x + S(12);
+    std::vector<std::string> titles;
+    titles.reserve(g_state.pages.size());
+    for (const auto& page : g_state.pages) titles.emplace_back(Tr(page.en, page.de));
+    if (const int t = DrawTabRow(dl, a, right, titles, page_, page_first_, !confirm_ && !ask_); t >= 0) {
+      page_ = size_t(t);
+      row_ = scroll_ = 0;
+      followed_row_ = SIZE_MAX;  // follow the choice again
     }
   }
 
@@ -1562,6 +1553,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
   Clock::time_point created_ = Clock::now();
   Clock::time_point saved_at_{};
   size_t page_ = 0;
+  size_t page_first_ = 0;  // the first page tab shown while the row scrolls (DrawTabRow)
   size_t row_ = 0;
   size_t scroll_ = 0;
   size_t followed_row_ = SIZE_MAX;  // ScrollList's
