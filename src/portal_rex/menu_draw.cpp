@@ -14,6 +14,7 @@
 
 #include <imgui_internal.h>
 
+#include "portal/tab_row.h"
 #include "portal_rex/font_file.h"
 #include "portal_rex/game_font.h"
 #include "portal_rex/input_pictures.h"
@@ -587,6 +588,41 @@ void FadeVertices(ImDrawList* dl, int first_vertex, float alpha) {
     const uint32_t a = (col >> IM_COL32_A_SHIFT) & 0xFF;
     col = (col & ~IM_COL32_A_MASK) | (uint32_t(float(a) * alpha) << IM_COL32_A_SHIFT);
   }
+}
+
+int DrawTabRow(ImDrawList* dl, ImVec2 a, float right, const std::vector<std::string>& titles, size_t active,
+               size_t& first, bool clickable) {
+  const float h = S(46), font = S(22), pad = S(40), gap = S(12), arrow = S(26);
+  std::vector<float> text;
+  text.reserve(titles.size());
+  for (const std::string& title : titles) text.push_back(TextSize(BoldFont(), font, title).x);
+  // At most a quarter smaller (22 -> 16.5 at 1080p) before the row scrolls instead.
+  const portal::TabRowLayout row = portal::LayoutTabRow(text, pad, gap, right - a.x, active, 0.75f, arrow, first);
+  first = row.first;
+  const bool click = clickable && ImGui::IsMouseClicked(0);
+  int clicked = -1;
+  const float size = font * row.scale;
+  float x = a.x + (row.more_left ? arrow : 0.0f);
+  for (size_t i = row.first; i < row.last; ++i) {
+    const ImVec2 t0{x, a.y}, t1{x + (text[i] + pad) * row.scale, a.y + h};
+    const bool chosen = i == active;
+    dl->AddRectFilled(t0, t1, chosen ? kGold : IM_COL32(255, 255, 255, 26), S(23));
+    if (chosen) dl->AddRect(t0, t1, IM_COL32(255, 240, 190, 255), S(23), 0, S(2));
+    Label(dl, BoldFont(), size, {t0.x + pad * row.scale / 2, CapCentredY(t0.y + h / 2, size)}, chosen ? kInk : kDim,
+          titles[i]);
+    if (click && ImGui::IsMouseHoveringRect(t0, t1)) clicked = int(i);
+    x = t1.x + gap * row.scale;
+  }
+  // The arrows: a small triangle in the middle of the room left for it.
+  auto draw_arrow = [&](float cx, bool left, size_t target) {
+    const float cy = a.y + h / 2, w = S(6), half = S(9);
+    const float tip = left ? cx - w : cx + w, back = left ? cx + w : cx - w;
+    dl->AddTriangleFilled({back, cy - half}, {tip, cy}, {back, cy + half}, kDim);
+    if (click && ImGui::IsMouseHoveringRect({cx - arrow / 2, a.y}, {cx + arrow / 2, a.y + h})) clicked = int(target);
+  };
+  if (row.more_left) draw_arrow(a.x + arrow / 2, true, row.first - 1);
+  if (row.more_right) draw_arrow(right - arrow / 2, false, row.last);
+  return clicked;
 }
 
 bool GermanText() {
