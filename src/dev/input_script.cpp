@@ -96,7 +96,8 @@ struct Event {
   bool left_trigger = false;
   bool right_trigger = false;
   double x = 0.0, y = 0.0;
-  uint8_t pad = 0;  // tap/hold/pad/stick: the scripted controller (as <n>, 0-based)
+  bool right_stick = false;  // stick: rstick, x and y are the right stick's
+  uint8_t pad = 0;  // tap/hold/pad/stick/rstick: the scripted controller (as <n>, 0-based)
   std::string text;
   uint32_t frames = 0;  // renderdoc: guest frames to capture; player: the player (1-4); place: slot;
                         // pollwatch: the changes to log
@@ -314,10 +315,11 @@ bool ParseScript(std::istream& in, std::vector<Event>& events, uint8_t* as_pad =
         events.push_back(stick);
       }
       e.kind = Event::Kind::kPress;
-    } else if (cmd == "stick") {
+    } else if (cmd == "stick" || cmd == "rstick") {
       double ms = 0.0;
       ok = bool(words >> e.x >> e.y >> ms);
       e.kind = Event::Kind::kStick;
+      e.right_stick = cmd == "rstick";
       e.duration = ms / 1000.0;
     } else if (cmd == "log") {
       std::getline(words >> std::ws, e.text);
@@ -931,12 +933,12 @@ class ScriptInputDriver final : public rex::input::InputDriver {
   }
 
   // What the script presses right now.
-  void Current(int pad, uint16_t& buttons, bool& lt, bool& rt, double& x, double& y) const {
+  void Current(int pad, uint16_t& buttons, bool& lt, bool& rt, double& x, double& y, double& rx, double& ry) const {
     const double now =
         std::chrono::duration<double>(Clock::now() - start_).count() - g_timeline_shift.load();
     buttons = 0;
     lt = rt = false;
-    x = y = 0.0;
+    x = y = rx = ry = 0.0;
     for (const Event& e : events_) {
       if (e.pad != pad || now < e.start || now >= e.start + e.duration) continue;
       if (e.kind == Event::Kind::kPress) {
@@ -944,8 +946,8 @@ class ScriptInputDriver final : public rex::input::InputDriver {
         lt |= e.left_trigger;
         rt |= e.right_trigger;
       } else if (e.kind == Event::Kind::kStick) {
-        x = e.x;
-        y = e.y;
+        (e.right_stick ? rx : x) = e.x;
+        (e.right_stick ? ry : y) = e.y;
       }
     }
     std::lock_guard lock(live_->mutex);
@@ -964,8 +966,8 @@ class ScriptInputDriver final : public rex::input::InputDriver {
           lt |= e.left_trigger;
           rt |= e.right_trigger;
         } else {
-          x = e.x;
-          y = e.y;
+          (e.right_stick ? rx : x) = e.x;
+          (e.right_stick ? ry : y) = e.y;
         }
       }
       ++it;
@@ -978,15 +980,19 @@ class ScriptInputDriver final : public rex::input::InputDriver {
     if (!out_state) return X_ERROR_SUCCESS;
     uint16_t buttons;
     bool lt, rt;
-    double x, y;
-    Current(pad, buttons, lt, rt, x, y);
+    double x, y, rx, ry;
+    Current(pad, buttons, lt, rt, x, y, rx, ry);
     std::memset(out_state, 0, sizeof(*out_state));
     out_state->packet_number = ++packet_number_[pad];
     out_state->gamepad.buttons = buttons;
     out_state->gamepad.left_trigger = lt ? 0xFF : 0;
     out_state->gamepad.right_trigger = rt ? 0xFF : 0;
-    out_state->gamepad.thumb_lx = static_cast<int16_t>(x * 32767.0);
-    out_state->gamepad.thumb_ly = static_cast<int16_t>(y * 32767.0);
+    // Clamped: a script value past 1 (stick 1.5 0 500) would wrap in the int16 cast and point the other way.
+    const auto thumb = [](double v) { return static_cast<int16_t>(std::clamp(v, -1.0, 1.0) * 32767.0); };
+    out_state->gamepad.thumb_lx = thumb(x);
+    out_state->gamepad.thumb_ly = thumb(y);
+    out_state->gamepad.thumb_rx = thumb(rx);
+    out_state->gamepad.thumb_ry = thumb(ry);
     return X_ERROR_SUCCESS;
   }
 
@@ -1002,6 +1008,8 @@ class ScriptInputDriver final : public rex::input::InputDriver {
       out_caps->gamepad.right_trigger = 0xFF;
       out_caps->gamepad.thumb_lx = static_cast<int16_t>(0x7FFF);
       out_caps->gamepad.thumb_ly = static_cast<int16_t>(0x7FFF);
+      out_caps->gamepad.thumb_rx = static_cast<int16_t>(0x7FFF);
+      out_caps->gamepad.thumb_ry = static_cast<int16_t>(0x7FFF);
     }
     return X_ERROR_SUCCESS;
   }
@@ -1035,8 +1043,8 @@ class ScriptInputDriver final : public rex::input::InputDriver {
     };
     uint16_t buttons;
     bool lt, rt;
-    double x, y;
-    Current(pad, buttons, lt, rt, x, y);
+    double x, y, rx, ry;
+    Current(pad, buttons, lt, rt, x, y, rx, ry);
     const uint32_t now = buttons | (lt ? 1u << 16 : 0) | (rt ? 1u << 17 : 0);
     // Guest threads may poll the same controller at once: one edge per call, none twice.
     std::lock_guard keys_lock(keys_mutex_);

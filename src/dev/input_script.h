@@ -11,6 +11,10 @@
 //   tap <button>             press for 120 ms
 //   hold <button> <ms>
 //   stick <x> <y> <ms>       left stick, x and y in -1..1
+//   rstick <x> <y> <ms>      right stick, the same (the camera, and what the game turns with it);
+//                            y up = +1 as XInput has it, before the game's own invert setting. Sticks
+//                            reach the state reads only (no thumb keystrokes), a later line for the
+//                            same stick wins while both run, and --input_record keeps the left stick only
 //   pad <buttons|-> <x> <y> <ms>
 //                            buttons (joined with '+', lt/rt for the triggers, '-' for none) and
 //                            the left stick together for that long: what --input_record writes
@@ -45,7 +49,7 @@
 //   renderdoc [n]            captures the next n guest frames with an attached RenderDoc
 //   player <n>               the scripted controller `as` points at (controller 1 without one) plays as
 //                            player n (1-4) from now on
-//   as <n>                   the tap/hold/pad/stick lines after it go to scripted controller n (1-4):
+//   as <n>                   the tap/hold/pad/stick/rstick lines after it go to scripted controller n (1-4):
 //                            each one the script presses with is its own device; 2-4 play as players 2-4
 //                            from the start. Live lines reach only the controllers the script itself
 //                            uses; `as` holds across live batches
