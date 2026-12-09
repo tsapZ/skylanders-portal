@@ -281,15 +281,18 @@ bool ParseScript(std::istream& in, std::vector<Event>& events, uint8_t* as_pad =
     e.start = t;
     e.pad = pad;
     bool ok = true;
+    // Nothing may follow the numbers of a wait, hold, stick or pad: `wait 1,5` (a German decimal comma, as PowerShell
+    // writes doubles on this PC) used to read 1 and drop the rest without a word. (A `#` comment is gone already.)
+    const auto rest_empty = [&words] { return (words >> std::ws).eof(); };
     // A number that doesn't parse (std::stoul/stoi on "zz" or on more than eight hex digits) is a
     // syntax error like any other, not an exception that ends the game before the script starts.
     try {
     if (cmd == "wait") {
       // (A wait that didn't parse used to `continue` past the error below, so it was left out without a word.)
       double seconds = 0.0;
-      ok = bool(words >> seconds) && ScriptWait(t, seconds);
+      ok = bool(words >> seconds) && ScriptWait(t, seconds) && rest_empty();
       if (ok) {
-        t += seconds;
+        t = ScriptAfterWait(t, seconds);
         continue;
       }
     } else if (cmd == "as") {
@@ -304,7 +307,7 @@ bool ParseScript(std::istream& in, std::vector<Event>& events, uint8_t* as_pad =
       std::string button;
       double ms = 120.0;
       ok = bool(words >> button) && ParseButton(button, e);
-      if (cmd == "hold") ok = ok && bool(words >> ms) && ScriptLength(ms);
+      if (cmd == "hold") ok = ok && bool(words >> ms) && ScriptLength(ms) && rest_empty();
       e.kind = Event::Kind::kPress;
       e.duration = ms / 1000.0;
     } else if (cmd == "pad") {
@@ -312,7 +315,7 @@ bool ParseScript(std::istream& in, std::vector<Event>& events, uint8_t* as_pad =
       std::string buttons;
       double ms = 0.0;
       ok = bool(words >> buttons >> e.x >> e.y >> ms) && ScriptAxis(e.x) && ScriptAxis(e.y) && ScriptLength(ms) &&
-           (buttons == "-" || ParseButton(buttons, e));
+           rest_empty() && (buttons == "-" || ParseButton(buttons, e));
       e.duration = ms / 1000.0;
       if (ok) {
         Event stick = e;
@@ -322,7 +325,7 @@ bool ParseScript(std::istream& in, std::vector<Event>& events, uint8_t* as_pad =
       e.kind = Event::Kind::kPress;
     } else if (cmd == "stick" || cmd == "rstick") {
       double ms = 0.0;
-      ok = bool(words >> e.x >> e.y >> ms) && ScriptAxis(e.x) && ScriptAxis(e.y) && ScriptLength(ms);
+      ok = bool(words >> e.x >> e.y >> ms) && ScriptAxis(e.x) && ScriptAxis(e.y) && ScriptLength(ms) && rest_empty();
       e.kind = Event::Kind::kStick;
       e.right_stick = cmd == "rstick";
       e.duration = ms / 1000.0;
@@ -992,7 +995,8 @@ class ScriptInputDriver final : public rex::input::InputDriver {
     out_state->gamepad.buttons = buttons;
     out_state->gamepad.left_trigger = lt ? 0xFF : 0;
     out_state->gamepad.right_trigger = rt ? 0xFF : 0;
-    // Clamped: a script value past 1 (stick 1.5 0 500) would wrap in the int16 cast and point the other way.
+    // The parser refuses axes past 1 now (ScriptAxis); clamped here all the same, as a value past 1 would wrap in the
+    // int16 cast and point the other way.
     const auto thumb = [](double v) { return static_cast<int16_t>(std::clamp(v, -1.0, 1.0) * 32767.0); };
     out_state->gamepad.thumb_lx = thumb(x);
     out_state->gamepad.thumb_ly = thumb(y);
