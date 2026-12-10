@@ -329,6 +329,8 @@ int main() {
     CHECK(ChaseTwinOfFile(L"Chrome Spyro 4433221G.dump", 16, 0) == nullptr);  // not hex
     CHECK(ChaseTwinOfFile(L"Spyro 44332211.dump", 16, 0) == nullptr);
     CHECK(ChaseTwinOfFile(L"Chrome Spyro 44332211 before.dump", 16, 0) == nullptr);
+    // Only the chase twins take the uid (no menu or toy makes a file-name twin's copy).
+    CHECK(ChaseTwinOfFile(L"Happy Birthday Ben Starcast 44332211.bin", 617, 20513) == nullptr);
     CHECK(!IsChaseTwin(nullptr));
     CHECK(!IsMadeChaseTwin(nullptr));
     for (const SkylanderInfo& twin : ChaseTwins()) CHECK(IsMadeChaseTwin(&twin));

@@ -180,13 +180,17 @@ const SkylanderInfo* ChaseTwinOfFile(const std::filesystem::path& path, uint16_t
     }
   }
   // A real toy's copy is "<name> <uid>", eight hex digits (real_portal_bridge.cpp): a Spyro's Adventure chase toy's
-  // copy renamed to its chase name ("Red Drill Sergeant 44332211") is that chase figure (Core of Light #219).
+  // copy renamed to its chase name ("Red Drill Sergeant 44332211") is that chase figure (Core of Light #219). Only
+  // for these: no menu or real toy makes a file-name twin's copy.
+  std::string_view chase_stem = stem;
   if (stem.size() > 9 && stem[stem.size() - 9] == ' ' &&
       std::all_of(stem.end() - 8, stem.end(), [](char c) { return std::isxdigit(static_cast<unsigned char>(c)) != 0; })) {
-    stem = stem.substr(0, stem.size() - 9);
+    chase_stem = stem.substr(0, stem.size() - 9);
   }
   for (const SkylanderInfo& twin : kChaseTwins) {
-    if (twin.id == id && twin.variant == variant && SameLetters(stem, twin.name)) return &twin;
+    if (twin.id == id && twin.variant == variant && (SameLetters(stem, twin.name) || SameLetters(chase_stem, twin.name))) {
+      return &twin;
+    }
   }
   for (const SkylanderInfo& twin : kFileNameTwins) {
     if (twin.id == id && twin.variant == variant && SameWords(stem, twin.name)) return &twin;

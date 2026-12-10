@@ -1150,6 +1150,26 @@ int main() {
     // Another toy's renamed copy (another uid) is not this one's.
     std::filesystem::rename(dir / "chrome spyro 88776655.dump", dir / "Chrome Spyro 11111111.dump");
     put_on("Spyro 88776655.dump");
+    // A " (2)" copy is not the toy's own copy either.
+    std::filesystem::copy_file(dir / "Spyro 88776655.dump", dir / "Chrome Spyro 88776655 (2).dump");
+    put_on("Spyro 88776655.dump");
+    std::filesystem::remove(dir / "Chrome Spyro 88776655 (2).dump");
+    // Copied instead of renamed, the plain-named copy is still this toy's: on the portal through the menu, it keeps
+    // the toy out as its own backup does (#62 4 below).
+    std::filesystem::copy_file(dir / "Spyro 88776655.dump", dir / "Chrome Spyro 88776655.dump");
+    {
+      SoftwarePortal real, emulated;
+      std::vector<std::string> left_out;
+      RealPortalBridge::Options options{dir, nullptr, nullptr};
+      options.on_backup_in_use = [&](const std::string& name) { left_out.push_back(name); };
+      RealPortalBridge bridge(&emulated, options);
+      emulated.PlaceFigure(2, spyro, dir / "Spyro 88776655.dump");  // loaded through the menu
+      real.PlaceFigure(0, spyro);
+      Run(bridge, &real);
+      CHECK(left_out.size() == 1 && left_out[0] == "Chrome Spyro");
+      CHECK(!emulated.HasFigure(kMaxFigures - 1));
+      CHECK(bridge.RealUids().empty());
+    }
   }
 
   std::filesystem::remove_all(dir);
