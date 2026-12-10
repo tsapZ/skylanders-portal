@@ -152,7 +152,7 @@ if(SKYLANDERS_PORTAL_TESTS)
               old_portal_light_test prompt_icons_test run_logic_test save_medals_test soul_gem_names_test mod_list_test
               vv_save_test vv_tracker_bits_test menu_favourites_test problem_report_test case_path_test font_file_test
               soul_gem_cache_test soul_gem_view_test player_ring_test script_numbers_test tab_row_test
-              player_columns_test)
+              player_columns_test data_folder_test)
         add_executable(skylanders_${t} tests/${t}.cpp)
         target_include_directories(skylanders_${t} PRIVATE tests)
         target_link_libraries(skylanders_${t} PRIVATE skylanders_portal_core)
