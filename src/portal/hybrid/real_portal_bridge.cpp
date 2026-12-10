@@ -501,16 +501,22 @@ void RealPortalBridge::Place(int real_slot) {
     std::error_code ec;
     std::filesystem::create_directories(options_.backup_dir, ec);
     s.source = options_.backup_dir / (s.name + " " + Hex(s.uid) + ".dump");
+    const std::filesystem::path plain_source = s.source;
     // A Spyro's Adventure chase toy holds its base figure's data, so it comes in under the base's name. Its copy
     // renamed to the chase name with the same uid ("Red Drill Sergeant 44332211.dump", Core of Light #219) says
-    // which toy it is: that copy and that name from then on. Any case, as ChaseTwinOfFile reads names.
-    if (sky) {
+    // which toy it is: that copy and that name from then on. Exactly "<chase name> <uid>" in any case (a " (2)"
+    // copy is not the toy's own); the toy's own id and variant, as the menu asks; only for a chase twin's base.
+    const uint16_t id = ReadFigureId(s.data), variant = ReadFigureVariant(s.data);
+    const auto twins = ChaseTwins();
+    if (std::any_of(twins.begin(), twins.end(), [&](const SkylanderInfo& t) { return t.id == id && t.variant == variant; })) {
       const std::string uid = Hex(s.uid);
-      auto same_uid = [&](const std::string& stem) {
-        return stem.size() > 9 && std::equal(uid.begin(), uid.end(), stem.end() - 8, [](char a, char b) {
+      auto own_uid = [&](const std::string& stem) {
+        return stem.size() > 9 && stem[stem.size() - 9] == ' ' &&
+               std::equal(uid.begin(), uid.end(), stem.end() - 8, [](char a, char b) {
                  return std::toupper(static_cast<unsigned char>(a)) == std::toupper(static_cast<unsigned char>(b));
                });
       };
+      std::vector<std::filesystem::path> found;
       std::error_code list_ec;
       for (std::filesystem::directory_iterator it(options_.backup_dir, list_ec), end; !list_ec && it != end;
            it.increment(list_ec)) {
@@ -518,22 +524,34 @@ void RealPortalBridge::Place(int real_slot) {
         std::error_code type_ec;
         if (file.extension() != ".dump" || !it->is_regular_file(type_ec)) continue;
         const std::u8string stem8 = file.stem().u8string();
-        if (!same_uid(std::string(stem8.begin(), stem8.end()))) continue;
-        const SkylanderInfo* twin = ChaseTwinOfFile(file, sky->id, sky->variant);
-        if (IsMadeChaseTwin(twin)) {
-          s.name = std::string(twin->name);
-          s.source = file;
-          break;
+        if (own_uid(std::string(stem8.begin(), stem8.end())) && IsMadeChaseTwin(ChaseTwinOfFile(file, id, variant))) {
+          found.push_back(file);
+        }
+      }
+      if (!found.empty()) {
+        // Two chase names for one toy (the player's mistake): the first by name, the same each time.
+        std::sort(found.begin(), found.end());
+        s.source = found.front();
+        s.name = std::string(ChaseTwinOfFile(s.source, id, variant)->name);
+        if (found.size() > 1) {
+          Log("Hybrid portal: " + std::to_string(found.size()) + " chase copies carry this toy's number; " + s.name +
+              "'s is used");
         }
       }
     }
     // Its backup file already on the emulated portal through the menu (it lists that folder): the
     // toy would take over that slot and the game's writes from another state would go onto it
-    // (#62). Left out, before the file in use is renamed or saved over.
+    // (#62). Left out, before the file in use is renamed or saved over. With a chase copy, the toy's
+    // plain-named copy counts too (copied instead of renamed, it's still this toy's).
+    auto is_this_toys = [&](const std::filesystem::path& in_use) {
+      std::error_code same_ec;
+      return in_use == s.source || std::filesystem::equivalent(in_use, s.source, same_ec) ||
+             (plain_source != s.source &&
+              (in_use == plain_source || std::filesystem::equivalent(in_use, plain_source, same_ec)));
+    };
     for (int slot = 0; slot < kMaxFigures; ++slot) {
       const std::optional<std::filesystem::path> in_use = emulated_->Source(slot);
-      std::error_code same_ec;
-      if (in_use && (*in_use == s.source || std::filesystem::equivalent(*in_use, s.source, same_ec))) {
+      if (in_use && is_this_toys(*in_use)) {
         s.phase = RealSlot::Phase::kFailed;
         s.source.clear();
         Log("Hybrid portal: " + s.name + "'s backup file is on the portal through the menu; the toy is "
