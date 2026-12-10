@@ -32,6 +32,7 @@
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/portal_menu_input.h"
 #include "portal_rex/soul_gems.h"
+#include "portal_rex/title_icon.h"
 #include "portal_rex/utf8_path.h"
 
 // The owner's wish (2026-11-03): the cheats can be hidden completely. Off, every CheatSetting row
@@ -649,6 +650,8 @@ void RegisterAchievementsMenu(rex::ui::ImGuiDrawer* drawer,
   g_registered.store(true, std::memory_order_release);
   // A cheat already on from the settings file holds the unlocks from the start (CheatSetting).
   UpdateCheatHold();
+  // The window's icon from the exe (title_icon.h): every game passes the runtime and app context here.
+  StartTitleIcon(runtime, app_context);
 }
 
 void ToggleAchievementsMenu() {
@@ -669,6 +672,7 @@ void ToggleAchievementsMenu() {
 
 void ShutdownAchievementsMenu() {
   g_cache_stop = true;
+  StopTitleIcon();
   g_menu.reset();
 }
 
