@@ -319,6 +319,7 @@ ImFont* BoldFont() { return g_font_bold ? g_font_bold : ImGui::GetFont(); }
 
 void SetScale(float pixels_per_unit) { g_s = pixels_per_unit; }
 float S(float v) { return v * g_s; }
+float MenuScale(const ImVec2& display) { return std::min(display.y / 1080.0f, display.x / 1440.0f); }
 
 ImU32 PlayerColor(uint32_t user) {
   switch (user) {

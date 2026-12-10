@@ -25,9 +25,15 @@ std::vector<std::string> FindDefaultUiFontPaths(bool bold = false);
 // Returns the first of FindDefaultUiFontPaths, or empty if none. Kept for existing callers.
 std::string FindDefaultUiFontPath(bool bold = false);
 
-// Sizes are given in 1080p units; SetScale(display height / 1080) once per frame.
+// Sizes are given in 1080p units; SetScale(display height / 1080) once per frame, menus SetScale(MenuScale(...)).
 void SetScale(float pixels_per_unit);
 float S(float v);
+// The menus' scale: the display height / 1080, but at most its width / 1440, so a window narrower than 4:3 (a
+// portrait-shaped one) shrinks the menus to its width instead of running them past their frames; 4:3 and wider stay
+// as they were. (Kit run sc201fav2 2026-12-09 at 800x1000: settings labels under the value arrows, footer hints and
+// the info panel's buttons past the frame, long names out of the portal menu's card.) Overlays that sit with the
+// game's own HUD keep the height alone.
+float MenuScale(const ImVec2& display);
 
 inline ImU32 Rgba(int r, int g, int b, int a = 255) { return IM_COL32(r, g, b, a); }
 inline const ImU32 kGold = IM_COL32(244, 196, 84, 255);

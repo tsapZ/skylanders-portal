@@ -103,7 +103,7 @@ class AchievementToast final : public rex::ui::AchievementNotificationDialog {
       }
       toast = queue_.front();
     }
-    SetScale(io.DisplaySize.y / 1080.0f);
+    SetScale(MenuScale(io.DisplaySize));
     // How far the bar is open: 0 = only the round icon, 1 = full width.
     float open = 1;
     if (age < kOpenSeconds) open = age / kOpenSeconds;
@@ -311,7 +311,7 @@ class AchievementsMenu final : public rex::ui::ImGuiDialog {
  protected:
   void OnDraw(ImGuiIO& io) override {
     if (done_) return;
-    SetScale(io.DisplaySize.y / 1080.0f);
+    SetScale(MenuScale(io.DisplaySize));
     HandleInput();
     if (done_) return;
     ImGui::SetNextWindowPos({0, 0});

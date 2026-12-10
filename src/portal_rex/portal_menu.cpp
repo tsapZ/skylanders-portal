@@ -3197,7 +3197,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       frames_this_second_ = 0;
       second_start_ = Clock::now();
     }
-    SetScale(io.DisplaySize.y / 1080.0f);
+    SetScale(MenuScale(io.DisplaySize));
     TrackMouse(io);
     if (state_ == State::kWaiting) {
       // A quick swap waits longer: nobody picked anything, so the game has had no time yet to see
@@ -5823,7 +5823,7 @@ class Toast final : public rex::ui::ImGuiDialog {
       on_done_ = nullptr;
       return;
     }
-    SetScale(io.DisplaySize.y / 1080.0f);
+    SetScale(MenuScale(io.DisplaySize));
     // On the foreground draw list, above every window: in a window of its own it sat behind the F6
     // menu, which it often answers ("lift it off", the owner's test, 2026-11-11).
     ImDrawList* dl = ImGui::GetForegroundDrawList();
@@ -6001,7 +6001,7 @@ class PortalCheckDialog final : public rex::ui::ImGuiDialog {
  protected:
   void OnDraw(ImGuiIO& io) override {
     if (done_) return;
-    SetScale(io.DisplaySize.y / 1080.0f);
+    SetScale(MenuScale(io.DisplaySize));
     HandleInput(ReadActions());
     if (done_) return;
     ImGui::SetNextWindowPos({0, 0});
@@ -6291,7 +6291,7 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
  protected:
   void OnDraw(ImGuiIO& io) override {
     if (done_) return;
-    SetScale(io.DisplaySize.y / 1080.0f);
+    SetScale(MenuScale(io.DisplaySize));
     HandleInput(ReadActions());
     if (done_) return;
     ImGui::SetNextWindowPos({0, 0});

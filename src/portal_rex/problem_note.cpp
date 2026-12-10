@@ -254,7 +254,7 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
  protected:
   void OnDraw(ImGuiIO& io) override {
     if (done_) return;
-    SetScale(io.DisplaySize.y / 1080.0f);
+    SetScale(MenuScale(io.DisplaySize));
     HandlePads();
     if (done_) return;
     ImGui::SetNextWindowPos({0, 0});

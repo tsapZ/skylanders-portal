@@ -161,7 +161,7 @@ class PlayerMenuDialog final : public rex::ui::ImGuiDialog {
  protected:
   void OnDraw(ImGuiIO& io) override {
     if (done_) return;
-    SetScale(io.DisplaySize.y / 1080.0f);
+    SetScale(MenuScale(io.DisplaySize));
     const std::vector<menu_input::ConnectedDevice> devices = menu_input::ConnectedDevices();
     HandleInput(devices);
     if (done_) return;

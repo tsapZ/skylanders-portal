@@ -766,7 +766,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       waiting_for_menu_ = false;
       Start();
     }
-    SetScale(io.DisplaySize.y / 1080.0f);
+    SetScale(MenuScale(io.DisplaySize));
     if (!listen_cvar_.empty()) {
       ListenForKey();
     } else {
