@@ -1215,25 +1215,29 @@ bool CreateAndPlaceFigure(int slot, const portal::SkylanderInfo& sky) {
   return path && PlaceFigureFromFile(slot, *path);
 }
 
-bool CreateAndPlaceVillainTrap(int slot, const portal::TrapVillain& villain) {
-  portal::SoftwarePortal* software = g_software_portal.load();
-  if (!software) return false;
+std::optional<std::filesystem::path> CreateVillainTrapFile(uint16_t trap_id, uint16_t trap_variant,
+                                                           const portal::TrapVillain& villain) {
   const std::string dir_utf8 = REXCVAR_GET(portal_figures_dir);
-  if (dir_utf8.empty()) return false;
-
-  const uint16_t trap_variant = portal::DefaultTrapVariant(villain.trap_id);
-  if (!trap_variant) return false;
-  const auto data = portal::CreateTrapWithVillain(villain.trap_id, trap_variant, villain);
-  if (!data) return false;
+  if (dir_utf8.empty()) return std::nullopt;
+  const auto data = portal::CreateTrapWithVillain(trap_id, trap_variant, villain);
+  if (!data) return std::nullopt;
 
   const std::filesystem::path game_dir = Utf8ToPath(dir_utf8) / "Trap Team";
   std::error_code ec;
   std::filesystem::create_directories(game_dir, ec);
-  if (ec) return false;
+  if (ec) return std::nullopt;
 
   const std::filesystem::path path = portal::UniqueFigurePath(game_dir, villain.name);
-  if (!portal::SaveFigureFileAtomic(path, *data)) return false;
-  return PlaceFigureFromFile(slot, path);
+  if (!portal::SaveFigureFileAtomic(path, *data)) return std::nullopt;
+  return path;
+}
+
+bool CreateAndPlaceVillainTrap(int slot, const portal::TrapVillain& villain) {
+  if (!g_software_portal.load()) return false;
+  const uint16_t trap_variant = portal::DefaultTrapVariant(villain.trap_id);
+  if (!trap_variant) return false;
+  const std::optional<std::filesystem::path> path = CreateVillainTrapFile(villain.trap_id, trap_variant, villain);
+  return path && PlaceFigureFromFile(slot, *path);
 }
 
 portal::SoftwarePortal* GetSoftwarePortal() { return g_software_portal.load(); }

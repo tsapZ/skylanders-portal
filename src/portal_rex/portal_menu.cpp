@@ -255,6 +255,9 @@ enum class Text {
   kNewRunDone,
   kTiredStays,
   kLevelFreed,
+  kVillainYourTrap,
+  kVillainNewTrap,
+  kChooseTrap,
   kCount,
 };
 
@@ -407,6 +410,9 @@ constexpr const char* kEnglish[] = {
     "New run: only the starters are unlocked.",
     "%s is out of health: back in the next level.",
     "Level finished, new in the run: %s",
+    "Villain in your trap",
+    "Villain in a new trap",
+    "Which trap?",
 };
 constexpr const char* kGerman[] = {
     "MAGISCHES PORTAL",
@@ -568,6 +574,9 @@ constexpr const char* kGerman[] = {
     "Neuer Durchlauf: Nur die Starter sind freigeschaltet.",
     "%s ist ersch\xC3\xB6pft: im n\xC3\xA4" "chsten Level wieder dabei.",
     "Level geschafft, neu im Durchlauf: %s",
+    "B\xC3\xB6sewicht in deiner Falle",
+    "B\xC3\xB6sewicht in neuer Falle",
+    "Welche Falle?",
 };
 static_assert(std::size(kEnglish) == size_t(Text::kCount));
 static_assert(std::size(kGerman) == size_t(Text::kCount));
@@ -1820,6 +1829,19 @@ class Library {
     return it == owned_.end() ? nullptr : &it->second;
   }
 
+  // The player's trap file, of any shape of the villain's element, that holds `villain`: the one played last, or
+  // nullptr (Core of Light discussion #79: the villain list places the player's own catch, as the game left it). By
+  // the file's own id (the trap ids 210-220 are only traps'), so a shape the catalog doesn't know counts too (review).
+  const OwnedFigure* TrapHolding(const portal::TrapVillain& villain) const {
+    const OwnedFigure* best = nullptr;
+    for (const OwnedFigure& figure : storage_) {
+      if (figure.id != villain.trap_id || !figure.trap) continue;
+      if (figure.trap->villain_id != villain.id || figure.trap->variant != villain.variant) continue;
+      if (!best || figure.mtime > best->mtime) best = &figure;
+    }
+    return best;
+  }
+
   // For a toy that has others of its kind (SplitToys): its file's name, to tell them apart
   // ("Fire Acorn 1"); empty for every other figure.
   std::string SplitNote(const SkylanderInfo* sky) const {
@@ -2971,6 +2993,12 @@ struct Choice {
   std::string label;
   std::string badge;
   std::vector<const SkylanderInfo*> figures;
+  // A trap's line for a villain (Core of Light discussion #79): the player's trap file that holds it (`holding`; then
+  // figures[0] is that file's shape, for the picture), else a new trap of the card's shape (`trap_shape`) with the
+  // villain inside.
+  const portal::TrapVillain* villain = nullptr;
+  std::filesystem::path holding;
+  const SkylanderInfo* trap_shape = nullptr;
 };
 
 // "Blast Zone" + "Fire Kraken": Swap Force names a combination after the top's first word and
@@ -3461,6 +3489,21 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                            portal::VersionBadge(*v.sky), {v.sky}});
       }
     }
+    // A trap in Trap Team: after its shape (first, so A, A still places it as before), a line per villain of its
+    // element, the six variant villains included (Core of Light discussion #79). The player's own trap holding that
+    // villain goes on when there is one, else a new trap of the card's shape with the villain inside.
+    const SkylanderInfo* shape = ShownVersion(character).sky;
+    if (GameCompanionKind() == CompanionKind::kTrap && character.sidekick && shape && shape->category == "Traps") {
+      for (const portal::TrapVillain& villain : portal::AllTrapVillains()) {
+        if (villain.trap_id != shape->id) continue;
+        Choice line{std::string(villain.name), {}, {shape}, &villain, {}, shape};
+        if (const OwnedFigure* owned = library_.TrapHolding(villain)) {
+          line.holding = owned->path;
+          if (owned->sky) line.figures = {owned->sky};
+        }
+        choices.push_back(std::move(line));
+      }
+    }
     return choices;
   }
 
@@ -3555,7 +3598,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       HandleOptions(a);
       return;
     }
-    if (a.details) {
+    // A villain's line in a trap's list has no details of its own: they would be those of the shape's file played last
+    // (review).
+    const bool villain_line = state_ == State::kChoosing && choice_ < choices_.size() && choices_[choice_].villain;
+    if (a.details && !villain_line) {
       previous_state_ = state_;
       state_ = State::kDetails;
       detail_half_ = 0;
@@ -4106,11 +4152,45 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     StartCancel();
   }
 
+  // A villain's line in a trap's list (Core of Light discussion #79): the player's trap holding it goes on next to
+  // the Skylander, else a new trap of `shape` with the villain inside (CreateVillainTrapFile).
+  void BringVillainTrap(const SkylanderInfo& shape, const portal::TrapVillain& villain,
+                        const std::filesystem::path& holding) {
+    if (RealPortalHas(IsCompanion)) {
+      ShowToast(T(Text::kRealSidekick));
+      return;
+    }
+    std::optional<std::filesystem::path> path;
+    std::error_code ec;
+    if (!holding.empty() && std::filesystem::exists(holding, ec)) {
+      path = holding;
+    } else {
+      path = CreateVillainTrapFile(shape.id, shape.variant, villain);
+    }
+    if (!path) {
+      REXLOG_WARN("Portal menu: could not create a trap file for {} in {}", villain.name, shape.name);
+      return;
+    }
+    if (OnRealPortal(*path)) {
+      ShowToast(T(Text::kOnRealPortal));
+      return;
+    }
+    sidekick_path_ = path;
+    REXLOG_INFO("Portal menu: player {} brings a trap holding {} ({})", player_ + 1, villain.name,
+                path == holding ? "theirs" : "new");
+    sidekick_change_ = true;
+    StartCancel();
+  }
+
   // A version picked in the version list: a companion's goes on next to the Skylander, else the
   // figures are placed.
   void ConfirmChoice(const Choice& choice) {
     if (choosing_companion_) {
       choosing_companion_ = false;
+      if (choice.villain && choice.trap_shape) {
+        BringVillainTrap(*choice.trap_shape, *choice.villain, choice.holding);
+        return;
+      }
       if (!choice.figures.empty() && choice.figures.front()) ToggleSidekick(*choice.figures.front());
       return;
     }
@@ -5030,7 +5110,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const size_t visible = std::min<size_t>(choices_.size(), 6);
     ImVec2 a, b;
     DrawOverlayPanel(dl, area0, area1, {S(640), S(90) + visible * (row_h + S(8))}, a, b);
-    Label(dl, BoldFont(), S(28), {a.x + S(28), a.y + S(22)}, kGold, T(Text::kChooseVersion));
+    // A trap's list with its villains (Core of Light discussion #79) asks for a trap, not a version.
+    const bool trap_list = std::any_of(choices_.begin(), choices_.end(), [](const Choice& c) { return c.villain; });
+    Label(dl, BoldFont(), S(28), {a.x + S(28), a.y + S(22)}, kGold,
+          T(trap_list ? Text::kChooseTrap : Text::kChooseVersion));
     ScrollList(choice_scroll_, followed_choice_, wheel_, choice_, visible, choices_.size(),
                state_ == State::kChoosing);
     for (size_t i = choice_scroll_; i < choices_.size() && i < choice_scroll_ + visible; ++i) {
@@ -5053,11 +5136,20 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       const float tx = r0.x + S(20) + ph;
       Label(dl, BoldFont(), S(23), {tx, r0.y + S(8)}, kWhite, choice.label);
       std::string sub = BadgeLabel(choice.badge);
-      if (choice.figures[0]->game != CurrentTab().title) {
-        sub += "   " + std::string(GameShortName(choice.figures[0]->game));
-      }
-      if (const OwnedFigure* owned = library_.Owned(choice.figures[0]); owned && owned->stats) {
-        sub += "   Lv " + std::to_string(owned->stats->level);
+      if (choice.villain) {
+        // A villain's line: whether it goes on in the player's own trap or in a new one.
+        sub = T(choice.holding.empty() ? Text::kVillainNewTrap : Text::kVillainYourTrap);
+      } else {
+        if (choice.figures[0]->game != CurrentTab().title) {
+          sub += "   " + std::string(GameShortName(choice.figures[0]->game));
+        }
+        if (const OwnedFigure* owned = library_.Owned(choice.figures[0]); owned && owned->stats) {
+          sub += "   Lv " + std::to_string(owned->stats->level);
+        }
+        // A trap's own line says what its file holds, beside the villains' lines below it.
+        if (const OwnedFigure* owned = library_.Owned(choice.figures[0]); owned && owned->trap) {
+          sub += "   " + TrapVillainText(*owned->trap);
+        }
       }
       Label(dl, BoldFont(), S(17), {tx, r0.y + S(39)}, kDim, sub);
     }

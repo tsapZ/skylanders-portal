@@ -117,8 +117,15 @@ bool CreateAndPlaceFigure(int slot, const portal::SkylanderInfo& sky);
 // (Core of Light #215). Returns its path, or nullopt if portal_figures_dir is unset or the file can't be written.
 std::optional<std::filesystem::path> CreateFigureFile(const portal::SkylanderInfo& sky);
 
+// A new Trap Team trap file of the given shape (figure id + variant) holding `villain`, as a real trap looks after
+// capturing it, saved as "<villain>.dump" (" (2)" and on when taken) under the "Trap Team" folder. nullopt if
+// portal_figures_dir is unset, the villain isn't of this trap's element, or the file can't be written. For the portal
+// menu's villain list (Core of Light discussion #79).
+std::optional<std::filesystem::path> CreateVillainTrapFile(uint16_t trap_id, uint16_t trap_variant,
+                                                           const portal::TrapVillain& villain);
+
 // Like CreateAndPlaceFigure, but a Trap Team trap holding `villain`: the first crystal trap shape
-// of the villain's element, saved as "<villain>.dump" under the "Trap Team" folder.
+// of the villain's element (CreateVillainTrapFile).
 bool CreateAndPlaceVillainTrap(int slot, const portal::TrapVillain& villain);
 
 // The active software portal, for read-only status queries (HasFigure/Figure) from the overlay.
