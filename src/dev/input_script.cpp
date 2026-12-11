@@ -539,10 +539,29 @@ void CaptureGuestFrames(uint32_t frames, const std::function<uint64_t()>& guest_
     }
     return now;
   };
+  // The game's own visible window, not the wildcard: on Vulkan (Xenos and the native plugin) the
+  // wildcard pair (nullptr, nullptr) ended every capture as "failed" (2026-12-11), while RenderDoc
+  // takes the device that presents into a given window. nullptr stays the fallback (D3D12 worked so).
+  struct Find {
+    DWORD pid;
+    HWND hwnd;
+  } find{GetCurrentProcessId(), nullptr};
+  EnumWindows(
+      [](HWND hwnd, LPARAM param) -> BOOL {
+        auto* f = reinterpret_cast<Find*>(param);
+        DWORD pid = 0;
+        GetWindowThreadProcessId(hwnd, &pid);
+        if (pid != f->pid || !IsWindowVisible(hwnd) || GetWindow(hwnd, GW_OWNER)) {
+          return TRUE;
+        }
+        f->hwnd = hwnd;
+        return FALSE;
+      },
+      reinterpret_cast<LPARAM>(&find));
   const uint64_t first = wait_for_frame(guest_frame_count());
-  reinterpret_cast<StartFrameCapture>(api[19])(nullptr, nullptr);
+  reinterpret_cast<StartFrameCapture>(api[19])(nullptr, find.hwnd);
   const uint64_t last = wait_for_frame(first + frames - 1);
-  const uint32_t ok = reinterpret_cast<EndFrameCapture>(api[21])(nullptr, nullptr);
+  const uint32_t ok = reinterpret_cast<EndFrameCapture>(api[21])(nullptr, find.hwnd);
   REXLOG_INFO("Input script: RenderDoc capture of guest frames {}-{} {}", first, last,
               ok ? "saved" : "failed");
 #else
