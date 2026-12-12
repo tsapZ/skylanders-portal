@@ -21,6 +21,7 @@
 #include "portal_rex/input_pictures.h"
 #include "portal_rex/png_file.h"
 #include "portal_rex/portal_menu_input.h"
+#include "portal_rex/settings_schema.h"
 
 REXCVAR_DEFINE_STRING(button_prompts, "auto", "Input",
                       "The button prompts the game shows: auto (those of the controller used last: "
@@ -226,9 +227,9 @@ void UseButtonPrompts(std::string_view game) {
     if (!g_auto.load()) REXLOG_INFO("Button prompts: none known for {}, the game's own stay", game);
     return;
   }
-  // The games' own setting (gpu_backend: any = Direct3D 12 where there is one, d3d12, vulkan): the SDK replaces
-  // textures in its Direct3D 12 texture cache only.
-  if (rex::cvar::GetFlagByName("gpu_backend") == "vulkan") {
+  // The games' own setting (gpu_backend: any = Direct3D 12 where there is one, d3d12, vulkan, native): the SDK
+  // replaces textures in its Direct3D 12 texture cache only; the native renderer (settings_schema.h) is Vulkan.
+  if (rex::cvar::GetFlagByName("gpu_backend") == "vulkan" || NativeRenderer()) {
     REXLOG_INFO("Button prompts: the Vulkan renderer can't replace textures, the game's own stay");
     return;
   }

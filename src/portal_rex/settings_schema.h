@@ -47,6 +47,17 @@ bool SettingsSchemaRequested();
 // launcher shows the values the game starts with.
 void ApplyGraphicsDefaults();
 
+// The SDK's native Vulkan renderer (rexgpu-native, rexglue-sdk PR #4) in place of the Xenos one: the games'
+// "Graphics interface" choice gpu_backend = "native", or gpu_plugin = "native" by hand. Vulkan only; it has none
+// of the Xenos renderer's own settings (native surfaces) and replaces no textures (button prompts, texture packs).
+bool NativeRenderer();
+
+// Loads the GPU plugin for that choice into config.graphics, unless one is there: the native one on Vulkan, else
+// config.gpu_plugin ("xenos" when empty) on gpu_backend. When the native one can't be loaded (its DLL missing),
+// the Xenos one on Vulkan instead, with a line in the log, not the SDK's fatal message. Call in OnPreSetup, so the
+// plugin's settings exist before the game's defaults set them.
+void LoadChosenGpuPlugin(rex::RuntimeConfig& config);
+
 // An HD texture pack for the game: <Documents>\Skylanders\Textures\<game> (beside the figure
 // pictures, Pictures\<game>), used when that folder exists and texture_replace_dir isn't set
 // otherwise. A pack is the rexglue-sdk's <hash>.dds files: the textures texture_dump_dir writes,

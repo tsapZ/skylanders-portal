@@ -115,6 +115,30 @@ std::string SettingJson(const Setting& s) {
 
 bool SettingsSchemaRequested() { return !REXCVAR_GET(settings_schema).empty(); }
 
+bool NativeRenderer() {
+  return rex::cvar::GetFlagByName("gpu_backend") == "native" || rex::cvar::GetFlagByName("gpu_plugin") == "native";
+}
+
+void LoadChosenGpuPlugin(rex::RuntimeConfig& config) {
+  if (NativeRenderer()) config.gpu_plugin = "native";
+  if (config.gpu_plugin.empty()) config.gpu_plugin = "xenos";
+  if (config.graphics) return;
+  if (config.gpu_plugin == "native") {
+    // rexgpu-native creates its device only for "any" and "vulkan"; with the settings file's "d3d12" it
+    // failed to load and the SDK stopped with a message box (2026-12-04).
+    config.graphics = rex::system::LoadGpuPlugin("native", "vulkan");
+    if (config.graphics) {
+      REXLOG_INFO("Renderer: native Vulkan (experimental)");
+      return;
+    }
+    REXLOG_WARN("Renderer: the native Vulkan renderer could not be loaded, using the standard one on Vulkan");
+    config.gpu_plugin = "xenos";
+    config.graphics = rex::system::LoadGpuPlugin("xenos", "vulkan");
+    return;
+  }
+  config.graphics = rex::system::LoadGpuPlugin(config.gpu_plugin, rex::cvar::GetFlagByName("gpu_backend"));
+}
+
 void ApplyGraphicsDefaults() {
   // F4 > Game > Frame rate display (and F3) shows the SDK's debug overlay: as the games' FPS display, just the frame
   // rate, without the "Debug" window and the SDK's build stamp at the bottom (Core of Light issue 175: the build line
@@ -139,8 +163,10 @@ void ApplyGraphicsDefaults() {
   // with fixed kernels (the later games a 9-tap one, -4..4 texels); divided, a kernel shrinks with
   // the scale, and at scale 2 the shadows had stair-stepped edges where the console's are soft
   // (ImaginatorsRecomp #12; the same blur in Trap Team, SuperChargers and Swap Force). Compared
-  // at scale 2 in each game, on and off. Scale 1 is the same either way. Only when nothing set it.
-  if (rex::cvar::GetFlagSource("draw_resolution_scaled_texture_offsets") == rex::cvar::Source::kDefault &&
+  // at scale 2 in each game, on and off. Scale 1 is the same either way. Only when nothing set it. The
+  // native renderer has neither this setting nor the guest grid one below (NativeRenderer()).
+  if (!NativeRenderer() &&
+      rex::cvar::GetFlagSource("draw_resolution_scaled_texture_offsets") == rex::cvar::Source::kDefault &&
       !rex::cvar::SetFlagAsProgramDefault("draw_resolution_scaled_texture_offsets", "false")) {
     REXLOG_WARN("Could not set draw_resolution_scaled_texture_offsets to false");
   }
@@ -151,7 +177,8 @@ void ApplyGraphicsDefaults() {
   // out grainy (SwapForceRecomp #76); on the console's texel grid they ripple as on the console.
   // The hashes are the SDK's of each shader's microcode (Swap Force's seen in a shader dump, the
   // other two computed from their discs' files). Only when nothing set it.
-  if (rex::cvar::GetFlagSource("draw_resolution_guest_grid_shaders") == rex::cvar::Source::kDefault &&
+  if (!NativeRenderer() &&
+      rex::cvar::GetFlagSource("draw_resolution_guest_grid_shaders") == rex::cvar::Source::kDefault &&
       !rex::cvar::SetFlagAsProgramDefault("draw_resolution_guest_grid_shaders",
                                 "8866B05163554699,2DF71E8FBF9ACA5C,E92701C0A83CB5DC,"    // SF
                                 "BC6A70F217359FB0,DED34DC51E632121,9CCDC876248D6FC0,"    // SC
