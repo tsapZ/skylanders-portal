@@ -1,5 +1,6 @@
 #include "portal_rex/settings_schema.h"
 
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -115,9 +116,19 @@ std::string SettingJson(const Setting& s) {
 
 bool SettingsSchemaRequested() { return !REXCVAR_GET(settings_schema).empty(); }
 
-bool NativeRenderer() {
+namespace {
+// Set by LoadChosenGpuPlugin when the native renderer was chosen but couldn't be loaded (the Xenos one runs on
+// Vulkan instead): from then on the games set the Xenos defaults as usual.
+std::atomic<bool> g_native_fell_back{false};
+
+bool NativeChosen() {
   return rex::cvar::GetFlagByName("gpu_backend") == "native" || rex::cvar::GetFlagByName("gpu_plugin") == "native";
 }
+}  // namespace
+
+bool NativeRenderer() { return NativeChosen() && !g_native_fell_back.load(std::memory_order_relaxed); }
+
+bool VulkanRenderer() { return rex::cvar::GetFlagByName("gpu_backend") == "vulkan" || NativeChosen(); }
 
 void LoadChosenGpuPlugin(rex::RuntimeConfig& config) {
   if (NativeRenderer()) config.gpu_plugin = "native";
@@ -132,6 +143,7 @@ void LoadChosenGpuPlugin(rex::RuntimeConfig& config) {
       return;
     }
     REXLOG_WARN("Renderer: the native Vulkan renderer could not be loaded, using the standard one on Vulkan");
+    g_native_fell_back.store(true, std::memory_order_relaxed);
     config.gpu_plugin = "xenos";
     config.graphics = rex::system::LoadGpuPlugin("xenos", "vulkan");
     return;

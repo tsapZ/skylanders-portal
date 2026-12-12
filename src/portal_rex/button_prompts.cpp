@@ -228,8 +228,9 @@ void UseButtonPrompts(std::string_view game) {
     return;
   }
   // The games' own setting (gpu_backend: any = Direct3D 12 where there is one, d3d12, vulkan, native): the SDK
-  // replaces textures in its Direct3D 12 texture cache only; the native renderer (settings_schema.h) is Vulkan.
-  if (rex::cvar::GetFlagByName("gpu_backend") == "vulkan" || NativeRenderer()) {
+  // replaces textures in its Direct3D 12 texture cache only; the native renderer (settings_schema.h) is Vulkan,
+  // and so is its fallback.
+  if (VulkanRenderer()) {
     REXLOG_INFO("Button prompts: the Vulkan renderer can't replace textures, the game's own stay");
     return;
   }
