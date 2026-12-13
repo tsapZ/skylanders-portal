@@ -63,6 +63,15 @@ bool VulkanRenderer();
 // plugin's settings exist before the game's defaults set them.
 void LoadChosenGpuPlugin(rex::RuntimeConfig& config);
 
+// One-time updates of a settings file an older setup wrote, counted by settings_version in the file. 1 (Core of
+// Light #240): every setup until December 2026 wrote render_target_path_d3d12 = "rtv" (Fast), and that
+// overrode the SDK's own choice, which takes the Exact path (ROV) on Intel graphics older than Arc: Fast draws
+// garbled, blown-out textures there (a UHD 620 player's pictures, both paths). Such a "rtv" becomes "auto" once;
+// Fast chosen again afterwards stays. Without the setting in the file it reads "auto" too, so the menu names it.
+// Does nothing while the command line sets it (a test run) or when the file doesn't exist. Call in OnPreSetup right
+// after LoadChosenGpuPlugin (the setting belongs to the Xenos plugin), with the game's settings file.
+void UpdateOldSettings(const std::filesystem::path& settings_path);
+
 // An HD texture pack for the game: <Documents>\Skylanders\Textures\<game> (beside the figure
 // pictures, Pictures\<game>), used when that folder exists and texture_replace_dir isn't set
 // otherwise. A pack is the rexglue-sdk's <hash>.dds files: the textures texture_dump_dir writes,
