@@ -20,7 +20,8 @@ struct OneCopyClaim {
   // This process holds the folder now. Also true when the claim could not be made at all (no named object, no lock
   // file): the game runs then, as it did before the claim existed.
   bool ours = true;
-  // The process that holds it, when another one does (Windows; 0 when it isn't known yet).
+  // The process that holds it, when another one does (Windows; 0 when it isn't known yet, or when that copy runs
+  // with more rights and its claim can't be read).
   uint32_t other_pid = 0;
 };
 

@@ -56,7 +56,12 @@ OneCopyClaim ClaimDataFolder(const fs::path& data_folder) {
   const std::string name = "Local\\" + OneCopyName(data_folder);
   const std::wstring wide(name.begin(), name.end());
   HANDLE mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(DWORD), wide.c_str());
-  if (!mapping) return claim;
+  if (!mapping) {
+    // Access denied: the object is there, made by a copy with more rights (run as administrator, the launcher
+    // elevated); its process id can't be read (code review 2026-12-13). Anything else: no claim possible, run.
+    if (GetLastError() == ERROR_ACCESS_DENIED) claim.ours = false;
+    return claim;
+  }
   const bool taken = GetLastError() == ERROR_ALREADY_EXISTS;
   auto* pid = static_cast<volatile DWORD*>(MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(DWORD)));
   if (!taken) {

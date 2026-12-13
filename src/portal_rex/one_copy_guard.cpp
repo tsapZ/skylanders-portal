@@ -31,6 +31,17 @@ namespace {
 
 // The 20 s WaitForRestartedInstance gives the old game to close its saves and figure files.
 constexpr int kRestartWaitMs = 20000;
+// How long a second copy keeps looking for the first one's window, or for the folder to come free, before it says
+// so. Long on purpose (code review 2026-12-13): a first copy claims the folder well before the SDK opens its window
+// (a first start, a cold disk, a busy PC), and a copy that is closing has no window any more but still its claim
+// for a few seconds (saves, the portal); a player who quits and starts again at once meets that one. Linux has no
+// window to look for, only a closing copy to wait out.
+#if defined(_WIN32)
+constexpr int kOtherCopyWaitMs = 30000;
+#else
+constexpr int kOtherCopyWaitMs = 10000;
+#endif
+constexpr int kPollMs = 250;
 
 void WaitForProcessToEnd(uint32_t pid) {
 #if defined(_WIN32)
@@ -71,30 +82,45 @@ std::wstring Widen(std::string_view utf8) {
 }
 #endif
 
-// The copy that holds the folder, in front; a message box when its window doesn't show.
-void ShowOtherCopy(uint32_t pid, std::string_view game) {
+enum class OtherCopy { kEnded, kInFront, kNotSeen };
+
+// Waits for the copy that holds the folder: its window in front (Windows), or the folder free again because that copy
+// ended (then this process holds it). `pid`: the holder's process id, 0 while unknown (it may not be written yet when
+// two starts meet, and an elevated copy's claim can't be read at all).
+OtherCopy WaitForOtherCopy(const std::filesystem::path& data_folder, uint32_t pid) {
+  (void)pid;  // Linux: no window to look for
+  for (int waited = 0; waited < kOtherCopyWaitMs; waited += kPollMs) {
 #if defined(_WIN32)
-  WindowSearch search;
-  search.pid = pid;
-  // The first copy may still be opening its window (two starts a second apart, as in the report).
-  for (int i = 0; pid && i < 50 && !search.window; ++i) {
-    EnumWindows(FindGameWindow, reinterpret_cast<LPARAM>(&search));
-    if (!search.window) Sleep(100);
+    if (pid) {
+      WindowSearch search;
+      search.pid = pid;
+      EnumWindows(FindGameWindow, reinterpret_cast<LPARAM>(&search));
+      if (search.window) {
+        if (IsIconic(search.window)) ShowWindow(search.window, SW_RESTORE);
+        SetForegroundWindow(search.window);
+        return OtherCopy::kInFront;
+      }
+    }
+#endif
+    std::this_thread::sleep_for(std::chrono::milliseconds(kPollMs));
+    const OneCopyClaim claim = ClaimDataFolder(data_folder);
+    if (claim.ours) return OtherCopy::kEnded;
+    if (claim.other_pid) pid = claim.other_pid;
   }
-  if (search.window) {
-    if (IsIconic(search.window)) ShowWindow(search.window, SW_RESTORE);
-    SetForegroundWindow(search.window);
-    return;
-  }
+  return OtherCopy::kNotSeen;
+}
+
+// Said when the holder neither showed a window nor ended in time.
+void SayAlreadyRunning(std::string_view game) {
+#if defined(_WIN32)
   const std::wstring name = Widen(game);
   const std::wstring text =
-      name + L" is already running, but its window doesn't show. If it hangs, end it in Task Manager and start the "
-             L"game again.\n\n" +
-      name + L" läuft schon, aber sein Fenster zeigt sich nicht. Hängt es, beende es im Task-Manager und "
-             L"starte das Spiel noch einmal.";
+      name + L" is already running. If its window doesn't show up, it may hang: end it in Task Manager, then start "
+             L"the game again.\n\n" +
+      name + L" l\u00e4uft schon. Zeigt sich sein Fenster nicht, h\u00e4ngt es vielleicht: beende es im Task-Manager und "
+             L"starte das Spiel dann noch einmal.";
   MessageBoxW(nullptr, text.c_str(), name.c_str(), MB_OK | MB_ICONINFORMATION);
 #else
-  (void)pid;
   std::fprintf(stderr, "%.*s is already running on this data folder; this copy ends.\n",
                static_cast<int>(game.size()), game.data());
 #endif
@@ -107,21 +133,28 @@ void KeepOneCopy(const std::filesystem::path& data_folder, std::string_view game
       !REXCVAR_GET(export_title_music).empty()) {
     return;
   }
-  OneCopyClaim claim = ClaimDataFolder(data_folder);
+  const OneCopyClaim claim = ClaimDataFolder(data_folder);
   if (claim.ours) return;
   if (const uint32_t old = REXCVAR_GET(restart_wait_pid)) {
     WaitForProcessToEnd(old);
-    // Taken again or not: a restart always ends in a running game, as it did before the claim existed.
-    ClaimDataFolder(data_folder);
+    if (!ClaimDataFolder(data_folder).ours) {
+      // The old game still holds the folder after the wait: this one runs anyway, as a restart always did, and takes
+      // the folder the moment it is free, so a later start still finds it held (code review 2026-12-13).
+      std::thread([folder = data_folder] {
+        while (!ClaimDataFolder(folder).ours) std::this_thread::sleep_for(std::chrono::seconds(1));
+      }).detach();
+    }
     return;
   }
-  // Two starts at the same moment: the first copy may not have written its process id yet.
-  if (!claim.other_pid) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(200));
-    claim = ClaimDataFolder(data_folder);
-    if (claim.ours) return;
+  switch (WaitForOtherCopy(data_folder, claim.other_pid)) {
+    case OtherCopy::kEnded:
+      return;
+    case OtherCopy::kInFront:
+      break;
+    case OtherCopy::kNotSeen:
+      SayAlreadyRunning(game);
+      break;
   }
-  ShowOtherCopy(claim.other_pid, game);
 #if defined(_WIN32)
   ExitProcess(0);
 #else
