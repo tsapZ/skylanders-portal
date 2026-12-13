@@ -11,9 +11,13 @@
 
 namespace skylanders {
 
+// The settings file's settings_version: the one-time updates this version makes to files of older setups
+// (settings_schema.h: UpdateOldSettings). A file WriteSetting creates gets it at once, since it has nothing old.
+inline constexpr int kSettingsVersion = 1;
+
 // Replaces the line of `name` in the file, or adds it under its [category] header (["Portal"] or
 // [Portal]), or adds the header at the end. `toml_value` is already a TOML value ("true", "2",
-// "\"text\""). UI thread only.
+// "\"text\""). A new file also gets settings_version (kSettingsVersion). UI thread only.
 void WriteSetting(const std::filesystem::path& path, std::string_view category,
                   std::string_view name, const std::string& toml_value);
 

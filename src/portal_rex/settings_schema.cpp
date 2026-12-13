@@ -165,7 +165,7 @@ void UpdateOldSettings(const std::filesystem::path& settings_path) {
   if (source == rex::cvar::Source::kDefault && rex::cvar::GetFlagByName(kPath).empty()) {
     rex::cvar::SetFlagAsProgramDefault(kPath, "auto");
   }
-  if (settings_path.empty() || REXCVAR_GET(settings_version) >= 1) return;
+  if (settings_path.empty() || REXCVAR_GET(settings_version) >= kSettingsVersion) return;
   std::error_code ec;
   if (!std::filesystem::is_regular_file(settings_path, ec)) return;
   if (source != rex::cvar::Source::kDefault && source != rex::cvar::Source::kConfig) return;
@@ -174,7 +174,7 @@ void UpdateOldSettings(const std::filesystem::path& settings_path) {
     WriteSetting(settings_path, "GPU/D3D12", kPath, "\"auto\"");
     REXLOG_INFO("Settings: the render path is Automatic now (was Fast from an older setup)");
   }
-  WriteSetting(settings_path, "Runtime", "settings_version", "1");
+  WriteSetting(settings_path, "Runtime", "settings_version", std::to_string(kSettingsVersion));
 }
 
 void ApplyGraphicsDefaults() {

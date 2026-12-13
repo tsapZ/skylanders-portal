@@ -55,6 +55,9 @@ void WriteSetting(const std::filesystem::path& path, std::string_view category,
     while (std::getline(in, line)) lines.push_back(line);
   }
   const bool crlf = !lines.empty() && !lines[0].empty() && lines[0].back() == '\r';
+  // Nothing there yet (no setup made it): a new file has had every one-time update, else a Fast render path
+  // chosen into it would count as an older setup's at the next start (settings_schema.h: UpdateOldSettings).
+  const bool new_file = lines.empty();
   for (std::string& line : lines) {
     if (!line.empty() && line.back() == '\r') line.pop_back();
   }
@@ -90,6 +93,11 @@ void WriteSetting(const std::filesystem::path& path, std::string_view category,
     if (!lines.empty() && !lines.back().empty()) lines.emplace_back();
     lines.push_back("[\"" + std::string(category) + "\"]");
     lines.push_back(entry);
+  }
+  if (new_file && name != "settings_version") {
+    lines.emplace_back();
+    lines.push_back("[\"Runtime\"]");
+    lines.push_back("settings_version = " + std::to_string(kSettingsVersion));
   }
   std::ofstream out(path, std::ios::binary | std::ios::trunc);
   if (!out) {
