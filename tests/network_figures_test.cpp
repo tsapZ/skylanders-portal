@@ -90,5 +90,33 @@ int main() {
   other[32] ^= 1;
   CHECK(SameFigure(guest, other));
 
+  // Version 2: the guest's list, as the add-on's SetList writes it.
+  CHECK(ReadNetworkGuestList(*block).has_value());
+  CHECK(ReadNetworkGuestList(*block)->empty());
+  ++block->list_sequence;  // writing
+  block->list[0] = {0x1C, 0x0000, "Eruptor"};
+  block->list[1] = {0x1E, 0x1801, {}};
+  std::memset(block->list[1].name, 'a', kGuestNameSize);  // no NUL: read only up to the field's end
+  block->list_count = 2;
+  CHECK(!ReadNetworkGuestList(*block));
+  ++block->list_sequence;
+  auto list = ReadNetworkGuestList(*block);
+  REQUIRE_OR_RETURN(list.has_value() && list->size() == 2);
+  CHECK((*list)[0].index == 0 && (*list)[0].id == 0x1C && (*list)[0].name == "Eruptor");
+  CHECK((*list)[1].index == 1 && (*list)[1].variant == 0x1801 && (*list)[1].name.size() == kGuestNameSize);
+  // A count past the field is cut to it.
+  block->list_count = 100000;
+  list = ReadNetworkGuestList(*block);
+  REQUIRE_OR_RETURN(list.has_value());
+  CHECK(list->size() == kGuestListMax);
+  block->list_count = 2;
+  // The pick: the index, then the count up.
+  WriteNetworkGuestPick(*block, 1);
+  CHECK(block->pick_sequence == 1 && block->pick_index == 1);
+  WriteNetworkGuestPick(*block, -1);
+  CHECK(block->pick_sequence == 2 && block->pick_index == -1);
+  // The request part stays as it was.
+  CHECK(ReadNetworkFigureRequest(*block).has_value());
+
   return Finish("network_figures");
 }

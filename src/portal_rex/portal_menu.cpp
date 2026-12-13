@@ -54,6 +54,7 @@
 #include "portal_rex/achievements_ui.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/player_menu.h"
+#include "portal_rex/network_figures.h"
 #include "portal_rex/portal_menu_input.h"
 #include "portal_rex/portal_rex.h"
 #include "portal_rex/png_file.h"
@@ -258,6 +259,7 @@ enum class Text {
   kVillainYourTrap,
   kVillainNewTrap,
   kChooseTrap,
+  kGuestFigures,
   kCount,
 };
 
@@ -413,6 +415,7 @@ constexpr const char* kEnglish[] = {
     "Villain in your trap",
     "Villain in a new trap",
     "Which trap?",
+    "Your figures",
 };
 constexpr const char* kGerman[] = {
     "MAGISCHES PORTAL",
@@ -577,6 +580,7 @@ constexpr const char* kGerman[] = {
     "B\xC3\xB6sewicht in deiner Falle",
     "B\xC3\xB6sewicht in neuer Falle",
     "Welche Falle?",
+    "Deine Figuren",
 };
 static_assert(std::size(kEnglish) == size_t(Text::kCount));
 static_assert(std::size(kGerman) == size_t(Text::kCount));
@@ -1163,6 +1167,7 @@ struct Tab {
   bool recent = false;
   bool favourites = false;  // the player's favourite characters, grouped like a game tab
   bool items = false;
+  bool guest = false;  // the co-op guest's own figures (network_figures.h), in a menu the guest's pad opened
   bool titled = false;                   // rows named by row_titles (items: games; vehicles: terrain)
   std::vector<Element> elements;         // game tabs: the element of each row
   std::vector<std::string> row_titles;   // items tab: the game of each row
@@ -1801,6 +1806,15 @@ class Library {
   }
 
   const std::vector<Tab>& tabs() const { return tabs_; }
+  // The co-op guest's own figures, right after Recent (the dialog keeps the cards).
+  void AddGuestTab(std::string title) {
+    Tab tab;
+    tab.title = std::move(title);
+    tab.guest = true;
+    tabs_.insert(tabs_.begin() + std::min<size_t>(1, tabs_.size()), std::move(tab));
+  }
+  // A figure id this game knows (its own characters and the later games' versions of them).
+  bool KnowsId(uint16_t id) const { return known_ids_.contains(id); }
   const std::vector<Character>& characters() const { return characters_; }
 
   // The index of the character (or item) a figure is a version of.
@@ -3086,7 +3100,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       for (const SkylanderInfo* extra : {current_item_, current_sidekick_}) {
         if (auto index = library_.CharacterIndex(extra)) extras_.push_back(*index);
       }
+      // The co-op guest's pad: its own figures too, and first (decision #64).
+      if (menu_input::IsDeviceGuest(device_)) LoadGuestFigures();
       OpenFirstTab();
+      if (!guest_.empty() && !companion_request_) OpenGuestTab();
       if (companion_request_) OpenCompanionTab(*companion_request_);
     }
     // A quick swap (QuickSwap): the figures are chosen already; the dialog only lifts, waits and
@@ -3209,6 +3226,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           std::vector<int> preferred;
           for (const LiftedFigure& f : lifted_) preferred.push_back(f.slot);
           PlaceForPlayer(user_, pending_paths_, preferred);
+          if (guest_pick_) PickNetworkFigure(user_, *guest_pick_, preferred);
         }
         if (item_change_) ScheduleItemChange(user_, item_path_);
         // The companion the game asks for goes on at once: the game waits for it, so waiting until
@@ -3433,6 +3451,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   size_t ItemCount() const {
     const Tab& tab = CurrentTab();
     if (tab.recent) return extras_.size() + library_.recent().size();
+    if (tab.guest) return guest_.size();
     return tab.rows.empty() ? 0 : tab.rows[element_].size();
   }
 
@@ -3442,6 +3461,47 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (tab.recent || tab.rows.empty() || tab.rows[element_].empty()) return nullptr;
     const auto& chars = tab.rows[element_];
     return &library_.characters()[chars[std::min(selected_, chars.size() - 1)]];
+  }
+
+  // The co-op guest's own figure highlighted on its tab.
+  struct GuestCard {
+    int32_t index = 0;  // in the add-on's list (what the pick names)
+    const SkylanderInfo* sky = nullptr;
+    std::string file;  // the guest's file name, shown under the figure's name when it says more
+  };
+  const GuestCard* SelectedGuest() const {
+    if (!CurrentTab().guest || guest_.empty()) return nullptr;
+    return &guest_[std::min(selected_, guest_.size() - 1)];
+  }
+
+  // The guest's figures this game can play (the ids it knows), from the add-on's list.
+  void LoadGuestFigures() {
+    guest_.clear();
+    for (const portal::NetworkGuestFigure& figure : NetworkGuestFigures()) {
+      if (!library_.KnowsId(figure.id)) continue;
+      const SkylanderInfo* sky = portal::FindSkylander(figure.id, figure.variant);
+      if (!sky) continue;
+      GuestCard card;
+      card.index = figure.index;
+      card.sky = sky;
+      if (figure.name != FigureName(*sky)) card.file = figure.name;
+      guest_.push_back(std::move(card));
+    }
+    guest_on_ = NetworkGuestFigureOn();
+    if (!guest_.empty()) library_.AddGuestTab(T(Text::kGuestFigures));
+  }
+
+  void OpenGuestTab() {
+    for (size_t t = 0; t < library_.tabs().size(); ++t) {
+      if (!library_.tabs()[t].guest) continue;
+      tab_ = t;
+      element_ = selected_ = scroll_row_ = 0;
+      followed_row_ = SIZE_MAX;  // follow the choice again
+      for (size_t i = 0; i < guest_.size(); ++i) {
+        if (guest_[i].index == guest_on_) selected_ = i;
+      }
+      return;
+    }
   }
 
   const RecentEntry* SelectedRecent() const {
@@ -3545,6 +3605,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       return choices_[std::min(choice_, choices_.size() - 1)].figures;
     }
     if (const RecentEntry* entry = SelectedRecent()) return entry->figures;
+    if (const GuestCard* card = SelectedGuest()) return {card->sky};
     if (const Character* character = SelectedCharacter()) {
       const Version& v = ShownVersion(*character);
       return v.bottom ? std::vector<const SkylanderInfo*>{v.sky, v.bottom}
@@ -3691,6 +3752,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   }
 
   void Activate() {
+    if (const GuestCard* card = SelectedGuest()) {
+      ConfirmGuest(*card);
+      return;
+    }
     if (const RecentEntry* entry = SelectedRecent()) {
       if (!TakenBy(*entry)) ConfirmFiles(entry->paths, entry->figures);
       return;
@@ -3982,6 +4047,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   void RebuildLibrary() {
     const std::string title = CurrentTab().title;
     library_.Build(user_);
+    if (!guest_.empty()) library_.AddGuestTab(T(Text::kGuestFigures));
     build_[0].columns.clear();
     build_[1].columns.clear();
     tab_ = element_ = selected_ = scroll_row_ = 0;
@@ -4339,6 +4405,38 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                 figures.empty() ? std::string("?") : ComboName(figures));
   }
 
+  // A: one of the co-op guest's own figures. The run's rules as for any figure, then the usual wait (the game
+  // sees the Skylander gone), and the add-on asks the guest for it (network_figures.h); it goes on when it
+  // comes, for this player.
+  void ConfirmGuest(const GuestCard& card) {
+    const SkylanderInfo& sky = *card.sky;
+    if (std::string why; run::LockedMessage(sky, g_german, why) || run::TeamRefuses(user_, sky, g_german, why)) {
+      ShowToast(why, 3.5f);
+      REXLOG_INFO("Portal menu: player {}: the guest's {} not placed (the run's rules)", player_ + 1, sky.name);
+      return;
+    }
+    if (run::KeepsTiredOut() && run::InPlay() && IsTired(&sky)) {
+      char line[256];
+      std::snprintf(line, sizeof(line), T(Text::kTiredStays), FigureName(sky).c_str());
+      ShowToast(line, 3.5f);
+      return;
+    }
+    if (RealSkylanderOf(user_)) {
+      ShowToast(T(Text::kRealStays), 3.5f);
+      return;
+    }
+    guest_pick_ = card.index;
+    pending_paths_.clear();
+    restore_ = false;
+    ResumeGame();
+    if (stays_on_ && lifted_.empty()) {
+      lifted_ = LiftPlayer(user_);
+      lift_time_ = Clock::now();
+    }
+    state_ = State::kWaiting;
+    REXLOG_INFO("Portal menu: player {} picks the guest's own {}", player_ + 1, sky.name);
+  }
+
   // B for the pause the menu made (PauseGameWhileMenuOpen; the pause menu's own back), once.
   void ResumeGame() {
     if (!paused_game_) return;
@@ -4457,7 +4555,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       }
     } else if (state_ == State::kBrowsing) {
       x += Hint(dl, {x, y}, "LT / RT", grey, T(Text::kCategory), false, "Q / E");
-      if (!CurrentTab().recent) {
+      if (!CurrentTab().recent && !CurrentTab().guest) {
         x += Hint(dl, {x, y}, "LB / RB", grey, CurrentTab().items ? T(Text::kGame) : CurrentTab().titled ? T(Text::kTerrain) : T(Text::kElement), false,
                   "1 / 3");
       } else if (SelectedRecentSwapper()) {
@@ -4507,7 +4605,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
     ImVec2 area0{grid0.x, grid0.y + tab_h + S(20)};
     const Tab& tab = CurrentTab();
-    if (!tab.recent) {
+    if (!tab.recent && !tab.guest) {
       DrawRowSelector(dl, area0, grid1.x, tab);
       area0.y += S(78);
     }
@@ -4554,6 +4652,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         DrawCharacterCard(dl, a, b, library_.characters()[extras_[i]], i == selected_, false);
       } else if (tab.recent) {
         DrawRecentCard(dl, a, b, library_.recent()[i - extras_.size()], i == selected_);
+      } else if (tab.guest) {
+        DrawGuestCard(dl, a, b, guest_[i], i == selected_);
       } else {
         const Character& character = library_.characters()[tab.rows[element_][i]];
         DrawCharacterCard(dl, a, b, character, i == selected_,
@@ -4819,6 +4919,20 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const ImVec2 q0{c.x - ts.x / 2 - S(10), c.y - S(13)}, q1{c.x + ts.x / 2 + S(10), c.y + S(13)};
     dl->AddRectFilled(q0, q1, Rgba(150, 25, 30, 235), S(13));
     Label(dl, BoldFont(), S(16), {c.x - ts.x / 2, c.y - ts.y / 2}, kWhite, text);
+  }
+
+  // One of the co-op guest's own figures: its picture and name, the guest's file name in gold when it says more
+  // (two of the same figure), "On the portal" for the one the guest plays.
+  void DrawGuestCard(ImDrawList* dl, ImVec2 a, ImVec2 b, const GuestCard& card, bool selected) {
+    const Element element = ElementOf(*card.sky);
+    const auto [p0, p1] = DrawTile(dl, a, b, element, selected, card.sky, FigureName(*card.sky), card.file);
+    Pill(dl, {p0.x + S(6), p0.y + S(6)}, GameShortName(card.sky->game), Rgba(10, 12, 30, 200), kWhite);
+    DrawElementBadge(dl, {p0.x + S(19), p1.y - S(19)}, S(15), element);
+    if (card.index == guest_on_) {
+      const char* pill = T(Text::kOnPortal);
+      const float w = PillWidth(pill, 15);
+      Pill(dl, {(p0.x + p1.x - w) / 2, p1.y - S(30)}, pill, Rgba(60, 170, 80), kWhite, 15);
+    }
   }
 
   void DrawRecentCard(ImDrawList* dl, ImVec2 a, ImVec2 b, const RecentEntry& entry,
@@ -5751,6 +5865,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   std::vector<LiftedFigure> lifted_;
   // By character, what this player has on the portal while the menu is open (the cards' pills).
   std::unordered_set<std::string> mine_on_, mine_real_;
+  std::vector<GuestCard> guest_;       // the co-op guest's own figures (its pad opened the menu)
+  int32_t guest_on_ = -1;              // the one of them on the portal (NetworkGuestFigureOn)
+  std::optional<int32_t> guest_pick_;  // picked: asked for at the end of the wait
   bool wants_back_ = false;  // WantBack: the message instead of the figures
   std::string wanted_name_;
   std::unordered_map<std::string, uint32_t> taken_;  // character -> player who has it
@@ -5808,6 +5925,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 std::unique_ptr<PortalMenuDialog> g_menu;
 rex::ui::ImGuiDrawer* g_drawer = nullptr;
 rex::ui::WindowedAppContext* g_app_context = nullptr;
+std::atomic<rex::ui::WindowedAppContext*> g_menu_thread_context{nullptr};  // CallInMenuThread, any thread
 
 // A short message at the top of the screen, fading out after two seconds.
 class Toast final : public rex::ui::ImGuiDialog {
@@ -7463,6 +7581,7 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
   g_app_context = app_context;
   g_immediate_drawer = immediate_drawer;
   g_item_app_context = app_context;
+  g_menu_thread_context = app_context;
   // The menus' stone frame made now, at the start: decoding it on the first menu open was a first-open hitch (code
   // review 2026-11-18), as the figure pictures were before their budget.
   ImVec2 frame_size;
@@ -7510,6 +7629,31 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
                             OpenMenu(DeviceId::kInvalid, 0, true);
                           }
                         });
+}
+
+int PlaceNetworkFigure(uint32_t user, const std::array<uint8_t, 1024>& data, const std::vector<int>& preferred) {
+  portal::SoftwarePortal* software = GetSoftwarePortal();
+  if (!software || user >= g_player_slots.size()) return -2;
+  auto& slots = g_player_slots[user];
+  const int slot = FreeSlot(user, preferred, slots);
+  if (slot < 0) return -1;
+  if (!software->PlaceFigure(slot, data)) return -2;
+  slots.push_back(slot);
+  // One of this level's team (run_team_size), as a figure from the menu.
+  if (const SkylanderInfo* sky = FigureIn(slot)) run::Placed(user, *sky);
+  return slot;
+}
+
+void TakeOffNetworkFigure(int slot) {
+  RemoveFigureFromSlot(slot);
+  for (auto& slots : g_player_slots) slots.erase(std::remove(slots.begin(), slots.end(), slot), slots.end());
+}
+
+bool CallInMenuThread(std::function<void()> fn) {
+  rex::ui::WindowedAppContext* context = g_menu_thread_context.load();
+  if (!context) return false;
+  context->CallInUIThread(std::move(fn));
+  return true;
 }
 
 }  // namespace skylanders

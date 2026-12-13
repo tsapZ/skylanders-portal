@@ -14,13 +14,26 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <vector>
 
 #include "portal/portal_device.h"
 
 namespace skylanders::portal {
 
 inline constexpr uint32_t kNetworkFiguresMagic = 0x534B4E46;  // "SKNF"
-inline constexpr uint32_t kNetworkFiguresVersion = 1;
+// 2 (2026-12-13): the guest's figure list and the game's pick after the version 1 part.
+inline constexpr uint32_t kNetworkFiguresVersion = 2;
+inline constexpr size_t kGuestListMax = 256;
+inline constexpr size_t kGuestNameSize = 60;
+
+// One of the guest's own figures (no figure data): its type and variant, and the guest's file name.
+struct NetworkFigureEntry {
+  uint16_t id;
+  uint16_t variant;
+  char name[kGuestNameSize];  // UTF-8, NUL-terminated by the add-on (read with a bound anyway)
+};
+static_assert(sizeof(NetworkFigureEntry) == 64, "the add-on's layout");
 
 // `sequence` is odd while the add-on writes the request part (request, present, figure). The game
 // writes `written` and then counts `written_sequence` up.
@@ -33,8 +46,16 @@ struct NetworkFiguresBlock {
   uint8_t figure[kFigureSize];
   uint32_t written_sequence;
   uint8_t written[kFigureSize];
+  // Version 2. The guest's own figures for the guest's portal menu (`list_sequence` odd while the add-on
+  // writes them), and the pick from them there: the game writes `pick_index` (-1: off), then counts
+  // `pick_sequence` up; the add-on asks the guest for that figure.
+  uint32_t list_sequence;
+  uint32_t list_count;
+  NetworkFigureEntry list[kGuestListMax];
+  uint32_t pick_sequence;
+  int32_t pick_index;
 };
-static_assert(sizeof(NetworkFiguresBlock) == 2072, "the add-on's layout");
+static_assert(sizeof(NetworkFiguresBlock) == 18472, "the add-on's layout");
 
 struct NetworkFigureRequest {
   uint32_t request = 0;
@@ -45,6 +66,21 @@ struct NetworkFigureRequest {
 // The request part as the add-on left it; nullopt while it writes (an odd or moving sequence) or
 // when the block isn't one of ours (magic, version).
 std::optional<NetworkFigureRequest> ReadNetworkFigureRequest(NetworkFiguresBlock& block);
+
+// One of the guest's figures as the menu shows it: its place in the list (what a pick names).
+struct NetworkGuestFigure {
+  int32_t index = 0;
+  uint16_t id = 0;
+  uint16_t variant = 0;
+  std::string name;
+};
+
+// The guest's list as the add-on left it (at most kGuestListMax); nullopt while it writes it or when the block
+// isn't one of ours.
+std::optional<std::vector<NetworkGuestFigure>> ReadNetworkGuestList(NetworkFiguresBlock& block);
+
+// The guest's pick in the portal menu, for the add-on: the index, then the count up.
+void WriteNetworkGuestPick(NetworkFiguresBlock& block, int32_t index);
 
 // The game's write into the guest's figure, for the add-on: `written`, then the count up.
 void WriteNetworkFigureBack(NetworkFiguresBlock& block, const FigureData& data);
