@@ -156,19 +156,20 @@ void LoadChosenGpuPlugin(rex::RuntimeConfig& config) {
 
 void UpdateOldSettings(const std::filesystem::path& settings_path) {
   constexpr const char* kPath = "render_target_path_d3d12";
+  // Only the D3D12 part of the Xenos plugin has it. Not on Linux, not with the native renderer: there the update
+  // waits for a start that has it, else a "rtv" would stay for a later switch back to the Xenos renderer.
+  if (!rex::cvar::GetFlagInfo(kPath)) return;
   const rex::cvar::Source source = rex::cvar::GetFlagSource(kPath);
-  // Only the D3D12 part of the Xenos plugin has it (not on Linux, not with the native renderer).
-  const bool has_path = rex::cvar::GetFlagInfo(kPath) != nullptr;
   // Unset, the SDK chooses by itself (render_target_cache.cpp: any value but rtv and rov); "auto" says so in
   // the menu. A program default, so it isn't written into the file by that.
-  if (has_path && source == rex::cvar::Source::kDefault && rex::cvar::GetFlagByName(kPath).empty()) {
+  if (source == rex::cvar::Source::kDefault && rex::cvar::GetFlagByName(kPath).empty()) {
     rex::cvar::SetFlagAsProgramDefault(kPath, "auto");
   }
   if (settings_path.empty() || REXCVAR_GET(settings_version) >= 1) return;
   std::error_code ec;
   if (!std::filesystem::is_regular_file(settings_path, ec)) return;
-  if (has_path && source != rex::cvar::Source::kDefault && source != rex::cvar::Source::kConfig) return;
-  if (has_path && source == rex::cvar::Source::kConfig && rex::cvar::GetFlagByName(kPath) == "rtv") {
+  if (source != rex::cvar::Source::kDefault && source != rex::cvar::Source::kConfig) return;
+  if (source == rex::cvar::Source::kConfig && rex::cvar::GetFlagByName(kPath) == "rtv") {
     rex::cvar::SetFlagByName(kPath, "auto");
     WriteSetting(settings_path, "GPU/D3D12", kPath, "\"auto\"");
     REXLOG_INFO("Settings: the render path is Automatic now (was Fast from an older setup)");

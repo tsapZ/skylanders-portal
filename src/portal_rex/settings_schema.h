@@ -68,7 +68,8 @@ void LoadChosenGpuPlugin(rex::RuntimeConfig& config);
 // overrode the SDK's own choice, which takes the Exact path (ROV) on Intel graphics older than Arc: Fast draws
 // garbled, blown-out textures there (a UHD 620 player's pictures, both paths). Such a "rtv" becomes "auto" once;
 // Fast chosen again afterwards stays. Without the setting in the file it reads "auto" too, so the menu names it.
-// Does nothing while the command line sets it (a test run) or when the file doesn't exist. Call in OnPreSetup right
+// Does nothing while the command line sets it (a test run), when the file doesn't exist, or where the setting
+// doesn't exist (the native renderer, Linux: the update waits for a start that has it). Call in OnPreSetup right
 // after LoadChosenGpuPlugin (the setting belongs to the Xenos plugin), with the game's settings file.
 void UpdateOldSettings(const std::filesystem::path& settings_path);
 
