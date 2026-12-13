@@ -381,6 +381,13 @@ std::optional<ButtonAction> ObserveLocked(DeviceRecord& record, const X_INPUT_GA
   std::optional<ButtonAction> fired;
   bool any_chord_down = false;
   for (const OpenEntry& entry : OpenEntries()) {
+    // The co-op guest's pad opens nothing of the host's: not the settings menu (quit, restart, cheats, the host's
+    // settings) and not the player menu (who plays as player 1). Its buttons go to the game as plain presses. The
+    // portal menu, item off and quick swap stay: they are his own Skylander's (co-op security review 2026-12-13).
+    if (record.guest &&
+        (entry.action == ButtonAction::kSettingsMenu || entry.action == ButtonAction::kPlayerMenu)) {
+      continue;
+    }
     const bool down = (buttons & entry.buttons) == entry.buttons;
     if (!down) {
       continue;
@@ -1150,6 +1157,7 @@ std::vector<ConnectedDevice> ConnectedDevices() {
     device.keyboard = record.keyboard;
     device.pollable = !record.keyboard && record.driver->pollable();
     device.reassigned = record.forced_user.has_value();
+    device.guest = record.guest;
     devices.push_back(std::move(device));
   }
   return devices;
