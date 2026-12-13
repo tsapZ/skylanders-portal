@@ -47,7 +47,9 @@ void InstallPortal(const std::filesystem::path& default_figures_dir);
 // names a folder. The first time, the game's old folder in Documents (what `user_data_root` holds on
 // the way in, Documents\ssarecomp) is copied there and keeps a note; if that fails the old folder
 // stays in use. The shader cache goes along unless --cache_root names one. Logging starts after
-// OnConfigurePaths: SharedFiguresDir logs what this did.
+// OnConfigurePaths: SharedFiguresDir logs what this did. Then the folder is claimed for this copy of
+// the game: a second copy on the same folder brings the first to the front and ends here
+// (one_copy_guard.h).
 void UseSharedDataFolder(std::filesystem::path& user_data_root, std::filesystem::path& cache_root,
                          std::string_view game);
 // The user data folder UseSharedDataFolder settled on (--user_data_root's if given); empty before

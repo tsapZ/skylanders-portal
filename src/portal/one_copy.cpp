@@ -1,0 +1,93 @@
+#include "portal/one_copy.h"
+
+#include <cstdio>
+#include <system_error>
+
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
+#endif
+
+namespace skylanders {
+
+namespace fs = std::filesystem;
+
+std::string OneCopyName(const fs::path& data_folder) {
+  std::error_code ec;
+  fs::path path = fs::absolute(data_folder, ec);
+  if (ec) path = data_folder;
+  // Links and junctions resolved where the folder exists, so a folder reached two ways is one folder.
+  const fs::path canonical = fs::weakly_canonical(path, ec);
+  if (!ec) path = canonical;
+  const std::u8string u8 = path.lexically_normal().generic_u8string();
+  std::string text(reinterpret_cast<const char*>(u8.data()), u8.size());
+  while (text.size() > 1 && text.back() == '/') text.pop_back();
+#if defined(_WIN32)
+  // Windows folders don't tell case apart; letters beyond ASCII keep theirs (a rare second spelling there only
+  // costs the check, never the game).
+  for (char& c : text) {
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  }
+#endif
+  // FNV-1a, 64 bits: a short name for the object, the same in every build.
+  uint64_t hash = 14695981039346656037ull;
+  for (const unsigned char c : text) {
+    hash ^= c;
+    hash *= 1099511628211ull;
+  }
+  char name[48];
+  std::snprintf(name, sizeof(name), "SkylandersRecomp-%016llx", static_cast<unsigned long long>(hash));
+  return name;
+}
+
+OneCopyClaim ClaimDataFolder(const fs::path& data_folder) {
+  OneCopyClaim claim;
+#if defined(_WIN32)
+  // A named file mapping of four bytes: it is the claim (it lives as long as one of its handles does, handles are
+  // not inherited by the processes a game starts) and it holds the first copy's process id for the second one.
+  // "Local\": one per Windows session, as the data folder belongs to the user signed in.
+  const std::string name = "Local\\" + OneCopyName(data_folder);
+  const std::wstring wide(name.begin(), name.end());
+  HANDLE mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(DWORD), wide.c_str());
+  if (!mapping) return claim;
+  const bool taken = GetLastError() == ERROR_ALREADY_EXISTS;
+  auto* pid = static_cast<volatile DWORD*>(MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(DWORD)));
+  if (!taken) {
+    if (pid) *pid = GetCurrentProcessId();
+    // The handle and the view stay open until the process ends: that is the claim.
+    return claim;
+  }
+  claim.ours = false;
+  if (pid) {
+    claim.other_pid = *pid;
+    UnmapViewOfFile(const_cast<DWORD*>(pid));
+  }
+  CloseHandle(mapping);
+  return claim;
+#else
+  // A lock file in the folder, flock'ed: a second open of it (another process, or this one through another open)
+  // can't take the lock while the first holds it. O_CLOEXEC: F4's restart starts the game anew with fork and exec,
+  // and an inherited descriptor would hold the lock for the new game against itself.
+  std::error_code ec;
+  fs::create_directories(data_folder, ec);
+  const fs::path file = data_folder / ".one_copy.lock";
+  const int fd = ::open(file.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+  if (fd < 0) return claim;
+  if (::flock(fd, LOCK_EX | LOCK_NB) == 0) {
+    // The descriptor stays open until the process ends: that is the claim.
+    return claim;
+  }
+  if (errno == EWOULDBLOCK) claim.ours = false;
+  ::close(fd);
+  return claim;
+#endif
+}
+
+}  // namespace skylanders

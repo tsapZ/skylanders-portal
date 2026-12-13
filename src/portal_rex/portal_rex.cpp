@@ -30,6 +30,7 @@
 #include "portal/figure_catalog.h"
 #include "portal/figure_file.h"
 #include "portal/figure_stats.h"
+#include "portal_rex/one_copy_guard.h"
 #include "portal_rex/settings_menu.h"
 #include "portal_rex/settings_schema.h"
 #include "portal/hybrid/real_portal_bridge.h"
@@ -943,10 +944,10 @@ std::filesystem::path g_shared_user_data_root;
 std::mutex g_taken_off_mutex;
 std::map<int, TakenOffFigure> g_taken_off;
 uint64_t g_taken_off_count = 0;
-}  // namespace
 
-void UseSharedDataFolder(std::filesystem::path& user_data_root, std::filesystem::path& cache_root,
-                         std::string_view game) {
+// UseSharedDataFolder's choice of the folder; g_shared_user_data_root is the one this run uses on every way out.
+void SettleDataFolder(std::filesystem::path& user_data_root, std::filesystem::path& cache_root,
+                      std::string_view game) {
   namespace fs = std::filesystem;
   if (!REXCVAR_GET(user_data_root).empty()) {
     g_data_folder_note = "Data folder: " + Utf8Path(user_data_root) + " (--user_data_root)";
@@ -984,6 +985,14 @@ void UseSharedDataFolder(std::filesystem::path& user_data_root, std::filesystem:
   user_data_root = target;
   g_shared_user_data_root = target;
   if (REXCVAR_GET(cache_root).empty()) cache_root = target / "cache";
+}
+}  // namespace
+
+void UseSharedDataFolder(std::filesystem::path& user_data_root, std::filesystem::path& cache_root,
+                         std::string_view game) {
+  SettleDataFolder(user_data_root, cache_root, game);
+  // One copy of the game per data folder (one_copy_guard.h): a second one ends here.
+  KeepOneCopy(g_shared_user_data_root, game);
 }
 
 const std::filesystem::path& SharedUserDataRoot() { return g_shared_user_data_root; }
