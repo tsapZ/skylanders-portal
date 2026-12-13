@@ -42,6 +42,12 @@ constexpr int kOtherCopyWaitMs = 30000;
 constexpr int kOtherCopyWaitMs = 10000;
 #endif
 constexpr int kPollMs = 250;
+// A copy that is closing still shows its window for a moment after the player closed it (2026-12-13 test: 0.4 s): its
+// window counts as "the game is running" only when it is still there this long after it was first seen, with the
+// folder still held. A double-clicked running game comes to the front that much later.
+#if defined(_WIN32)
+constexpr int kWindowGraceMs = 1500;
+#endif
 
 void WaitForProcessToEnd(uint32_t pid) {
 #if defined(_WIN32)
@@ -89,18 +95,25 @@ enum class OtherCopy { kEnded, kInFront, kNotSeen };
 // two starts meet, and an elevated copy's claim can't be read at all).
 OtherCopy WaitForOtherCopy(const std::filesystem::path& data_folder, uint32_t pid) {
   (void)pid;  // Linux: no window to look for
+  int window_seen = -1;  // when the holder's window was first seen, in ms into the wait (-1: not now)
   for (int waited = 0; waited < kOtherCopyWaitMs; waited += kPollMs) {
 #if defined(_WIN32)
     if (pid) {
       WindowSearch search;
       search.pid = pid;
       EnumWindows(FindGameWindow, reinterpret_cast<LPARAM>(&search));
-      if (search.window) {
+      if (!search.window) {
+        window_seen = -1;
+      } else if (window_seen < 0) {
+        window_seen = waited;
+      } else if (waited - window_seen >= kWindowGraceMs) {
         if (IsIconic(search.window)) ShowWindow(search.window, SW_RESTORE);
         SetForegroundWindow(search.window);
         return OtherCopy::kInFront;
       }
     }
+#else
+    (void)window_seen;
 #endif
     std::this_thread::sleep_for(std::chrono::milliseconds(kPollMs));
     const OneCopyClaim claim = ClaimDataFolder(data_folder);
