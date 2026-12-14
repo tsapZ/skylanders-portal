@@ -122,6 +122,8 @@ void SetDevicePlayer(rex::input::DeviceId device, std::optional<uint32_t> user);
 // a level (the title, its menus, a load; dev/where.h HasPlayer), so a guest pressing at the title screen doesn't
 // become player 1 (the game takes whoever presses there first).
 void SetDeviceGuest(rex::input::DeviceId device);
+// The device is the co-op guest's pad (SetDeviceGuest).
+bool IsDeviceGuest(rex::input::DeviceId device);
 
 // Shows the game a short press of `button` (X_INPUT_GAMEPAD_*) on every device of `user`, a moment
 // from now and even while the device is still hidden after a menu: the menu presses the game's own

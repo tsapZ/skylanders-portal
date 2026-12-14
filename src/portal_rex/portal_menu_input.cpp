@@ -1067,6 +1067,12 @@ void SetDeviceGuest(DeviceId device) {
   g_devices[uint64_t(device)].guest = true;
 }
 
+bool IsDeviceGuest(DeviceId device) {
+  std::lock_guard lock(g_mutex);
+  auto it = g_devices.find(uint64_t(device));
+  return it != g_devices.end() && it->second.guest;
+}
+
 void SetDevicePlayer(DeviceId device, std::optional<uint32_t> user) {
   std::lock_guard lock(g_mutex);
   if (user && *user >= rex::input::kMaxGuestUsers) {
