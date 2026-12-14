@@ -61,7 +61,8 @@ std::string BuildAndSystemLine(std::string_view title);
 const char* GameVersion();
 const char* GameCommit();
 
-// Human-readable explanation for anything other than XexCheck::Match; empty for a match. UTF-8, so
+// Human-readable explanation for anything other than XexCheck::Match; for a match, a title update's default.xexp
+// next to the xex (RomTitleUpdateProblem, title_update.h), else empty. UTF-8, so
 // a game folder with any Unicode characters is shown exactly as it was tried (see Utf8()).
 // `game` names the disc to put in, e.g. "Skylanders: SuperChargers".
 std::string DescribeXexProblem(const std::filesystem::path& xex, const XexCheckResult& result,

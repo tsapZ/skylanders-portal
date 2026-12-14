@@ -107,7 +107,13 @@ void TestChoice() {
   CHECK(Has(RomTitleUpdateProblem(rom, list), "Move it"));
   CHECK(RomTitleUpdateProblem(rom, list + ",own_update=" + upd).empty());
   CHECK(Has(RomTitleUpdateProblem(rom, list + ",own_update=" + std::string(64, 'f')), "Move it"));
+  // The disc check says it too, for every game: a matching disc with a default.xexp beside it.
+  XexCheckResult match;
+  match.status = XexCheck::Match;
+  CHECK(Has(DescribeXexProblem(rom / "default.xex", match, list, "Game"), "Move it"));
+  CHECK(DescribeXexProblem(rom / "default.xex", match, list + ",own_update=" + upd, "Game").empty());
   fs::remove(rom / "default.xexp");
+  CHECK(DescribeXexProblem(rom / "default.xex", match, list, "Game").empty());
   // An update no entry knows: play here, and say so.
   choice = ChooseTitleUpdate(folder, kBase, kBase + ",update=g_update.exe@" + kBase + "@" + std::string(64, 'e'),
                              "g.exe", false);

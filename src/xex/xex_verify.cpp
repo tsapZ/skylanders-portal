@@ -2,6 +2,7 @@
 
 #include <crypto/sha256.h>
 
+#include "xex/title_update.h"
 #include "xex/xex_header.h"
 
 #include <algorithm>
@@ -201,7 +202,9 @@ std::string DescribeXexProblem(const std::filesystem::path& xex, const XexCheckR
   switch (result.status) {
     case XexCheck::Match:
     case XexCheck::SameCode:
-      return {};
+      // The disc is right; a title update's default.xexp beside it is not (title_update.h): the SDK applies it to
+      // this exe, whose code is the disc's alone, and the game breaks (2026-12-15, all six games).
+      return RomTitleUpdateProblem(xex.parent_path(), expected_sha256);
     case XexCheck::Unreadable:
       // The path is the one the game reads (rom\default.xex in the game's folder): saying "the game
       // folder" alone had people put the disc next to the exe (seen on a fresh Windows, 2026-11-01).
