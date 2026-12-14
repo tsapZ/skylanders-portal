@@ -25,14 +25,51 @@ namespace fs = std::filesystem;
 
 namespace {
 // The claims this process holds (ReleaseDataFolders gives them up): Windows the mapping handle and its view, Linux
-// the locked descriptor.
-std::mutex g_claims_mutex;
+// the locked descriptor. Made once and never destroyed (code review 2026-12-14): KeepOneCopy's restart thread is
+// detached and may still claim while the process exits, after static destructors would have run.
+struct Claims {
+  std::mutex mutex;
 #if defined(_WIN32)
-std::vector<std::pair<HANDLE, void*>> g_claims;
+  std::vector<std::pair<HANDLE, void*>> list;
 #else
-std::vector<int> g_claims;
+  std::vector<int> list;
 #endif
+  bool released = false;  // under mutex
+};
+Claims& OwnClaims() {
+  static Claims* claims = new Claims;
+  return *claims;
+}
+// Read without the lock to skip the work; KeepClaim decides under it.
 std::atomic<bool> g_released{false};
+
+#if defined(_WIN32)
+// Keeps a claim just made, unless ReleaseDataFolders ran meanwhile (code review 2026-12-14: the restart thread could
+// pass the first check, then keep its claim after the release, and the other build's exe met it): then the claim is
+// let go at once. True when kept.
+bool KeepClaim(HANDLE mapping, void* view) {
+  Claims& claims = OwnClaims();
+  std::lock_guard lock(claims.mutex);
+  if (claims.released) {
+    if (view) UnmapViewOfFile(view);
+    CloseHandle(mapping);
+    return false;
+  }
+  claims.list.emplace_back(mapping, view);
+  return true;
+}
+#else
+bool KeepClaim(int fd) {
+  Claims& claims = OwnClaims();
+  std::lock_guard lock(claims.mutex);
+  if (claims.released) {
+    ::close(fd);
+    return false;
+  }
+  claims.list.push_back(fd);
+  return true;
+}
+#endif
 }  // namespace
 
 std::string OneCopyName(const fs::path& data_folder) {
@@ -88,9 +125,9 @@ OneCopyClaim ClaimDataFolder(const fs::path& data_folder) {
   auto* pid = static_cast<volatile DWORD*>(MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(DWORD)));
   if (!taken) {
     if (pid) *pid = GetCurrentProcessId();
-    // The handle and the view stay open until the process ends (or ReleaseDataFolders): that is the claim.
-    std::lock_guard lock(g_claims_mutex);
-    g_claims.emplace_back(mapping, const_cast<DWORD*>(pid));
+    // The handle and the view stay open until the process ends (or ReleaseDataFolders): that is the claim. Released
+    // meanwhile: nothing is held, "ours" as for any claim after a release.
+    KeepClaim(mapping, const_cast<DWORD*>(pid));
     return claim;
   }
   claim.ours = false;
@@ -115,8 +152,7 @@ OneCopyClaim ClaimDataFolder(const fs::path& data_folder) {
     char text[16];
     const int length = std::snprintf(text, sizeof(text), "%d\n", int(::getpid()));
     if (length > 0 && ::ftruncate(fd, 0) == 0) (void)!::pwrite(fd, text, size_t(length), 0);
-    std::lock_guard lock(g_claims_mutex);
-    g_claims.push_back(fd);
+    KeepClaim(fd);
     return claim;
   }
   if (errno == EWOULDBLOCK) claim.ours = false;
@@ -127,16 +163,18 @@ OneCopyClaim ClaimDataFolder(const fs::path& data_folder) {
 
 void ReleaseDataFolders() {
   g_released = true;
-  std::lock_guard lock(g_claims_mutex);
+  Claims& claims = OwnClaims();
+  std::lock_guard lock(claims.mutex);
+  claims.released = true;
 #if defined(_WIN32)
-  for (const auto& [mapping, view] : g_claims) {
+  for (const auto& [mapping, view] : claims.list) {
     if (view) UnmapViewOfFile(view);
     CloseHandle(mapping);
   }
 #else
-  for (const int fd : g_claims) ::close(fd);
+  for (const int fd : claims.list) ::close(fd);
 #endif
-  g_claims.clear();
+  claims.list.clear();
 }
 
 DataFolderHolder FindDataFolderHolder(const fs::path& data_folder) {
