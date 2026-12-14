@@ -125,6 +125,12 @@ void SetDevicePlayer(rex::input::DeviceId device, std::optional<uint32_t> user);
 void SetDeviceGuest(rex::input::DeviceId device, uint32_t home_user = 1);
 // The device is the co-op guest's pad (SetDeviceGuest).
 bool IsDeviceGuest(rex::input::DeviceId device);
+// Which guests the game may see, by their home user (bit n: a guest whose SetDeviceGuest home is guest user n); the
+// others are mute for the game as outside play. Default all. Spyro's Adventure's extra players clear player 3's guest
+// (user 3) until player 2 or 3 is in and player 4's (user 2) until player 3 or 4 is: the game's join of player 2 takes A
+// from any controller, so a guest there for player 3 started player 2's join on whoever had player 2's controller
+// (code review 2026-12-14). Any thread.
+void SetGuestHomesLive(uint32_t users);
 // A guest pad's home player (SetDeviceGuest's home_user, 0-based; 1 = player 2, the first guest); 0 for any other device.
 uint32_t GuestHomeUser(rex::input::DeviceId device);
 

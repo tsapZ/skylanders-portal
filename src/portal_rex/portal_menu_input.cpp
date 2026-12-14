@@ -183,6 +183,14 @@ bool GuestMuted() {
   g_guest_live.store(true, std::memory_order_relaxed);
   return false;
 }
+// SetGuestHomesLive: bit n, a guest at home on guest user n may reach the game.
+std::atomic<uint32_t> g_guest_homes_live{0xFu};
+// A guest device mute for the game now: outside play, or its player may not join yet (SetGuestHomesLive).
+bool GuestMutedLocked(const DeviceRecord& record) {
+  if (!record.guest) return false;
+  if (GuestMuted()) return true;
+  return record.guest_home >= 32 || !((g_guest_homes_live.load(std::memory_order_relaxed) >> record.guest_home) & 1u);
+}
 std::function<void()> g_menu_closer;  // UI thread only
 std::atomic<bool> g_menu_closable{false};
 std::optional<DeviceId> g_keyboard;
@@ -593,7 +601,7 @@ class MenuInputDriver final : public InputDriver {
       DeviceRecord& record = g_devices[uint64_t(id)];
       NintendoLayout(record, state.gamepad);
       // A co-op guest is mute for the game outside play (GuestMuted).
-      if (record.guest && GuestMuted()) std::memset(&state.gamepad, 0, sizeof(state.gamepad));
+      if (GuestMutedLocked(record)) std::memset(&state.gamepad, 0, sizeof(state.gamepad));
     }
     // --input_record: the raw state of a real pad, before the menu and the remapping see it (a replay
     // goes through both again).
@@ -685,7 +693,7 @@ class MenuInputDriver final : public InputDriver {
     bool muted = false;
     {
       std::lock_guard lock(g_mutex);
-      muted = g_devices[uint64_t(id)].guest && GuestMuted();  // see GuestMuted
+      muted = GuestMutedLocked(g_devices[uint64_t(id)]);  // see GuestMuted, SetGuestHomesLive
     }
     if (muted) {
       // Read and thrown away, so the pad's own key state follows the buttons: a button held while muted would
@@ -1075,6 +1083,13 @@ void SetDeviceGuest(DeviceId device, uint32_t home_user) {
   DeviceRecord& record = g_devices[uint64_t(device)];
   record.guest = true;
   record.guest_home = home_user < rex::input::kMaxGuestUsers ? home_user : 1;
+}
+
+void SetGuestHomesLive(uint32_t users) {
+  const uint32_t before = g_guest_homes_live.exchange(users, std::memory_order_relaxed);
+  if (before != users) {
+    REXLOG_INFO("Input: co-op guests the game sees, by home user: {:04b} (user 3..0)", users & 0xFu);
+  }
 }
 
 bool IsDeviceGuest(DeviceId device) {
