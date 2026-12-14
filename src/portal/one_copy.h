@@ -32,4 +32,17 @@ struct OneCopyClaim {
 // folder, from another process or from this one, finds it taken.
 OneCopyClaim ClaimDataFolder(const std::filesystem::path& data_folder);
 
+struct DataFolderHolder {
+  // A process holds the folder: a copy of the game runs on it.
+  bool held = false;
+  // That process, when it can be read (0: it runs with more rights, or it is writing its claim this moment).
+  uint32_t pid = 0;
+};
+
+// Who holds `data_folder`, without claiming it and without making the folder. For Core of Light before a start
+// (2026-12-14): a game already running on that folder is brought to the front instead of starting a copy that would
+// only hand over to it and end. On Linux the look takes a shared lock for a moment; a copy starting in that moment
+// finds the folder taken and takes it at its next try, a quarter second later (one_copy_guard).
+DataFolderHolder FindDataFolderHolder(const std::filesystem::path& data_folder);
+
 }  // namespace skylanders

@@ -12,6 +12,8 @@
 
 #if defined(_WIN32)
 #include <windows.h>
+#else
+#include <unistd.h>
 #endif
 
 namespace fs = std::filesystem;
@@ -67,10 +69,37 @@ void TestClaims() {
   fs::remove_all(base.parent_path(), ec);
 }
 
+// FindDataFolderHolder: looks without claiming (the folder can still be claimed afterwards), finds this process's
+// claim with its id under another spelling, and makes no folder.
+void TestHolder() {
+  const fs::path base = ScratchFolder("holder");
+  std::error_code ec;
+  fs::create_directories(base / "Giants", ec);
+  fs::create_directories(base / "Swap Force", ec);
+  CHECK(!skylanders::FindDataFolderHolder(base / "Giants").held);
+  CHECK(skylanders::ClaimDataFolder(base / "Giants").ours);
+  const skylanders::DataFolderHolder holder = skylanders::FindDataFolderHolder(base / "Giants");
+  CHECK(holder.held);
+#if defined(_WIN32)
+  CHECK(holder.pid == GetCurrentProcessId());
+  CHECK(skylanders::FindDataFolderHolder(base / "GIANTS").held);
+#else
+  CHECK(holder.pid == uint32_t(getpid()));
+#endif
+  CHECK(skylanders::FindDataFolderHolder(base / "x" / ".." / "Giants").held);
+  CHECK(!skylanders::FindDataFolderHolder(base / "Swap Force").held);
+  CHECK(!skylanders::FindDataFolderHolder(base / "not there").held);
+  CHECK(!fs::exists(base / "not there"));
+  // Looking took nothing: the claim still holds against a second one.
+  CHECK(!skylanders::ClaimDataFolder(base / "Giants").ours);
+  fs::remove_all(base.parent_path(), ec);
+}
+
 }  // namespace
 
 int main() {
   TestNames();
   TestClaims();
+  TestHolder();
   return Finish("one_copy");
 }
