@@ -21,6 +21,7 @@
 #include "portal/software/software_portal.h"
 #include "portal_rex/portal_menu.h"
 #include "portal_rex/portal_menu_input.h"
+#include "portal_rex/player_menu.h"
 #include "portal_rex/portal_rex.h"
 
 #if REX_PLATFORM_WIN32
@@ -193,7 +194,7 @@ bool Apply(int guest, const portal::NetworkFigureRequest& request) {
     if (state.put_on.size() >= kPutOnKept) state.put_on.erase(state.put_on.begin());
     state.put_on.push_back(key);
   }
-  REXLOG_INFO("Co-op: {} figure is on (slot {}, player {})", who, slot, user + 1);
+  REXLOG_INFO("Co-op: {} figure is on (slot {}, player {})", who, slot, PlayerIndexOfUser(user) + 1);
   return true;
 }
 
@@ -319,14 +320,15 @@ void PickNetworkFigure(int guest, uint32_t user, const portal::NetworkGuestFigur
   std::lock_guard lock(state.mutex);
   if (!state.block) return;
   if (index < 0) {
-    REXLOG_WARN("Co-op: player {} picked a figure that is no longer in {} list", user + 1, GuestName(guest));
+    REXLOG_WARN("Co-op: player {} picked a figure that is no longer in {} list", PlayerIndexOfUser(user) + 1,
+                GuestName(guest));
     return;
   }
   state.pick_user = user;
   state.pick_slots = slots;
   state.picked = index;
   portal::WriteNetworkGuestPick(*state.block, index);
-  REXLOG_INFO("Co-op: player {} picks figure {} of {} list", user + 1, index, GuestName(guest));
+  REXLOG_INFO("Co-op: player {} picks figure {} of {} list", PlayerIndexOfUser(user) + 1, index, GuestName(guest));
 #else
   (void)guest;
   (void)user;
