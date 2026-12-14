@@ -149,4 +149,18 @@ std::string OwnTitleUpdateProblem(const fs::path& rom, std::string_view xex_sha2
   return {};
 }
 
+std::string RomTitleUpdateProblem(const fs::path& rom, std::string_view list) {
+  const fs::path patch = rom / "default.xexp";
+  std::error_code ec;
+  if (!fs::is_regular_file(patch, ec)) return {};
+  const std::string own = OwnTitleUpdate(list);
+  if (!own.empty()) {
+    const std::optional<std::string> actual = Sha256File(patch);
+    if (actual && Lower(*actual) == own) return {};
+  }
+  return "There is a title update (default.xexp) in the game's folder, " + Utf8(rom) +
+         ". There it breaks the game.\nMove it, with the update's archives folder, into " + Utf8(TitleUpdateFolder(rom)) +
+         ": a game that has a build for that update starts it from there, any other plays without it.";
+}
+
 }  // namespace skylanders::xex

@@ -94,6 +94,13 @@ void TestChoice() {
   choice = ChooseTitleUpdate(rom, kOther, list, "g.exe");
   CHECK(choice.exe.empty());
   CHECK(Has(choice.note, "another copy of the disc"));
+  // A title update in rom\: named for any build but the update's own.
+  CHECK(RomTitleUpdateProblem(rom, list).empty());
+  Write(rom / "default.xexp", "made-up update");
+  CHECK(Has(RomTitleUpdateProblem(rom, list), "Move it"));
+  CHECK(RomTitleUpdateProblem(rom, list + ",own_update=" + upd).empty());
+  CHECK(Has(RomTitleUpdateProblem(rom, list + ",own_update=" + std::string(64, 'f')), "Move it"));
+  fs::remove(rom / "default.xexp");
   // An update no entry knows: play here, and say so.
   choice = ChooseTitleUpdate(rom, kBase, kBase + ",update=g_update.exe@" + kBase + "@" + std::string(64, 'e'), "g.exe");
   CHECK(choice.exe.empty());
