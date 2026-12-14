@@ -1,0 +1,84 @@
+// network_pad_block: the co-op add-on's pad blocks, one per guest slot (portal/network_pad_block.h): their names, the
+// player each slot plays as, and when a block counts as a connected guest.
+
+#include <cstddef>
+#include <cstring>
+#include <cwchar>
+
+#include "portal/network_pad_block.h"
+#include "portal/player_columns.h"
+#include "test_util.h"
+
+using namespace skylanders;
+
+namespace {
+
+// What the add-on's writer leaves in a block (SkylandersCoop src/input/network_pad_block.h).
+NetworkPadBlock Written(uint64_t heartbeat_ms) {
+  NetworkPadBlock block{};
+  block.magic = kNetworkPadMagic;
+  block.version = kNetworkPadVersion;
+  block.sequence = 2;
+  block.connected = 1;
+  block.heartbeat_ms = heartbeat_ms;
+  return block;
+}
+
+}  // namespace
+
+// The add-on's copy has the same layout: a field moved on one side only would read another field.
+static_assert(sizeof(NetworkPadBlock) == 48, "NetworkPadBlock changed: change SkylandersCoop's copy too");
+static_assert(offsetof(NetworkPadBlock, heartbeat_ms) == 16 && offsetof(NetworkPadBlock, buttons) == 24 &&
+                  offsetof(NetworkPadBlock, rumble_left) == 36 && offsetof(NetworkPadBlock, rumble_sequence) == 40,
+              "NetworkPadBlock changed: change SkylandersCoop's copy too");
+
+int main() {
+  // Slot 0 keeps the first version's name: an add-on with one guest works unchanged.
+  CHECK(std::wcscmp(kNetworkPadBlockName, L"Local\\SkylandersNetworkPad") == 0);
+  CHECK(kNetworkPadBlockNames[0] == kNetworkPadBlockName);
+  // Every slot has its own block.
+  for (int a = 0; a < kNetworkPadSlots; ++a) {
+    for (int b = a + 1; b < kNetworkPadSlots; ++b) CHECK(std::wcscmp(kNetworkPadBlockNames[a], kNetworkPadBlockNames[b]) != 0);
+  }
+
+  // The first guest is player 2, the others 3 and 4; the host stays player 1. Players 3 and 4 are guest users 3 and
+  // 2 (Spyro's Adventure's extra players), so the player menu's columns must put slot N in player N+2's column.
+  CHECK(NetworkPadSlotPlayer(0) == 1);
+  CHECK(NetworkPadSlotPlayer(1) == 3);
+  CHECK(NetworkPadSlotPlayer(2) == 2);
+  portal::PlayerColumns four{2};
+  for (int slot = 0; slot < kNetworkPadSlots; ++slot) CHECK(four.ColumnOf(NetworkPadSlotPlayer(slot)) == uint32_t(slot) + 1);
+  // Three players (one extra): slot 2's guest has no player and sits in "Not playing".
+  portal::PlayerColumns three{1};
+  CHECK(three.ColumnOf(NetworkPadSlotPlayer(1)) == 2);
+  CHECK(three.ColumnOf(NetworkPadSlotPlayer(2)) == three.Players());
+  // Two players: the second and third guests don't play.
+  portal::PlayerColumns two{0};
+  CHECK(two.ColumnOf(NetworkPadSlotPlayer(0)) == 1);
+  CHECK(two.ColumnOf(NetworkPadSlotPlayer(1)) == two.Players());
+  CHECK(two.ColumnOf(NetworkPadSlotPlayer(2)) == two.Players());
+
+  // Connected: the add-on's magic and version, its connected flag, a heartbeat younger than a second.
+  const uint64_t now = 100000;
+  CHECK(NetworkPadConnected(Written(now), now));
+  CHECK(NetworkPadConnected(Written(now - 999), now));
+  CHECK(!NetworkPadConnected(Written(now - 1000), now));
+  CHECK(!NetworkPadConnected(Written(0), now));
+  // A heartbeat written after the time was read (the reader's clock behind the writer's) is fresh, not 49 days old.
+  CHECK(NetworkPadConnected(Written(now + 5), now));
+
+  NetworkPadBlock block = Written(now);
+  block.connected = 0;  // the guest left; the add-on keeps writing the heartbeat
+  CHECK(!NetworkPadConnected(block, now));
+  block = Written(now);
+  block.version = kNetworkPadVersion + 1;  // a newer add-on's layout: not read as this one
+  CHECK(!NetworkPadConnected(block, now));
+  block = Written(now);
+  block.magic = 0;  // a block nobody wrote yet
+  CHECK(!NetworkPadConnected(block, now));
+  NetworkPadBlock zero;
+  std::memset(&zero, 0, sizeof(zero));
+  CHECK(!NetworkPadConnected(zero, now));
+
+  return Finish("network_pad");
+}

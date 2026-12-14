@@ -131,6 +131,8 @@ struct DeviceRecord {
   std::optional<uint32_t> forced_user;  // set by SetDevicePlayer
   bool pressed = false;  // has pressed a button since the game started (FirstPadIsPlayerOne)
   bool guest = false;    // the co-op add-on's network pad (SetDeviceGuest): mute until the game first has a player
+  // A guest's own guest user (SetDeviceGuest): 1 (player 2) for the first guest, 3 and 2 (players 3 and 4) for the others.
+  uint32_t guest_home = 1;
   // Open-button tracking.
   uint16_t last_buttons = 0;
   bool chord_fired = false;  // an open chord fired and its buttons are still down
@@ -508,6 +510,12 @@ void RemapPad(X_INPUT_GAMEPAD& pad) {
 uint32_t UserOfLocked(const DeviceRecord& record) {
   if (record.forced_user) {
     return *record.forced_user;
+  }
+  // A co-op guest unmoved plays as its home player, as SetDevicePlayer's "back to its slot" puts it: the player
+  // menu's natural_user (ConnectedDevices) must agree, or moving guest 2 to player 2 came out as "back to its slot"
+  // and left it at player 3 (2026-12-14, more than one guest).
+  if (record.guest) {
+    return record.guest_home;
   }
   if (record.keyboard) {
     // The keyboard plays as player 1 or 2 (keyboard_player), also in a game with extra players.
@@ -1062,9 +1070,11 @@ std::vector<DeviceId> PadsOfUser(uint32_t user) {
   return pads;
 }
 
-void SetDeviceGuest(DeviceId device) {
+void SetDeviceGuest(DeviceId device, uint32_t home_user) {
   std::lock_guard lock(g_mutex);
-  g_devices[uint64_t(device)].guest = true;
+  DeviceRecord& record = g_devices[uint64_t(device)];
+  record.guest = true;
+  record.guest_home = home_user < rex::input::kMaxGuestUsers ? home_user : 1;
 }
 
 bool IsDeviceGuest(DeviceId device) {
@@ -1073,15 +1083,21 @@ bool IsDeviceGuest(DeviceId device) {
   return it != g_devices.end() && it->second.guest;
 }
 
+uint32_t GuestHomeUser(DeviceId device) {
+  std::lock_guard lock(g_mutex);
+  auto it = g_devices.find(uint64_t(device));
+  return it != g_devices.end() && it->second.guest ? it->second.guest_home : 0;
+}
+
 void SetDevicePlayer(DeviceId device, std::optional<uint32_t> user) {
   std::lock_guard lock(g_mutex);
   if (user && *user >= rex::input::kMaxGuestUsers) {
     return;
   }
   DeviceRecord& record = g_devices[uint64_t(device)];
-  // A co-op guest's "back to its slot" is player 2, not the slot of its order (with the host on keyboard only it
-  // would be player 1; lib review 2026-11-29).
-  if (!user && record.guest) user = 1;
+  // A co-op guest's "back to its slot" is its home player (player 2 for the first guest), not the slot of its order
+  // (with the host on keyboard only it would be player 1; lib review 2026-11-29).
+  if (!user && record.guest) user = record.guest_home;
   record.forced_user = user;
 }
 

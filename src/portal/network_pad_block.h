@@ -1,0 +1,63 @@
+// The co-op add-on's pad blocks: their layout, their names per guest slot, and when a block counts as a connected
+// guest. portal_rex/network_pad.cpp reads them as controllers; this part has no Windows or rex in it, so its rules
+// are unit-tested (tests/network_pad_test.cpp).
+//
+// The add-on's copy is SkylandersCoop src/input/network_pad_block.h: keep the two the same. More than one guest
+// (SkylandersCoop docs/multi-guest-plan.md, 2026-12-14): one block per guest slot. Slot 0 keeps the first version's
+// name, so an add-on with one guest works with this lib unchanged.
+
+#pragma once
+
+#include <cstdint>
+
+namespace skylanders {
+
+inline constexpr int kNetworkPadSlots = 3;
+inline constexpr const wchar_t* kNetworkPadBlockNames[kNetworkPadSlots] = {
+    L"Local\\SkylandersNetworkPad", L"Local\\SkylandersNetworkPad2", L"Local\\SkylandersNetworkPad3"};
+// Slot 0's name (the first version's only block).
+inline constexpr const wchar_t* kNetworkPadBlockName = kNetworkPadBlockNames[0];
+inline constexpr uint32_t kNetworkPadMagic = 0x534B4E50;  // "SKNP"
+inline constexpr uint32_t kNetworkPadVersion = 1;
+// The add-on writes on every change of the guest's pad and at least every 50 ms; a block older than this means the
+// guest (or the add-on) is gone.
+inline constexpr uint64_t kNetworkPadStaleMs = 1000;
+
+// The pad fields are XINPUT_GAMEPAD's. `sequence` is odd while the writer writes (a reader copies
+// the block and keeps the copy only when the sequence was even and the same before and after).
+// The game's rumble goes the other way, for the add-on to send to the guest.
+struct NetworkPadBlock {
+  uint32_t magic;
+  uint32_t version;
+  uint32_t sequence;
+  uint32_t connected;      // 1 while a guest is connected
+  uint64_t heartbeat_ms;   // GetTickCount64() at the last write; stale after a second
+  uint16_t buttons;
+  uint8_t left_trigger;
+  uint8_t right_trigger;
+  int16_t thumb_lx;
+  int16_t thumb_ly;
+  int16_t thumb_rx;
+  int16_t thumb_ry;
+  uint16_t rumble_left;    // written by the game
+  uint16_t rumble_right;
+  uint32_t rumble_sequence;
+};
+
+// The guest user (controller index the game reads) a slot's guest plays as: slot 0 is player 2 (user 1), slot 1
+// player 3, slot 2 player 4. Spyro's Adventure's player 3 reads user 3 and player 4 user 2 (portal/player_columns.h),
+// so slots 1 and 2 are users 3 and 2; in the games with two players both land in "Not playing".
+inline constexpr uint32_t NetworkPadSlotPlayer(int slot) {
+  constexpr uint32_t kSlotUser[kNetworkPadSlots] = {1, 3, 2};
+  return slot >= 0 && slot < kNetworkPadSlots ? kSlotUser[slot] : 1;
+}
+
+// Whether a clean copy of a block is a connected guest: the add-on's magic and version, its connected flag, and a
+// heartbeat younger than kNetworkPadStaleMs. `now_ms` is read after the copy: a heartbeat written after an earlier
+// read is ahead of it and counts as fresh (else now - heartbeat wraps round).
+inline bool NetworkPadConnected(const NetworkPadBlock& block, uint64_t now_ms) {
+  const bool fresh = block.heartbeat_ms >= now_ms || now_ms - block.heartbeat_ms < kNetworkPadStaleMs;
+  return block.magic == kNetworkPadMagic && block.version == kNetworkPadVersion && block.connected == 1 && fresh;
+}
+
+}  // namespace skylanders

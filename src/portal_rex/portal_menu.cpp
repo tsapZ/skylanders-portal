@@ -3107,8 +3107,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       for (const SkylanderInfo* extra : {current_item_, current_sidekick_}) {
         if (auto index = library_.CharacterIndex(extra)) extras_.push_back(*index);
       }
-      // The co-op guest's pad: its own figures too, and first (decision #64).
-      if (menu_input::IsDeviceGuest(device_)) LoadGuestFigures();
+      // The co-op guest's pad: its own figures too, and first (decision #64). Only the first guest's (home player 2):
+      // the figures block is that guest's, so a second or third guest would see and place the first one's figures
+      // (more than one guest, 2026-12-14; a block per guest comes later).
+      if (menu_input::IsDeviceGuest(device_) && menu_input::GuestHomeUser(device_) == 1) LoadGuestFigures();
       OpenFirstTab();
       if (!guest_.empty() && !companion_request_) OpenGuestTab();
       if (companion_request_) OpenCompanionTab(*companion_request_);
