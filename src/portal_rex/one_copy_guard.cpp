@@ -41,6 +41,9 @@ constexpr int kOtherCopyWaitMs = 30000;
 #else
 constexpr int kOtherCopyWaitMs = 10000;
 #endif
+// A holder run as administrator: its window can't be found (no process id), only its end waited for, which a closing
+// copy reaches in a few seconds; then the message says why (code review 2026-12-14: 30 s and "it may hang" before).
+constexpr int kDeniedWaitMs = 8000;
 constexpr int kPollMs = 250;
 // A copy that is closing still shows its window for a moment after the player closed it (2026-12-13 test: 0.4 s): its
 // window counts as "the game is running" only when it is still there this long after it was first seen, with the
@@ -69,12 +72,16 @@ struct WindowSearch {
   HWND window = nullptr;
 };
 
-// The game's own window: visible, top level, not owned by another window (a message box of the first copy is).
+// The game's own window: visible, top level, not owned by another window, not a dialog (an error box made with no
+// owner window is top level and unowned too, code review 2026-12-14: it must not count as the running game).
 BOOL CALLBACK FindGameWindow(HWND window, LPARAM param) {
   auto* search = reinterpret_cast<WindowSearch*>(param);
   DWORD owner = 0;
   GetWindowThreadProcessId(window, &owner);
   if (owner != search->pid || !IsWindowVisible(window) || GetWindow(window, GW_OWNER)) return TRUE;
+  wchar_t window_class[16] = L"";
+  GetClassNameW(window, window_class, 16);
+  if (wcscmp(window_class, L"#32770") == 0) return TRUE;  // the dialog class (message boxes)
   search->window = window;
   return FALSE;
 }
@@ -93,10 +100,10 @@ enum class OtherCopy { kEnded, kInFront, kNotSeen };
 // Waits for the copy that holds the folder: its window in front (Windows), or the folder free again because that copy
 // ended (then this process holds it). `pid`: the holder's process id, 0 while unknown (it may not be written yet when
 // two starts meet, and an elevated copy's claim can't be read at all).
-OtherCopy WaitForOtherCopy(const std::filesystem::path& data_folder, uint32_t pid) {
+OtherCopy WaitForOtherCopy(const std::filesystem::path& data_folder, uint32_t pid, int wait_ms) {
   (void)pid;  // Linux: no window to look for
   int window_seen = -1;  // when the holder's window was first seen, in ms into the wait (-1: not now)
-  for (int waited = 0; waited < kOtherCopyWaitMs; waited += kPollMs) {
+  for (int waited = 0; waited < wait_ms; waited += kPollMs) {
 #if defined(_WIN32)
     if (pid) {
       WindowSearch search;
@@ -107,6 +114,9 @@ OtherCopy WaitForOtherCopy(const std::filesystem::path& data_folder, uint32_t pi
       } else if (window_seen < 0) {
         window_seen = waited;
       } else if (waited - window_seen >= kWindowGraceMs) {
+        // The folder may have come free since the last poll (the holder ended meanwhile): then this copy runs, and
+        // no window of the ending one comes to the front (code review 2026-12-14).
+        if (ClaimDataFolder(data_folder).ours) return OtherCopy::kEnded;
         if (IsIconic(search.window)) ShowWindow(search.window, SW_RESTORE);
         SetForegroundWindow(search.window);
         return OtherCopy::kInFront;
@@ -123,17 +133,23 @@ OtherCopy WaitForOtherCopy(const std::filesystem::path& data_folder, uint32_t pi
   return OtherCopy::kNotSeen;
 }
 
-// Said when the holder neither showed a window nor ended in time.
-void SayAlreadyRunning(std::string_view game) {
+// Said when the holder neither showed a window nor ended in time. `denied`: it runs as administrator.
+void SayAlreadyRunning(std::string_view game, bool denied) {
 #if defined(_WIN32)
   const std::wstring name = Widen(game);
   const std::wstring text =
+      denied ? name + L" is already running as administrator. Close it first, or start this one as administrator "
+                      L"too.\n\n" +
+                   name + L" läuft schon als Administrator. Beende es zuerst, oder starte dieses auch als "
+                          L"Administrator."
+             :
       name + L" is already running. If its window doesn't show up, it may hang: end it in Task Manager, then start "
              L"the game again.\n\n" +
       name + L" l\u00e4uft schon. Zeigt sich sein Fenster nicht, h\u00e4ngt es vielleicht: beende es im Task-Manager und "
              L"starte das Spiel dann noch einmal.";
   MessageBoxW(nullptr, text.c_str(), name.c_str(), MB_OK | MB_ICONINFORMATION);
 #else
+  (void)denied;
   std::fprintf(stderr, "%.*s is already running on this data folder; this copy ends.\n",
                static_cast<int>(game.size()), game.data());
 #endif
@@ -146,26 +162,30 @@ void KeepOneCopy(const std::filesystem::path& data_folder, std::string_view game
       !REXCVAR_GET(export_title_music).empty()) {
     return;
   }
-  const OneCopyClaim claim = ClaimDataFolder(data_folder);
+  OneCopyClaim claim = ClaimDataFolder(data_folder);
   if (claim.ours) return;
   if (const uint32_t old = REXCVAR_GET(restart_wait_pid)) {
     WaitForProcessToEnd(old);
-    if (!ClaimDataFolder(data_folder).ours) {
+    claim = ClaimDataFolder(data_folder);
+    if (claim.ours) return;
+    if (!claim.other_pid || claim.other_pid == old) {
       // The old game still holds the folder after the wait: this one runs anyway, as a restart always did, and takes
       // the folder the moment it is free, so a later start still finds it held (code review 2026-12-13).
       std::thread([folder = data_folder] {
         while (!ClaimDataFolder(folder).ours) std::this_thread::sleep_for(std::chrono::seconds(1));
       }).detach();
+      return;
     }
-    return;
+    // Another copy took the folder while the old one closed (the player started the game by hand meanwhile, code
+    // review 2026-12-14): this restart is the second copy now, as below, not a second game on the same saves.
   }
-  switch (WaitForOtherCopy(data_folder, claim.other_pid)) {
+  switch (WaitForOtherCopy(data_folder, claim.other_pid, claim.denied ? kDeniedWaitMs : kOtherCopyWaitMs)) {
     case OtherCopy::kEnded:
       return;
     case OtherCopy::kInFront:
       break;
     case OtherCopy::kNotSeen:
-      SayAlreadyRunning(game);
+      SayAlreadyRunning(game, claim.denied);
       break;
   }
 #if defined(_WIN32)

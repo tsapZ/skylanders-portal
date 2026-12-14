@@ -990,9 +990,16 @@ void SettleDataFolder(std::filesystem::path& user_data_root, std::filesystem::pa
 
 void UseSharedDataFolder(std::filesystem::path& user_data_root, std::filesystem::path& cache_root,
                          std::string_view game) {
+  // One copy of the game per data folder (one_copy_guard.h): a second one ends here, before SettleDataFolder writes
+  // anything (code review 2026-12-14: on the first start after the folder move two copies started together both
+  // copied the old folder into the new one). The claim's folder is the one the run settles on: --user_data_root, or
+  // the shared data folder's game folder (also when its copy fails and the run falls back to the old folder: both
+  // copies name the same one).
+  namespace fs = std::filesystem;
+  KeepOneCopy(!REXCVAR_GET(user_data_root).empty() ? user_data_root
+                                                    : DataFolder() / fs::path(std::u8string(game.begin(), game.end())),
+              game);
   SettleDataFolder(user_data_root, cache_root, game);
-  // One copy of the game per data folder (one_copy_guard.h): a second one ends here.
-  KeepOneCopy(g_shared_user_data_root, game);
 }
 
 const std::filesystem::path& SharedUserDataRoot() { return g_shared_user_data_root; }

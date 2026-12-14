@@ -23,6 +23,9 @@ struct OneCopyClaim {
   // The process that holds it, when another one does (Windows; 0 when it isn't known yet, or when that copy runs
   // with more rights and its claim can't be read).
   uint32_t other_pid = 0;
+  // Windows: the holder runs with more rights (as administrator), its claim can't be opened: no process id, so no
+  // window to look for either (code review 2026-12-14).
+  bool denied = false;
 };
 
 // Claims `data_folder` for this process and keeps the claim until the process ends. A second claim of the same

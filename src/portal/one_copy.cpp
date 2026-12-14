@@ -59,7 +59,10 @@ OneCopyClaim ClaimDataFolder(const fs::path& data_folder) {
   if (!mapping) {
     // Access denied: the object is there, made by a copy with more rights (run as administrator, the launcher
     // elevated); its process id can't be read (code review 2026-12-13). Anything else: no claim possible, run.
-    if (GetLastError() == ERROR_ACCESS_DENIED) claim.ours = false;
+    if (GetLastError() == ERROR_ACCESS_DENIED) {
+      claim.ours = false;
+      claim.denied = true;
+    }
     return claim;
   }
   const bool taken = GetLastError() == ERROR_ALREADY_EXISTS;
