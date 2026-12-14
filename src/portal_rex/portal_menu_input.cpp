@@ -133,6 +133,7 @@ struct DeviceRecord {
   bool guest = false;    // the co-op add-on's network pad (SetDeviceGuest): mute until the game first has a player
   // A guest's own guest user (SetDeviceGuest): 1 (player 2) for the first guest, 3 and 2 (players 3 and 4) for the others.
   uint32_t guest_home = 1;
+  bool was_muted = false;  // a guest muted at its last read (GetDeviceState: held buttons stay hidden when it gets live)
   // Open-button tracking.
   uint16_t last_buttons = 0;
   bool chord_fired = false;  // an open chord fired and its buttons are still down
@@ -183,13 +184,16 @@ bool GuestMuted() {
   g_guest_live.store(true, std::memory_order_relaxed);
   return false;
 }
-// SetGuestHomesLive: bit n, a guest at home on guest user n may reach the game.
+// SetGuestHomesLive: bit n, a guest playing as guest user n may reach the game.
 std::atomic<uint32_t> g_guest_homes_live{0xFu};
-// A guest device mute for the game now: outside play, or its player may not join yet (SetGuestHomesLive).
+uint32_t UserOfLocked(const DeviceRecord& record);
+// A guest device mute for the game now: outside play, or its player may not join yet (SetGuestHomesLive). By the
+// player it plays as now: the player menu may have moved it from its home (code review 2026-12-14).
 bool GuestMutedLocked(const DeviceRecord& record) {
   if (!record.guest) return false;
   if (GuestMuted()) return true;
-  return record.guest_home >= 32 || !((g_guest_homes_live.load(std::memory_order_relaxed) >> record.guest_home) & 1u);
+  const uint32_t user = UserOfLocked(record);
+  return user >= 32 || !((g_guest_homes_live.load(std::memory_order_relaxed) >> user) & 1u);
 }
 std::function<void()> g_menu_closer;  // UI thread only
 std::atomic<bool> g_menu_closable{false};
@@ -600,8 +604,13 @@ class MenuInputDriver final : public InputDriver {
       std::lock_guard lock(g_mutex);
       DeviceRecord& record = g_devices[uint64_t(id)];
       NintendoLayout(record, state.gamepad);
-      // A co-op guest is mute for the game outside play (GuestMuted).
-      if (GuestMutedLocked(record)) std::memset(&state.gamepad, 0, sizeof(state.gamepad));
+      // A co-op guest is mute for the game outside play (GuestMuted) and until its player may join. What it holds
+      // when it gets live stays hidden until let go, as on the keystroke path: a held A came out as a fresh press on
+      // the frame it got live, maybe at player 2's join (code review 2026-12-14).
+      const bool muted = GuestMutedLocked(record);
+      if (record.guest && record.was_muted && !muted) record.swallowed |= uint16_t(state.gamepad.buttons);
+      record.was_muted = muted;
+      if (muted) std::memset(&state.gamepad, 0, sizeof(state.gamepad));
     }
     // --input_record: the raw state of a real pad, before the menu and the remapping see it (a replay
     // goes through both again).
