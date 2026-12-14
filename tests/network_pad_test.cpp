@@ -46,6 +46,11 @@ int main() {
   CHECK(NetworkPadSlotPlayer(0) == 1);
   CHECK(NetworkPadSlotPlayer(1) == 3);
   CHECK(NetworkPadSlotPlayer(2) == 2);
+  // The other way (a guest menu finds its figures block by its home player): every slot round trips, player 1 has none.
+  for (int slot = 0; slot < kNetworkPadSlots; ++slot) CHECK(NetworkPadSlotOfUser(NetworkPadSlotPlayer(slot)) == slot);
+  CHECK(NetworkPadSlotOfUser(0) == -1);
+  CHECK(NetworkPadSlotOfUser(4) == -1);
+  static_assert(NetworkPadSlotOfUser(3) == 1, "usable at compile time");
   portal::PlayerColumns four{2};
   for (int slot = 0; slot < kNetworkPadSlots; ++slot) CHECK(four.ColumnOf(NetworkPadSlotPlayer(slot)) == uint32_t(slot) + 1);
   // Three players (one extra): slot 2's guest has no player and sits in "Not playing".

@@ -52,6 +52,15 @@ inline constexpr uint32_t NetworkPadSlotPlayer(int slot) {
   return slot >= 0 && slot < kNetworkPadSlots ? kSlotUser[slot] : 1;
 }
 
+// The guest slot whose pad plays as `user` when nobody moved it (NetworkPadSlotPlayer the other way), -1 for
+// none: a guest's portal menu finds its own figures block by it (portal_rex/network_figures.cpp).
+inline constexpr int NetworkPadSlotOfUser(uint32_t user) {
+  for (int slot = 0; slot < kNetworkPadSlots; ++slot) {
+    if (NetworkPadSlotPlayer(slot) == user) return slot;
+  }
+  return -1;
+}
+
 // Whether a clean copy of a block is a connected guest: the add-on's magic and version, its connected flag, and a
 // heartbeat younger than kNetworkPadStaleMs. `now_ms` is read after the copy: a heartbeat written after an earlier
 // read is ahead of it and counts as fresh (else now - heartbeat wraps round).

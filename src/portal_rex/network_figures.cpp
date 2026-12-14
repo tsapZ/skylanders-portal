@@ -17,6 +17,7 @@
 
 #include "portal/figure_file.h"
 #include "portal/network_figures.h"
+#include "portal/network_pad_block.h"
 #include "portal/software/software_portal.h"
 #include "portal_rex/portal_menu.h"
 #include "portal_rex/portal_rex.h"
@@ -34,7 +35,12 @@ namespace {
 
 #if REX_PLATFORM_WIN32
 
-constexpr wchar_t kBlockName[] = L"Local\\SkylandersNetworkFigures";
+// One block per guest slot (network_figures.h); slot 0's name is the one a single guest always had.
+constexpr const wchar_t* kBlockNames[portal::kNetworkPadSlots] = {
+    L"Local\\SkylandersNetworkFigures", L"Local\\SkylandersNetworkFigures2", L"Local\\SkylandersNetworkFigures3"};
+
+// "the guest's" for slot 0 (the log as it always was), "guest 2's" and "guest 3's" after it.
+std::string GuestName(int guest) { return guest == 0 ? "the guest's" : "guest " + std::to_string(guest + 1) + "'s"; }
 constexpr auto kPollEvery = std::chrono::milliseconds(100);
 constexpr int kOpenEveryPolls = 10;  // a missing block is looked for once a second
 constexpr size_t kKeyBytes = 2 * portal::kBlockSize;  // blocks 0 and 1: the tag (SameFigure)
@@ -65,13 +71,14 @@ struct State {
   // (IsGoneNetworkFigure).
   std::vector<FigureKey> put_on;
 };
-State& GetState() {
-  static State* state = new State();
-  return *state;
+// One per guest slot.
+State& GetState(int guest) {
+  static State* states = new State[portal::kNetworkPadSlots]();
+  return states[guest];
 }
 
-portal::NetworkFiguresBlock* OpenBlock() {
-  HANDLE mapping = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, kBlockName);
+portal::NetworkFiguresBlock* OpenBlock(int guest) {
+  HANDLE mapping = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, kBlockNames[guest]);
   if (!mapping) return nullptr;
   auto* view = static_cast<portal::NetworkFiguresBlock*>(
       MapViewOfFile(mapping, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(portal::NetworkFiguresBlock)));
@@ -102,10 +109,11 @@ void ForgetPick(State& state) {
 
 // One request from the add-on, on the UI thread (the menu's players and their slots live there). False when it
 // has to wait (no software portal yet, no free slot).
-bool Apply(const portal::NetworkFigureRequest& request) {
+bool Apply(int guest, const portal::NetworkFigureRequest& request) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   if (!software) return false;
-  State& state = GetState();
+  State& state = GetState(guest);
+  const std::string who = GuestName(guest);
   std::optional<portal::FigureData> old;
   std::optional<uint32_t> pick_user;
   std::vector<int> pick_slots;
@@ -123,13 +131,13 @@ bool Apply(const portal::NetworkFigureRequest& request) {
     std::lock_guard lock(state.mutex);
     state.guest.reset();
     state.on = -1;
-    REXLOG_INFO("Co-op: the guest's figure is off");
+    REXLOG_INFO("Co-op: {} figure is off", who);
   }
   if (!request.present) return true;
   // Its card in the guest's list (the menu's "On the portal"), and whether it is the figure the menu picked: only
   // that one takes the pick's slots and ends the pick (code review 2026-12-14: any figure that came next took them
   // and the picked card's mark).
-  const int32_t index = portal::FindGuestFigure(NetworkGuestFigures(), portal::ReadFigureId(request.figure),
+  const int32_t index = portal::FindGuestFigure(NetworkGuestFigures(guest), portal::ReadFigureId(request.figure),
                                                 portal::ReadFigureVariant(request.figure), nullptr, picked);
   const bool from_pick = picked >= 0 && index == picked;
   {
@@ -137,14 +145,14 @@ bool Apply(const portal::NetworkFigureRequest& request) {
     std::lock_guard lock(state.mutex);
     state.guest = request.figure;
   }
-  // The guest's player: the one whose menu picked, else the guest pad's player 2 (network_pad.cpp).
-  const uint32_t user = pick_user.value_or(1);
+  // The guest's player: the one whose menu picked, else the one the guest's pad plays as (network_pad_block.h).
+  const uint32_t user = pick_user.value_or(portal::NetworkPadSlotPlayer(guest));
   // No source file: the write callback hands its writes to NoteNetworkFigureWrite, nothing is saved here.
   const int slot = PlaceNetworkFigure(user, request.figure, from_pick ? pick_slots : std::vector<int>{});
   std::lock_guard lock(state.mutex);
   if (slot == -1) {
     state.guest.reset();
-    if (state.warned != request.request) REXLOG_WARN("Co-op: no free portal slot for the guest's figure; waiting");
+    if (state.warned != request.request) REXLOG_WARN("Co-op: no free portal slot for {} figure; waiting", who);
     state.warned = request.request;
     return false;
   }
@@ -153,7 +161,7 @@ bool Apply(const portal::NetworkFigureRequest& request) {
     // Not on (the run's rules, or no portal): the add-on hears it is off, so its block says what the portal has.
     state.guest.reset();
     if (state.block) portal::WriteNetworkGuestPick(*state.block, -1);
-    REXLOG_WARN("Co-op: the guest's figure is not put on");
+    REXLOG_WARN("Co-op: {} figure is not put on", who);
     return true;
   }
   state.on = index;
@@ -162,43 +170,52 @@ bool Apply(const portal::NetworkFigureRequest& request) {
     if (state.put_on.size() >= kPutOnKept) state.put_on.erase(state.put_on.begin());
     state.put_on.push_back(key);
   }
-  REXLOG_INFO("Co-op: the guest's figure is on (slot {}, player {})", slot, user + 1);
+  REXLOG_INFO("Co-op: {} figure is on (slot {}, player {})", who, slot, user + 1);
   return true;
 }
 
-void Run() {
-  State& state = GetState();
-  portal::NetworkFiguresBlock* block = nullptr;
-  for (int poll = 0;; ++poll) {
-    std::this_thread::sleep_for(kPollEvery);
-    if (!block) {
-      if (poll % kOpenEveryPolls != 0) continue;
-      block = OpenBlock();
-      if (!block) continue;
-      {
-        std::lock_guard lock(state.mutex);
-        state.block = block;
-      }
-      REXLOG_INFO("Co-op: the add-on's figure block is there");
-    }
-    const std::optional<portal::NetworkFigureRequest> request = portal::ReadNetworkFigureRequest(*block);
-    if (!request) continue;
+// One guest slot's poll: its block opened once it is there, a new request handed to the UI thread.
+void Poll(int guest, int poll, portal::NetworkFiguresBlock*& block) {
+  State& state = GetState(guest);
+  if (!block) {
+    if (poll % kOpenEveryPolls != 0) return;
+    block = OpenBlock(guest);
+    if (!block) return;
     {
       std::lock_guard lock(state.mutex);
-      if (state.applying || state.applied == request->request) continue;
-      state.applying = true;
+      state.block = block;
     }
-    const bool posted = CallInMenuThread([request = *request] {
-      const bool done = Apply(request);
-      State& state = GetState();
-      std::lock_guard lock(state.mutex);
-      state.applying = false;
-      if (done) state.applied = request.request;
-    });
-    if (!posted) {
-      std::lock_guard lock(state.mutex);
-      state.applying = false;  // no menus yet: the next poll
+    if (guest == 0) {
+      REXLOG_INFO("Co-op: the add-on's figure block is there");
+    } else {
+      REXLOG_INFO("Co-op: the add-on's figure block for guest {} is there", guest + 1);
     }
+  }
+  const std::optional<portal::NetworkFigureRequest> request = portal::ReadNetworkFigureRequest(*block);
+  if (!request) return;
+  {
+    std::lock_guard lock(state.mutex);
+    if (state.applying || state.applied == request->request) return;
+    state.applying = true;
+  }
+  const bool posted = CallInMenuThread([guest, request = *request] {
+    const bool done = Apply(guest, request);
+    State& state = GetState(guest);
+    std::lock_guard lock(state.mutex);
+    state.applying = false;
+    if (done) state.applied = request.request;
+  });
+  if (!posted) {
+    std::lock_guard lock(state.mutex);
+    state.applying = false;  // no menus yet: the next poll
+  }
+}
+
+void Run() {
+  portal::NetworkFiguresBlock* blocks[portal::kNetworkPadSlots] = {};
+  for (int poll = 0;; ++poll) {
+    std::this_thread::sleep_for(kPollEvery);
+    for (int guest = 0; guest < portal::kNetworkPadSlots; ++guest) Poll(guest, poll, blocks[guest]);
   }
 }
 
@@ -216,19 +233,23 @@ void StartNetworkFigures() {
 
 void NoteNetworkFigureWrite(const portal::FigureData& data) {
 #if REX_PLATFORM_WIN32
-  State& state = GetState();
-  std::lock_guard lock(state.mutex);
-  if (!state.block || !state.guest || !portal::SameFigure(*state.guest, data)) return;
-  portal::WriteNetworkFigureBack(*state.block, data);
-  state.guest = data;
+  for (int guest = 0; guest < portal::kNetworkPadSlots; ++guest) {
+    State& state = GetState(guest);
+    std::lock_guard lock(state.mutex);
+    if (!state.block || !state.guest || !portal::SameFigure(*state.guest, data)) continue;
+    portal::WriteNetworkFigureBack(*state.block, data);
+    state.guest = data;
+    return;
+  }
 #else
   (void)data;
 #endif
 }
 
-std::vector<portal::NetworkGuestFigure> NetworkGuestFigures() {
+std::vector<portal::NetworkGuestFigure> NetworkGuestFigures(int guest) {
 #if REX_PLATFORM_WIN32
-  State& state = GetState();
+  if (guest < 0 || guest >= portal::kNetworkPadSlots) return {};
+  State& state = GetState(guest);
   portal::NetworkFiguresBlock* block;
   {
     std::lock_guard lock(state.mutex);
@@ -239,79 +260,96 @@ std::vector<portal::NetworkGuestFigure> NetworkGuestFigures() {
     if (auto list = portal::ReadNetworkGuestList(*block)) return std::move(*list);
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
   }
+#else
+  (void)guest;
 #endif
   return {};
 }
 
-int32_t NetworkGuestFigureOn() {
+int32_t NetworkGuestFigureOn(int guest) {
 #if REX_PLATFORM_WIN32
-  State& state = GetState();
+  if (guest < 0 || guest >= portal::kNetworkPadSlots) return -1;
+  State& state = GetState(guest);
   std::lock_guard lock(state.mutex);
   return state.guest ? state.on : -1;
 #else
+  (void)guest;
   return -1;
 #endif
 }
 
-void PickNetworkFigure(uint32_t user, const portal::NetworkGuestFigure& figure, const std::vector<int>& slots) {
+void PickNetworkFigure(int guest, uint32_t user, const portal::NetworkGuestFigure& figure,
+                       const std::vector<int>& slots) {
 #if REX_PLATFORM_WIN32
+  if (guest < 0 || guest >= portal::kNetworkPadSlots) return;
   // The list as it is now: a new one comes when the guest joins again, maybe while the menu was open (code review
   // 2026-12-14: the index alone could name another figure then).
   const int32_t index =
-      portal::FindGuestFigure(NetworkGuestFigures(), figure.id, figure.variant, &figure.name, figure.index);
-  State& state = GetState();
+      portal::FindGuestFigure(NetworkGuestFigures(guest), figure.id, figure.variant, &figure.name, figure.index);
+  State& state = GetState(guest);
   std::lock_guard lock(state.mutex);
   if (!state.block) return;
   if (index < 0) {
-    REXLOG_WARN("Co-op: player {} picked a figure that is no longer in the guest's list", user + 1);
+    REXLOG_WARN("Co-op: player {} picked a figure that is no longer in {} list", user + 1, GuestName(guest));
     return;
   }
   state.pick_user = user;
   state.pick_slots = slots;
   state.picked = index;
   portal::WriteNetworkGuestPick(*state.block, index);
-  REXLOG_INFO("Co-op: player {} picks figure {} of the guest's list", user + 1, index);
+  REXLOG_INFO("Co-op: player {} picks figure {} of {} list", user + 1, index, GuestName(guest));
 #else
+  (void)guest;
   (void)user;
   (void)figure;
   (void)slots;
 #endif
 }
 
-bool IsNetworkGuestFigure(const portal::FigureData& data) {
+int NetworkGuestFigureSlot(const portal::FigureData& data) {
 #if REX_PLATFORM_WIN32
-  State& state = GetState();
-  std::lock_guard lock(state.mutex);
-  return state.guest && portal::SameFigure(*state.guest, data);
+  for (int guest = 0; guest < portal::kNetworkPadSlots; ++guest) {
+    State& state = GetState(guest);
+    std::lock_guard lock(state.mutex);
+    if (state.guest && portal::SameFigure(*state.guest, data)) return guest;
+  }
 #else
   (void)data;
-  return false;
 #endif
+  return -1;
 }
+
+bool IsNetworkGuestFigure(const portal::FigureData& data) { return NetworkGuestFigureSlot(data) >= 0; }
 
 bool IsGoneNetworkFigure(const portal::FigureData& data) {
 #if REX_PLATFORM_WIN32
-  State& state = GetState();
-  std::lock_guard lock(state.mutex);
-  if (state.guest && portal::SameFigure(*state.guest, data)) return false;
-  return std::find(state.put_on.begin(), state.put_on.end(), KeyOf(data)) != state.put_on.end();
+  // Some guest's now: not gone (a figure one guest let go of and another one put on is that one's).
+  if (IsNetworkGuestFigure(data)) return false;
+  for (int guest = 0; guest < portal::kNetworkPadSlots; ++guest) {
+    State& state = GetState(guest);
+    std::lock_guard lock(state.mutex);
+    if (std::find(state.put_on.begin(), state.put_on.end(), KeyOf(data)) != state.put_on.end()) return true;
+  }
+  return false;
 #else
   (void)data;
   return false;
 #endif
 }
 
-void NetworkGuestFigureStaysOff(bool another_comes) {
+void NetworkGuestFigureStaysOff(int guest, bool another_comes) {
 #if REX_PLATFORM_WIN32
-  State& state = GetState();
+  if (guest < 0 || guest >= portal::kNetworkPadSlots) return;
+  State& state = GetState(guest);
   std::lock_guard lock(state.mutex);
   if (!state.guest) return;
   state.guest.reset();
   state.on = -1;
   // A pick of -1: the add-on takes it off its block (SkylandersCoop probe: FIGURE PICK OFF).
   if (!another_comes && state.block) portal::WriteNetworkGuestPick(*state.block, -1);
-  REXLOG_INFO("Co-op: the guest's figure stays off (another one from the portal menu)");
+  REXLOG_INFO("Co-op: {} figure stays off (another one from the portal menu)", GuestName(guest));
 #else
+  (void)guest;
   (void)another_comes;
 #endif
 }

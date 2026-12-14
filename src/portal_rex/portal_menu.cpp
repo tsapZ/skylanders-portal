@@ -54,6 +54,7 @@
 #include "portal_rex/achievements_ui.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/player_menu.h"
+#include "portal/network_pad_block.h"
 #include "portal_rex/network_figures.h"
 #include "portal_rex/portal_menu_input.h"
 #include "portal_rex/portal_rex.h"
@@ -3107,10 +3108,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       for (const SkylanderInfo* extra : {current_item_, current_sidekick_}) {
         if (auto index = library_.CharacterIndex(extra)) extras_.push_back(*index);
       }
-      // The co-op guest's pad: its own figures too, and first (decision #64). Only the first guest's (home player 2):
-      // the figures block is that guest's, so a second or third guest would see and place the first one's figures
-      // (more than one guest, 2026-12-14; a block per guest comes later).
-      if (menu_input::IsDeviceGuest(device_) && menu_input::GuestHomeUser(device_) == 1) LoadGuestFigures();
+      // A co-op guest's pad: its own figures too, and first (decision #64). Each guest's from their own block, found
+      // by the player their pad plays as (more guests, SkylandersCoop plan step 5).
+      guest_slot_ = menu_input::IsDeviceGuest(device_)
+                        ? portal::NetworkPadSlotOfUser(menu_input::GuestHomeUser(device_))
+                        : -1;
+      if (guest_slot_ >= 0) LoadGuestFigures();
       OpenFirstTab();
       if (!guest_.empty() && !companion_request_) OpenGuestTab();
       if (companion_request_) OpenCompanionTab(*companion_request_);
@@ -3234,14 +3237,17 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         } else {
           std::vector<int> preferred;
           for (const LiftedFigure& f : lifted_) preferred.push_back(f.slot);
-          // The co-op guest's figure lifted here stays off now: off for the add-on too, unless another of the
-          // guest's own figures comes instead (code review 2026-12-14: its card kept "On the portal" and the
-          // add-on kept it on).
+          // A co-op guest's figure lifted here stays off now: off for that guest's add-on too, unless another of
+          // that guest's own figures comes instead, which only this menu's own guest can pick (code review
+          // 2026-12-14: its card kept "On the portal" and the add-on kept it on).
           for (const LiftedFigure& f : lifted_) {
-            if (!f.path && f.data && IsNetworkGuestFigure(*f.data)) NetworkGuestFigureStaysOff(guest_pick_.has_value());
+            if (f.path || !f.data) continue;
+            if (const int guest = NetworkGuestFigureSlot(*f.data); guest >= 0) {
+              NetworkGuestFigureStaysOff(guest, guest_pick_.has_value() && guest == guest_slot_);
+            }
           }
           PlaceForPlayer(user_, pending_paths_, preferred);
-          if (guest_pick_) PickNetworkFigure(user_, *guest_pick_, preferred);
+          if (guest_pick_) PickNetworkFigure(guest_slot_, user_, *guest_pick_, preferred);
         }
         if (item_change_) ScheduleItemChange(user_, item_path_);
         // The companion the game asks for goes on at once: the game waits for it, so waiting until
@@ -3492,7 +3498,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // The guest's figures this game can play (the ids it knows), from the add-on's list.
   void LoadGuestFigures() {
     guest_.clear();
-    for (const portal::NetworkGuestFigure& figure : NetworkGuestFigures()) {
+    for (const portal::NetworkGuestFigure& figure : NetworkGuestFigures(guest_slot_)) {
       if (!library_.KnowsId(figure.id)) continue;
       const SkylanderInfo* sky = portal::FindSkylander(figure.id, figure.variant);
       if (!sky) continue;
@@ -3502,7 +3508,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       if (figure.name != FigureName(*sky)) card.file = figure.name;
       guest_.push_back(std::move(card));
     }
-    guest_on_ = NetworkGuestFigureOn();
+    guest_on_ = NetworkGuestFigureOn(guest_slot_);
     if (!guest_.empty()) library_.AddGuestTab(T(Text::kGuestFigures));
   }
 
@@ -5882,6 +5888,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   std::unordered_set<std::string> mine_on_, mine_real_;
   std::vector<GuestCard> guest_;       // the co-op guest's own figures (its pad opened the menu)
   int32_t guest_on_ = -1;              // the one of them on the portal (NetworkGuestFigureOn)
+  int guest_slot_ = -1;                // the co-op guest slot whose pad opened the menu (-1: not a guest's)
   std::optional<portal::NetworkGuestFigure> guest_pick_;  // picked: asked for at the end of the wait
   bool wants_back_ = false;  // WantBack: the message instead of the figures
   std::string wanted_name_;
