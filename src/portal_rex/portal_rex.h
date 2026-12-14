@@ -52,6 +52,11 @@ void InstallPortal(const std::filesystem::path& default_figures_dir);
 // (one_copy_guard.h).
 void UseSharedDataFolder(std::filesystem::path& user_data_root, std::filesystem::path& cache_root,
                          std::string_view game);
+// The same for a title update's own exe (xex/title_update.h, 2026-12-14): <data folder>\<game> is its own folder
+// ("Imaginators Update"), as a save the update changed doesn't load without it (the update says so itself). The
+// first time, the game's own folder <data folder>\<copy_from> is copied in; that one stays in use and gets no note.
+void UseSharedDataFolder(std::filesystem::path& user_data_root, std::filesystem::path& cache_root,
+                         std::string_view game, std::string_view copy_from);
 // The user data folder UseSharedDataFolder settled on (--user_data_root's if given); empty before
 // it ran, or when the launcher only asked for the settings pages. The mods folder is in it.
 const std::filesystem::path& SharedUserDataRoot();

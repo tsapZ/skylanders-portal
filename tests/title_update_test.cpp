@@ -1,0 +1,133 @@
+// title_update.h: the disc list's update entries, the update folder beside rom\, which exe a disc with an update in
+// update\ starts, and what keeps an update's own exe from running. Files with made-up contents in a scratch folder.
+
+#include "xex/title_update.h"
+
+#include <cctype>
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+#include "xex/xex_verify.h"
+
+namespace fs = std::filesystem;
+using namespace skylanders::xex;
+
+static int g_failures = 0;
+#define CHECK(cond)                                                        \
+  do {                                                                     \
+    if (!(cond)) {                                                         \
+      std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+      ++g_failures;                                                        \
+    }                                                                      \
+  } while (0)
+
+namespace {
+
+const std::string kBase(64, 'a');   // a made-up disc's default.xex
+const std::string kOther(64, 'b');  // another copy of the disc
+
+void Write(const fs::path& p, const std::string& bytes) {
+  fs::create_directories(p.parent_path());
+  std::ofstream(p, std::ios::binary) << bytes;
+}
+
+bool Has(const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; }
+
+void TestEntries() {
+  const std::string upd(64, 'c');
+  const auto list = "0123," + kBase + ",update=game_update.exe@" + kBase + "@" + upd +
+                    ", update=bad/name.exe@" + kBase + "@" + upd + ",update=short@" + kBase + "@abc" +
+                    ",own_update=" + std::string(64, 'D');
+  const auto entries = TitleUpdates(list);
+  CHECK(entries.size() == 1);
+  if (!entries.empty()) {
+    CHECK(entries[0].exe == "game_update.exe");
+    CHECK(entries[0].base_sha256 == kBase);
+    CHECK(entries[0].update_sha256 == upd);
+  }
+  CHECK(OwnTitleUpdate(list) == std::string(64, 'd'));
+  CHECK(OwnTitleUpdate(kBase).empty());
+  // VerifyXex takes the new entries (a list it can't read is BadExpected).
+  const fs::path xex = fs::temp_directory_path() / "title_update_test_verify.xex";
+  Write(xex, "abc");
+  CHECK(VerifyXex(xex, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad,update=g.exe@" + kBase + "@" +
+                           upd + ",own_update=" + upd)
+            .status == XexCheck::Match);
+  std::error_code ec;
+  fs::remove(xex, ec);
+}
+
+void TestFolder() {
+  const fs::path base = fs::temp_directory_path() / "title_update_test_folder";
+  CHECK(TitleUpdateFolder(base / "game" / "rom") == base / "game" / "update");
+  CHECK(TitleUpdateFolder(base / "game" / "rom" / "") == base / "game" / "update");
+}
+
+void TestChoice() {
+  const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+  const fs::path game = fs::temp_directory_path() / ("title_update_test_" + std::to_string(now));
+  const fs::path rom = game / "rom";
+  fs::create_directories(rom);
+  // No update\: nothing to say, play here.
+  auto choice = ChooseTitleUpdate(rom, kBase, "update=u.exe@" + kBase + "@" + std::string(64, 'c'), "g.exe");
+  CHECK(choice.exe.empty());
+  CHECK(choice.note.empty());
+
+  Write(game / "update" / "default.xexp", "made-up update");
+  const std::string upd = *Sha256File(game / "update" / "default.xexp");
+  const std::string list = kBase + ",update=g_update.exe@" + kBase + "@" + upd;
+  // The update this build has an exe for, on its disc: that exe.
+  choice = ChooseTitleUpdate(rom, kBase, list, "g.exe");
+  CHECK(choice.exe == "g_update.exe");
+  CHECK(Has(choice.note, "starting g_update.exe"));
+  // Upper-case hashes in the list and from the check alike (the keyword and the exe name stay as written).
+  const auto up = [](std::string s) {
+    for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return s;
+  };
+  const std::string upper = up(kBase) + ",update=g_update.exe@" + up(kBase) + "@" + up(upd);
+  CHECK(ChooseTitleUpdate(rom, up(kBase), upper, "g.exe").exe == "g_update.exe");
+  // Another copy of the disc: play here, and say why.
+  choice = ChooseTitleUpdate(rom, kOther, list, "g.exe");
+  CHECK(choice.exe.empty());
+  CHECK(Has(choice.note, "another copy of the disc"));
+  // An update no entry knows: play here, and say so.
+  choice = ChooseTitleUpdate(rom, kBase, kBase + ",update=g_update.exe@" + kBase + "@" + std::string(64, 'e'), "g.exe");
+  CHECK(choice.exe.empty());
+  CHECK(Has(choice.note, "no title update this build knows"));
+  // The update's own exe never starts itself.
+  CHECK(ChooseTitleUpdate(rom, kBase, list, "g_update.exe").exe.empty());
+
+  // The update's own exe: all right with its update on its disc.
+  const std::string own = list + ",own_update=" + upd;
+  CHECK(OwnTitleUpdateProblem(rom, kBase, own, "Game").empty());
+  // A build of the disc alone has nothing to check.
+  CHECK(OwnTitleUpdateProblem(rom, kOther, list, "Game").empty());
+  // Another disc.
+  CHECK(Has(OwnTitleUpdateProblem(rom, kOther, own, "Game"), "made for"));
+  // Another update in update\.
+  CHECK(Has(OwnTitleUpdateProblem(rom, kBase, list + ",own_update=" + std::string(64, 'f'), "Game"),
+            "another title update"));
+  // No update\default.xexp.
+  std::error_code ec;
+  fs::remove(game / "update" / "default.xexp", ec);
+  CHECK(Has(OwnTitleUpdateProblem(rom, kBase, own, "Game"), "aren't there"));
+  fs::remove_all(game, ec);
+}
+
+}  // namespace
+
+int main() {
+  TestEntries();
+  TestFolder();
+  TestChoice();
+  if (g_failures) {
+    std::fprintf(stderr, "title_update: %d failures\n", g_failures);
+    return 1;
+  }
+  std::printf("title_update: all passed\n");
+  return 0;
+}

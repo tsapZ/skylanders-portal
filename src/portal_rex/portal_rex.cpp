@@ -952,14 +952,17 @@ uint64_t g_taken_off_count = 0;
 
 // UseSharedDataFolder's choice of the folder; g_shared_user_data_root is the one this run uses on every way out.
 void SettleDataFolder(std::filesystem::path& user_data_root, std::filesystem::path& cache_root,
-                      std::string_view game) {
+                      std::string_view game, std::string_view copy_from) {
   namespace fs = std::filesystem;
   if (!REXCVAR_GET(user_data_root).empty()) {
     g_data_folder_note = "Data folder: " + Utf8Path(user_data_root) + " (--user_data_root)";
     g_shared_user_data_root = user_data_root;
     return;
   }
-  const fs::path old_dir = user_data_root;
+  // A title update's exe copies the game's own folder in the same data folder, which stays in use (copy_from).
+  const bool sibling_copy = !copy_from.empty();
+  const fs::path old_dir =
+      sibling_copy ? DataFolder() / fs::path(std::u8string(copy_from.begin(), copy_from.end())) : user_data_root;
   const fs::path target = DataFolder() / fs::path(std::u8string(game.begin(), game.end()));
   // The launcher asking for the settings pages needs no user data: nothing is copied or created
   // then. It still says where the data folder is, so the schema lists the mods in its mods folder
@@ -968,11 +971,26 @@ void SettleDataFolder(std::filesystem::path& user_data_root, std::filesystem::pa
     g_shared_user_data_root = target;
     return;
   }
-  // Portable data (data_folder.h): a PC the stick visits keeps its own old folder.
-  const bool portable = !PortableFolder().empty();
+  // Portable data (data_folder.h): a PC the stick visits keeps its own old folder. (The game's own folder beside
+  // a title update's is on the stick too.)
+  const bool portable = !PortableFolder().empty() && !sibling_copy;
   std::error_code ec;
   if (!portable && !fs::exists(target, ec) && fs::is_directory(old_dir, ec) && !fs::is_empty(old_dir, ec)) {
     const CopyResult copy = CopyFolderVerified(old_dir, target);
+    if (sibling_copy) {
+      // The game's own folder stays as it is: no note, and a failed copy starts the update's folder empty rather
+      // than writing the update's saves into the game's own.
+      g_data_folder_note = copy.ok ? "Data folder: " + Utf8Path(target) + ", the title update's own, copied from " +
+                                         Utf8Path(old_dir) + " (" + std::to_string(copy.files) +
+                                         " files); that one stays the game's without the update"
+                                   : "Data folder: " + Utf8Path(target) + ", the title update's own; could not copy " +
+                                         Utf8Path(old_dir) + " (" + copy.error + "), so it starts empty";
+      fs::create_directories(target, ec);
+      user_data_root = target;
+      g_shared_user_data_root = target;
+      if (REXCVAR_GET(cache_root).empty()) cache_root = target / "cache";
+      return;
+    }
     if (!copy.ok) {
       g_data_folder_note = "Data folder: could not copy " + Utf8Path(old_dir) + " to " + Utf8Path(target) +
                            " (" + copy.error + "); the old folder stays in use";
@@ -995,6 +1013,11 @@ void SettleDataFolder(std::filesystem::path& user_data_root, std::filesystem::pa
 
 void UseSharedDataFolder(std::filesystem::path& user_data_root, std::filesystem::path& cache_root,
                          std::string_view game) {
+  UseSharedDataFolder(user_data_root, cache_root, game, {});
+}
+
+void UseSharedDataFolder(std::filesystem::path& user_data_root, std::filesystem::path& cache_root,
+                         std::string_view game, std::string_view copy_from) {
   // One copy of the game per data folder (one_copy_guard.h): a second one ends here, before SettleDataFolder writes
   // anything (code review 2026-12-14: on the first start after the folder move two copies started together both
   // copied the old folder into the new one). The claim's folder is the one the run settles on: --user_data_root, or
@@ -1004,7 +1027,7 @@ void UseSharedDataFolder(std::filesystem::path& user_data_root, std::filesystem:
   KeepOneCopy(!REXCVAR_GET(user_data_root).empty() ? user_data_root
                                                     : DataFolder() / fs::path(std::u8string(game.begin(), game.end())),
               game);
-  SettleDataFolder(user_data_root, cache_root, game);
+  SettleDataFolder(user_data_root, cache_root, game, copy_from);
 }
 
 const std::filesystem::path& SharedUserDataRoot() { return g_shared_user_data_root; }

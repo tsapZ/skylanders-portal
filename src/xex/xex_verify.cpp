@@ -147,6 +147,8 @@ XexCheckResult VerifyXex(const std::filesystem::path& xex, std::string_view expe
         return {XexCheck::BadExpected, {}};
       }
       siblings.emplace_back(*pin, std::string(exe));
+    } else if (entry.starts_with("update=") || entry.starts_with("own_update=")) {
+      // A title update's exe and this build's own update: title_update.h reads them.
     } else {
       return {XexCheck::BadExpected, {}};
     }
