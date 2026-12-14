@@ -71,8 +71,9 @@ void TestChoice() {
   const fs::path game = fs::temp_directory_path() / ("title_update_test_" + std::to_string(now));
   const fs::path rom = game / "rom";
   fs::create_directories(rom);
+  const fs::path folder = TitleUpdateFolder(rom);
   // No update\: nothing to say, play here.
-  auto choice = ChooseTitleUpdate(rom, kBase, "update=u.exe@" + kBase + "@" + std::string(64, 'c'), "g.exe");
+  auto choice = ChooseTitleUpdate(folder, kBase, "update=u.exe@" + kBase + "@" + std::string(64, 'c'), "g.exe", false);
   CHECK(choice.exe.empty());
   CHECK(choice.note.empty());
 
@@ -80,8 +81,11 @@ void TestChoice() {
   const std::string upd = *Sha256File(game / "update" / "default.xexp");
   const std::string list = kBase + ",update=g_update.exe@" + kBase + "@" + upd;
   // The update this build has an exe for, on its disc: that exe.
-  choice = ChooseTitleUpdate(rom, kBase, list, "g.exe");
+  choice = ChooseTitleUpdate(folder, kBase, list, "g.exe", false);
   CHECK(choice.exe == "g_update.exe");
+  CHECK(choice.problem.empty());
+  // The same when mounted: it is handed over, no problem.
+  CHECK(ChooseTitleUpdate(folder, kBase, list, "g.exe", true).problem.empty());
   CHECK(Has(choice.note, "starting g_update.exe"));
   // Upper-case hashes in the list and from the check alike (the keyword and the exe name stay as written).
   const auto up = [](std::string s) {
@@ -89,11 +93,14 @@ void TestChoice() {
     return s;
   };
   const std::string upper = up(kBase) + ",update=g_update.exe@" + up(kBase) + "@" + up(upd);
-  CHECK(ChooseTitleUpdate(rom, up(kBase), upper, "g.exe").exe == "g_update.exe");
+  CHECK(ChooseTitleUpdate(folder, up(kBase), upper, "g.exe", false).exe == "g_update.exe");
   // Another copy of the disc: play here, and say why.
-  choice = ChooseTitleUpdate(rom, kOther, list, "g.exe");
+  choice = ChooseTitleUpdate(folder, kOther, list, "g.exe", false);
   CHECK(choice.exe.empty());
   CHECK(Has(choice.note, "another copy of the disc"));
+  CHECK(choice.problem.empty());
+  // Mounted (--update_data_root), the SDK would apply it here: the game stops.
+  CHECK(Has(ChooseTitleUpdate(folder, kOther, list, "g.exe", true).problem, "--update_data_root"));
   // A title update in rom\: named for any build but the update's own.
   CHECK(RomTitleUpdateProblem(rom, list).empty());
   Write(rom / "default.xexp", "made-up update");
@@ -102,26 +109,36 @@ void TestChoice() {
   CHECK(Has(RomTitleUpdateProblem(rom, list + ",own_update=" + std::string(64, 'f')), "Move it"));
   fs::remove(rom / "default.xexp");
   // An update no entry knows: play here, and say so.
-  choice = ChooseTitleUpdate(rom, kBase, kBase + ",update=g_update.exe@" + kBase + "@" + std::string(64, 'e'), "g.exe");
+  choice = ChooseTitleUpdate(folder, kBase, kBase + ",update=g_update.exe@" + kBase + "@" + std::string(64, 'e'),
+                             "g.exe", false);
   CHECK(choice.exe.empty());
   CHECK(Has(choice.note, "no title update this build knows"));
   // The update's own exe never starts itself.
-  CHECK(ChooseTitleUpdate(rom, kBase, list, "g_update.exe").exe.empty());
+  CHECK(ChooseTitleUpdate(folder, kBase, list, "g_update.exe", false).exe.empty());
+  // Another folder (--update_data_root) is the one looked at.
+  const fs::path elsewhere = game / "elsewhere";
+  fs::create_directories(elsewhere);
+  CHECK(ChooseTitleUpdate(elsewhere, kBase, list, "g.exe", true).exe.empty());
+  CHECK(ChooseTitleUpdate(elsewhere, kBase, list, "g.exe", true).problem.empty());
 
   // The update's own exe: all right with its update on its disc.
   const std::string own = list + ",own_update=" + upd;
-  CHECK(OwnTitleUpdateProblem(rom, kBase, own, "Game").empty());
+  CHECK(OwnTitleUpdateProblem(folder, kBase, own, "Game").empty());
   // A build of the disc alone has nothing to check.
-  CHECK(OwnTitleUpdateProblem(rom, kOther, list, "Game").empty());
+  CHECK(OwnTitleUpdateProblem(folder, kOther, list, "Game").empty());
   // Another disc.
-  CHECK(Has(OwnTitleUpdateProblem(rom, kOther, own, "Game"), "made for"));
+  CHECK(Has(OwnTitleUpdateProblem(folder, kOther, own, "Game"), "made for"));
   // Another update in update\.
-  CHECK(Has(OwnTitleUpdateProblem(rom, kBase, list + ",own_update=" + std::string(64, 'f'), "Game"),
+  CHECK(Has(OwnTitleUpdateProblem(folder, kBase, list + ",own_update=" + std::string(64, 'f'), "Game"),
             "another title update"));
+  // An own update no entry lists (CMake refuses that build too).
+  CHECK(Has(OwnTitleUpdateProblem(folder, kBase, kBase + ",own_update=" + upd, "Game"), "no entry"));
+  // Another folder without the update (--update_data_root).
+  CHECK(Has(OwnTitleUpdateProblem(elsewhere, kBase, own, "Game"), "aren't there"));
   // No update\default.xexp.
   std::error_code ec;
   fs::remove(game / "update" / "default.xexp", ec);
-  CHECK(Has(OwnTitleUpdateProblem(rom, kBase, own, "Game"), "aren't there"));
+  CHECK(Has(OwnTitleUpdateProblem(folder, kBase, own, "Game"), "aren't there"));
   fs::remove_all(game, ec);
 }
 

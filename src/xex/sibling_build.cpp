@@ -37,7 +37,32 @@ bool UsableSibling(const std::filesystem::path& own, const std::filesystem::path
   return !std::filesystem::equivalent(own, sibling, ec) && !ec;
 }
 
+// This exe's path; empty when it can't be read.
+std::filesystem::path OwnExe() {
+#if defined(_WIN32)
+  std::wstring own(MAX_PATH, L'\0');
+  for (;;) {
+    const DWORD n = GetModuleFileNameW(nullptr, own.data(), static_cast<DWORD>(own.size()));
+    if (n == 0) return {};
+    if (n < own.size()) {
+      own.resize(n);
+      return std::filesystem::path(own);
+    }
+    own.resize(own.size() * 2);
+  }
+#else
+  std::error_code ec;
+  std::filesystem::path own = std::filesystem::read_symlink("/proc/self/exe", ec);
+  return ec ? std::filesystem::path() : own;
+#endif
+}
+
 }  // namespace
+
+bool SiblingBuildPresent(std::string_view exe_name) {
+  const std::filesystem::path own = OwnExe();
+  return !own.empty() && UsableSibling(own, SiblingPath(own, exe_name));
+}
 
 #if defined(_WIN32)
 
@@ -83,13 +108,24 @@ std::optional<int> RunSiblingBuild(std::string_view exe_name) {
     return std::nullopt;
   }
   // Inside another job without breakaway this fails; the game then just isn't ended along with this one.
-  if (job) AssignProcessToJobObject(job, info.hProcess);
+  const bool in_job = job && AssignProcessToJobObject(job, info.hProcess);
   ResumeThread(info.hThread);
   CloseHandle(info.hThread);
   WaitForSingleObject(info.hProcess, INFINITE);
   DWORD code = 1;
   GetExitCodeProcess(info.hProcess, &code);
   CloseHandle(info.hProcess);
+  // The game's F4 restart (settings_menu.cpp RestartGame) starts a new copy of that exe, which is in the job too:
+  // closing the job now would end it (KILL_ON_JOB_CLOSE). So wait until no process of the job is left (code review
+  // 2026-12-15; SuperChargers' second exe had the same since beta.1).
+  if (in_job) {
+    JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting = {};
+    while (QueryInformationJobObject(job, JobObjectBasicAccountingInformation, &accounting, sizeof(accounting),
+                                     nullptr) &&
+           accounting.ActiveProcesses > 0) {
+      Sleep(250);
+    }
+  }
   if (job) CloseHandle(job);
   return static_cast<int>(code);
 }

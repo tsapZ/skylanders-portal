@@ -19,4 +19,8 @@ namespace skylanders::xex {
 // returns, nullopt, when that fails (or for the same reasons).
 std::optional<int> RunSiblingBuild(std::string_view exe_name);
 
+// Whether `exe_name` is beside this exe and isn't this exe itself: what RunSiblingBuild needs to start it. Asked
+// before ReleaseDataFolders, so a missing exe leaves the game its claim (code review 2026-12-15).
+bool SiblingBuildPresent(std::string_view exe_name);
+
 }  // namespace skylanders::xex

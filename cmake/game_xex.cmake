@@ -80,6 +80,7 @@ function(skylanders_game_xex)
         string(REPLACE "@" "${CMAKE_EXECUTABLE_SUFFIX}@" sibling "${sibling}")
         string(APPEND hashes ",sibling=${sibling}")
     endforeach()
+    set(listed_updates "")
     foreach(update IN LISTS ARG_UPDATES)
         if(NOT update MATCHES "^[A-Za-z0-9_.-]+@[0-9a-fA-F]+@[0-9a-fA-F]+$")
             message(FATAL_ERROR "skylanders_game_xex: UPDATES entries are <exe name>@<base SHA-256>@<update SHA-256> (got ${update})")
@@ -94,14 +95,23 @@ function(skylanders_game_xex)
             message(FATAL_ERROR "skylanders_game_xex: UPDATES entries are <exe name>@<base SHA-256>@<update SHA-256> (got ${update})")
         endif()
         string(APPEND hashes ",update=${update_name}${CMAKE_EXECUTABLE_SUFFIX}@${update_base}@${update_hash}")
+        string(TOLOWER "${update_hash}" update_hash_lower)
+        list(APPEND listed_updates "${update_hash_lower}")
     endforeach()
     # This build is a title update's own exe when its rom\ holds the update's default.xexp beside the disc
     # (title_update.h): the codegen applied it, so the code is the updated one.
     set(own_update_file "${CMAKE_CURRENT_SOURCE_DIR}/rom/default.xexp")
-    # (A missing file as a configure dependency stops ninja: "missing and no known rule".)
+    # A default.xexp put there later takes a reconfigure (the game refuses to start with one it doesn't list: the
+    # rom\ check of title_update.h), so it is a dependency only while it is there.
     if(EXISTS "${own_update_file}")
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${own_update_file}")
         file(SHA256 "${own_update_file}" own_update)
+        # Its UPDATES entry names the disc it patches: without one the game couldn't check its disc, and the disc's
+        # own exe would never start this one (code review 2026-12-15).
+        if(NOT own_update IN_LIST listed_updates)
+            message(FATAL_ERROR "skylanders_game_xex: rom/default.xexp (${own_update}) is no update in UPDATES: "
+                                "add its entry, or take it out of rom/")
+        endif()
         message(STATUS "${ARG_PREFIX}: a title update's own exe, rom/default.xexp ${own_update}")
         string(APPEND hashes ",own_update=${own_update}")
     endif()

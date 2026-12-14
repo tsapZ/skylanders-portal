@@ -131,7 +131,9 @@ bool SetDataFolder(const fs::path& folder) {
 bool IsGameFolderName(const fs::path& name) {
   const std::string text = Utf8(name);
   for (const auto& [exe, folder] : kGames) {
-    if (text == folder) return true;
+    // "<game> Update": a title update's own folder beside the game's (xex/title_update.h; code review 2026-12-15:
+    // without it the update's figures went to <data folder>\Skylanders\Figures).
+    if (text == folder || text == std::string(folder) + " Update") return true;
   }
   return false;
 }

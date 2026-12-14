@@ -89,10 +89,10 @@ fs::path TitleUpdateFolder(const fs::path& rom) {
   return absolute.parent_path() / "update";
 }
 
-TitleUpdateChoice ChooseTitleUpdate(const fs::path& rom, std::string_view xex_sha256, std::string_view list,
-                                    std::string_view own_exe) {
+TitleUpdateChoice ChooseTitleUpdate(const fs::path& update_folder, std::string_view xex_sha256, std::string_view list,
+                                    std::string_view own_exe, bool mounted) {
   TitleUpdateChoice choice;
-  const fs::path folder = TitleUpdateFolder(rom);
+  const fs::path& folder = update_folder;
   const fs::path patch = folder / "default.xexp";
   std::error_code ec;
   if (!fs::is_regular_file(patch, ec)) return choice;
@@ -117,14 +117,21 @@ TitleUpdateChoice ChooseTitleUpdate(const fs::path& rom, std::string_view xex_sh
                             "); playing without it"
                       : Utf8(patch) + " is no title update this build knows (SHA-256 " + update +
                             "); playing without it";
+  // Mounted as update:, the SDK would apply it to this exe all the same (user_module.cpp).
+  if (mounted) {
+    choice.problem = Utf8(patch) + (known ? " is a title update made for another copy of the disc."
+                                         : " is a title update this build has no exe for.") +
+                     "\nWith --update_data_root it would be applied to this exe and break the game: take the "
+                     "setting away, or point it at the update this disc's update exe is made for.";
+  }
   return choice;
 }
 
-std::string OwnTitleUpdateProblem(const fs::path& rom, std::string_view xex_sha256, std::string_view list,
+std::string OwnTitleUpdateProblem(const fs::path& update_folder, std::string_view xex_sha256, std::string_view list,
                                   std::string_view game) {
   const std::string own = OwnTitleUpdate(list);
   if (own.empty()) return {};
-  const fs::path folder = TitleUpdateFolder(rom);
+  const fs::path& folder = update_folder;
   const fs::path patch = folder / "default.xexp";
   const std::string name(game);
   std::error_code ec;
@@ -139,13 +146,18 @@ std::string OwnTitleUpdateProblem(const fs::path& rom, std::string_view xex_sha2
     return Utf8(patch) + " is another title update than the one this exe is made for (SHA-256 " + Lower(*actual) +
            ", made for " + own + ").\nStart the game's own exe, or put the update this exe is made for there.";
   }
+  // Its entry names the disc it is made for (CMake refuses a build without one; this is the run's own guard).
+  bool listed = false;
   for (const auto& entry : TitleUpdates(list)) {
-    if (entry.update_sha256 == own && entry.base_sha256 != Lower(xex_sha256)) {
+    if (entry.update_sha256 != own) continue;
+    listed = true;
+    if (entry.base_sha256 != Lower(xex_sha256)) {
       return "The title update runs only with the copy of the " + name + " disc it is made for, and this disc's "
              "default.xex is another one (SHA-256 " + Lower(xex_sha256) + ").\nStart the game's own exe to play "
              "this disc without the update.";
     }
   }
+  if (!listed) return "This build's title update (SHA-256 " + own + ") has no entry naming its disc: a broken build.";
   return {};
 }
 

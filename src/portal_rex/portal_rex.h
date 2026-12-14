@@ -55,8 +55,13 @@ void UseSharedDataFolder(std::filesystem::path& user_data_root, std::filesystem:
 // The same for a title update's own exe (xex/title_update.h, 2026-12-14): <data folder>\<game> is its own folder
 // ("Imaginators Update"), as a save the update changed doesn't load without it (the update says so itself). The
 // first time, the game's own folder <data folder>\<copy_from> is copied in; that one stays in use and gets no note.
+// With --user_data_root (Core of Light's profiles, portable data, a moved Documents) the update's folder is the one
+// beside it, "<that folder> Update", filled from it the same way.
 void UseSharedDataFolder(std::filesystem::path& user_data_root, std::filesystem::path& cache_root,
                          std::string_view game, std::string_view copy_from);
+// Why the data folder can't be used (a title update's folder whose first copy failed), as a message for the player;
+// empty when all is right. The game shows it and stops.
+const std::string& DataFolderProblem();
 // The user data folder UseSharedDataFolder settled on (--user_data_root's if given); empty before
 // it ran, or when the launcher only asked for the settings pages. The mods folder is in it.
 const std::filesystem::path& SharedUserDataRoot();

@@ -27,6 +27,10 @@ void TestGameFolders() {
   CHECK(skylanders::IsGameFolderName("Imaginators"));
   CHECK(!skylanders::IsGameFolderName("giants"));  // the names as the games write them, nothing else
   CHECK(!skylanders::IsGameFolderName("Figures"));
+  // A title update's own folder beside the game's (xex/title_update.h).
+  CHECK(skylanders::IsGameFolderName("Imaginators Update"));
+  CHECK(!skylanders::IsGameFolderName("Imaginators Updates"));
+  CHECK(!skylanders::IsGameFolderName("Figures Update"));
   CHECK(!skylanders::IsGameFolderName(""));
   CHECK(skylanders::GameFolderForExe("ssarecomp") == "Spyro's Adventure");
   CHECK(skylanders::GameFolderForExe("superchargersrecomp") == "SuperChargers");
@@ -37,6 +41,7 @@ void TestSharedBase() {
   const fs::path docs = fs::path("C:") / "Users" / "someone" / "Documents";
   // A game folder in the data folder: the data folder itself.
   CHECK(skylanders::SharedBase(docs / "Skylanders" / "Giants") == docs / "Skylanders");
+  CHECK(skylanders::SharedBase(docs / "Skylanders" / "Imaginators Update") == docs / "Skylanders");
   // A profile's game folder: the profile.
   const fs::path profile = docs / "Skylanders" / "Profiles" / "abc123";
   CHECK(skylanders::SharedBase(profile / "Swap Force") == profile);
