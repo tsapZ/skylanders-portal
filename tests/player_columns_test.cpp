@@ -43,6 +43,25 @@ int main() {
       for (uint32_t natural = 0; natural < 4; ++natural) CHECK(c.ColumnOf(c.UserOfColumn(column, natural)) == column);
     }
   }
+  // Controllers in connection order (CoL #183): without extras slot n is guest user n; with extras the third controller
+  // is player 3 (guest user 3) and the fourth player 4 (user 2), or Not playing with only player 3.
+  {
+    const PlayerColumns none{0}, three{1}, four{2};
+    for (uint32_t slot = 0; slot < 6; ++slot) CHECK(none.UserOfSlot(slot) == slot);
+    CHECK(three.UserOfSlot(0) == 0 && three.UserOfSlot(1) == 1 && three.UserOfSlot(2) == 3 && three.UserOfSlot(3) == 2);
+    CHECK(four.UserOfSlot(2) == 3 && four.UserOfSlot(3) == 2 && four.UserOfSlot(4) == 4);
+    // The n-th controller lands in player n's column; with three players the fourth in Not playing.
+    for (uint32_t slot = 0; slot < 4; ++slot) CHECK(four.ColumnOf(four.UserOfSlot(slot)) == slot);
+    for (uint32_t slot = 0; slot < 3; ++slot) CHECK(three.ColumnOf(three.UserOfSlot(slot)) == slot);
+    CHECK(three.ColumnOf(three.UserOfSlot(3)) == three.Players());
+    // Each of the four users once.
+    for (int extras = 0; extras <= 2; ++extras) {
+      const PlayerColumns c{extras};
+      uint32_t seen = 0;
+      for (uint32_t slot = 0; slot < 4; ++slot) seen |= 1u << c.UserOfSlot(slot);
+      CHECK(seen == 0xFu);
+    }
+  }
   // Values out of range are clamped.
   CHECK((PlayerColumns{-1}).Players() == 2);
   CHECK((PlayerColumns{7}).Players() == 4 && (PlayerColumns{7}).Columns() == 4);

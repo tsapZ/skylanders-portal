@@ -2,6 +2,7 @@
 #include "portal_rex/settings_menu.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -341,6 +342,11 @@ void ShutdownPlayerMenu() { g_menu.reset(); }
 
 void SetPlayerMenuExtraPlayers(int extras) {
   g_extra_players.store(std::clamp(extras, 0, 2), std::memory_order_relaxed);
+  // The controllers in connection order: the third one is player 3 (Core of Light #183).
+  const portal::PlayerColumns cols{std::clamp(extras, 0, 2)};
+  std::array<uint32_t, rex::input::kMaxGuestUsers> users{};
+  for (uint32_t slot = 0; slot < users.size(); ++slot) users[slot] = cols.UserOfSlot(slot);
+  menu_input::SetSlotUsers(users);
 }
 
 void SetPlayerMenuThirdPlayer(bool on) {

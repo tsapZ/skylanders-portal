@@ -505,6 +505,9 @@ void RemapPad(X_INPUT_GAMEPAD& pad) {
   pad.right_trigger = right;
 }
 
+// The guest user of each connection slot (SetSlotUsers). Guarded by g_mutex.
+std::array<uint32_t, rex::input::kMaxGuestUsers> g_slot_users{0, 1, 2, 3};
+
 uint32_t UserOfLocked(const DeviceRecord& record) {
   if (record.forced_user) {
     return *record.forced_user;
@@ -516,7 +519,7 @@ uint32_t UserOfLocked(const DeviceRecord& record) {
   if (record.synthetic) {
     return 0;
   }
-  return record.ordinal < rex::input::kMaxGuestUsers ? record.ordinal : 0;
+  return record.ordinal < rex::input::kMaxGuestUsers ? g_slot_users[record.ordinal] : 0;
 }
 
 // The first real controller that presses anything plays as player 1 while player 1's controller hasn't
@@ -1071,6 +1074,21 @@ bool IsDeviceGuest(DeviceId device) {
   std::lock_guard lock(g_mutex);
   auto it = g_devices.find(uint64_t(device));
   return it != g_devices.end() && it->second.guest;
+}
+
+void SetSlotUsers(const std::array<uint32_t, rex::input::kMaxGuestUsers>& users) {
+  uint32_t seen = 0;
+  for (uint32_t user : users) seen |= user < rex::input::kMaxGuestUsers ? 1u << user : 0u;
+  if (seen != (1u << rex::input::kMaxGuestUsers) - 1) {
+    REXLOG_WARN("Input: controller order {} {} {} {} is not the four players once each; left as it was", users[0],
+                users[1], users[2], users[3]);
+    return;
+  }
+  std::lock_guard lock(g_mutex);
+  if (g_slot_users == users) return;
+  g_slot_users = users;
+  REXLOG_INFO("Input: controllers in connection order play as guest users {} {} {} {}", users[0], users[1], users[2],
+              users[3]);
 }
 
 void SetDevicePlayer(DeviceId device, std::optional<uint32_t> user) {
