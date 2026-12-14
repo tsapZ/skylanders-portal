@@ -95,11 +95,28 @@ void TestHolder() {
   fs::remove_all(base.parent_path(), ec);
 }
 
+// ReleaseDataFolders (a game handing over to its other build's exe): every claim of this process is gone, so another
+// process finds the folders free, and nothing is claimed here any more. For good, so this test runs last.
+void TestRelease() {
+  const fs::path base = ScratchFolder("release");
+  std::error_code ec;
+  fs::create_directories(base / "SuperChargers", ec);
+  CHECK(skylanders::ClaimDataFolder(base / "SuperChargers").ours);
+  CHECK(skylanders::FindDataFolderHolder(base / "SuperChargers").held);
+  skylanders::ReleaseDataFolders();
+  CHECK(!skylanders::FindDataFolderHolder(base / "SuperChargers").held);
+  // The earlier tests' claims went too.
+  CHECK(skylanders::ClaimDataFolder(base / "SuperChargers").ours);
+  CHECK(!skylanders::FindDataFolderHolder(base / "SuperChargers").held);
+  fs::remove_all(base.parent_path(), ec);
+}
+
 }  // namespace
 
 int main() {
   TestNames();
   TestClaims();
   TestHolder();
+  TestRelease();
   return Finish("one_copy");
 }

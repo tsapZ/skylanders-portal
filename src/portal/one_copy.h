@@ -28,9 +28,15 @@ struct OneCopyClaim {
   bool denied = false;
 };
 
-// Claims `data_folder` for this process and keeps the claim until the process ends. A second claim of the same
-// folder, from another process or from this one, finds it taken.
+// Claims `data_folder` for this process and keeps the claim until the process ends (or ReleaseDataFolders). A
+// second claim of the same folder, from another process or from this one, finds it taken.
 OneCopyClaim ClaimDataFolder(const std::filesystem::path& data_folder);
+
+// Gives up every claim this process holds, for good: a later ClaimDataFolder here claims nothing and says "ours".
+// For a game that hands over to its other build's exe (xex/sibling_build.h) and only waits for it from then on: that
+// exe claims the folder itself. Found 2026-12-14: SuperChargers' French / Dutch / Nordic exe met the claim of the
+// exe that started it, waited 30 s for it to end (it was waiting for the new one) and ended with "already running".
+void ReleaseDataFolders();
 
 struct DataFolderHolder {
   // A process holds the folder: a copy of the game runs on it.

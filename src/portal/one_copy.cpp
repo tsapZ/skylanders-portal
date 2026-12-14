@@ -1,8 +1,11 @@
 #include "portal/one_copy.h"
 
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <mutex>
 #include <system_error>
+#include <vector>
 
 #if defined(_WIN32)
 #ifndef NOMINMAX
@@ -19,6 +22,18 @@
 namespace skylanders {
 
 namespace fs = std::filesystem;
+
+namespace {
+// The claims this process holds (ReleaseDataFolders gives them up): Windows the mapping handle and its view, Linux
+// the locked descriptor.
+std::mutex g_claims_mutex;
+#if defined(_WIN32)
+std::vector<std::pair<HANDLE, void*>> g_claims;
+#else
+std::vector<int> g_claims;
+#endif
+std::atomic<bool> g_released{false};
+}  // namespace
 
 std::string OneCopyName(const fs::path& data_folder) {
   std::error_code ec;
@@ -50,6 +65,9 @@ std::string OneCopyName(const fs::path& data_folder) {
 
 OneCopyClaim ClaimDataFolder(const fs::path& data_folder) {
   OneCopyClaim claim;
+  // Handed over to another exe (ReleaseDataFolders): that one holds the folder now; nothing more is claimed here,
+  // also not by KeepOneCopy's restart thread, which waits for "ours".
+  if (g_released) return claim;
 #if defined(_WIN32)
   // A named file mapping of four bytes: it is the claim (it lives as long as one of its handles does, handles are
   // not inherited by the processes a game starts) and it holds the first copy's process id for the second one.
@@ -70,7 +88,9 @@ OneCopyClaim ClaimDataFolder(const fs::path& data_folder) {
   auto* pid = static_cast<volatile DWORD*>(MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(DWORD)));
   if (!taken) {
     if (pid) *pid = GetCurrentProcessId();
-    // The handle and the view stay open until the process ends: that is the claim.
+    // The handle and the view stay open until the process ends (or ReleaseDataFolders): that is the claim.
+    std::lock_guard lock(g_claims_mutex);
+    g_claims.emplace_back(mapping, const_cast<DWORD*>(pid));
     return claim;
   }
   claim.ours = false;
@@ -95,12 +115,28 @@ OneCopyClaim ClaimDataFolder(const fs::path& data_folder) {
     char text[16];
     const int length = std::snprintf(text, sizeof(text), "%d\n", int(::getpid()));
     if (length > 0 && ::ftruncate(fd, 0) == 0) (void)!::pwrite(fd, text, size_t(length), 0);
+    std::lock_guard lock(g_claims_mutex);
+    g_claims.push_back(fd);
     return claim;
   }
   if (errno == EWOULDBLOCK) claim.ours = false;
   ::close(fd);
   return claim;
 #endif
+}
+
+void ReleaseDataFolders() {
+  g_released = true;
+  std::lock_guard lock(g_claims_mutex);
+#if defined(_WIN32)
+  for (const auto& [mapping, view] : g_claims) {
+    if (view) UnmapViewOfFile(view);
+    CloseHandle(mapping);
+  }
+#else
+  for (const int fd : g_claims) ::close(fd);
+#endif
+  g_claims.clear();
 }
 
 DataFolderHolder FindDataFolderHolder(const fs::path& data_folder) {

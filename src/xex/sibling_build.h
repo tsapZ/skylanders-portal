@@ -11,6 +11,8 @@
 
 namespace skylanders::xex {
 
+// Call skylanders::ReleaseDataFolders (portal/one_copy.h) first: the started exe claims the data folder itself and
+// would otherwise find it held by this one (2026-12-14, one_copy_guard).
 // Starts `exe_name` from this exe's folder with this process's arguments and waits for it. Windows: returns its exit
 // code (the started game is in a job object that closes with this process, so ending this one ends it too); nullopt
 // when the file isn't there, is this exe itself, or doesn't start. Linux: replaces this process (execv) and only
