@@ -21,9 +21,9 @@ namespace skylanders {
 // off or on other systems).
 void StartNetworkFigures();
 
-// From the software portal's write callback, for a figure that has no source file: if it is the
-// co-op guest's figure, the write goes back to the add-on. Any thread.
-void NoteNetworkFigureWrite(const portal::FigureData& data);
+// From the software portal's write callback, for a figure that has no source file on portal slot `slot`: if it is a
+// co-op guest's figure, the write goes back to that guest's add-on. Any thread.
+void NoteNetworkFigureWrite(int slot, const portal::FigureData& data);
 
 // Guest slot `guest`'s own figures for that guest's portal menu (none without the add-on or a list). Any thread.
 std::vector<portal::NetworkGuestFigure> NetworkGuestFigures(int guest);
@@ -35,8 +35,9 @@ int32_t NetworkGuestFigureOn(int guest);
 void PickNetworkFigure(int guest, uint32_t user, const portal::NetworkGuestFigure& figure,
                        const std::vector<int>& slots);
 
-// The guest slot whose figure this is as it is on now (the same tag), -1 for none. Any thread.
-int NetworkGuestFigureSlot(const portal::FigureData& data);
+// The guest slot whose figure this is as it is on now (the same tag), -1 for none. The guest whose figure went on
+// portal slot `portal_slot` first: two guests may play copies of one figure. Any thread.
+int NetworkGuestFigureSlot(int portal_slot, const portal::FigureData& data);
 // Any guest's figure as it is on now. Any thread.
 bool IsNetworkGuestFigure(const portal::FigureData& data);
 // A figure the add-on put on that is no longer the guest's (it took it off, the guest left): one the portal menu

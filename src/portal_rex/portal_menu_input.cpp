@@ -1092,6 +1092,9 @@ void SetDeviceGuest(DeviceId device, uint32_t home_user) {
   DeviceRecord& record = g_devices[uint64_t(device)];
   record.guest = true;
   record.guest_home = home_user < rex::input::kMaxGuestUsers ? home_user : 1;
+  // Counted as muted until its first read: the game may not read it while it is mute (only the users it knows), so a
+  // button held then would come out as a fresh press on its first live read (code review 2026-12-14).
+  record.was_muted = true;
 }
 
 void SetGuestHomesLive(uint32_t users) {

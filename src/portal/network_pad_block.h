@@ -13,6 +13,9 @@
 namespace skylanders {
 
 inline constexpr int kNetworkPadSlots = 3;
+// The network pads' input devices, one per slot (portal_rex/network_pad.cpp: "NPAD", "NPA2", "NPA3"); the
+// figures code asks the player menu which player a guest's pad plays as now.
+inline constexpr uint32_t kNetworkPadDeviceIds[kNetworkPadSlots] = {0x4E504144, 0x4E504132, 0x4E504133};
 inline constexpr const wchar_t* kNetworkPadBlockNames[kNetworkPadSlots] = {
     L"Local\\SkylandersNetworkPad", L"Local\\SkylandersNetworkPad2", L"Local\\SkylandersNetworkPad3"};
 // Slot 0's name (the first version's only block).

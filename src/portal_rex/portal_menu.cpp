@@ -3111,7 +3111,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       // A co-op guest's pad: its own figures too, and first (decision #64). Each guest's from their own block, found
       // by the player their pad plays as (more guests, SkylandersCoop plan step 5).
       guest_slot_ = menu_input::IsDeviceGuest(device_)
-                        ? portal::NetworkPadSlotOfUser(menu_input::GuestHomeUser(device_))
+                        ? NetworkPadSlotOfUser(menu_input::GuestHomeUser(device_))
                         : -1;
       if (guest_slot_ >= 0) LoadGuestFigures();
       OpenFirstTab();
@@ -3242,7 +3242,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           // 2026-12-14: its card kept "On the portal" and the add-on kept it on).
           for (const LiftedFigure& f : lifted_) {
             if (f.path || !f.data) continue;
-            if (const int guest = NetworkGuestFigureSlot(*f.data); guest >= 0) {
+            if (const int guest = NetworkGuestFigureSlot(f.slot, *f.data); guest >= 0) {
               NetworkGuestFigureStaysOff(guest, guest_pick_.has_value() && guest == guest_slot_);
             }
           }

@@ -32,8 +32,9 @@ using rex::X_RESULT;
 using rex::X_STATUS;
 
 // One device per slot. Slot 0 keeps the first version's id ("NPAD"); "NPA2" and "NPA3" for the others.
-constexpr std::array<DeviceId, kNetworkPadSlots> kSlotDevices = {
-    static_cast<DeviceId>(0x4E504144), static_cast<DeviceId>(0x4E504132), static_cast<DeviceId>(0x4E504133)};
+constexpr std::array<DeviceId, kNetworkPadSlots> kSlotDevices = {static_cast<DeviceId>(kNetworkPadDeviceIds[0]),
+                                                                  static_cast<DeviceId>(kNetworkPadDeviceIds[1]),
+                                                                  static_cast<DeviceId>(kNetworkPadDeviceIds[2])};
 // How often a missing block is looked for again: OpenFileMappingW is a kernel call on the game's input path, so not
 // often (review 2026-11-29); a guest connecting waits at most this long to show up. Three slots: three calls per 2 s
 // while no add-on runs.
