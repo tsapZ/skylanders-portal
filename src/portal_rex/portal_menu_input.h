@@ -16,6 +16,7 @@
 // (portal_quick_swap_buttons). A game can add an action of its own setting (SetButtonEntries), e.g.
 // Spyro's Adventure's gather_buttons.
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -114,6 +115,11 @@ std::vector<rex::input::DeviceId> PadsOfUser(uint32_t user);
 // Buzzes the player's controllers for a moment at `percent` of full strength (F4 > Controller,
 // when the vibration strength changes; SwapForceRecomp #73).
 void RumbleTest(uint32_t user, int percent);
+
+// The guest user each connection slot plays as when nobody moved its controller, the first controller connected first
+// (default 0 1 2 3). The player menu sets it with the extra players (SetPlayerMenuExtraPlayers, PlayerColumns::
+// UserOfSlot). Not the four users once each: left as it was, with a log line.
+void SetSlotUsers(const std::array<uint32_t, rex::input::kMaxGuestUsers>& users);
 
 // Makes a device play as `user` (nullopt: back to its slot). For test scripts that act as a
 // second player.

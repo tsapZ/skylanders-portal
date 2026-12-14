@@ -29,4 +29,9 @@ uint32_t PlayerColumns::UserOfColumn(uint32_t column, uint32_t natural_user) con
   return ColumnOf(natural_user) == Players() ? natural_user : 2u;
 }
 
+uint32_t PlayerColumns::UserOfSlot(uint32_t slot) const {
+  if (extras <= 0 || slot >= 4) return slot;
+  return kColumnUser[slot];
+}
+
 }  // namespace skylanders::portal

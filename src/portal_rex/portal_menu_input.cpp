@@ -130,6 +130,9 @@ struct DeviceRecord {
   std::string name;
   std::optional<uint32_t> forced_user;  // set by SetDevicePlayer
   bool pressed = false;  // has pressed a button since the game started (FirstPadIsPlayerOne)
+  // FirstPadIsPlayerOne moved this pad off player 1 for the pad that pressed first (its id): it plays as that pad's
+  // own player, also after SetSlotUsers changes the order.
+  std::optional<uint64_t> swapped_for;
   bool guest = false;    // the co-op add-on's network pad (SetDeviceGuest): mute until the game first has a player
   // A guest's own guest user (SetDeviceGuest): 1 (player 2) for the first guest, 3 and 2 (players 3 and 4) for the others.
   uint32_t guest_home = 1;
@@ -519,6 +522,9 @@ void RemapPad(X_INPUT_GAMEPAD& pad) {
   pad.right_trigger = right;
 }
 
+// The guest user of each connection slot (SetSlotUsers). Guarded by g_mutex.
+std::array<uint32_t, rex::input::kMaxGuestUsers> g_slot_users{0, 1, 2, 3};
+
 uint32_t UserOfLocked(const DeviceRecord& record) {
   if (record.forced_user) {
     return *record.forced_user;
@@ -536,7 +542,7 @@ uint32_t UserOfLocked(const DeviceRecord& record) {
   if (record.synthetic) {
     return 0;
   }
-  return record.ordinal < rex::input::kMaxGuestUsers ? record.ordinal : 0;
+  return record.ordinal < rex::input::kMaxGuestUsers ? g_slot_users[record.ordinal] : 0;
 }
 
 // The first real controller that presses anything plays as player 1 while player 1's controller hasn't
@@ -559,7 +565,10 @@ void FirstPadIsPlayerOne(uint64_t id, DeviceRecord& record) {
   if (record.forced_user) return;
   for (auto& [other_id, other] : g_devices) {
     if (other_id == id || other.keyboard || other.synthetic || !other.driver) continue;
-    if (UserOfLocked(other) == 0) other.forced_user = user;
+    if (UserOfLocked(other) == 0) {
+      other.forced_user = user;
+      other.swapped_for = id;
+    }
   }
   record.forced_user = 0;
   g_player_one_pressed = true;
@@ -1116,6 +1125,37 @@ uint32_t GuestHomeUser(DeviceId device) {
   return it != g_devices.end() && it->second.guest ? it->second.guest_home : 0;
 }
 
+void SetSlotUsers(const std::array<uint32_t, rex::input::kMaxGuestUsers>& users) {
+  uint32_t seen = 0;
+  for (uint32_t user : users) seen |= user < rex::input::kMaxGuestUsers ? 1u << user : 0u;
+  if (seen != (1u << rex::input::kMaxGuestUsers) - 1) {
+    REXLOG_WARN("Input: controller order {} {} {} {} is not the four players once each; left as it was", users[0],
+                users[1], users[2], users[3]);
+    return;
+  }
+  std::lock_guard lock(g_mutex);
+  if (g_slot_users == users) return;
+  g_slot_users = users;
+  REXLOG_INFO("Input: controllers in connection order play as guest users {} {} {} {}", users[0], users[1], users[2],
+              users[3]);
+  // A pad the first press moved off player 1 took the presser's player of the old order; it takes the one of the new
+  // order, or two pads played one player (code review 2026-12-14).
+  for (auto& [id, record] : g_devices) {
+    if (!record.swapped_for || !record.forced_user) continue;
+    const auto presser = g_devices.find(*record.swapped_for);
+    if (presser == g_devices.end() || presser->second.forced_user != 0u) continue;
+    const uint32_t ordinal = presser->second.ordinal;
+    const uint32_t user = ordinal < rex::input::kMaxGuestUsers ? g_slot_users[ordinal] : 0;
+    if (user == 0) {
+      record.forced_user.reset();  // the presser is player 1 by the order now: back to its own
+      record.swapped_for.reset();
+    } else {
+      record.forced_user = user;
+    }
+    REXLOG_INFO("Input: {} plays as guest user {} after the order change", record.name, UserOfLocked(record));
+  }
+}
+
 void SetDevicePlayer(DeviceId device, std::optional<uint32_t> user) {
   std::lock_guard lock(g_mutex);
   if (user && *user >= rex::input::kMaxGuestUsers) {
@@ -1126,6 +1166,7 @@ void SetDevicePlayer(DeviceId device, std::optional<uint32_t> user) {
   // (with the host on keyboard only it would be player 1; lib review 2026-11-29).
   if (!user && record.guest) user = record.guest_home;
   record.forced_user = user;
+  record.swapped_for.reset();  // placed by hand now
 }
 
 void TapButton(uint32_t user, uint16_t button) {
