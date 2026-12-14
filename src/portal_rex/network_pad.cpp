@@ -75,6 +75,12 @@ class NetworkPadDriver final : public rex::input::InputDriver {
       // It plays like an Xbox 360 pad (the guest's XInput pad), so the menus draw that pad for it.
       info.name = i == 0 ? "Network pad (co-op guest, Xbox 360 pad)"
                          : SlotName(i) + " (co-op guest " + std::to_string(i + 1) + ", Xbox 360 pad)";
+      // Not one of this PC's controllers: it takes no connection slot (the SDK gives ordinals to physical devices
+      // only), so the host's own controllers keep their players by connection order with guests coming and going
+      // (a guest took the lowest free slot, and the host's next controller came after it: player 3 instead of 2).
+      // Its player comes from SetDevicePlayer below anyway. The host's Nintendo layout isn't put on the guest's pad,
+      // and the remapper twin check (portal_menu_input.cpp) doesn't count it as an Xbox pad.
+      info.synthetic = true;
       out.push_back(info);
     }
   }
