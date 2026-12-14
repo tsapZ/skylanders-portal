@@ -1,6 +1,7 @@
 #include "portal/one_copy.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <system_error>
 
 #if defined(_WIN32)
@@ -89,12 +90,55 @@ OneCopyClaim ClaimDataFolder(const fs::path& data_folder) {
   const int fd = ::open(file.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0644);
   if (fd < 0) return claim;
   if (::flock(fd, LOCK_EX | LOCK_NB) == 0) {
-    // The descriptor stays open until the process ends: that is the claim.
+    // The descriptor stays open until the process ends: that is the claim. Its process id is the file's content,
+    // for FindDataFolderHolder.
+    char text[16];
+    const int length = std::snprintf(text, sizeof(text), "%d\n", int(::getpid()));
+    if (length > 0 && ::ftruncate(fd, 0) == 0) (void)!::pwrite(fd, text, size_t(length), 0);
     return claim;
   }
   if (errno == EWOULDBLOCK) claim.ours = false;
   ::close(fd);
   return claim;
+#endif
+}
+
+DataFolderHolder FindDataFolderHolder(const fs::path& data_folder) {
+  DataFolderHolder holder;
+#if defined(_WIN32)
+  // The claim's named object, opened for reading only: a handle of ours keeps it alive for a moment, which a copy
+  // starting just then takes for a running one and waits out (one_copy_guard polls).
+  const std::string name = "Local\\" + OneCopyName(data_folder);
+  const std::wstring wide(name.begin(), name.end());
+  HANDLE mapping = OpenFileMappingW(FILE_MAP_READ, FALSE, wide.c_str());
+  if (!mapping) {
+    // Not there: nobody holds the folder. Access denied: a copy with more rights (run as administrator) holds it.
+    holder.held = GetLastError() == ERROR_ACCESS_DENIED;
+    return holder;
+  }
+  holder.held = true;
+  if (const auto* pid = static_cast<const volatile DWORD*>(MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, sizeof(DWORD)))) {
+    holder.pid = *pid;
+    UnmapViewOfFile(const_cast<const DWORD*>(pid));
+  }
+  CloseHandle(mapping);
+  return holder;
+#else
+  std::error_code ec;
+  fs::path folder = fs::absolute(data_folder, ec);
+  if (ec) folder = data_folder;
+  const fs::path file = folder.lexically_normal() / ".one_copy.lock";
+  const int fd = ::open(file.c_str(), O_RDONLY | O_CLOEXEC);
+  if (fd < 0) return holder;  // never claimed (or not readable: then nothing can be told)
+  if (::flock(fd, LOCK_SH | LOCK_NB) == 0) {
+    ::flock(fd, LOCK_UN);  // free: nobody holds it
+  } else if (errno == EWOULDBLOCK) {
+    holder.held = true;
+    char text[16] = {};
+    if (::pread(fd, text, sizeof(text) - 1, 0) > 0) holder.pid = uint32_t(std::strtoul(text, nullptr, 10));
+  }
+  ::close(fd);
+  return holder;
 #endif
 }
 
