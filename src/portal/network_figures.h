@@ -35,8 +35,8 @@ struct NetworkFigureEntry {
 };
 static_assert(sizeof(NetworkFigureEntry) == 64, "the add-on's layout");
 
-// `sequence` is odd while the add-on writes the request part (request, present, figure). The game
-// writes `written` and then counts `written_sequence` up.
+// `sequence` is odd while the add-on writes the request part (request, present, figure);
+// `written_sequence` is odd while the game writes `written` (two counts per write).
 struct NetworkFiguresBlock {
   uint32_t magic;
   uint32_t version;
@@ -82,8 +82,15 @@ std::optional<std::vector<NetworkGuestFigure>> ReadNetworkGuestList(NetworkFigur
 // The guest's pick in the portal menu, for the add-on: the index, then the count up.
 void WriteNetworkGuestPick(NetworkFiguresBlock& block, int32_t index);
 
-// The game's write into the guest's figure, for the add-on: `written`, then the count up.
+// The game's write into the guest's figure, for the add-on: the count to odd, `written`, the count to
+// even. The add-on takes it only at an even count that stayed the same over its copy. One writer at a time.
 void WriteNetworkFigureBack(NetworkFiguresBlock& block, const FigureData& data);
+
+// The place in `list` of the guest's figure with this type and variant (and this file name, unless
+// nullptr): `hint` when that entry fits, else the first that does; -1 when none does. A pick from an
+// older list finds its figure again this way, and a figure the add-on put on finds its card.
+int32_t FindGuestFigure(const std::vector<NetworkGuestFigure>& list, uint16_t id, uint16_t variant,
+                        const std::string* name, int32_t hint);
 
 // The same physical figure: blocks 0 and 1 (the tag's serial and the figure's type and variant,
 // which the games never write) are equal.

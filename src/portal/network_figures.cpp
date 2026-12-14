@@ -63,8 +63,27 @@ void WriteNetworkGuestPick(NetworkFiguresBlock& block, int32_t index) {
 }
 
 void WriteNetworkFigureBack(NetworkFiguresBlock& block, const FigureData& data) {
+  // Odd while the bytes change, so an add-on copying them meanwhile sees it and copies again (code
+  // review 2026-12-14: with only a count after the copy, a second write during the add-on's copy
+  // reached the guest's file torn). The first count is a full barrier, before the bytes.
+  std::atomic_ref<uint32_t> sequence(block.written_sequence);
+  sequence.fetch_add(1, std::memory_order_seq_cst);
   std::memcpy(block.written, data.data(), kFigureSize);
-  std::atomic_ref<uint32_t>(block.written_sequence).fetch_add(1, std::memory_order_release);
+  sequence.fetch_add(1, std::memory_order_release);
+}
+
+int32_t FindGuestFigure(const std::vector<NetworkGuestFigure>& list, uint16_t id, uint16_t variant,
+                        const std::string* name, int32_t hint) {
+  auto fits = [&](const NetworkGuestFigure& figure) {
+    return figure.id == id && figure.variant == variant && (!name || figure.name == *name);
+  };
+  for (const NetworkGuestFigure& figure : list) {
+    if (figure.index == hint && fits(figure)) return hint;
+  }
+  for (const NetworkGuestFigure& figure : list) {
+    if (fits(figure)) return figure.index;
+  }
+  return -1;
 }
 
 bool SameFigure(const FigureData& a, const FigureData& b) {

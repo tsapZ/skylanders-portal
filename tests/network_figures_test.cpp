@@ -65,14 +65,14 @@ int main() {
   CHECK(!ReadNetworkFigureRequest(*block));
   block->version = kNetworkFiguresVersion;
 
-  // The game's write goes into `written`, counted.
+  // The game's write goes into `written`, counted twice (odd only while it copies).
   FigureData played = guest;
   played[0x90] = 0x7F;  // more XP
   WriteNetworkFigureBack(*block, played);
-  CHECK(block->written_sequence == 1);
+  CHECK(block->written_sequence == 2);
   CHECK(std::memcmp(block->written, played.data(), kFigureSize) == 0);
   WriteNetworkFigureBack(*block, played);
-  CHECK(block->written_sequence == 2);
+  CHECK(block->written_sequence == 4);
   // The request part stays as the add-on wrote it.
   request = ReadNetworkFigureRequest(*block);
   REQUIRE_OR_RETURN(request.has_value());
@@ -117,6 +117,23 @@ int main() {
   CHECK(block->pick_sequence == 2 && block->pick_index == -1);
   // The request part stays as it was.
   CHECK(ReadNetworkFigureRequest(*block).has_value());
+
+  // A pick or a placed figure finds its place in the list: the hint when it fits, else the first that does.
+  std::vector<NetworkGuestFigure> guests = {
+      {0, 0x1C, 0x0000, "Eruptor"}, {1, 0x1C, 0x0000, "Eruptor 2"}, {2, 0x1E, 0x1801, "Stealth Elf"}};
+  const std::string second = "Eruptor 2";
+  const std::string elf = "Stealth Elf";
+  CHECK(FindGuestFigure(guests, 0x1C, 0, nullptr, 1) == 1);
+  CHECK(FindGuestFigure(guests, 0x1C, 0, nullptr, -1) == 0);
+  CHECK(FindGuestFigure(guests, 0x1C, 0, nullptr, 2) == 0);     // the hint is another figure
+  CHECK(FindGuestFigure(guests, 0x1C, 0, &second, 0) == 1);     // the file name decides
+  CHECK(FindGuestFigure(guests, 0x1E, 0, nullptr, 2) == -1);    // another variant
+  CHECK(FindGuestFigure(guests, 0x1E, 0x1801, &second, 2) == -1);
+  // A new list (the guest joined again with one more file in front): the same file at its new place.
+  guests.insert(guests.begin(), NetworkGuestFigure{0, 0x30, 0x0000, "Zap"});
+  for (size_t i = 0; i < guests.size(); ++i) guests[i].index = static_cast<int32_t>(i);
+  CHECK(FindGuestFigure(guests, 0x1E, 0x1801, &elf, 2) == 3);
+  CHECK(FindGuestFigure({}, 0x1E, 0x1801, &elf, 2) == -1);
 
   return Finish("network_figures");
 }

@@ -28,7 +28,17 @@ std::vector<portal::NetworkGuestFigure> NetworkGuestFigures();
 // The list index of the guest's figure on the portal, if it came from a pick; -1 otherwise. Any thread.
 int32_t NetworkGuestFigureOn();
 // The guest's pick from that list in the menu of `user`: the add-on asks the guest for that figure, and it goes
-// on for `user`, on one of `slots` if free. UI thread.
-void PickNetworkFigure(uint32_t user, int32_t index, const std::vector<int>& slots);
+// on for `user`, on one of `slots` if free. The figure is looked up in the list as it is now (its type, variant
+// and file name; the add-on gets a new list when the guest joins again). UI thread.
+void PickNetworkFigure(uint32_t user, const portal::NetworkGuestFigure& figure, const std::vector<int>& slots);
+
+// The guest's figure as it is on now (the same tag). Any thread.
+bool IsNetworkGuestFigure(const portal::FigureData& data);
+// A figure the add-on put on that is no longer the guest's (it took it off, the guest left): one the portal menu
+// held meanwhile does not go back on, it has no file and nobody gets its progress. Any thread.
+bool IsGoneNetworkFigure(const portal::FigureData& data);
+// The portal menu lifted the guest's figure and puts another one on: it is off. The add-on hears so too, unless
+// another of the guest's own figures was picked and comes instead. UI thread.
+void NetworkGuestFigureStaysOff(bool another_comes);
 
 }  // namespace skylanders
