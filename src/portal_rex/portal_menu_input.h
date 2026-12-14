@@ -164,6 +164,10 @@ struct ConnectedDevice {
   bool keyboard = false;   // the keyboard/mouse emulation
   bool pollable = false;   // ReadPad works for it
   bool reassigned = false;  // moved with SetDevicePlayer
+  // The co-op guest's network pad (SetDeviceGuest). The host's own screens (settings, player menu, achievements,
+  // problem note, portal check and overview) skip it when they read pads: a guest steers only the game and his own
+  // portal menu, never the host's settings (co-op security review 2026-12-13).
+  bool guest = false;
 };
 // Controllers, the keyboard and other wrapped devices (a test script), in connection order.
 std::vector<ConnectedDevice> ConnectedDevices();

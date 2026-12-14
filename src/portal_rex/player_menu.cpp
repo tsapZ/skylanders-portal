@@ -205,7 +205,7 @@ class PlayerMenuDialog final : public rex::ui::ImGuiDialog {
     bool close = false, reset = false;
     std::vector<std::pair<const menu_input::ConnectedDevice*, int>> moves;
     for (const menu_input::ConnectedDevice& device : devices) {
-      if (!device.pollable) continue;
+      if (!device.pollable || device.guest) continue;  // the co-op guest steers none of the host's screens
       const auto pad = menu_input::ReadPad(device.id);
       if (!pad) continue;
       released = released && PadState::Released(*pad);

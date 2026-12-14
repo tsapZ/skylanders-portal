@@ -161,7 +161,7 @@ std::optional<PromptStyle> StyleNow() {
     for (int tries = 0;; ++tries) {
       uint32_t first = UINT32_MAX;
       for (const menu_input::ConnectedDevice& device : menu_input::ConnectedDevices()) {
-        if (device.keyboard || device.slot >= first) continue;
+        if (device.keyboard || device.guest || device.slot >= first) continue;  // the host's own pads name the prompts
         first = device.slot;
         name = device.name;
       }

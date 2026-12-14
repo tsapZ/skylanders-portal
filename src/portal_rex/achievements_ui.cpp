@@ -389,7 +389,7 @@ class AchievementsMenu final : public rex::ui::ImGuiDialog {
     Edges e;
     bool released = true;
     for (const menu_input::ConnectedDevice& device : menu_input::ConnectedDevices()) {
-      if (!device.pollable) continue;
+      if (!device.pollable || device.guest) continue;  // the co-op guest steers none of the host's screens
       const auto pad = menu_input::ReadPad(device.id);
       if (!pad) continue;
       released = released && PadEdges::Released(*pad);
