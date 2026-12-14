@@ -876,9 +876,11 @@ class ScriptInputDriver final : public rex::input::InputDriver {
   }
 
   X_STATUS Setup() override {
-    // Scripted controllers 2-4 (as <n>) play as players 2-4 from the start; controller 1 keeps the player the menu and
-    // `player` give it.
-    for (uint32_t i = 1; i < pads_; ++i) {
+    // Scripted controllers 2-4 (as <n>) play as guest users 1-3 from the start (in SSA with extra players user 2 is
+    // player 4, user 3 player 3); controller 1 keeps the player the menu and `player` give it. Not with
+    // INPUT_SCRIPT_CONNECTION_ORDER=1: then they are real controllers in connection order (EnumerateDevices) and get the
+    // users a game's controller order gives the n-th connected pad.
+    for (uint32_t i = 1; i < pads_ && !ConnectionOrder(); ++i) {
       if (used_ >> i & 1) skylanders::menu_input::SetDevicePlayer(DeviceOf(i), i);
     }
     // Logs, captures and quit fire at their time even while the game polls no input. The thread
@@ -910,9 +912,22 @@ class ScriptInputDriver final : public rex::input::InputDriver {
       const std::string kind = PadNameOverride(i + 1);
       info.name = (i == 0 ? std::string("Input script") : "Input script " + std::to_string(i + 1)) + " (" +
                   (kind.empty() ? std::string("Xbox 360 pad") : kind) + ")";
-      info.synthetic = true;
+      // Synthetic: no ordinal, user 0 unless pinned (Setup). With INPUT_SCRIPT_CONNECTION_ORDER=1 all of them are
+      // physical, so the input system numbers them in this order (controller 1 first: with a real pad connected
+      // before, they move up one) and a controller order (SetSlotUsers) applies as to real pads; controller 1 then
+      // counts as player 1's real pad for the first-press rule, so controller 2 can't take player 1.
+      info.synthetic = !ConnectionOrder();
       out.push_back(info);
     }
+  }
+
+  // INPUT_SCRIPT_CONNECTION_ORDER=1 (see EnumerateDevices), read once.
+  static bool ConnectionOrder() {
+    static const bool on = [] {
+      const char* env = std::getenv("INPUT_SCRIPT_CONNECTION_ORDER");
+      return env && std::string(env) == "1";
+    }();
+    return on;
   }
 
   // INPUT_SCRIPT_PAD_NAMES' name for scripted controller `pad` (1-4), or empty.
