@@ -293,7 +293,8 @@ void PortalScreenComing(uint32_t user);
 
 // The co-op guest's figure (network_figures.cpp), UI thread only. PlaceNetworkFigure puts it on a free slot for
 // `user` (one of `preferred` first, never another player's) and counts it as that player's: the slot, -1 when
-// none is free, -2 when it can't go on. TakeOffNetworkFigure takes it off the slot and forgets whose it was.
+// none is free, -2 when it can't go on, -3 when the run's rules keep it off (as in the menu). TakeOffNetworkFigure
+// takes it off the slot and forgets whose it was.
 int PlaceNetworkFigure(uint32_t user, const std::array<uint8_t, 1024>& data, const std::vector<int>& preferred);
 void TakeOffNetworkFigure(int slot);
 // Runs `fn` on the UI thread (false before RegisterPortalMenu). Any thread.

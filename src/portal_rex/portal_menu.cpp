@@ -2697,6 +2697,12 @@ void RestoreLifted(uint32_t user, const std::vector<LiftedFigure>& lifted) {
   for (const LiftedFigure& figure : lifted) {
     // Back already (the input script's putback, the real portal): not put on twice.
     if (software->HasFigure(figure.slot)) continue;
+    // A co-op guest's figure the add-on took off meanwhile (the guest left): without a file nobody would get its
+    // progress, and it would stay after the guest (code review 2026-12-14).
+    if (!figure.path && figure.data && IsGoneNetworkFigure(*figure.data)) {
+      REXLOG_INFO("Portal menu: player {}: the co-op guest's figure is gone, not put back", user + 1);
+      continue;
+    }
     bool placed = false;
     if (figure.path) {
       placed = PlaceFigureFromFile(figure.slot, *figure.path);
@@ -2717,6 +2723,7 @@ std::optional<LiftedFigure> TakenOffSkylander(uint32_t user) {
     if (software->HasFigure(slot) || OwnedByOther(slot, user)) continue;
     std::optional<TakenOffFigure> taken = TakenOffFrom(slot);
     if (!taken || (newest && newest->order > taken->order)) continue;
+    if (!taken->path && IsGoneNetworkFigure(taken->data)) continue;  // the co-op guest's, gone with the guest
     const SkylanderInfo* sky = SkyOfFile(taken->data, taken->path);
     if (sky && !IsItem(sky) && !IsCompanion(sky)) newest = std::move(taken);
   }
@@ -3225,6 +3232,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         } else {
           std::vector<int> preferred;
           for (const LiftedFigure& f : lifted_) preferred.push_back(f.slot);
+          // The co-op guest's figure lifted here stays off now: off for the add-on too, unless another of the
+          // guest's own figures comes instead (code review 2026-12-14: its card kept "On the portal" and the
+          // add-on kept it on).
+          for (const LiftedFigure& f : lifted_) {
+            if (!f.path && f.data && IsNetworkGuestFigure(*f.data)) NetworkGuestFigureStaysOff(guest_pick_.has_value());
+          }
           PlaceForPlayer(user_, pending_paths_, preferred);
           if (guest_pick_) PickNetworkFigure(user_, *guest_pick_, preferred);
         }
@@ -3465,7 +3478,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   // The co-op guest's own figure highlighted on its tab.
   struct GuestCard {
-    int32_t index = 0;  // in the add-on's list (what the pick names)
+    portal::NetworkGuestFigure figure;  // the add-on's entry: its place in the list, type, variant, file name
     const SkylanderInfo* sky = nullptr;
     std::string file;  // the guest's file name, shown under the figure's name when it says more
   };
@@ -3482,7 +3495,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       const SkylanderInfo* sky = portal::FindSkylander(figure.id, figure.variant);
       if (!sky) continue;
       GuestCard card;
-      card.index = figure.index;
+      card.figure = figure;
       card.sky = sky;
       if (figure.name != FigureName(*sky)) card.file = figure.name;
       guest_.push_back(std::move(card));
@@ -3498,7 +3511,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       element_ = selected_ = scroll_row_ = 0;
       followed_row_ = SIZE_MAX;  // follow the choice again
       for (size_t i = 0; i < guest_.size(); ++i) {
-        if (guest_[i].index == guest_on_) selected_ = i;
+        if (guest_[i].figure.index == guest_on_) selected_ = i;
       }
       return;
     }
@@ -4425,7 +4438,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       ShowToast(T(Text::kRealStays), 3.5f);
       return;
     }
-    guest_pick_ = card.index;
+    guest_pick_ = card.figure;
     pending_paths_.clear();
     restore_ = false;
     ResumeGame();
@@ -4928,7 +4941,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const auto [p0, p1] = DrawTile(dl, a, b, element, selected, card.sky, FigureName(*card.sky), card.file);
     Pill(dl, {p0.x + S(6), p0.y + S(6)}, GameShortName(card.sky->game), Rgba(10, 12, 30, 200), kWhite);
     DrawElementBadge(dl, {p0.x + S(19), p1.y - S(19)}, S(15), element);
-    if (card.index == guest_on_) {
+    if (card.figure.index == guest_on_) {
       const char* pill = T(Text::kOnPortal);
       const float w = PillWidth(pill, 15);
       Pill(dl, {(p0.x + p1.x - w) / 2, p1.y - S(30)}, pill, Rgba(60, 170, 80), kWhite, 15);
@@ -5867,7 +5880,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   std::unordered_set<std::string> mine_on_, mine_real_;
   std::vector<GuestCard> guest_;       // the co-op guest's own figures (its pad opened the menu)
   int32_t guest_on_ = -1;              // the one of them on the portal (NetworkGuestFigureOn)
-  std::optional<int32_t> guest_pick_;  // picked: asked for at the end of the wait
+  std::optional<portal::NetworkGuestFigure> guest_pick_;  // picked: asked for at the end of the wait
   bool wants_back_ = false;  // WantBack: the message instead of the figures
   std::string wanted_name_;
   std::unordered_map<std::string, uint32_t> taken_;  // character -> player who has it
@@ -7634,13 +7647,27 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
 int PlaceNetworkFigure(uint32_t user, const std::array<uint8_t, 1024>& data, const std::vector<int>& preferred) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   if (!software || user >= g_player_slots.size()) return -2;
+  // The run's rules as in the menu (ConfirmGuest): a figure the add-on puts on without a pick (the guest's own at
+  // the start, again after a rejoin) met none of them (code review 2026-12-14).
+  if (const SkylanderInfo* sky = SkyOfFile(data, std::nullopt)) {
+    std::string why;
+    if (run::LockedMessage(*sky, g_german, why) || run::TeamRefuses(user, *sky, g_german, why) ||
+        (run::KeepsTiredOut() && run::InPlay() && IsTired(sky))) {
+      REXLOG_INFO("Portal menu: player {}: the co-op guest's {} not placed (the run's rules)", user + 1, sky->name);
+      return -3;
+    }
+  }
   auto& slots = g_player_slots[user];
   const int slot = FreeSlot(user, preferred, slots);
   if (slot < 0) return -1;
   if (!software->PlaceFigure(slot, data)) return -2;
   slots.push_back(slot);
-  // One of this level's team (run_team_size), as a figure from the menu.
-  if (const SkylanderInfo* sky = FigureIn(slot)) run::Placed(user, *sky);
+  if (const SkylanderInfo* sky = FigureIn(slot)) {
+    // As PlaceForPlayer: a Skylander marked as tired gets its check, and it is one of this level's team
+    // (run_team_size).
+    if (g_tired.contains(Key(*sky))) g_tired_checks.push_back({Key(*sky), Clock::now()});
+    run::Placed(user, *sky);
+  }
   return slot;
 }
 
