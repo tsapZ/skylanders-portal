@@ -122,6 +122,8 @@ void WatchLevelArchives(std::string (*name_of)(std::string_view path)) {
   skylanders::AddFileWatcher(&OnOpened);
 }
 
+void NoteArchiveOpened(std::string_view path) { OnOpened(path); }
+
 std::string ArchiveLevel() {
   std::lock_guard lock(g_archive_mutex);
   return g_archive_level;

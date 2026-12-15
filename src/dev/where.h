@@ -39,6 +39,11 @@ void LogPlace(const char* why);
 // game runs.
 void WatchLevelArchives(std::string (*name_of)(std::string_view path));
 
+// The same for a level archive the game opens inside another archive, which no file open names (Imaginators' title
+// update keeps Level_515 and Level_516 in update.pak, 2026-12-15): the game's own path for it, from a hook where the
+// game builds that path; WatchLevelArchives' `name_of` decides as for a file. Any thread.
+void NoteArchiveOpened(std::string_view path);
+
 // The level of the last level archive the game opened ("" before the first), for ReportPlace.
 std::string ArchiveLevel();
 
