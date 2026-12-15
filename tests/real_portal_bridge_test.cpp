@@ -906,6 +906,46 @@ int main() {
     CHECK(reads(m) > 0);  // blocks were read after the switch went out
     CHECK(FirstFigure(emulated) == kMaxFigures - 1);
   }
+  // A first answer that goes missing, while nothing is known yet, gets one more try (review 2026-12-15): the switch
+  // goes out between the reads now, when a busy Trap Team portal misses most.
+  {
+    class MissesFirstSwitch final : public PortalDevice {
+     public:
+      explicit MissesFirstSwitch(SoftwarePortal* inner) : inner_(inner) {}
+      void Write(const Report& report) override {
+        if (report[0] == 'M' && !missed_) {
+          missed_ = true;
+          return;
+        }
+        inner_->Write(report);
+      }
+      Report Read() override { return inner_->Read(); }
+
+     private:
+      SoftwarePortal* inner_;
+      bool missed_ = false;
+    };
+    SoftwarePortal inner, emulated;
+    MissesFirstSwitch real(&inner);
+    RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+    bridge.OnSpeakerSwitch(Cmd({'M', 0x01}));
+    RunFor(bridge, &real, std::chrono::milliseconds(1000));
+    CHECK(bridge.RealHasSpeaker());
+  }
+  // The game sending the switch again and again doesn't keep a figure's reads back: at most one switch goes ahead
+  // between two reads (review 2026-12-15).
+  {
+    SoftwarePortal inner, emulated;
+    Habits real(&inner);
+    RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+    inner.PlaceFigure(0, chop);
+    for (int i = 0; i < 1000; ++i) {
+      bridge.OnSpeakerSwitch(Cmd({'M', 0x01}));
+      bridge.Step(&real);
+    }
+    CHECK(bridge.RealHasSpeaker());
+    CHECK(emulated.Figure(kMaxFigures - 1) == chop);
+  }
   // A portal that doesn't answer M at all (one from before Trap Team): no speaker after the wait, and
   // a figure on it is still read.
   {
@@ -948,7 +988,8 @@ int main() {
     } recorder(&real2, &sent);
     RealPortalBridge bridge2(&emulated2, {dir, nullptr, nullptr});
     bridge2.OnSpeakerSwitch(Cmd({'M', 0x01}));
-    RunFor(bridge2, &recorder, std::chrono::milliseconds(600));
+    RunFor(bridge2, &recorder, std::chrono::milliseconds(1500));  // two unanswered switches: no speaker
+    CHECK(std::count(sent.begin(), sent.end(), 'M') == 2);
     CHECK(!bridge2.RealHasSpeaker());
     sent.clear();
     inner2.PlaceFigure(0, chop);
@@ -956,7 +997,7 @@ int main() {
     CHECK(std::count(sent.begin(), sent.end(), 'Q') > 0);  // the figure is being read
     const size_t before = sent.size();
     bridge2.OnSpeakerSwitch(Cmd({'M', 0x01}));
-    RunFor(bridge2, &recorder, std::chrono::milliseconds(600));
+    Run(bridge2, &recorder);
     CHECK(FirstFigure(emulated2) == kMaxFigures - 1);
     const auto m = std::find(sent.begin() + before, sent.end(), 'M');
     CHECK(m != sent.end());

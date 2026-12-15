@@ -193,9 +193,15 @@ void RealPortalBridge::Step(PortalDevice* real) {
       // 2026-12-05: about one switch in four, no reconnect), and each miss sent the game's speaker sound to the PC
       // until the next answer. The switch itself may be what got lost, so it goes out again; after
       // kSpeakerMissesAllowed in a row the portal has no speaker after all. Another portal, or the same one plugged in
-      // again, is asked anew (above).
-      if (speaker_known_ == 1 && ++speaker_misses_ < kSpeakerMissesAllowed) {
-        if (speaker_misses_ == 1) {
+      // again, is asked anew (above). The first answer missing (nothing known yet) gets one more try as well: the switch
+      // goes out between a figure's reads now, when a busy portal misses most, and "no speaker" would put the next
+      // switch behind the reads again (review 2026-12-15). A portal from before Trap Team pays 2 x kReplyTimeout once
+      // per connection for it.
+      const bool retry = (speaker_known_ == 1 && speaker_misses_ + 1 < kSpeakerMissesAllowed) ||
+                         (speaker_known_ == -1 && speaker_misses_ == 0);
+      if (retry) {
+        ++speaker_misses_;
+        if (speaker_known_ == 1 && speaker_misses_ == 1) {
           Log("Hybrid portal: the real portal missed an answer to the speaker switch; sending it again");
         }
         std::lock_guard lock(mu_);
@@ -330,6 +336,7 @@ void RealPortalBridge::SendNext() {
   if (wake_ != Wake::kActive) return;  // nothing goes out before the portal is on
   const Clock::time_point now = Clock::now();
   const auto read = [&](int slot, int block) {
+    switch_since_read_ = false;
     pending_ = Command{'Q', slot, block, now};
     slots_[slot].reading = block;
     real_->Write(Make({'Q', uint8_t(slot), uint8_t(block)}));
@@ -390,7 +397,8 @@ void RealPortalBridge::SendNext() {
   // on a Trap Team portal on the HID driver, and until the answer came Automatic played the game's speaker sound on
   // the PC: the first villain line on loading in never reached the portal (Core of Light #153, 2026-12-15). A portal
   // that didn't answer it (one from before Trap Team) gets it after the reads as before: each switch costs it
-  // kReplyTimeout without an answer, which would hold up a figure being read.
+  // kReplyTimeout without an answer, which would hold up a figure being read. At most one switch goes ahead between two
+  // reads: a game sending it again and again (or a missed answer sent again) can't keep the reads back.
   const auto speaker_switch = [&] {
     std::optional<Report> speaker;
     {
@@ -405,7 +413,10 @@ void RealPortalBridge::SendNext() {
     real_->Write(*speaker);
     return true;
   };
-  if (speaker_known_ != 0 && speaker_switch()) return;
+  if (speaker_known_ != 0 && !switch_since_read_ && speaker_switch()) {
+    switch_since_read_ = true;
+    return;
+  }
   // A figure just put on gets its first blocks before the rest of the ones the game already has:
   // a swapper's second half (or a second figure) reaches the game after its kEarlyBlocks, not once
   // the first figure is whole (SwapForceRecomp #42: about 9 s per half with a Trap Team portal).
