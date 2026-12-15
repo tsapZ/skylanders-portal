@@ -102,11 +102,52 @@ void TestCopy() {
   fs::remove_all(base);
 }
 
+// The claim's lock file (Linux, one_copy.cpp) is made in the target before the copy: such a target is still unused,
+// the copy goes in beside the lock and leaves the lock alone; a failed one empties it again but for the lock.
+void TestCopyIntoClaimed() {
+  const auto unique = std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+  const fs::path base = fs::temp_directory_path() / ("skylanders_data_folder_claim_" + unique);
+  const fs::path from = base / "Game";
+  const fs::path to = base / "Game Update";
+  Write(from / "save.dat", "12345");
+  Write(from / skylanders::kClaimLock, "111\n");  // the game's own claim: not taken along
+  Write(to / skylanders::kClaimLock, "222\n");
+  CHECK(skylanders::UnusedFolder(to));
+  CHECK(skylanders::UnusedFolder(base / "missing"));
+  CHECK(!skylanders::UnusedFolder(from));
+  const skylanders::CopyResult result = skylanders::CopyFolderVerified(from, to);
+  CHECK(result.ok);
+  CHECK(result.files == 1);
+  CHECK(fs::exists(to / "save.dat"));
+  {
+    std::ifstream lock(to / skylanders::kClaimLock, std::ios::binary);
+    std::string pid;
+    std::getline(lock, pid);
+    CHECK(pid == "222");
+  }
+  CHECK(!skylanders::UnusedFolder(to));
+  CHECK(!skylanders::CopyFolderVerified(from, to).ok);
+  // A source that can't be read: the claimed target is emptied again but for its lock.
+  const fs::path to2 = base / "Other";
+  Write(to2 / skylanders::kClaimLock, "333\n");
+  Write(base / "half" / "a.dat", "1");
+  CHECK(!skylanders::CopyFolderVerified(base / "missing", to2).ok);
+  CHECK(skylanders::UnusedFolder(to2));
+  CHECK(fs::exists(to2 / skylanders::kClaimLock));
+  // A target inside the folder copied: refused, nothing made.
+  const skylanders::CopyResult inside = skylanders::CopyFolderVerified(from, from / "Game Update");
+  CHECK(!inside.ok);
+  CHECK(!fs::exists(from / "Game Update"));
+  CHECK(!fs::exists(from / "Game Update.partial"));
+  fs::remove_all(base);
+}
+
 }  // namespace
 
 int main() {
   TestGameFolders();
   TestSharedBase();
   TestCopy();
+  TestCopyIntoClaimed();
   return Finish("data_folder");
 }

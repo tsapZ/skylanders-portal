@@ -58,8 +58,15 @@ struct CopyResult {
   uintmax_t bytes = 0;
   std::string error;  // UTF-8, empty when ok
 };
-// Copies every file under `from` to `to`, which must not exist yet: first into `to` + ".partial",
-// renamed to `to` once each file is there with its size, so `to` is either complete or absent.
+// The data folder claim's lock file on Linux (one_copy.cpp): made in the folder before anything is copied there.
+inline constexpr const char* kClaimLock = ".one_copy.lock";
+// Whether `folder` is still to be filled: not there, or holding nothing but the claim's lock file (Linux; code
+// review 2026-12-15: the claim made the folder first, and every copy into it was skipped).
+bool UnusedFolder(const std::filesystem::path& folder);
+// Copies every file under `from` to `to`, which must be unused (UnusedFolder): first into `to` + ".partial",
+// renamed to `to` once each file is there with its size, so `to` is either complete or absent. A `to` holding the
+// claim's lock (Linux) is copied into directly and emptied again but for the lock when the copy fails. Lock files
+// under `from` aren't copied; a `to` inside `from` is refused.
 // `on_file` (optional) hears each file before it is copied, for a progress display.
 CopyResult CopyFolderVerified(const std::filesystem::path& from, const std::filesystem::path& to,
                               const std::function<void(const std::filesystem::path&)>& on_file = {});

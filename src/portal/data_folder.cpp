@@ -5,6 +5,7 @@
 #include <fstream>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -151,12 +152,53 @@ fs::path SharedBase(const fs::path& user_data_root) {
   return user_data_root.parent_path() / "Skylanders";
 }
 
+bool UnusedFolder(const fs::path& folder) {
+  std::error_code ec;
+  if (!fs::exists(folder, ec)) return true;
+  if (!fs::is_directory(folder, ec)) return false;
+  for (auto it = fs::directory_iterator(folder, ec); !ec && it != fs::directory_iterator(); it.increment(ec)) {
+    if (it->path().filename() != kClaimLock) return false;
+  }
+  return !ec;
+}
+
+namespace {
+
+// Everything in `folder` but the claim's lock file (a failed copy into a claimed folder).
+void EmptyButClaim(const fs::path& folder) {
+  std::error_code ec;
+  std::vector<fs::path> entries;
+  for (auto it = fs::directory_iterator(folder, ec); !ec && it != fs::directory_iterator(); it.increment(ec)) {
+    if (it->path().filename() != kClaimLock) entries.push_back(it->path());
+  }
+  for (const fs::path& entry : entries) fs::remove_all(entry, ec);
+}
+
+CopyResult CopyInto(const fs::path& from, const fs::path& dest_root,
+                    const std::function<void(const fs::path&)>& on_file);
+
+}  // namespace
+
 CopyResult CopyFolderVerified(const fs::path& from, const fs::path& to,
                               const std::function<void(const fs::path&)>& on_file) {
   CopyResult result;
   std::error_code ec;
-  if (fs::exists(to, ec)) {
+  if (!UnusedFolder(to)) {
     result.error = "the target is already there: " + Utf8(to);
+    return result;
+  }
+  // A target inside the folder copied would be copied into itself until the disk is full.
+  const fs::path from_abs = fs::absolute(from, ec).lexically_normal();
+  const fs::path to_abs = fs::absolute(to, ec).lexically_normal();
+  const fs::path inside = to_abs.lexically_relative(from_abs);
+  if (!inside.empty() && *inside.begin() != "..") {
+    result.error = Utf8(to) + " is inside " + Utf8(from);
+    return result;
+  }
+  // Linux: the claim's lock is there already (UnusedFolder), so the copy goes straight in.
+  if (fs::exists(to, ec)) {
+    result = CopyInto(from, to, on_file);
+    if (!result.ok) EmptyButClaim(to);
     return result;
   }
   fs::path partial = to;
@@ -167,6 +209,26 @@ CopyResult CopyFolderVerified(const fs::path& from, const fs::path& to,
     result.error = "cannot create " + Utf8(partial) + ": " + ec.message();
     return result;
   }
+  result = CopyInto(from, partial, on_file);
+  if (!result.ok) return result;
+  result.ok = false;
+  fs::rename(partial, to, ec);
+  if (ec) {
+    result.error = "cannot rename " + Utf8(partial) + ": " + ec.message();
+    return result;
+  }
+  result.ok = true;
+  return result;
+}
+
+namespace {
+
+// Each file under `from` into `dest_root`, checked by its size.
+CopyResult CopyInto(const fs::path& from, const fs::path& dest_root,
+                    const std::function<void(const fs::path&)>& on_file) {
+  CopyResult result;
+  std::error_code ec;
+  const fs::path& partial = dest_root;
   for (auto it = fs::recursive_directory_iterator(from, ec); !ec && it != fs::recursive_directory_iterator();
        it.increment(ec)) {
     std::error_code file_ec;
@@ -181,6 +243,8 @@ CopyResult CopyFolderVerified(const fs::path& from, const fs::path& to,
       continue;
     }
     if (!it->is_regular_file(file_ec)) continue;
+    // Another folder's claim (Linux): not ours to take along, and over our own lock it would name its process.
+    if (it->path().filename() == kClaimLock) continue;
     if (on_file) on_file(it->path());
     fs::create_directories(dest.parent_path(), file_ec);
     file_ec.clear();
@@ -201,14 +265,11 @@ CopyResult CopyFolderVerified(const fs::path& from, const fs::path& to,
     result.error = "cannot read " + Utf8(from) + ": " + ec.message();
     return result;
   }
-  fs::rename(partial, to, ec);
-  if (ec) {
-    result.error = "cannot rename " + Utf8(partial) + ": " + ec.message();
-    return result;
-  }
   result.ok = true;
   return result;
 }
+
+}  // namespace
 
 bool AllFilesThere(const fs::path& old_dir, const fs::path& new_dir) {
   std::error_code ec;

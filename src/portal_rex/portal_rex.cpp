@@ -956,19 +956,22 @@ std::string g_data_folder_problem;
 // A title update's own folder beside a --user_data_root (Core of Light's profiles, portable data and a moved
 // Documents all pass one): "<that folder> Update" (code review 2026-12-15: the update's saves went into the game's).
 std::filesystem::path UpdateFolderBeside(const std::filesystem::path& user_data_root) {
-  std::filesystem::path given = user_data_root.lexically_normal();
+  std::error_code ec;
+  // Absolute: "." has no folder beside it (a drive root has none either: the copy refuses that, inside itself).
+  std::filesystem::path given = std::filesystem::absolute(user_data_root, ec).lexically_normal();
+  if (ec) given = user_data_root.lexically_normal();
   if (!given.has_filename()) given = given.parent_path();
   return given.parent_path() / std::filesystem::path(given.filename().u8string() + u8" Update");
 }
 
 // A title update's own folder `target`, filled once from the game's `from` (which stays as it is, with no note). A
-// failed copy leaves no target (CopyFolderVerified copies into <target>.partial first) and stops the game
-// (DataFolderProblem): the update's saves never go into the game's folder, and the next start copies again.
+// failed copy leaves the target unused (CopyFolderVerified: no folder, or on Linux only the claim's lock) and stops
+// the game (DataFolderProblem): the update's saves never go into the game's folder, and the next start copies again.
 void SettleUpdateFolder(std::filesystem::path& user_data_root, std::filesystem::path& cache_root,
                         const std::filesystem::path& from, const std::filesystem::path& target) {
   namespace fs = std::filesystem;
   std::error_code ec;
-  if (!fs::exists(target, ec) && fs::is_directory(from, ec) && !fs::is_empty(from, ec)) {
+  if (UnusedFolder(target) && fs::is_directory(from, ec) && !fs::is_empty(from, ec)) {
     const CopyResult copy = CopyFolderVerified(from, target);
     if (!copy.ok) {
       g_data_folder_problem = "Could not copy your saves from " + Utf8Path(from) + " to " + Utf8Path(target) +
@@ -994,6 +997,11 @@ void SettleDataFolder(std::filesystem::path& user_data_root, std::filesystem::pa
                       std::string_view game, std::string_view copy_from) {
   namespace fs = std::filesystem;
   if (!REXCVAR_GET(user_data_root).empty() && !copy_from.empty()) {
+    // The launcher asking for the settings pages: nothing is copied or created (as below).
+    if (SettingsSchemaRequested()) {
+      g_shared_user_data_root = UpdateFolderBeside(user_data_root);
+      return;
+    }
     SettleUpdateFolder(user_data_root, cache_root, user_data_root, UpdateFolderBeside(user_data_root));
     return;
   }
@@ -1022,7 +1030,8 @@ void SettleDataFolder(std::filesystem::path& user_data_root, std::filesystem::pa
   // Portable data (data_folder.h): a PC the stick visits keeps its own old folder.
   const bool portable = !PortableFolder().empty();
   std::error_code ec;
-  if (!portable && !fs::exists(target, ec) && fs::is_directory(old_dir, ec) && !fs::is_empty(old_dir, ec)) {
+  // (UnusedFolder: on Linux the claim has made the folder with its lock file already.)
+  if (!portable && UnusedFolder(target) && fs::is_directory(old_dir, ec) && !fs::is_empty(old_dir, ec)) {
     const CopyResult copy = CopyFolderVerified(old_dir, target);
     if (!copy.ok) {
       g_data_folder_note = "Data folder: could not copy " + Utf8Path(old_dir) + " to " + Utf8Path(target) +
