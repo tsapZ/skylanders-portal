@@ -1566,6 +1566,7 @@ class Library {
       } else {
         continue;
       }
+      if (std::string own = CrystalCardName(sky); !own.empty()) name = std::move(own);
       debut.emplace(name, sky.game);
       Version version{&sky, nullptr};
       if (portal::GetSwapperHalf(sky) == SwapperHalf::kTop) {
@@ -1740,6 +1741,7 @@ class Library {
   // The character a figure plays as in this game ("Chop Chop" for Eon's Elite Chop Chop, the
   // swapper's name for either half); empty for items and figures the game doesn't know.
   std::string CharacterOf(const SkylanderInfo& sky) const {
+    if (std::string own = CrystalCardName(sky); !own.empty()) return own;
     auto it = known_ids_.find(sky.id);
     return it == known_ids_.end() ? std::string() : it->second;
   }
@@ -1854,6 +1856,16 @@ class Library {
       if (!best || figure.mtime > best->mtime) best = &figure;
     }
     return best;
+  }
+
+  // A creation crystal's card: the Imaginator made on it, under the name the player gave it in the game (Core of
+  // Light #247: every crystal of one kind was a version on one card, named by a figure pack's file, "Air Lantern 0").
+  // Empty for a blank crystal, one without a file, and every other figure: those keep the catalog's card. Two
+  // Imaginators of the same name share a card, as versions told apart by their files' names (SplitNote).
+  std::string CrystalCardName(const SkylanderInfo& sky) const {
+    if (sky.category != "Creation Crystals") return {};
+    const OwnedFigure* owned = Owned(&sky);
+    return owned && owned->stats ? owned->stats->nickname : std::string();
   }
 
   // For a toy that has others of its kind (SplitToys): its file's name, to tell them apart
