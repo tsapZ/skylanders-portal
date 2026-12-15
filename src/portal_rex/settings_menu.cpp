@@ -1364,13 +1364,19 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         if (other.buttons && !other.cvar.empty()) add_menu_key(other);
       }
       if (CvarOn("mnk_mode")) {
+        // Mouse buttons aren't on the drawn keyboard: a line of their own ("Mouse: Left click X, Right click Y").
+        std::string mouse;
         for (const GameKey& k : kGameKeys) {
           for (const std::string& key : SplitKeys(rex::cvar::GetFlagByName(k.cvar))) {
             marks.push_back({input_pictures::MainKey(key), kGameKeyColour, Tr(k.en, k.de)});
+            if (key == "LMB" || key == "RMB" || key == "MMB") {
+              mouse += (mouse.empty() ? "" : ", ") + input_pictures::KeyLegend(key, g_german) + " " + Tr(k.en, k.de);
+            }
           }
         }
         lines.emplace_back(kGameKeyColour, Tr("In the game: the controller button each key presses",
                                               "Im Spiel: welche Controller-Taste jede Taste dr\xC3\xBC" "ckt"));
+        if (!mouse.empty()) lines.emplace_back(kGameKeyColour, Tr("Mouse: ", "Maus: ") + mouse);
       } else {
         lines.emplace_back(kGameKeyColour,
                            Tr("Playing with the keyboard is off (mnk_mode)",

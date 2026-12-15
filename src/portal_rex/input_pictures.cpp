@@ -337,6 +337,10 @@ std::string KeyLegend(std::string_view key, bool german) {
   };
   static const Legend kLegends[] = {
       {"Escape", "Esc", "Esc"},
+      // Mouse buttons (the SDK's bind names): not on the drawing, named in text.
+      {"LMB", "Left click", "Linksklick"},
+      {"RMB", "Right click", "Rechtsklick"},
+      {"MMB", "Middle click", "Mittelklick"},
       {"Backspace", "Bksp", "R\xC3\xBC" "ck"},
       {"Tab", "Tab", "Tab"},
       {"CapsLock", "Caps", "Caps"},
