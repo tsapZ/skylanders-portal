@@ -576,6 +576,10 @@ std::string KeyLabel(const std::string& key) {
   if (key == "Right") return Tr("Right", "Pfeil rechts");
   if (key == "Control") return Tr("Ctrl", "Strg");
   if (key == "Shift") return Tr("Shift", "Umschalt");
+  // Mouse buttons (the SDK's bind names, keybind_x "L,LMB" since 2026-12-15).
+  if (key == "LMB") return Tr("Left click", "Linksklick");
+  if (key == "RMB") return Tr("Right click", "Rechtsklick");
+  if (key == "MMB") return Tr("Middle click", "Mittelklick");
   return key;
 }
 
@@ -1368,9 +1372,11 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         std::string mouse;
         for (const GameKey& k : kGameKeys) {
           for (const std::string& key : SplitKeys(rex::cvar::GetFlagByName(k.cvar))) {
-            marks.push_back({input_pictures::MainKey(key), kGameKeyColour, Tr(k.en, k.de)});
-            if (key == "LMB" || key == "RMB" || key == "MMB") {
-              mouse += (mouse.empty() ? "" : ", ") + input_pictures::KeyLegend(key, g_german) + " " + Tr(k.en, k.de);
+            const std::string main = input_pictures::MainKey(key);
+            marks.push_back({main, kGameKeyColour, Tr(k.en, k.de)});
+            // The main key, so a bind with a modifier ("Shift+LMB") counts too (code review 2026-12-15).
+            if (main == "LMB" || main == "RMB" || main == "MMB") {
+              mouse += (mouse.empty() ? "" : ", ") + input_pictures::KeyLegend(main, g_german) + " " + Tr(k.en, k.de);
             }
           }
         }
