@@ -43,6 +43,9 @@ constexpr auto kTrapFlash = std::chrono::milliseconds(2000);
 // kTrapFadeOut once kTrapFlash has passed since the last step. The portal gets the light at most every kLightInterval,
 // so these are a few steps each.
 constexpr auto kTrapFadeIn = std::chrono::milliseconds(200);
+// The fade in starts at this much of full: from 0 the first step was as good as dark and the next one came a
+// kLightInterval later, so the light looked late against the voice (the same player, 2026-12-15).
+constexpr double kTrapFadeFrom = 0.5;
 constexpr auto kTrapFadeOut = std::chrono::milliseconds(600);
 // OnVoice: how long the trap light stays full after the voice's last audible piece, before kTrapFadeOut. Short: the
 // Wii U's light goes down in the pauses between a villain's lines, and the voice says exactly when it talks. 300 ms,
@@ -459,7 +462,7 @@ std::optional<Report> RealPortalBridge::TakeLight(Clock::time_point now) {
     const auto ms = [](Clock::duration d) { return double(std::chrono::duration_cast<std::chrono::milliseconds>(d).count()); };
     double level = 1.0;
     if (now < since + kTrapFadeIn) {
-      level = std::max(0.0, ms(now - since)) / ms(kTrapFadeIn);
+      level = kTrapFadeFrom + (1.0 - kTrapFadeFrom) * std::max(0.0, ms(now - since)) / ms(kTrapFadeIn);
     } else if (now >= *trap_flash_until_) {
       level = 1.0 - ms(now - *trap_flash_until_) / ms(kTrapFadeOut);
     }
@@ -478,6 +481,15 @@ std::optional<Report> RealPortalBridge::TakeLight(Clock::time_point now) {
     }
   }
   if (now - last_light_ < kLightInterval) return std::nullopt;
+  // The trap light ahead of the others while its flash is on: in turn it waited behind every side light the game fades
+  // at the same time, a kLightInterval each, and came on that much after the voice (Core of Light #153, 2026-12-15). It
+  // is due only while it fades in (two or three steps), so the others wait at most that long; their turn stays.
+  if (trap_flash_until_ && now < *trap_flash_until_) {
+    if (const auto trap = lights_.find(kTrapKey); trap != lights_.end() && trap->second.second) {
+      trap->second.second = false;
+      return trap->second.first;
+    }
+  }
   // The first light due after the one sent last, else the first due one from the start.
   auto due = lights_.end();
   for (auto it = lights_.upper_bound(last_light_key_); it != lights_.end(); ++it) {

@@ -601,6 +601,43 @@ int main() {
     CHECK(dark(last_trap()));
   }
 
+  // Core of Light #153 10 (2026-12-15, the light starts late compared with the voice): while the game fades the side
+  // lights all the time, the next light out after a line starts is the trap light, at half or more; the side lights
+  // still get their turns while the villain talks.
+  {
+    SoftwarePortal inner, emulated;
+    Habits real(&inner);
+    RealPortalBridge::Options options{dir, nullptr, nullptr};
+    options.trap_light_like_wiiu = [] { return true; };
+    RealPortalBridge bridge(&emulated, options);
+    uint8_t fade = 0;
+    const auto run = [&](int rounds, bool voice) {  // 25 ms each, every side light changed in each
+      for (int i = 0; i < rounds; ++i) {
+        ++fade;
+        for (const uint8_t side : {0x00, 0x01, 0x02}) bridge.OnLight(Cmd({'J', side, fade, 0x10, 0x10}));
+        bridge.OnVoice(voice);
+        RunFor(bridge, &real, std::chrono::milliseconds(25));
+      }
+    };
+    bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // the trap is read
+    RunFor(bridge, &real, std::chrono::milliseconds(300));
+    for (int line = 0; line < 4; ++line) {
+      run(20 + line * 4, false);  // quiet, ending at another side light's turn each time
+      const size_t before = real.sent.size();
+      run(24, true);
+      std::vector<Report> lights;
+      for (size_t i = before; i < real.sent.size(); ++i) {
+        const uint8_t cmd = real.sent[i][0];
+        if (cmd == 'C' || cmd == 'J' || cmd == 'L') lights.push_back(real.sent[i]);
+      }
+      CHECK(!lights.empty() && lights[0][0] == 'L' && lights[0][1] == 1 && lights[0][2] >= 0x80);
+      CHECK(std::count_if(lights.begin(), lights.end(), [](const Report& r) { return r[0] == 'J'; }) >= 2);
+      CHECK(std::any_of(lights.begin(), lights.end(), [](const Report& r) {
+        return r[0] == 'L' && r[1] == 1 && r[2] == 0xFF;
+      }));
+      run(40, false);  // the hold and the fade out
+    }
+  }
   // Core of Light #153 9 (2026-12-04, the player with the Wii U: "as soon as the talking ends the fade should happen,
   // not 2 seconds after"): a line with both the game's side light steps and the voice goes down with the voice, not
   // two seconds after the last step; a step after a long silence still holds the full two seconds (no voice there).
