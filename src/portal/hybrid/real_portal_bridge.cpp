@@ -385,6 +385,27 @@ void RealPortalBridge::SendNext() {
     real_->Write(*light);  // no reply
     return;
   }
+  // The game's speaker switch, answered with whether the portal has a speaker. Before the reads while that answer is
+  // unknown or yes: behind them it waited for every block of every figure on the portal, 15 to 20 s for two figures
+  // on a Trap Team portal on the HID driver, and until the answer came Automatic played the game's speaker sound on
+  // the PC: the first villain line on loading in never reached the portal (Core of Light #153, 2026-12-15). A portal
+  // that didn't answer it (one from before Trap Team) gets it after the reads as before: each switch costs it
+  // kReplyTimeout without an answer, which would hold up a figure being read.
+  const auto speaker_switch = [&] {
+    std::optional<Report> speaker;
+    {
+      std::lock_guard lock(mu_);
+      if (speaker_switch_due_ && speaker_switch_) {
+        speaker = speaker_switch_;
+        speaker_switch_due_ = false;
+      }
+    }
+    if (!speaker) return false;
+    pending_ = Command{'M', -1, 0, now};
+    real_->Write(*speaker);
+    return true;
+  };
+  if (speaker_known_ != 0 && speaker_switch()) return;
   // A figure just put on gets its first blocks before the rest of the ones the game already has:
   // a swapper's second half (or a second figure) reaches the game after its kEarlyBlocks, not once
   // the first figure is whole (SwapForceRecomp #42: about 9 s per half with a Trap Team portal).
@@ -398,19 +419,8 @@ void RealPortalBridge::SendNext() {
       return;
     }
   }
-  // The game's speaker switch, answered with whether the portal has a speaker.
-  std::optional<Report> speaker;
-  {
-    std::lock_guard lock(mu_);
-    if (speaker_switch_due_ && speaker_switch_) {
-      speaker = speaker_switch_;
-      speaker_switch_due_ = false;
-    }
-  }
-  if (speaker) {
-    pending_ = Command{'M', -1, 0, now};
-    real_->Write(*speaker);
-  }
+  // A portal without a speaker: the switch after the reads.
+  speaker_switch();
 }
 
 std::optional<Report> RealPortalBridge::TakeLight(Clock::time_point now) {

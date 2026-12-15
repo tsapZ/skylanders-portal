@@ -881,6 +881,31 @@ int main() {
     CHECK(bridge.RealHasSpeaker());
     CHECK(FirstFigure(emulated) == kMaxFigures - 1);  // figures still come through
   }
+  // The game's switch while a figure is being read goes out before that figure's remaining blocks, not after
+  // them (Core of Light #153, 2026-12-15: two figures read whole over the HID driver took 15 to 20 s, and the
+  // game's first villain line played on the PC meanwhile).
+  {
+    struct NullSink final : PortalAudioSink {
+      void Submit(std::span<const int16_t>) override {}
+    } sink;
+    SoftwarePortal inner, emulated;
+    inner.SetAudioSink(&sink);
+    inner.PlaceFigure(0, chop);
+    Habits real(&inner);
+    RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+    const auto reads = [&](auto from) {
+      return std::count_if(from, real.sent.end(), [](const Report& r) { return r[0] == 'Q'; });
+    };
+    Run(bridge, &real, 20);
+    CHECK(reads(real.sent.begin()) > 0);  // the figure is being read
+    bridge.OnSpeakerSwitch(Cmd({'M', 0x01}));
+    Run(bridge, &real);
+    CHECK(bridge.RealHasSpeaker());
+    const auto m = std::find_if(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'M'; });
+    CHECK(m != real.sent.end());
+    CHECK(reads(m) > 0);  // blocks were read after the switch went out
+    CHECK(FirstFigure(emulated) == kMaxFigures - 1);
+  }
   // A portal that doesn't answer M at all (one from before Trap Team): no speaker after the wait, and
   // a figure on it is still read.
   {
@@ -903,6 +928,39 @@ int main() {
     RunFor(bridge, &real, std::chrono::milliseconds(600));
     CHECK(!bridge.RealHasSpeaker());
     CHECK(FirstFigure(emulated) == kMaxFigures - 1);
+    // Once it has answered nothing, the game's next switch waits until a figure put on is read whole: unanswered,
+    // it would hold up that figure for kReplyTimeout.
+    SoftwarePortal inner2, emulated2;
+    NoSpeakerCommand real2(&inner2);
+    std::vector<char> sent;
+    class Recorder final : public PortalDevice {
+     public:
+      Recorder(PortalDevice* inner, std::vector<char>* sent) : inner_(inner), sent_(sent) {}
+      void Write(const Report& report) override {
+        sent_->push_back(char(report[0]));
+        inner_->Write(report);
+      }
+      Report Read() override { return inner_->Read(); }
+
+     private:
+      PortalDevice* inner_;
+      std::vector<char>* sent_;
+    } recorder(&real2, &sent);
+    RealPortalBridge bridge2(&emulated2, {dir, nullptr, nullptr});
+    bridge2.OnSpeakerSwitch(Cmd({'M', 0x01}));
+    RunFor(bridge2, &recorder, std::chrono::milliseconds(600));
+    CHECK(!bridge2.RealHasSpeaker());
+    sent.clear();
+    inner2.PlaceFigure(0, chop);
+    Run(bridge2, &recorder, 20);
+    CHECK(std::count(sent.begin(), sent.end(), 'Q') > 0);  // the figure is being read
+    const size_t before = sent.size();
+    bridge2.OnSpeakerSwitch(Cmd({'M', 0x01}));
+    RunFor(bridge2, &recorder, std::chrono::milliseconds(600));
+    CHECK(FirstFigure(emulated2) == kMaxFigures - 1);
+    const auto m = std::find(sent.begin() + before, sent.end(), 'M');
+    CHECK(m != sent.end());
+    CHECK(std::find(m, sent.end(), 'Q') == sent.end());  // no block read after it: it went out last
   }
   // One that answered before keeps its speaker when a later answer goes missing (Core of Light #153, 2026-12-05: a
   // busy Trap Team portal misses one now and then; each miss sent the game's speaker sound to the PC), and the switch
