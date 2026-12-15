@@ -303,6 +303,12 @@ int main() {
     auto stats = ParseFigureStats(d);
     REQUIRE_OR_RETURN(stats.has_value());
     CHECK(stats->nickname == name);
+    // The lists show a crystal by its Imaginator's name (Core of Light #247); a blank crystal,
+    // whose areas were never written, has none and keeps the catalog's way: its entry for this
+    // variant word (0x5202 is "Air Ninja"), else none.
+    CHECK(FigureDisplayName(d) == name);
+    CHECK(FigureDisplayName(CreateBlankFigure(682, 0x5202, {0x41, 0x42, 0x43, 0x45})) == "Air Ninja");
+    CHECK(FigureDisplayName(CreateBlankFigure(682, 0x5300, {0x41, 0x42, 0x43, 0x46})).empty());
 
     a[0x40] = 0xC3;  // a lead byte without its continuation
     a[0x41] = 'X';

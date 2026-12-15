@@ -1137,7 +1137,11 @@ struct Version {
 
 // A character with all its versions, or a magic item / adventure pack (`item`, one version).
 struct Character {
-  std::string name;
+  std::string name;       // the card's key (taken_, the pills, the debut map); the catalog's name for all but crystals
+  std::string title;      // shown on the card when not empty (a creation crystal's Imaginator: its nickname)
+  std::string favourite;  // the name favourites use when not empty (a crystal: the catalog's, as Core of Light)
+  const std::string& Shown() const { return title.empty() ? name : title; }
+  const std::string& FavouriteKey() const { return favourite.empty() ? name : favourite; }
   Element element = Element::kNone;
   std::string debut_game;
   bool swapper = false;
@@ -1566,6 +1570,12 @@ class Library {
       } else {
         continue;
       }
+      std::string title, favourite;
+      if (std::string key = CrystalKey(sky); !key.empty()) {
+        favourite = name;
+        title = key.substr(kCrystalKey.size());
+        name = std::move(key);
+      }
       debut.emplace(name, sky.game);
       Version version{&sky, nullptr};
       if (portal::GetSwapperHalf(sky) == SwapperHalf::kTop) {
@@ -1576,6 +1586,8 @@ class Library {
       if (inserted) {
         Character character;
         character.name = name;
+        character.title = std::move(title);
+        character.favourite = std::move(favourite);
         character.element = portal::FigureElement(sky);
         character.debut_game = debut[name];
         character.swapper = portal::GetSwapperHalf(sky) == SwapperHalf::kTop;
@@ -1598,7 +1610,7 @@ class Library {
     favourites_ = portal::LoadFavourites(FavouritesFile(user));
     std::vector<std::string> character_names;
     character_names.reserve(characters_.size());
-    for (const Character& character : characters_) character_names.push_back(character.name);
+    for (const Character& character : characters_) character_names.push_back(character.FavouriteKey());
     Tab favourite_tab;
     favourite_tab.title = T(Text::kFavourites);
     favourite_tab.favourites = true;
@@ -1739,7 +1751,10 @@ class Library {
 
   // The character a figure plays as in this game ("Chop Chop" for Eon's Elite Chop Chop, the
   // swapper's name for either half); empty for items and figures the game doesn't know.
-  std::string CharacterOf(const SkylanderInfo& sky) const {
+  // A crystal: its card's key, from the figure's own data when the caller has it (a placed figure: the folder's file of
+  // that crystal may be another Imaginator's, or there is none for a real toy's copy; code review 2026-12-15).
+  std::string CharacterOf(const SkylanderInfo& sky, const std::optional<portal::FigureData>& data = std::nullopt) const {
+    if (std::string key = CrystalKey(sky, data); !key.empty()) return key;
     auto it = known_ids_.find(sky.id);
     return it == known_ids_.end() ? std::string() : it->second;
   }
@@ -1854,6 +1869,25 @@ class Library {
       if (!best || figure.mtime > best->mtime) best = &figure;
     }
     return best;
+  }
+
+  // A creation crystal's card: the Imaginator made on it, under the name the player gave it in the game (Core of
+  // Light #247: every crystal of one kind was a version on one card, named by a figure pack's file, "Air Lantern 0").
+  // Empty for a blank crystal, one without a file, and every other figure: those keep the catalog's card. Two
+  // Imaginators of the same name share a card, as versions told apart by their files' names (SplitNote). The key starts
+  // with kCrystalKey, which no catalog name does, so an Imaginator called "Spyro" gets a card of its own, not a version
+  // on Spyro's (code review 2026-12-15); the card shows the nickname (Character::title). With data (a placed figure) the
+  // nickname comes from it, else from the folder's file of this catalog entry.
+  static constexpr std::string_view kCrystalKey = "\x01" "crystal:";  // two literals: \x01c would be one hex escape
+  std::string CrystalKey(const SkylanderInfo& sky, const std::optional<portal::FigureData>& data = std::nullopt) const {
+    if (sky.category != "Creation Crystals") return {};
+    std::string nickname;
+    if (data) {
+      if (const auto stats = portal::ParseFigureStats(*data)) nickname = stats->nickname;
+    } else if (const OwnedFigure* owned = Owned(&sky); owned && owned->stats) {
+      nickname = owned->stats->nickname;
+    }
+    return nickname.empty() ? std::string() : std::string(kCrystalKey) + nickname;
   }
 
   // For a toy that has others of its kind (SplitToys): its file's name, to tell them apart
@@ -2503,15 +2537,20 @@ uint32_t OwnerOf(int slot) {
 }
 
 // The Skylanders the other players have on the portal, with whose they are.
-std::vector<std::pair<uint32_t, const SkylanderInfo*>> OtherPlayersFigures(uint32_t user) {
-  std::vector<std::pair<uint32_t, const SkylanderInfo*>> figures;
+struct OtherFigure {
+  uint32_t owner = 0;
+  const SkylanderInfo* sky = nullptr;
+  int slot = 0;
+};
+std::vector<OtherFigure> OtherPlayersFigures(uint32_t user) {
+  std::vector<OtherFigure> figures;
   portal::SoftwarePortal* software = GetSoftwarePortal();
   if (!software) return figures;
   for (int slot = 0; slot < portal::kMaxFigures; ++slot) {
     if (!software->HasFigure(slot) || IsExtraSlot(slot)) continue;
     const SkylanderInfo* sky = FigureIn(slot);
     const uint32_t owner = OwnerOf(slot);
-    if (sky && !IsItem(sky) && !IsCompanion(sky) && owner != user) figures.emplace_back(owner, sky);
+    if (sky && !IsItem(sky) && !IsCompanion(sky) && owner != user) figures.push_back({owner, sky, slot});
   }
   return figures;
 }
@@ -3091,14 +3130,20 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       // What this player has on the portal, for the cards' pills: the Skylander just lifted (back on
       // with B), one left on (asked for a trap or a vehicle), and a real toy's copy, which stays.
       for (const LiftedFigure& figure : lifted_) {
-        if (figure.sky) mine_on_.insert(library_.CharacterOf(*figure.sky));
+        if (figure.sky) mine_on_.insert(library_.CharacterOf(*figure.sky, figure.data));
       }
       for (int slot : PlayerSkylanderSlots(user_)) {
         const SkylanderInfo* sky = FigureIn(slot);
-        if (sky) (IsRealPortalCopy(slot) ? mine_real_ : mine_on_).insert(library_.CharacterOf(*sky));
+        if (sky) {
+          (IsRealPortalCopy(slot) ? mine_real_ : mine_on_)
+              .insert(library_.CharacterOf(*sky, GetSoftwarePortal() ? GetSoftwarePortal()->Figure(slot)
+                                                                     : std::optional<portal::FigureData>()));
+        }
       }
-      for (const auto& [owner, sky] : OtherPlayersFigures(user_)) {
-        const std::string name = library_.CharacterOf(*sky);
+      for (const OtherFigure& other : OtherPlayersFigures(user_)) {
+        const uint32_t owner = other.owner;
+        const std::string name = library_.CharacterOf(
+            *other.sky, GetSoftwarePortal() ? GetSoftwarePortal()->Figure(other.slot) : std::optional<portal::FigureData>());
         if (!name.empty()) taken_.emplace(name, owner);
       }
       current_item_ = PortalItem();
@@ -3730,7 +3775,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // tab's pin is above and the magic items tab has none.
     if (const Character* character = SelectedCharacter(); character && a.pin && OnGameCardTab()) {
       const SkylanderInfo* sky = character->versions.empty() ? nullptr : character->versions.front().sky;
-      const std::string name = character->name;
+      const std::string name = character->FavouriteKey();
       ToggleFavourite(user_, name);
       RebuildLibrary();
       // The same card, wherever it is now: the Favourites tab coming or going shifts the tabs
@@ -3802,7 +3847,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // Locked in a Soul Gem run: the message at once, not after the list of its versions.
     if (std::string why; ShownVersion(*character).sky && run::LockedMessage(*ShownVersion(*character).sky, g_german, why)) {
       ShowToast(why, 3.5f);
-      REXLOG_INFO("Portal menu: player {}: {} is locked in this run", player_ + 1, character->name);
+      REXLOG_INFO("Portal menu: player {}: {} is locked in this run", player_ + 1, character->Shown());
       return;
     }
     // A creation crystal's lock is checked by the file that goes on (ConfirmFiles), not here: a card with several
@@ -4580,7 +4625,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       }
       if (const Character* character = SelectedCharacter(); character && OnGameCardTab()) {
         x += Hint(dl, {x, y}, "R3", grey,
-                  T(library_.IsFavourite(character->name) ? Text::kUnfavourite : Text::kFavourite),
+                  T(library_.IsFavourite(character->FavouriteKey()) ? Text::kUnfavourite : Text::kFavourite),
                   false, "F");
       }
       if (current_item_) {
@@ -4670,7 +4715,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       } else {
         const Character& character = library_.characters()[tab.rows[element_][i]];
         DrawCharacterCard(dl, a, b, character, i == selected_,
-                          !tab.items && library_.IsFavourite(character.name));
+                          !tab.items && library_.IsFavourite(character.FavouriteKey()));
       }
     }
     dl->PopClipRect();
@@ -4809,7 +4854,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const SkylanderInfo* shown = version.sky;
     // Chests of one kind (SplitToys) by their file's name.
     const std::string name = character.item ? WithFileNote(FigureName(*shown), library_.SplitNote(shown))
-                                            : character.name;
+                                            : character.Shown();
     const Element element = character.element != Element::kNone ? character.element : ElementOf(*shown);
     const auto [p0, p1] =
         DrawTile(dl, a, b, element, selected, shown, name, ShortBadge(*shown));

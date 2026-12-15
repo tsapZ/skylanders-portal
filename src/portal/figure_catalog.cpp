@@ -9,6 +9,7 @@
 #include <unordered_map>
 
 #include "portal/figure_file.h"
+#include "portal/figure_stats.h"
 #include "portal/trap_villain.h"
 #include "portal/skylander_catalog_data.h"
 #include "portal_rex/utf8_path.h"
@@ -268,9 +269,15 @@ std::string FigureDisplayName(const FigureData& data) {
     }
   }
   bool exact = false;
-  if (const SkylanderInfo* sky = FindSkylander(ReadFigureId(data), ReadFigureVariant(data), &exact); sky && exact) {
-    return std::string(sky->name);
+  const SkylanderInfo* sky = FindSkylander(ReadFigureId(data), ReadFigureVariant(data), &exact);
+  // A creation crystal goes by its Imaginator's own name, the one the player gave it in the game
+  // (FigureStats::nickname, the crystal's main area). The catalog knows crystals only by a figure
+  // pack's file names ("Air Lantern 0"), and a crystal with another variant word by none, so the
+  // lists showed file names (Core of Light #247). A blank crystal has no name and keeps the old way.
+  if (sky && sky->category == "Creation Crystals") {
+    if (const auto stats = ParseFigureStats(data); stats && !stats->nickname.empty()) return stats->nickname;
   }
+  if (sky && exact) return std::string(sky->name);
   return {};
 }
 
