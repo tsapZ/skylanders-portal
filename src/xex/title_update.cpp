@@ -137,7 +137,7 @@ std::string OwnTitleUpdateProblem(const fs::path& update_folder, std::string_vie
   std::error_code ec;
   if (!fs::is_regular_file(patch, ec)) {
     return "This is " + name + " with its title update, and the update's files aren't there.\nPut them (default.xexp "
-           "and its archives folder) into " + Utf8(folder) + ", or start the game's own exe to play without the "
+           "and the update's other files) into " + Utf8(folder) + ", or start the game's own exe to play without the "
            "update.";
   }
   const std::optional<std::string> actual = Sha256File(patch);
@@ -171,7 +171,7 @@ std::string RomTitleUpdateProblem(const fs::path& rom, std::string_view list) {
     if (actual && Lower(*actual) == own) return {};
   }
   return "There is a title update (default.xexp) in the game's folder, " + Utf8(rom) +
-         ". There it breaks the game.\nMove it, with the update's archives folder, into " + Utf8(TitleUpdateFolder(rom)) +
+         ". There it breaks the game.\nMove it, with the update's other files, into " + Utf8(TitleUpdateFolder(rom)) +
          ": a game that has a build for that update starts it from there, any other plays without it.";
 }
 
