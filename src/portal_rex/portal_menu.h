@@ -230,6 +230,13 @@ void AutoOpenPortalMenuForCompanion(uint32_t user, portal::Element element);
 // `element` if one is asked for too (an elemental gate), e.g. at SuperChargers' "place a land
 // vehicle" or its "wrong vehicle type" screen. Callable from any thread.
 void AutoOpenPortalMenuForVehicle(uint32_t user, int terrain, portal::Element element);
+// The same request from its first moment, before its element or terrain is known (Trap Team's comes up to 1.2 s after
+// it): opens nothing yet, but a menu the player opens meanwhile leaves the Skylander on, presses nothing (the menu's
+// pause, PauseGameWhileMenuOpen, is Start and then B) and puts the chosen figure on at once instead of waiting up to
+// 10 s for the game to be done with it. A player's villains were let go at every trap (Core of Light #249); either of
+// the two is the suspected cause, the capture's decision has a timer. Then one of the two above as usual. Callable from
+// any thread.
+void CompanionRequestNoticed();
 // The game stopped asking: a menu it opened closes again if nothing was chosen yet.
 void CompanionRequestEnded();
 

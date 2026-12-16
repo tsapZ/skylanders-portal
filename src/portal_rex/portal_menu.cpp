@@ -3251,6 +3251,16 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
  protected:
   void OnDraw(ImGuiIO& io) override {
+    // The game asks for a trap or a vehicle since this menu opened: what is chosen goes on at once, as in a menu opened
+    // after the request, and the game isn't in its pause menu (it couldn't ask from there), so no B when this one closes.
+    if (!companion_request_) {
+      companion_request_ = CompanionRequest();
+      if (companion_request_ && paused_game_) {
+        paused_game_ = false;
+        g_menu_pauses.fetch_sub(1);
+        REXLOG_INFO("Portal menu: the game asks for a trap or a vehicle, no B for the pause");
+      }
+    }
     // Debug log: a frame of the menu that took long, and the menu's frames each second (both stall
     // its animation).
     struct SlowFrameLog {
@@ -6934,6 +6944,13 @@ static struct TiredCommand {
     });
   }
 } g_tired_command;
+
+void CompanionRequestNoticed() {
+  std::lock_guard lock(g_request_mutex);
+  if (g_companion_request) return;
+  g_companion_request = Element::kNone;
+  g_companion_terrain.clear();
+}
 
 void CompanionRequestEnded() {
   {
