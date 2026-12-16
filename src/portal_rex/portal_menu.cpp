@@ -3609,9 +3609,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     // A trap in Trap Team: after its shape (first, so A, A still places it as before), a line per villain of its
     // element, the six variant villains included (Core of Light discussion #79). The player's own trap holding that
-    // villain goes on when there is one, else a new trap of the card's shape with the villain inside.
+    // villain goes on when there is one, else a new trap of the card's shape with the villain inside. The villains the
+    // player has come first: Luminous, never caught, was right below a Light Owl holding Eye Five, one press too far
+    // from a new trap (Core of Light #252).
     const SkylanderInfo* shape = ShownVersion(character).sky;
     if (GameCompanionKind() == CompanionKind::kTrap && character.sidekick && shape && shape->category == "Traps") {
+      const size_t first_villain = choices.size();
       for (const portal::TrapVillain& villain : portal::AllTrapVillains()) {
         if (villain.trap_id != shape->id) continue;
         Choice line{std::string(villain.name), {}, {shape}, &villain, {}, shape};
@@ -3621,6 +3624,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         }
         choices.push_back(std::move(line));
       }
+      std::stable_partition(choices.begin() + first_villain, choices.end(),
+                            [](const Choice& c) { return !c.holding.empty(); });
     }
     return choices;
   }
@@ -4244,6 +4249,15 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     StartCancel();
   }
 
+  // A trap put on is the one played last from now on, also when the game doesn't write to it: with two traps of one
+  // shape the card stands for the newer file (IndexOwned), and it kept bringing the other one (Core of Light #252).
+  // Only the file's time changes. Other companions are one file per kind; their time stays the game's.
+  static void MarkTrapPlayedLast(const std::filesystem::path& path) {
+    std::error_code ec;
+    std::filesystem::last_write_time(path, std::filesystem::file_time_type::clock::now(), ec);
+    if (ec) REXLOG_WARN("Portal menu: could not set a trap file's time: {}", ec.message());
+  }
+
   // A sidekick goes on next to the Skylanders in place of the one there, or off again if it is
   // that one; the player's Skylander stays.
   void ToggleSidekick(const SkylanderInfo& sidekick) {
@@ -4270,6 +4284,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         return;
       }
       sidekick_path_ = path;
+      if (sidekick.category == "Traps") MarkTrapPlayedLast(*path);
       REXLOG_INFO("Portal menu: player {} brings companion {}", player_ + 1, sidekick.name);
     }
     sidekick_change_ = true;
@@ -4300,6 +4315,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       return;
     }
     sidekick_path_ = path;
+    MarkTrapPlayedLast(*path);
     REXLOG_INFO("Portal menu: player {} brings a trap holding {} ({})", player_ + 1, villain.name,
                 path == holding ? "theirs" : "new");
     sidekick_change_ = true;
@@ -5295,7 +5311,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       const bool active = i == choice_;
       if (state_ == State::kChoosing) {
         if (MouseSelects(r0, r1)) choice_ = i;
-        if (ImGui::IsMouseHoveringRect(r0, r1) && ImGui::IsMouseClicked(0)) {
+        // Not the second click of a double click: the first one, on the card, opened this list, and the line that came
+        // up under the mouse was picked unseen (Core of Light #252: a new trap with a villain nobody asked for).
+        if (ImGui::IsMouseHoveringRect(r0, r1) && ImGui::IsMouseClicked(0) &&
+            ImGui::GetIO().MouseClickedCount[0] == 1) {
           ConfirmChoice(choice);
           return;
         }
