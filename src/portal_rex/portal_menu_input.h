@@ -126,10 +126,19 @@ void SetSlotUsers(const std::array<uint32_t, rex::input::kMaxGuestUsers>& users)
 void SetDevicePlayer(rex::input::DeviceId device, std::optional<uint32_t> user);
 // Marks the co-op add-on's network pad (network_pad.cpp): the game sees nothing from it while it has no player in
 // a level (the title, its menus, a load; dev/where.h HasPlayer), so a guest pressing at the title screen doesn't
-// become player 1 (the game takes whoever presses there first).
-void SetDeviceGuest(rex::input::DeviceId device);
+// become player 1 (the game takes whoever presses there first). `home_user` (0-based) is where SetDevicePlayer's
+// "back to its slot" puts it: player 2 for the first guest, 3 and 4 for the others.
+void SetDeviceGuest(rex::input::DeviceId device, uint32_t home_user = 1);
 // The device is the co-op guest's pad (SetDeviceGuest).
 bool IsDeviceGuest(rex::input::DeviceId device);
+// Which guests the game may see, by their home user (bit n: a guest whose SetDeviceGuest home is guest user n); the
+// others are mute for the game as outside play. Default all. Spyro's Adventure's extra players clear player 3's guest
+// (user 3) until player 2 or 3 is in and player 4's (user 2) until player 3 or 4 is: the game's join of player 2 takes A
+// from any controller, so a guest there for player 3 started player 2's join on whoever had player 2's controller
+// (code review 2026-12-14). Any thread.
+void SetGuestHomesLive(uint32_t users);
+// A guest pad's home player (SetDeviceGuest's home_user, 0-based; 1 = player 2, the first guest); 0 for any other device.
+uint32_t GuestHomeUser(rex::input::DeviceId device);
 
 // Shows the game a short press of `button` (X_INPUT_GAMEPAD_*) on every device of `user`, a moment
 // from now and even while the device is still hidden after a menu: the menu presses the game's own

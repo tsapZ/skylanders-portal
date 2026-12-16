@@ -1,10 +1,12 @@
-// The network pad (network_pad.h): the co-op add-on's shared block read as one more controller.
+// The network pad (network_pad.h): the co-op add-on's shared blocks read as more controllers, one per guest slot.
 
 #include "portal_rex/network_pad.h"
 #include "portal_rex/portal_menu_input.h"
 
+#include <array>
 #include <cstring>
 #include <mutex>
+#include <string>
 #include <vector>
 
 #include <rex/cvar.h>
@@ -29,46 +31,66 @@ using rex::input::DeviceId;
 using rex::X_RESULT;
 using rex::X_STATUS;
 
-constexpr auto kNetworkPadDevice = static_cast<DeviceId>(0x4E504144);  // "NPAD"
-// The add-on writes on every change of the guest's pad and at least every 50 ms; a block older than
-// this means the guest (or the add-on) is gone.
-constexpr uint64_t kStaleMs = 1000;
+// One device per slot. Slot 0 keeps the first version's id ("NPAD"); "NPA2" and "NPA3" for the others.
+constexpr std::array<DeviceId, kNetworkPadSlots> kSlotDevices = {static_cast<DeviceId>(kNetworkPadDeviceIds[0]),
+                                                                  static_cast<DeviceId>(kNetworkPadDeviceIds[1]),
+                                                                  static_cast<DeviceId>(kNetworkPadDeviceIds[2])};
 // How often a missing block is looked for again: OpenFileMappingW is a kernel call on the game's input path, so not
-// often (review 2026-11-29); a guest connecting waits at most this long to show up.
+// often (review 2026-11-29); a guest connecting waits at most this long to show up. Three slots: three calls per 2 s
+// while no add-on runs.
 constexpr uint64_t kRetryMs = 2000;
+
+// "Network pad" for slot 0 (the first version's log lines, which tests look for), "Network pad 2" / "3" for the others.
+std::string SlotName(int slot) { return slot == 0 ? "Network pad" : "Network pad " + std::to_string(slot + 1); }
 
 class NetworkPadDriver final : public rex::input::InputDriver {
  public:
   NetworkPadDriver() : InputDriver(nullptr, 0) {}
   ~NetworkPadDriver() override {
-    if (view_) UnmapViewOfFile(view_);
-    if (mapping_) CloseHandle(mapping_);
+    for (Slot& s : slots_) {
+      if (s.view) UnmapViewOfFile(s.view);
+      if (s.mapping) CloseHandle(s.mapping);
+    }
   }
 
   X_STATUS Setup() override {
-    // The guest plays as player 2 (the host's own controller is player 1). Without this the pad counted
-    // as the first real controller: player 1, and its first press took player 1 over (FirstPadIsPlayerOne),
-    // so a second figure stayed "without a player" (2026-11-29 test). The player menu can still move it.
-    menu_input::SetDevicePlayer(kNetworkPadDevice, 1);
-    // Mute outside play (portal_menu_input.cpp GuestMuted): a guest pressing at the title became player 1.
-    menu_input::SetDeviceGuest(kNetworkPadDevice);
+    for (int i = 0; i < kNetworkPadSlots; ++i) {
+      // A guest plays as player 2, 3 or 4 by slot (the host's own controller is player 1). Without this the first
+      // guest's pad counted as the first real controller: player 1, and its first press took player 1 over
+      // (FirstPadIsPlayerOne), so a second figure stayed "without a player" (2026-11-29 test). The player menu can
+      // still move it.
+      menu_input::SetDevicePlayer(kSlotDevices[i], NetworkPadSlotPlayer(i));
+      // Mute outside play (portal_menu_input.cpp GuestMuted): a guest pressing at the title became player 1. Its
+      // home (the player menu's "back to its slot") is its slot's player.
+      menu_input::SetDeviceGuest(kSlotDevices[i], NetworkPadSlotPlayer(i));
+    }
     return X_STATUS_SUCCESS;
   }
 
   void EnumerateDevices(std::vector<rex::input::DeviceInfo>& out) override {
-    NetworkPadBlock block;
-    if (!Read(block)) return;
-    rex::input::DeviceInfo info;
-    info.id = kNetworkPadDevice;
-    // It plays like an Xbox 360 pad (the guest's XInput pad), so the menus draw that pad for it.
-    info.name = "Network pad (co-op guest, Xbox 360 pad)";
-    out.push_back(info);
+    for (int i = 0; i < kNetworkPadSlots; ++i) {
+      NetworkPadBlock block;
+      if (!Read(i, block)) continue;
+      rex::input::DeviceInfo info;
+      info.id = kSlotDevices[i];
+      // It plays like an Xbox 360 pad (the guest's XInput pad), so the menus draw that pad for it.
+      info.name = i == 0 ? "Network pad (co-op guest, Xbox 360 pad)"
+                         : SlotName(i) + " (co-op guest " + std::to_string(i + 1) + ", Xbox 360 pad)";
+      // Not one of this PC's controllers: it takes no connection slot (the SDK gives ordinals to physical devices
+      // only), so the host's own controllers keep their players by connection order with guests coming and going
+      // (a guest took the lowest free slot, and the host's next controller came after it: player 3 instead of 2).
+      // Its player comes from SetDevicePlayer below anyway. The host's Nintendo layout isn't put on the guest's pad,
+      // and the remapper twin check (portal_menu_input.cpp) doesn't count it as an Xbox pad.
+      info.synthetic = true;
+      out.push_back(info);
+    }
   }
 
   X_RESULT GetDeviceState(DeviceId id, rex::input::X_INPUT_STATE* out_state) override {
-    if (id != kNetworkPadDevice) return X_ERROR_DEVICE_NOT_CONNECTED;
+    const int slot = SlotOf(id);
+    if (slot < 0) return X_ERROR_DEVICE_NOT_CONNECTED;
     NetworkPadBlock block;
-    if (!Read(block)) return X_ERROR_DEVICE_NOT_CONNECTED;
+    if (!Read(slot, block)) return X_ERROR_DEVICE_NOT_CONNECTED;
     if (!out_state) return X_ERROR_SUCCESS;
     std::memset(out_state, 0, sizeof(*out_state));
     out_state->packet_number = block.sequence;
@@ -84,7 +106,7 @@ class NetworkPadDriver final : public rex::input::InputDriver {
 
   X_RESULT GetDeviceCapabilities(DeviceId id, uint32_t,
                                  rex::input::X_INPUT_CAPABILITIES* out_caps) override {
-    if (id != kNetworkPadDevice) return X_ERROR_DEVICE_NOT_CONNECTED;
+    if (SlotOf(id) < 0) return X_ERROR_DEVICE_NOT_CONNECTED;
     if (out_caps) {
       std::memset(out_caps, 0, sizeof(*out_caps));
       out_caps->type = 0x01;
@@ -102,15 +124,17 @@ class NetworkPadDriver final : public rex::input::InputDriver {
     return X_ERROR_SUCCESS;
   }
 
-  // The game's rumble into the block, for the add-on to send to the guest.
+  // The game's rumble into the slot's block, for the add-on to send to that guest.
   X_RESULT SetDeviceVibration(DeviceId id, rex::input::X_INPUT_VIBRATION* vibration) override {
-    if (id != kNetworkPadDevice) return X_ERROR_DEVICE_NOT_CONNECTED;
+    const int slot = SlotOf(id);
+    if (slot < 0) return X_ERROR_DEVICE_NOT_CONNECTED;
     std::lock_guard lock(mutex_);
-    if (!view_ || !vibration) return X_ERROR_SUCCESS;
-    view_->rumble_left = vibration->left_motor_speed;
-    view_->rumble_right = vibration->right_motor_speed;
+    NetworkPadBlock* view = slots_[slot].view;
+    if (!view || !vibration) return X_ERROR_SUCCESS;
+    view->rumble_left = vibration->left_motor_speed;
+    view->rumble_right = vibration->right_motor_speed;
     MemoryBarrier();
-    InterlockedIncrement(reinterpret_cast<volatile LONG*>(&view_->rumble_sequence));
+    InterlockedIncrement(reinterpret_cast<volatile LONG*>(&view->rumble_sequence));
     return X_ERROR_SUCCESS;
   }
 
@@ -118,10 +142,11 @@ class NetworkPadDriver final : public rex::input::InputDriver {
   // (as the input script's driver makes them): screens that read XInputGetKeystroke see the guest.
   X_RESULT GetDeviceKeystroke(DeviceId id, uint32_t,
                               rex::input::X_INPUT_KEYSTROKE* out_keystroke) override {
-    if (id != kNetworkPadDevice) return X_ERROR_DEVICE_NOT_CONNECTED;
+    const int slot = SlotOf(id);
+    if (slot < 0) return X_ERROR_DEVICE_NOT_CONNECTED;
     if (!out_keystroke) return X_ERROR_BAD_ARGUMENTS;
     NetworkPadBlock block;
-    if (!Read(block)) return X_ERROR_DEVICE_NOT_CONNECTED;
+    if (!Read(slot, block)) return X_ERROR_DEVICE_NOT_CONNECTED;
     struct Key {
       uint32_t bit;  // the 16 buttons, then 16 = LT, 17 = RT
       rex::ui::VirtualKey vk;
@@ -140,11 +165,12 @@ class NetworkPadDriver final : public rex::input::InputDriver {
     const uint32_t now = block.buttons | (block.left_trigger > 0x40 ? 1u << 16 : 0) |
                          (block.right_trigger > 0x40 ? 1u << 17 : 0);
     std::lock_guard lock(mutex_);
-    const uint32_t changed = now ^ keys_down_;
+    uint32_t& keys_down = slots_[slot].keys_down;
+    const uint32_t changed = now ^ keys_down;
     for (const Key& k : kKeys) {
       const uint32_t mask = 1u << k.bit;
       if (!(changed & mask)) continue;
-      keys_down_ ^= mask;
+      keys_down ^= mask;
       std::memset(out_keystroke, 0, sizeof(*out_keystroke));
       out_keystroke->virtual_key = uint16_t(k.vk);
       out_keystroke->flags = (now & mask) ? rex::input::X_INPUT_KEYSTROKE_KEYDOWN
@@ -155,65 +181,74 @@ class NetworkPadDriver final : public rex::input::InputDriver {
   }
 
  private:
-  // A consistent copy of the block while a guest is connected and the add-on writes; false otherwise.
-  bool Read(NetworkPadBlock& out) {
+  struct Slot {
+    HANDLE mapping = nullptr;
+    NetworkPadBlock* view = nullptr;
+    uint64_t last_try_ms = 0;
+    NetworkPadBlock last_good{};  // the last clean copy (Read)
+    bool have_good = false;
+    bool was_connected = false;
+    uint32_t keys_down = 0;  // GetDeviceKeystroke's last reported state
+  };
+
+  static int SlotOf(DeviceId id) {
+    for (int i = 0; i < kNetworkPadSlots; ++i) {
+      if (kSlotDevices[i] == id) return i;
+    }
+    return -1;
+  }
+
+  // A consistent copy of the slot's block while its guest is connected and the add-on writes; false otherwise.
+  bool Read(int slot, NetworkPadBlock& out) {
     std::lock_guard lock(mutex_);
+    Slot& s = slots_[slot];
     const uint64_t now = GetTickCount64();
-    if (!view_) {
-      if (now - last_try_ms_ < kRetryMs) return false;
-      last_try_ms_ = now;
-      mapping_ = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, kNetworkPadBlockName);
-      if (!mapping_) return false;
-      view_ = static_cast<NetworkPadBlock*>(
-          MapViewOfFile(mapping_, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(NetworkPadBlock)));
-      if (!view_) {
-        CloseHandle(mapping_);
-        mapping_ = nullptr;
+    if (!s.view) {
+      if (now - s.last_try_ms < kRetryMs) return false;
+      s.last_try_ms = now;
+      s.mapping = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, kNetworkPadBlockNames[slot]);
+      if (!s.mapping) return false;
+      s.view = static_cast<NetworkPadBlock*>(
+          MapViewOfFile(s.mapping, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(NetworkPadBlock)));
+      if (!s.view) {
+        CloseHandle(s.mapping);
+        s.mapping = nullptr;
         return false;
       }
-      REXLOG_INFO("Network pad: the co-op add-on's block is there");
+      REXLOG_INFO("{}: the co-op add-on's block is there", SlotName(slot));
     }
     // The writer makes the sequence odd while it writes: copy until a copy fell between two writes.
     bool copied = false;
     for (int attempt = 0; attempt < 8 && !copied; ++attempt) {
-      const uint32_t before = *reinterpret_cast<volatile const uint32_t*>(&view_->sequence);
+      const uint32_t before = *reinterpret_cast<volatile const uint32_t*>(&s.view->sequence);
       MemoryBarrier();
-      std::memcpy(&out, view_, sizeof(out));
+      std::memcpy(&out, s.view, sizeof(out));
       MemoryBarrier();
-      const uint32_t after = *reinterpret_cast<volatile const uint32_t*>(&view_->sequence);
+      const uint32_t after = *reinterpret_cast<volatile const uint32_t*>(&s.view->sequence);
       copied = !(before & 1) && before == after;
     }
     // No clean copy in eight tries (the writer preempted mid-write, or killed mid-write and its sequence left odd):
     // the last good copy stands rather than the pad vanishing for a call (review 2026-11-29).
     if (copied) {
-      last_good_ = out;
-      have_good_ = true;
-    } else if (have_good_) {
-      out = last_good_;
+      s.last_good = out;
+      s.have_good = true;
+    } else if (s.have_good) {
+      out = s.last_good;
     } else {
       return false;
     }
-    // The time read after the copy: a heartbeat written after an earlier read would make `now - heartbeat` wrap round.
-    const uint64_t after_copy = GetTickCount64();
-    const bool fresh = out.heartbeat_ms >= after_copy || after_copy - out.heartbeat_ms < kStaleMs;
-    const bool connected = out.magic == kNetworkPadMagic && out.version == kNetworkPadVersion && out.connected == 1 &&
-                           fresh;
-    if (connected != was_connected_) {
-      was_connected_ = connected;
-      REXLOG_INFO("Network pad: {}", connected ? "a co-op guest's pad is connected"
-                                               : "the co-op guest's pad is gone");
+    // The time read after the copy (NetworkPadConnected says why).
+    const bool connected = NetworkPadConnected(out, GetTickCount64());
+    if (connected != s.was_connected) {
+      s.was_connected = connected;
+      REXLOG_INFO("{}: {}", SlotName(slot),
+                  connected ? "a co-op guest's pad is connected" : "the co-op guest's pad is gone");
     }
     return connected;
   }
 
   std::mutex mutex_;
-  HANDLE mapping_ = nullptr;
-  NetworkPadBlock* view_ = nullptr;
-  uint64_t last_try_ms_ = 0;
-  NetworkPadBlock last_good_{};  // the last clean copy (Read)
-  bool have_good_ = false;
-  bool was_connected_ = false;
-  uint32_t keys_down_ = 0;  // GetDeviceKeystroke's last reported state
+  std::array<Slot, kNetworkPadSlots> slots_{};
 };
 
 #endif
