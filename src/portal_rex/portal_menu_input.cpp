@@ -198,6 +198,15 @@ bool GuestMutedLocked(const DeviceRecord& record) {
   const uint32_t user = UserOfLocked(record);
   return user >= 32 || !((g_guest_homes_live.load(std::memory_order_relaxed) >> user) & 1u);
 }
+// What the game, the menus' buttons and the entries see of a guest's pad: nothing while it is mute. What it holds
+// when it gets live stays hidden until let go, as on the keystroke path: a held A came out as a fresh press on the
+// frame it got live, maybe at player 2's join (code review 2026-12-14). Every read of a pad goes through here.
+void MuteGuestLocked(DeviceRecord& record, X_INPUT_GAMEPAD& pad) {
+  const bool muted = GuestMutedLocked(record);
+  if (record.guest && record.was_muted && !muted) record.swallowed |= uint16_t(pad.buttons);
+  record.was_muted = muted;
+  if (muted) std::memset(&pad, 0, sizeof(pad));
+}
 std::function<void()> g_menu_closer;  // UI thread only
 std::atomic<bool> g_menu_closable{false};
 std::optional<DeviceId> g_keyboard;
@@ -613,13 +622,8 @@ class MenuInputDriver final : public InputDriver {
       std::lock_guard lock(g_mutex);
       DeviceRecord& record = g_devices[uint64_t(id)];
       NintendoLayout(record, state.gamepad);
-      // A co-op guest is mute for the game outside play (GuestMuted) and until its player may join. What it holds
-      // when it gets live stays hidden until let go, as on the keystroke path: a held A came out as a fresh press on
-      // the frame it got live, maybe at player 2's join (code review 2026-12-14).
-      const bool muted = GuestMutedLocked(record);
-      if (record.guest && record.was_muted && !muted) record.swallowed |= uint16_t(state.gamepad.buttons);
-      record.was_muted = muted;
-      if (muted) std::memset(&state.gamepad, 0, sizeof(state.gamepad));
+      // A co-op guest is mute for the game outside play (GuestMuted) and until its player may join.
+      MuteGuestLocked(record, state.gamepad);
     }
     // --input_record: the raw state of a real pad, before the menu and the remapping see it (a replay
     // goes through both again).
@@ -806,7 +810,11 @@ class MenuInputDriver final : public InputDriver {
         // position-wise buttons in turn, and a held button makes new presses (code review 2026-11-18).
         {
           std::lock_guard lock(g_mutex);
-          NintendoLayout(g_devices[uint64_t(other)], state.gamepad);
+          DeviceRecord& record = g_devices[uint64_t(other)];
+          NintendoLayout(record, state.gamepad);
+          // Several guests' pads share one driver, so one's read gets here for the others: a mute one's buttons
+          // skipped the host's movie or opened a menu (code review 2026-12-17).
+          MuteGuestLocked(record, state.gamepad);
         }
         Observe(other, state.gamepad, nullptr, nullptr);
       }

@@ -41,5 +41,7 @@ void SetPlayerMenuThirdPlayer(bool on);
 // guest users 0 and 1, the extra players as SetPlayerMenuExtraPlayers set them (player 3 on guest user 3, player 4 on
 // 2). A guest user no player has keeps its own index, as before there were extra players.
 uint32_t PlayerIndexOfUser(uint32_t user);
+// Whether a controller on guest user `user` is a player's in this game (not in the menu's "Not playing" column).
+bool UserPlays(uint32_t user);
 
 }  // namespace skylanders

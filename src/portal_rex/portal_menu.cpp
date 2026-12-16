@@ -2739,7 +2739,7 @@ void RestoreLifted(uint32_t user, const std::vector<LiftedFigure>& lifted) {
     if (software->HasFigure(figure.slot)) continue;
     // A co-op guest's figure the add-on took off meanwhile (the guest left): without a file nobody would get its
     // progress, and it would stay after the guest (code review 2026-12-14).
-    if (!figure.path && figure.data && IsGoneNetworkFigure(*figure.data)) {
+    if (!figure.path && figure.data && IsGoneNetworkFigure(figure.slot, *figure.data)) {
       REXLOG_INFO("Portal menu: player {}: the co-op guest's figure is gone, not put back", user + 1);
       continue;
     }
@@ -2763,7 +2763,8 @@ std::optional<LiftedFigure> TakenOffSkylander(uint32_t user) {
     if (software->HasFigure(slot) || OwnedByOther(slot, user)) continue;
     std::optional<TakenOffFigure> taken = TakenOffFrom(slot);
     if (!taken || (newest && newest->order > taken->order)) continue;
-    if (!taken->path && IsGoneNetworkFigure(taken->data)) continue;  // the co-op guest's, gone with the guest
+    // the co-op guest's, gone with the guest
+    if (!taken->path && IsGoneNetworkFigure(slot, taken->data)) continue;
     const SkylanderInfo* sky = SkyOfFile(taken->data, taken->path);
     if (sky && !IsItem(sky) && !IsCompanion(sky)) newest = std::move(taken);
   }
@@ -7734,7 +7735,8 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
                         });
 }
 
-int PlaceNetworkFigure(uint32_t user, const std::array<uint8_t, 1024>& data, const std::vector<int>& preferred) {
+int PlaceNetworkFigure(uint32_t user, const std::array<uint8_t, 1024>& data, const std::vector<int>& preferred,
+                       const std::function<void(int)>& on_slot) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   if (!software || user >= g_player_slots.size()) return -2;
   // The run's rules as in the menu (ConfirmGuest): a figure the add-on puts on without a pick (the guest's own at
@@ -7750,6 +7752,7 @@ int PlaceNetworkFigure(uint32_t user, const std::array<uint8_t, 1024>& data, con
   auto& slots = g_player_slots[user];
   const int slot = FreeSlot(user, preferred, slots);
   if (slot < 0) return -1;
+  if (on_slot) on_slot(slot);
   if (!software->PlaceFigure(slot, data)) return -2;
   slots.push_back(slot);
   if (const SkylanderInfo* sky = FigureIn(slot)) {

@@ -35,14 +35,14 @@ int32_t NetworkGuestFigureOn(int guest);
 void PickNetworkFigure(int guest, uint32_t user, const portal::NetworkGuestFigure& figure,
                        const std::vector<int>& slots);
 
-// The guest slot whose figure this is as it is on now (the same tag), -1 for none. The guest whose figure went on
-// portal slot `portal_slot` first: two guests may play copies of one figure. Any thread.
+// The guest slot whose figure this is on portal slot `portal_slot`, -1 for none. By the slot it went on, not by its tag
+// alone: two guests may play copies of one figure. The slot stays the figure's while the portal menu holds it lifted
+// (it goes back on there). Any thread.
 int NetworkGuestFigureSlot(int portal_slot, const portal::FigureData& data);
-// Any guest's figure as it is on now. Any thread.
-bool IsNetworkGuestFigure(const portal::FigureData& data);
-// A figure the add-on put on that is no longer the guest's (it took it off, the guest left): one the portal menu
-// held meanwhile does not go back on, it has no file and nobody gets its progress. Any thread.
-bool IsGoneNetworkFigure(const portal::FigureData& data);
+// A figure the add-on put on that is no longer a guest's on portal slot `portal_slot` (it took it off, the guest
+// left): one the portal menu held meanwhile does not go back on there, it has no file and nobody gets its progress.
+// Any thread.
+bool IsGoneNetworkFigure(int portal_slot, const portal::FigureData& data);
 // The portal menu lifted guest `guest`'s figure and puts another one on: it is off. The add-on hears so too, unless
 // another of that guest's own figures was picked and comes instead. UI thread.
 void NetworkGuestFigureStaysOff(int guest, bool another_comes);

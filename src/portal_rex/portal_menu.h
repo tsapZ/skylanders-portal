@@ -302,7 +302,9 @@ void PortalScreenComing(uint32_t user);
 // `user` (one of `preferred` first, never another player's) and counts it as that player's: the slot, -1 when
 // none is free, -2 when it can't go on, -3 when the run's rules keep it off (as in the menu). TakeOffNetworkFigure
 // takes it off the slot and forgets whose it was.
-int PlaceNetworkFigure(uint32_t user, const std::array<uint8_t, 1024>& data, const std::vector<int>& preferred);
+// `on_slot` hears the slot before the figure is there: the game's first write may come at once.
+int PlaceNetworkFigure(uint32_t user, const std::array<uint8_t, 1024>& data, const std::vector<int>& preferred,
+                       const std::function<void(int)>& on_slot);
 void TakeOffNetworkFigure(int slot);
 // Runs `fn` on the UI thread (false before RegisterPortalMenu). Any thread.
 bool CallInMenuThread(std::function<void()> fn);

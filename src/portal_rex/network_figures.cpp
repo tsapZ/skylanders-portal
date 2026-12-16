@@ -66,8 +66,10 @@ struct State {
   std::vector<int> pick_slots;
   int32_t picked = -1;  // the pick's list index, until its figure is on
   int32_t on = -1;      // the list index of the guest's figure on the portal (-1: none, or not from a pick)
-  // The portal slot it went on (-1: none): two guests may play copies of one figure (the same tag), so writes and
-  // take-offs look here first (code review 2026-12-14: the first guest with that tag got the other's progress).
+  // The portal slot it went on (-1: none), set before it is there. Two guests may play copies of one figure (the same
+  // tag), so this slot alone says whose a figure is: a search by the tag took the other guest's copy off, or wrote its
+  // progress into the first one's file (code reviews 2026-12-14, 2026-12-17). The menu puts a figure it lifted back on
+  // the same slot.
   int portal_slot = -1;
   bool applying = false;              // a request is with the UI thread
   std::optional<uint32_t> applied;    // the last request applied
@@ -96,14 +98,22 @@ portal::NetworkFiguresBlock* OpenBlock(int guest) {
   return view;
 }
 
-// The slot the guest's figure is on: the same figure (serial and type) without a source file.
-int GuestSlot(portal::SoftwarePortal& software, const portal::FigureData& guest) {
-  for (int slot = 0; slot < portal::kMaxFigures; ++slot) {
-    if (software.Source(slot)) continue;
-    const std::optional<portal::FigureData> data = software.Figure(slot);
-    if (data && portal::SameFigure(*data, guest)) return slot;
+// Whether `data` is this guest's figure on portal slot `portal_slot` (state.mutex held).
+bool OnSlotLocked(const State& state, int portal_slot, const portal::FigureData& data) {
+  return state.guest && portal_slot >= 0 && state.portal_slot == portal_slot && portal::SameFigure(*state.guest, data);
+}
+
+// A guest's figure goes on this slot: one another guest had there is lifted by the menu and can't come back now.
+void TakeSlot(int guest, int portal_slot) {
+  for (int other = 0; other < kNetworkPadSlots; ++other) {
+    State& state = GetState(other);
+    std::lock_guard lock(state.mutex);
+    if (other == guest) {
+      state.portal_slot = portal_slot;
+    } else if (state.portal_slot == portal_slot) {
+      state.portal_slot = -1;
+    }
   }
-  return -1;
 }
 
 // The player guest `guest`'s pad plays as now: the player menu may have moved it from its home (code review
@@ -138,18 +148,14 @@ bool Apply(int guest, const portal::NetworkFigureRequest& request) {
     picked = state.picked;
   }
   if (old) {
-    // Its own slot while that still holds it, else the first that does (the menu may have moved it); none when the
-    // menu lifted it for a pick.
+    // Its own slot, if it is there: the menu may hold it lifted for a pick (IsGoneNetworkFigure then keeps it off).
     int slot;
     {
       std::lock_guard lock(state.mutex);
       slot = state.portal_slot;
     }
     const std::optional<portal::FigureData> there = slot >= 0 ? software->Figure(slot) : std::nullopt;
-    if (slot < 0 || software->Source(slot) || !there || !portal::SameFigure(*there, *old)) {
-      slot = GuestSlot(*software, *old);
-    }
-    if (slot >= 0) TakeOffNetworkFigure(slot);
+    if (there && !software->Source(slot) && portal::SameFigure(*there, *old)) TakeOffNetworkFigure(slot);
     std::lock_guard lock(state.mutex);
     state.guest.reset();
     state.on = -1;
@@ -157,6 +163,16 @@ bool Apply(int guest, const portal::NetworkFigureRequest& request) {
     REXLOG_INFO("Co-op: {} figure is off", who);
   }
   if (!request.present) return true;
+  // The guest's player: the one whose menu picked, else the one the guest's pad plays as now.
+  const uint32_t user = pick_user ? *pick_user : GuestPlayer(guest);
+  // Nobody's player (a third guest in a game with two): its Skylander would come in for one of the others. It waits,
+  // the player menu may give the guest's controller a player (code review 2026-12-17).
+  if (!UserPlays(user)) {
+    std::lock_guard lock(state.mutex);
+    if (state.warned != request.request) REXLOG_WARN("Co-op: {} figure waits, its controller doesn't play", who);
+    state.warned = request.request;
+    return false;
+  }
   // Its card in the guest's list (the menu's "On the portal"), and whether it is the figure the menu picked: only
   // that one takes the pick's slots and ends the pick (code review 2026-12-14: any figure that came next took them
   // and the picked card's mark).
@@ -168,11 +184,11 @@ bool Apply(int guest, const portal::NetworkFigureRequest& request) {
     std::lock_guard lock(state.mutex);
     state.guest = request.figure;
   }
-  // The guest's player: the one whose menu picked, else the one the guest's pad plays as now.
-  const uint32_t user = pick_user ? *pick_user : GuestPlayer(guest);
   // No source file: the write callback hands its writes to NoteNetworkFigureWrite, nothing is saved here.
-  const int slot = PlaceNetworkFigure(user, request.figure, from_pick ? pick_slots : std::vector<int>{});
+  const int slot = PlaceNetworkFigure(user, request.figure, from_pick ? pick_slots : std::vector<int>{},
+                                      [guest](int on) { TakeSlot(guest, on); });
   std::lock_guard lock(state.mutex);
+  if (slot < 0) state.portal_slot = -1;
   if (slot == -1) {
     state.guest.reset();
     if (state.warned != request.request) REXLOG_WARN("Co-op: no free portal slot for {} figure; waiting", who);
@@ -188,7 +204,6 @@ bool Apply(int guest, const portal::NetworkFigureRequest& request) {
     return true;
   }
   state.on = index;
-  state.portal_slot = slot;
   if (const FigureKey key = KeyOf(request.figure);
       std::find(state.put_on.begin(), state.put_on.end(), key) == state.put_on.end()) {
     if (state.put_on.size() >= kPutOnKept) state.put_on.erase(state.put_on.begin());
@@ -257,18 +272,13 @@ void StartNetworkFigures() {
 
 void NoteNetworkFigureWrite(int slot, const portal::FigureData& data) {
 #if REX_PLATFORM_WIN32
-  // The guest whose figure went on this slot first, then the first with the same tag (the menu may have moved it, or
-  // the game wrote before Apply knew the slot).
-  for (int pass = 0; pass < 2; ++pass) {
-    for (int guest = 0; guest < kNetworkPadSlots; ++guest) {
-      State& state = GetState(guest);
-      std::lock_guard lock(state.mutex);
-      if (!state.block || !state.guest || !portal::SameFigure(*state.guest, data)) continue;
-      if (pass == 0 && state.portal_slot != slot) continue;
-      portal::WriteNetworkFigureBack(*state.block, data);
-      state.guest = data;
-      return;
-    }
+  for (int guest = 0; guest < kNetworkPadSlots; ++guest) {
+    State& state = GetState(guest);
+    std::lock_guard lock(state.mutex);
+    if (!state.block || !OnSlotLocked(state, slot, data)) continue;
+    portal::WriteNetworkFigureBack(*state.block, data);
+    state.guest = data;
+    return;
   }
 #else
   (void)slot;
@@ -339,14 +349,10 @@ void PickNetworkFigure(int guest, uint32_t user, const portal::NetworkGuestFigur
 
 int NetworkGuestFigureSlot(int portal_slot, const portal::FigureData& data) {
 #if REX_PLATFORM_WIN32
-  for (int pass = 0; pass < 2; ++pass) {
-    for (int guest = 0; guest < kNetworkPadSlots; ++guest) {
-      State& state = GetState(guest);
-      std::lock_guard lock(state.mutex);
-      if (!state.guest || !portal::SameFigure(*state.guest, data)) continue;
-      if (pass == 0 && state.portal_slot != portal_slot) continue;
-      return guest;
-    }
+  for (int guest = 0; guest < kNetworkPadSlots; ++guest) {
+    State& state = GetState(guest);
+    std::lock_guard lock(state.mutex);
+    if (OnSlotLocked(state, portal_slot, data)) return guest;
   }
 #else
   (void)portal_slot;
@@ -355,12 +361,10 @@ int NetworkGuestFigureSlot(int portal_slot, const portal::FigureData& data) {
   return -1;
 }
 
-bool IsNetworkGuestFigure(const portal::FigureData& data) { return NetworkGuestFigureSlot(-1, data) >= 0; }
-
-bool IsGoneNetworkFigure(const portal::FigureData& data) {
+bool IsGoneNetworkFigure(int portal_slot, const portal::FigureData& data) {
 #if REX_PLATFORM_WIN32
-  // Some guest's now: not gone (a figure one guest let go of and another one put on is that one's).
-  if (IsNetworkGuestFigure(data)) return false;
+  // Still a guest's on that slot: not gone. Another guest's copy on another slot doesn't count.
+  if (NetworkGuestFigureSlot(portal_slot, data) >= 0) return false;
   for (int guest = 0; guest < kNetworkPadSlots; ++guest) {
     State& state = GetState(guest);
     std::lock_guard lock(state.mutex);
@@ -368,6 +372,7 @@ bool IsGoneNetworkFigure(const portal::FigureData& data) {
   }
   return false;
 #else
+  (void)portal_slot;
   (void)data;
   return false;
 #endif

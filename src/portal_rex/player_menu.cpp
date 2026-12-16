@@ -355,6 +355,11 @@ void SetPlayerMenuThirdPlayer(bool on) {
   SetPlayerMenuExtraPlayers(on ? 1 : 0);
 }
 
+bool UserPlays(uint32_t user) {
+  const portal::PlayerColumns cols = Cols();
+  return cols.ColumnOf(user) < cols.Players();
+}
+
 uint32_t PlayerIndexOfUser(uint32_t user) {
   const portal::PlayerColumns cols = Cols();
   const uint32_t column = cols.ColumnOf(user);
