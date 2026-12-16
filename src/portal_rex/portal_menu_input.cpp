@@ -32,6 +32,7 @@
 #include "dev/input_script.h"
 #include "dev/where.h"
 #include "portal_rex/input_pictures.h"
+#include "portal_rex/player_menu.h"
 #include "portal_rex/remapper_check.h"
 
 REXCVAR_DEFINE_BOOL(controller_in_background, false, "Input",
@@ -195,8 +196,10 @@ uint32_t UserOfLocked(const DeviceRecord& record);
 bool GuestMutedLocked(const DeviceRecord& record) {
   if (!record.guest) return false;
   if (GuestMuted()) return true;
+  // On a user nobody plays (a third guest in a game with two players, "Not playing" in the player menu) always: the
+  // game's join of player 2 takes A from any controller (code review 2026-12-17).
   const uint32_t user = UserOfLocked(record);
-  return user >= 32 || !((g_guest_homes_live.load(std::memory_order_relaxed) >> user) & 1u);
+  return user >= 32 || !UserPlays(user) || !((g_guest_homes_live.load(std::memory_order_relaxed) >> user) & 1u);
 }
 // What the game, the menus' buttons and the entries see of a guest's pad: nothing while it is mute. What it holds
 // when it gets live stays hidden until let go, as on the keystroke path: a held A came out as a fresh press on the
