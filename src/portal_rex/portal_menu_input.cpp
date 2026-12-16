@@ -134,6 +134,9 @@ struct DeviceRecord {
   // own player, also after SetSlotUsers changes the order.
   std::optional<uint64_t> swapped_for;
   bool guest = false;    // the co-op add-on's network pad (SetDeviceGuest): mute until the game first has a player
+  // A guest's own guest user (SetDeviceGuest): 1 (player 2) for the first guest, 3 and 2 (players 3 and 4) for the others.
+  uint32_t guest_home = 1;
+  bool was_muted = false;  // a guest muted at its last read (GetDeviceState: held buttons stay hidden when it gets live)
   // Open-button tracking.
   uint16_t last_buttons = 0;
   bool chord_fired = false;  // an open chord fired and its buttons are still down
@@ -183,6 +186,17 @@ bool GuestMuted() {
   if (!skylanders::dev::HasPlayer()) return true;
   g_guest_live.store(true, std::memory_order_relaxed);
   return false;
+}
+// SetGuestHomesLive: bit n, a guest playing as guest user n may reach the game.
+std::atomic<uint32_t> g_guest_homes_live{0xFu};
+uint32_t UserOfLocked(const DeviceRecord& record);
+// A guest device mute for the game now: outside play, or its player may not join yet (SetGuestHomesLive). By the
+// player it plays as now: the player menu may have moved it from its home (code review 2026-12-14).
+bool GuestMutedLocked(const DeviceRecord& record) {
+  if (!record.guest) return false;
+  if (GuestMuted()) return true;
+  const uint32_t user = UserOfLocked(record);
+  return user >= 32 || !((g_guest_homes_live.load(std::memory_order_relaxed) >> user) & 1u);
 }
 std::function<void()> g_menu_closer;  // UI thread only
 std::atomic<bool> g_menu_closable{false};
@@ -515,6 +529,12 @@ uint32_t UserOfLocked(const DeviceRecord& record) {
   if (record.forced_user) {
     return *record.forced_user;
   }
+  // A co-op guest unmoved plays as its home player, as SetDevicePlayer's "back to its slot" puts it: the player
+  // menu's natural_user (ConnectedDevices) must agree, or moving guest 2 to player 2 came out as "back to its slot"
+  // and left it at player 3 (2026-12-14, more than one guest).
+  if (record.guest) {
+    return record.guest_home;
+  }
   if (record.keyboard) {
     // The keyboard plays as player 1 or 2 (keyboard_player), also in a game with extra players.
     return uint32_t(std::clamp(REXCVAR_GET(keyboard_player), 1, 2) - 1);
@@ -593,8 +613,13 @@ class MenuInputDriver final : public InputDriver {
       std::lock_guard lock(g_mutex);
       DeviceRecord& record = g_devices[uint64_t(id)];
       NintendoLayout(record, state.gamepad);
-      // A co-op guest is mute for the game outside play (GuestMuted).
-      if (record.guest && GuestMuted()) std::memset(&state.gamepad, 0, sizeof(state.gamepad));
+      // A co-op guest is mute for the game outside play (GuestMuted) and until its player may join. What it holds
+      // when it gets live stays hidden until let go, as on the keystroke path: a held A came out as a fresh press on
+      // the frame it got live, maybe at player 2's join (code review 2026-12-14).
+      const bool muted = GuestMutedLocked(record);
+      if (record.guest && record.was_muted && !muted) record.swallowed |= uint16_t(state.gamepad.buttons);
+      record.was_muted = muted;
+      if (muted) std::memset(&state.gamepad, 0, sizeof(state.gamepad));
     }
     // --input_record: the raw state of a real pad, before the menu and the remapping see it (a replay
     // goes through both again).
@@ -686,7 +711,7 @@ class MenuInputDriver final : public InputDriver {
     bool muted = false;
     {
       std::lock_guard lock(g_mutex);
-      muted = g_devices[uint64_t(id)].guest && GuestMuted();  // see GuestMuted
+      muted = GuestMutedLocked(g_devices[uint64_t(id)]);  // see GuestMuted, SetGuestHomesLive
     }
     if (muted) {
       // Read and thrown away, so the pad's own key state follows the buttons: a button held while muted would
@@ -1071,9 +1096,21 @@ std::vector<DeviceId> PadsOfUser(uint32_t user) {
   return pads;
 }
 
-void SetDeviceGuest(DeviceId device) {
+void SetDeviceGuest(DeviceId device, uint32_t home_user) {
   std::lock_guard lock(g_mutex);
-  g_devices[uint64_t(device)].guest = true;
+  DeviceRecord& record = g_devices[uint64_t(device)];
+  record.guest = true;
+  record.guest_home = home_user < rex::input::kMaxGuestUsers ? home_user : 1;
+  // Counted as muted until its first read: the game may not read it while it is mute (only the users it knows), so a
+  // button held then would come out as a fresh press on its first live read (code review 2026-12-14).
+  record.was_muted = true;
+}
+
+void SetGuestHomesLive(uint32_t users) {
+  const uint32_t before = g_guest_homes_live.exchange(users, std::memory_order_relaxed);
+  if (before != users) {
+    REXLOG_INFO("Input: co-op guests the game sees, by home user: {:04b} (user 3..0)", users & 0xFu);
+  }
 }
 
 bool IsDeviceGuest(DeviceId device) {
@@ -1113,15 +1150,21 @@ void SetSlotUsers(const std::array<uint32_t, rex::input::kMaxGuestUsers>& users)
   }
 }
 
+uint32_t GuestHomeUser(DeviceId device) {
+  std::lock_guard lock(g_mutex);
+  auto it = g_devices.find(uint64_t(device));
+  return it != g_devices.end() && it->second.guest ? it->second.guest_home : 0;
+}
+
 void SetDevicePlayer(DeviceId device, std::optional<uint32_t> user) {
   std::lock_guard lock(g_mutex);
   if (user && *user >= rex::input::kMaxGuestUsers) {
     return;
   }
   DeviceRecord& record = g_devices[uint64_t(device)];
-  // A co-op guest's "back to its slot" is player 2, not the slot of its order (with the host on keyboard only it
-  // would be player 1; lib review 2026-11-29).
-  if (!user && record.guest) user = 1;
+  // A co-op guest's "back to its slot" is its home player (player 2 for the first guest), not the slot of its order
+  // (with the host on keyboard only it would be player 1; lib review 2026-11-29).
+  if (!user && record.guest) user = record.guest_home;
   record.forced_user = user;
   record.swapped_for.reset();  // placed by hand now
 }

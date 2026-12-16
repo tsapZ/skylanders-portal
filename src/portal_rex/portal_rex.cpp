@@ -818,7 +818,7 @@ skylanders::portal::SoftwarePortal* SetUpSoftwarePortal() {
     }
     if (!source) {
       // Not from a file: a co-op guest's figure goes back to the co-op add-on (network_figures.h).
-      skylanders::NoteNetworkFigureWrite(data);
+      skylanders::NoteNetworkFigureWrite(slot, data);
       return;
     }
     BackUpBeforeFirstSave(*source);
