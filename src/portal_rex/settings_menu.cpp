@@ -1289,11 +1289,11 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     // keyboard picture shows instead.
     static const std::string kKeyboardHelpEn =
         "Every menu key on the keyboard, and the keys you play with: each shows the controller "
-        "button it stands for (settings keybind_* in the settings file).";
+        "button it stands for. You change them on the Keyboard page.";
     static const std::string kKeyboardHelpDe =
         "Alle Men\xC3\xBC-Tasten auf der Tastatur und die Tasten, mit denen du spielst: Auf jeder "
-        "steht die Controller-Taste, f\xC3\xBCr die sie steht (Einstellungen keybind_* in der "
-        "Einstellungsdatei).";
+        "steht die Controller-Taste, f\xC3\xBCr die sie steht. "
+        "\xC3\x84ndern kannst du sie auf der Seite Tastatur.";
     const bool keyboard_help = keyboard_view_ && IsOverview(*s);
     std::string help = keyboard_help ? Tr(kKeyboardHelpEn, kKeyboardHelpDe) : Tr(s->help_en, s->help_de);
     if (s->launcher_only) {
@@ -1634,6 +1634,18 @@ void RegisterSettingsMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppCont
   if (SettingsPage keys = KeyboardPage(); !keys.settings.empty()) {
     auto controls = std::find_if(g_state.pages.begin(), g_state.pages.end(),
                                  [](const SettingsPage& p) { return p.en == "Controls"; });
+    if (controls != g_state.pages.end()) {
+      // The keyboard on or off and whose it is come first on its own page. The games have them on their controls page,
+      // which holds only the menus' buttons then and is called that (the owner, 2026-12-17).
+      auto own = std::stable_partition(controls->settings.begin(), controls->settings.end(), [](const Setting& s) {
+        return s.cvar != "mnk_mode" && s.cvar != "keyboard_player";
+      });
+      keys.settings.insert(keys.settings.begin(), std::make_move_iterator(own),
+                           std::make_move_iterator(controls->settings.end()));
+      controls->settings.erase(own, controls->settings.end());
+      controls->en = "Menu buttons";
+      controls->de = "Men\xC3\xBC-Tasten";
+    }
     g_state.pages.insert(controls == g_state.pages.end() ? g_state.pages.end() : controls + 1, std::move(keys));
   }
   // The controller's buttons next to them.
