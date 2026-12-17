@@ -6916,7 +6916,7 @@ void OpenAutoMenu(uint32_t user) {
 
 void AutoOpenPortalMenu(uint32_t user) {
   if (!g_app_context || user >= rex::input::kMaxGuestUsers) return;
-  if (LeaveForGoneGuest(user)) return;  // a co-op guest who left: nobody is there to pick one
+  if (LeaveForGoneGuest(user, LeaveButton())) return;  // a co-op guest who left: nobody is there to pick one
   g_app_context->CallInUIThread([user] {
     // Opened with the button for this player and waiting for the game's portal screen: here it is.
     if (g_menu) {

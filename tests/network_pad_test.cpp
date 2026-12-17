@@ -43,14 +43,14 @@ int main() {
     CHECK(leave.Buttons(10000) == 0);
     int presses = 0;
     uint16_t before = 0;
-    for (uint64_t ms = 10000; ms < 20000; ms += 10) {
+    for (uint64_t ms = 10000; ms < 30000; ms += 10) {
       const uint16_t now = leave.Buttons(ms);
       if (now && !before) ++presses;
       CHECK(!now || leave.Active(ms));
       before = now;
     }
     CHECK(presses == int(NetworkPadLeave::kPresses));
-    CHECK(!leave.Active(20000));
+    CHECK(!leave.Active(30000));
   }
 
   // Slot 0 keeps the first version's name: an add-on with one guest works unchanged.

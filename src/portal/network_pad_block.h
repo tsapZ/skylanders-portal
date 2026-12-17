@@ -86,7 +86,7 @@ inline bool NetworkPadQuiet(const NetworkPadBlock& block, uint64_t now_ms) {
 // pad, which stays there with nothing held (portal_rex/network_pad.cpp), presses that button: a few times, until the
 // game stops asking.
 struct NetworkPadLeave {
-  static constexpr uint64_t kFirstMs = 400, kHeldMs = 150, kEveryMs = 1500, kPresses = 4;
+  static constexpr uint64_t kFirstMs = 400, kHeldMs = 150, kEveryMs = 1500, kPresses = 8;
   uint64_t since_ms = 0;  // 0: not leaving
   uint16_t button = 0;
 

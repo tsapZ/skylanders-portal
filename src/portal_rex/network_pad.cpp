@@ -27,7 +27,6 @@ namespace skylanders {
 namespace {
 
 std::atomic<bool> g_addon_seen{false};  // NetworkPadAddonSeen
-std::atomic<uint16_t> g_leave_button{0};  // SetGuestLeaveButton
 
 #if REX_PLATFORM_WIN32
 
@@ -312,12 +311,8 @@ class NetworkPadDriver final : public rex::input::InputDriver {
 
 bool NetworkPadAddonSeen() { return g_addon_seen; }
 
-void SetGuestLeaveButton(uint16_t button) { g_leave_button = button; }
-
-bool LeaveForGoneGuest(uint32_t user) {
+bool LeaveForGoneGuest(uint32_t user, uint16_t button) {
 #if REX_PLATFORM_WIN32
-  const uint16_t button = g_leave_button;
-  if (!button) return false;
   const std::vector<DeviceId> pads = menu_input::PadsOfUser(user);
   std::lock_guard lock(NetworkPadDriver::DriverMutex());
   NetworkPadDriver* driver = NetworkPadDriver::Driver();
@@ -334,6 +329,7 @@ bool LeaveForGoneGuest(uint32_t user) {
   }
 #else
   (void)user;
+  (void)button;
 #endif
   return false;
 }
