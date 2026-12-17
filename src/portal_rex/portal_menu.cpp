@@ -3150,10 +3150,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       }
       current_item_ = PortalItem();
       current_sidekick_ = PortalSidekick(user_);
-      // Recent starts with what is on the portal besides the Skylanders, so A takes it off.
-      for (const SkylanderInfo* extra : {current_item_, current_sidekick_}) {
-        if (auto index = library_.CharacterIndex(extra)) extras_.push_back(*index);
-      }
+      FindExtras();
       // A co-op guest's pad: its own figures too, and first (decision #64). Each guest's from their own block, found
       // by the player their pad plays as (more guests, SkylandersCoop plan step 5).
       guest_slot_ = menu_input::IsDeviceGuest(device_)
@@ -4125,10 +4122,21 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     RebuildLibrary();
   }
 
+  // Recent starts with what is on the portal besides the Skylanders, so A takes it off. By place in the character
+  // list, so again after every Build: with games hidden the list is shorter, and the old place was past its end
+  // (a crash while drawing, Core of Light #255).
+  void FindExtras() {
+    extras_.clear();
+    for (const SkylanderInfo* extra : {current_item_, current_sidekick_}) {
+      if (auto index = library_.CharacterIndex(extra)) extras_.push_back(*index);
+    }
+  }
+
   // After an option changed: the lists again, on the same tab if it is still there.
   void RebuildLibrary() {
     const std::string title = CurrentTab().title;
     library_.Build(user_);
+    FindExtras();
     if (!guest_.empty()) library_.AddGuestTab(T(Text::kGuestFigures));
     build_[0].columns.clear();
     build_[1].columns.clear();
@@ -5975,7 +5983,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   bool item_change_ = false;
   std::optional<std::filesystem::path> item_path_;
   const SkylanderInfo* current_sidekick_ = nullptr;  // the sidekick on the portal
-  // Recent's first cards: the item and the sidekick on the portal (character indices).
+  // Recent's first cards: the item and the sidekick on the portal (character indices, FindExtras).
   std::vector<size_t> extras_;
   // Details view: the half shown, the icons drawn last frame and the one under the cursor.
   struct DetailIcon {
