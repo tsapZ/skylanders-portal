@@ -82,8 +82,9 @@ inline bool NetworkPadQuiet(const NetworkPadBlock& block, uint64_t now_ms) {
 
 // The game's own "leave the game" for a guest who is gone. Once the guest's figure is off, the game stops and asks this
 // player for a Skylander until one is there or the player leaves with a button, and nobody is left to press it (a lobby
-// test, 2026-12-17: a friend sent home had been the game's player 2, and the other three stood still). So the pad
-// comes back for a moment with that button: pressed a few times, until the game stops asking.
+// test, 2026-12-17: a friend sent home had been the game's player 2, and the other three stood still). So the guest's
+// pad, which stays there with nothing held (portal_rex/network_pad.cpp), presses that button: a few times, until the
+// game stops asking.
 struct NetworkPadLeave {
   static constexpr uint64_t kFirstMs = 400, kHeldMs = 150, kEveryMs = 1500, kPresses = 4;
   uint64_t since_ms = 0;  // 0: not leaving

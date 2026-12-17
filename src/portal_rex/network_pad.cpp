@@ -216,6 +216,13 @@ class NetworkPadDriver final : public rex::input::InputDriver {
     return X_ERROR_EMPTY;
   }
 
+  static int SlotOf(DeviceId id) {
+    for (int i = 0; i < kNetworkPadSlots; ++i) {
+      if (kSlotDevices[i] == id) return i;
+    }
+    return -1;
+  }
+
  private:
   struct Slot {
     HANDLE mapping = nullptr;
@@ -229,14 +236,8 @@ class NetworkPadDriver final : public rex::input::InputDriver {
     uint32_t keys_down = 0;  // GetDeviceKeystroke's last reported state
   };
 
-  static int SlotOf(DeviceId id) {
-    for (int i = 0; i < kNetworkPadSlots; ++i) {
-      if (kSlotDevices[i] == id) return i;
-    }
-    return -1;
-  }
-
-  // A consistent copy of the slot's block while its guest is connected and the add-on writes; false otherwise.
+  // A consistent copy of the slot's block while its guest is connected and the add-on writes, a pad with nothing held
+  // once that guest is gone; false for a slot that never had one.
   bool Read(int slot, NetworkPadBlock& out) {
     std::lock_guard lock(mutex_);
     Slot& s = slots_[slot];
@@ -287,10 +288,15 @@ class NetworkPadDriver final : public rex::input::InputDriver {
       REXLOG_INFO("{}: {}", SlotName(slot),
                   connected ? "a co-op guest's pad is connected" : "the co-op guest's pad is gone");
     }
-    if (!connected && s.leave.Active(read_ms)) {
-      out = {};
-      out.buttons = s.leave.Buttons(read_ms);
-      out.sequence = uint32_t(read_ms);  // the packet number: new at every change
+    if (!connected && s.was_here) {
+      // A guest who is gone keeps a controller that does nothing. Without it the game stops for everybody: "Please
+      // reconnect controller 2", until it is back (lobby test r6, 2026-12-17; the game's player 2 had been sent home).
+      // So a guest whose line drops holds nobody up either, and one who comes back plays on with it.
+      ReleaseNetworkPad(out);
+      if (s.leave.Active(read_ms)) {
+        out.buttons = s.leave.Buttons(read_ms);
+        out.sequence = uint32_t(read_ms);  // the packet number: new at every change
+      }
       return true;
     }
     return connected;
@@ -311,11 +317,16 @@ void SetGuestLeaveButton(uint16_t button) { g_leave_button = button; }
 bool LeaveForGoneGuest(uint32_t user) {
 #if REX_PLATFORM_WIN32
   const uint16_t button = g_leave_button;
-  // Somebody plays as this player: the screen is theirs (the host's second controller, a guest moved there).
-  if (!button || !menu_input::PadsOfUser(user).empty()) return false;
+  if (!button) return false;
+  const std::vector<DeviceId> pads = menu_input::PadsOfUser(user);
   std::lock_guard lock(NetworkPadDriver::DriverMutex());
   NetworkPadDriver* driver = NetworkPadDriver::Driver();
   if (!driver) return false;
+  // Somebody plays as this player: the screen is theirs (the host's second controller, a guest moved there).
+  for (DeviceId id : pads) {
+    const int slot = NetworkPadDriver::SlotOf(id);
+    if (slot < 0 || !driver->Gone(slot)) return false;
+  }
   for (int slot = 0; slot < kNetworkPadSlots; ++slot) {
     if (!driver->Gone(slot) || menu_input::UserOf(kSlotDevices[slot]) != user) continue;
     driver->Leave(slot, button);
