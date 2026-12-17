@@ -63,6 +63,7 @@ enum class ButtonAction {
   kSettingsMenu,  // settings_menu_buttons
   kQuickSwap,     // portal_quick_swap_buttons
   kGather,        // the game's own setting (SetButtonEntries): every player to the one who pressed it
+  kCoopLobby,     // Back + LB while a co-op add-on is there: the launcher opens its lobby, the game sees nothing
 };
 
 // Called on a game input thread when a controller's button entry for `action` fires while no menu

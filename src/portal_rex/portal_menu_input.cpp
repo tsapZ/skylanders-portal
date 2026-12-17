@@ -117,7 +117,7 @@ using rex::input::X_INPUT_STATE;
 using skylanders::menu_input::ButtonAction;
 using Clock = std::chrono::steady_clock;
 
-constexpr size_t kActionCount = 6;
+constexpr size_t kActionCount = 7;
 constexpr size_t kBuiltInActions = 5;  // the ones with a setting of their own here; the rest come from the game
 
 class MenuInputDriver;
@@ -416,7 +416,7 @@ std::optional<ButtonAction> ObserveLocked(DeviceRecord& record, const X_INPUT_GA
     // review 2026-12-14). Its buttons go to the game as plain presses. The portal menu and quick swap stay: they are
     // his own Skylander's (co-op security review 2026-12-13).
     if (record.guest && (entry.action == ButtonAction::kSettingsMenu || entry.action == ButtonAction::kPlayerMenu ||
-                         entry.action == ButtonAction::kItemOff)) {
+                         entry.action == ButtonAction::kItemOff || entry.action == ButtonAction::kCoopLobby)) {
       continue;
     }
     const bool down = (buttons & entry.buttons) == entry.buttons;
@@ -969,6 +969,10 @@ std::unique_ptr<rex::system::IInputSystem> CreatePortalMenuInputSystem(bool tool
     // the guest can open the portal menu as player 2 once the game is in play (GuestMuted). Nothing
     // shows without the add-on.
     AddWrappedDriver(*input, CreateNetworkPadDriver(), true);
+    // The launcher's button for the co-op lobby: kept from the game while there is an add-on, else Back would come
+    // out as a tap (VisibleButtonsLocked) and open the game's pause menu behind the lobby.
+    menu_input::SetButtonEntries(menu_input::ButtonAction::kCoopLobby,
+                                 [] { return std::string(NetworkPadAddonSeen() ? "back+lb" : ""); });
   }
   uint8_t nop_index = tool_mode ? 0 : 1;
   input->AddDriver(std::make_unique<rex::input::nop::NopInputDriver>(nullptr, nop_index));

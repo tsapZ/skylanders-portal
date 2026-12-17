@@ -26,4 +26,7 @@ namespace skylanders {
 // The driver, or nullptr where there is none (only Windows for now) or coop_network_pad is off.
 std::unique_ptr<rex::input::InputDriver> CreateNetworkPadDriver();
 
+// Whether a co-op add-on's block was found since the start: this game is, or was, hosted for a guest. Any thread.
+bool NetworkPadAddonSeen();
+
 }  // namespace skylanders

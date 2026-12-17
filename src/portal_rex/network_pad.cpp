@@ -4,6 +4,7 @@
 #include "portal_rex/portal_menu_input.h"
 
 #include <array>
+#include <atomic>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -24,6 +25,8 @@ REXCVAR_DEFINE_BOOL(coop_network_pad, true, "Input",
 
 namespace skylanders {
 namespace {
+
+std::atomic<bool> g_addon_seen{false};  // NetworkPadAddonSeen
 
 #if REX_PLATFORM_WIN32
 
@@ -215,6 +218,7 @@ class NetworkPadDriver final : public rex::input::InputDriver {
         s.mapping = nullptr;
         return false;
       }
+      g_addon_seen = true;
       REXLOG_INFO("{}: the co-op add-on's block is there", SlotName(slot));
     }
     // The writer makes the sequence odd while it writes: copy until a copy fell between two writes.
@@ -256,6 +260,8 @@ class NetworkPadDriver final : public rex::input::InputDriver {
 #endif
 
 }  // namespace
+
+bool NetworkPadAddonSeen() { return g_addon_seen; }
 
 std::unique_ptr<rex::input::InputDriver> CreateNetworkPadDriver() {
 #if REX_PLATFORM_WIN32
