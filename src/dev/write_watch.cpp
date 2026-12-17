@@ -169,6 +169,24 @@ int ReadGuestRegisters(const DWORD64 (&regs)[16], uint32_t (&guest)[32]) {
   return -1;
 }
 
+// The first words of what the guest registers point at: an object's first word is its class's vtable, so a player's log names
+// the kind of object a crash was about. Registers that point into the game's program or onto the stack are left out.
+std::string GuestObjects(const uint32_t (&guest)[32]) {
+  std::string text;
+  for (int r = 0; r < 32; ++r) {
+    const uint32_t at = guest[r];
+    if (r == 1 || (at & 3) || at < 0x10000u || (at >= 0x70000000u && at < 0x80000000u) ||
+        (at >= 0x82000000u && at < 0x90000000u)) {
+      continue;
+    }
+    uint32_t words[4];
+    if (!SafeCopy(words, g_membase + at, sizeof(words))) continue;
+    text += fmt::format(" r{}:", r);
+    for (int i = 0; i < 4; ++i) text += fmt::format("{}{:08X}", i ? "," : "", _byteswap_ulong(words[i]));
+  }
+  return text;
+}
+
 LONG CALLBACK OnException(PEXCEPTION_POINTERS info) {
   if (info->ExceptionRecord->ExceptionCode != EXCEPTION_SINGLE_STEP) return EXCEPTION_CONTINUE_SEARCH;
   CONTEXT* ctx = info->ContextRecord;
@@ -327,6 +345,7 @@ LONG WINAPI OnCrash(PEXCEPTION_POINTERS info) {
       std::string text;
       for (int r = 0; r < 32; ++r) text += fmt::format(" r{}={:08X}", r, guest[r]);
       REXLOG_ERROR("Crash: guest registers{}", text);
+      REXLOG_ERROR("Crash: what they point at{}", GuestObjects(guest));
     }
     LogPlace("crash");
     rex::FlushLogging();
@@ -388,6 +407,7 @@ void OnAbort(int) {
       std::string text;
       for (int r = 0; r < 32; ++r) text += fmt::format(" r{}={:08X}", r, guest[r]);
       REXLOG_ERROR("Crash: guest registers{}", text);
+      REXLOG_ERROR("Crash: what they point at{}", GuestObjects(guest));
     }
   }
   LogPlace("crash");
