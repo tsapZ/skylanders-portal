@@ -360,6 +360,8 @@ bool UserPlays(uint32_t user) {
   return cols.ColumnOf(user) < cols.Players();
 }
 
+uint32_t GuestPlaceOfUser(uint32_t user, uint32_t taken) { return Cols().GuestPlace(user, taken); }
+
 uint32_t PlayerIndexOfUser(uint32_t user) {
   const portal::PlayerColumns cols = Cols();
   const uint32_t column = cols.ColumnOf(user);

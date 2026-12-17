@@ -128,6 +128,19 @@ uint32_t GuestPlayer(int guest) {
   return menu_input::IsDeviceGuest(device) ? menu_input::UserOf(device) : NetworkPadSlotPlayer(guest);
 }
 
+// The guest's pad goes to the player their Skylander is; another guest's pad there takes this one's old player, so every
+// guest keeps a place. The host's own controllers stay where they are.
+void MoveGuestPad(int guest, uint32_t from, uint32_t to) {
+  const auto device = [](int slot) { return static_cast<rex::input::DeviceId>(kNetworkPadDeviceIds[slot]); };
+  if (!menu_input::IsDeviceGuest(device(guest))) return;  // no pads of guests here (coop_network_pad)
+  for (int other = 0; other < kNetworkPadSlots; ++other) {
+    if (other != guest && GuestPlayer(other) == to) menu_input::SetDevicePlayer(device(other), from);
+  }
+  menu_input::SetDevicePlayer(device(guest), to);
+  REXLOG_INFO("Co-op: player {} has no Skylander on, so {} is player {}'s, with its controller (was player {})",
+              PlayerIndexOfUser(to) + 1, GuestName(guest), PlayerIndexOfUser(to) + 1, PlayerIndexOfUser(from) + 1);
+}
+
 void ForgetPick(State& state) {
   state.picked = -1;
   state.pick_user.reset();
@@ -169,7 +182,7 @@ bool Apply(int guest, const portal::NetworkFigureRequest& request) {
   }
   if (!request.present) return true;
   // The guest's player: the one whose menu picked, else the one the guest's pad plays as now.
-  const uint32_t user = pick_user ? *pick_user : GuestPlayer(guest);
+  uint32_t user = pick_user ? *pick_user : GuestPlayer(guest);
   // Nobody's player (a third guest in a game with two): its Skylander would come in for one of the others. It waits,
   // the player menu may give the guest's controller a player (code review 2026-12-17).
   if (!UserPlays(user)) {
@@ -196,6 +209,16 @@ bool Apply(int guest, const portal::NetworkFigureRequest& request) {
     if (!state.queued) REXLOG_INFO("Co-op: {} figure waits for its turn", who);
     state.queued = true;
     return false;
+  }
+  // The game fills its players in their order: with player 2 gone or not come yet, this Skylander is its player 2, so the
+  // guest's controller has to be too.
+  if (user == GuestPlayer(guest)) {
+    const std::optional<uint32_t> place = NetworkFigurePlayer(user);
+    if (!place) return false;  // that player's menu is open: the next poll
+    if (*place != user) {
+      MoveGuestPad(guest, user, *place);
+      user = *place;
+    }
   }
   // Its card in the guest's list (the menu's "On the portal"), and whether it is the figure the menu picked: only
   // that one takes the pick's slots and ends the pick (code review 2026-12-14: any figure that came next took them

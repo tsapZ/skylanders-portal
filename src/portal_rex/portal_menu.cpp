@@ -7833,6 +7833,19 @@ bool HostSkylanderOn() {
   return false;
 }
 
+std::optional<uint32_t> NetworkFigurePlayer(uint32_t user) {
+  uint32_t taken = 0;
+  for (uint32_t other = 0; other < g_player_slots.size(); ++other) {
+    for (int slot : PlayerSkylanderSlots(other)) {
+      const SkylanderInfo* sky = FigureIn(slot);
+      if (!IsItem(sky) && !IsCompanion(sky)) taken |= 1u << other;
+    }
+  }
+  const uint32_t place = GuestPlaceOfUser(user, taken);
+  if (place != user && g_menu && g_menu->user() == place) return std::nullopt;
+  return place;
+}
+
 bool CallInMenuThread(std::function<void()> fn) {
   rex::ui::WindowedAppContext* context = g_menu_thread_context.load();
   if (!context) return false;

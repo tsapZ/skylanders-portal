@@ -34,4 +34,14 @@ uint32_t PlayerColumns::UserOfSlot(uint32_t slot) const {
   return kColumnUser[slot];
 }
 
+uint32_t PlayerColumns::GuestPlace(uint32_t user, uint32_t taken) const {
+  if (extras <= 0) return user;
+  const uint32_t own = ColumnOf(user);
+  if (own >= Players()) return user;
+  for (uint32_t column = 1; column < own; ++column) {
+    if (!((taken >> kColumnUser[column]) & 1u)) return kColumnUser[column];
+  }
+  return user;
+}
+
 }  // namespace skylanders::portal
