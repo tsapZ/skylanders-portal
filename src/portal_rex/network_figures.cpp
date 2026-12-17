@@ -173,6 +173,15 @@ bool Apply(int guest, const portal::NetworkFigureRequest& request) {
     state.warned = request.request;
     return false;
   }
+  // The host first: the game makes the Skylander that is on the portal first its player 1, whom the host's controller
+  // plays. The guests' figures come with the connection, before the host has chosen one (2026-12-17, a lobby test: the
+  // second guest's was player 1, and once that guest was sent home the game stood still and asked for it).
+  if (!HostSkylanderOn()) {
+    std::lock_guard lock(state.mutex);
+    if (state.warned != request.request) REXLOG_INFO("Co-op: {} figure waits for the host's Skylander", who);
+    state.warned = request.request;
+    return false;
+  }
   // Its card in the guest's list (the menu's "On the portal"), and whether it is the figure the menu picked: only
   // that one takes the pick's slots and ends the pick (code review 2026-12-14: any figure that came next took them
   // and the picked card's mark).

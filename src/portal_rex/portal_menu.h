@@ -306,6 +306,8 @@ void PortalScreenComing(uint32_t user);
 int PlaceNetworkFigure(uint32_t user, const std::array<uint8_t, 1024>& data, const std::vector<int>& preferred,
                        const std::function<void(int)>& on_slot);
 void TakeOffNetworkFigure(int slot);
+// Whether one of the host's own Skylanders is on the portal (not an item, a trap or a vehicle, not another local player's).
+bool HostSkylanderOn();
 // Runs `fn` on the UI thread (false before RegisterPortalMenu). Any thread.
 bool CallInMenuThread(std::function<void()> fn);
 

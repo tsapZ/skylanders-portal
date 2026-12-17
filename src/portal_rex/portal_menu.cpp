@@ -7810,6 +7810,18 @@ void TakeOffNetworkFigure(int slot) {
   for (auto& slots : g_player_slots) slots.erase(std::remove(slots.begin(), slots.end(), slot), slots.end());
 }
 
+bool HostSkylanderOn() {
+  portal::SoftwarePortal* software = GetSoftwarePortal();
+  if (!software) return false;
+  for (int slot = 0; slot < portal::kMaxFigures; ++slot) {
+    // A co-op guest's figure has no source file.
+    if (!software->HasFigure(slot) || !software->Source(slot) || OwnedByOther(slot, 0)) continue;
+    const SkylanderInfo* sky = FigureIn(slot);
+    if (!IsItem(sky) && !IsCompanion(sky)) return true;
+  }
+  return false;
+}
+
 bool CallInMenuThread(std::function<void()> fn) {
   rex::ui::WindowedAppContext* context = g_menu_thread_context.load();
   if (!context) return false;
