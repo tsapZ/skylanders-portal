@@ -4099,10 +4099,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         std::string value;
         for (const std::string& game : hidden) value += (value.empty() ? "" : ";") + game;
         SetOption("portal_menu_hidden_games", value);
+        REXLOG_INFO("Portal menu: option: {} {}", row.game, GameShown(row.game) ? "shown" : "hidden");
         break;
       }
       case OptionRow::Kind::kOwnedOnly:
         SetOption("portal_menu_owned_only", REXCVAR_GET(portal_menu_owned_only) ? "false" : "true");
+        REXLOG_INFO("Portal menu: option: only the owned figures {}", REXCVAR_GET(portal_menu_owned_only) ? "on" : "off");
         break;
       case OptionRow::Kind::kSoulGemRun:
         SetOption("run_soul_gems", REXCVAR_GET(run_soul_gems) ? "false" : "true");
