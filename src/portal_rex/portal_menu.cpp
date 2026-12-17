@@ -2141,14 +2141,26 @@ struct PictureSpent {
   ~PictureSpent() { g_picture_budget.Spent(uploaded); }
 };
 
+// The games read their figure pictures in the background and have none until then, just as for a figure they don't
+// know. So another game's picture (OtherGamePicture) comes only a moment after the first ask, and gives way when the
+// game's own arrives after all. UI thread only.
+constexpr double kOwnPictureWaitSeconds = 1.0;
+std::unordered_map<uint32_t, double> g_own_picture_asked;  // when each was first asked for and not there
+std::set<uint32_t> g_borrowed_pictures;                    // keys of g_textures from another game
+// A replaced texture may still be in this frame's draw list: kept for a few frames.
+std::vector<std::pair<int, std::unique_ptr<rex::ui::ImmediateTexture>>> g_replaced_textures;
+
 // The figure's picture as a texture, or null while there is none (yet).
 ImTextureID FigureTexture(const SkylanderInfo* sky) {
   if (!sky || !g_immediate_drawer) return ImTextureID{};
   const uint32_t key = Key(*sky);
+  ImTextureID borrowed{};
   if (auto it = g_textures.find(key); it != g_textures.end()) {
-    return reinterpret_cast<ImTextureID>(it->second.get());
+    const ImTextureID held = reinterpret_cast<ImTextureID>(it->second.get());
+    if (!g_borrowed_pictures.contains(key)) return held;
+    borrowed = held;
   }
-  if (!g_picture_budget.Take()) return ImTextureID{};
+  if (!g_picture_budget.Take()) return borrowed;
   PictureSpent spent;
   FigureImageProvider provider;
   {
@@ -2156,19 +2168,35 @@ ImTextureID FigureTexture(const SkylanderInfo* sky) {
     provider = g_image_provider;
   }
   std::shared_ptr<const FigureImage> image = provider ? provider(sky->id, sky->variant) : nullptr;
-  // None of the game's own: another game's, if one on this PC has left it.
-  if (!image) image = OtherGamePicture(sky->id, sky->variant);
+  const bool own = image != nullptr;
+  if (!own) {
+    if (borrowed) return borrowed;
+    // None of the game's own (yet): another game's, if one on this PC has left it.
+    const double now = ImGui::GetTime();
+    const double asked = g_own_picture_asked.try_emplace(key, now).first->second;
+    if (provider && now - asked < kOwnPictureWaitSeconds) return ImTextureID{};
+    image = OtherGamePicture(sky->id, sky->variant);
+  }
   if (!image || image->width <= 0 || image->height <= 0 ||
       image->rgba.size() < size_t(image->width) * image->height * 4) {
-    return ImTextureID{};
+    return borrowed;
   }
   auto texture = g_immediate_drawer->CreateTexture(uint32_t(image->width),
                                                    uint32_t(image->height),
                                                    rex::ui::ImmediateTextureFilter::kLinear, false,
                                                    image->rgba.data());
-  if (!texture) return ImTextureID{};
+  if (!texture) return borrowed;
   ImTextureID id = reinterpret_cast<ImTextureID>(texture.get());
-  g_textures.emplace(key, std::move(texture));
+  const int frame = ImGui::GetFrameCount();
+  std::erase_if(g_replaced_textures, [frame](const auto& old) { return frame - old.first > 4; });
+  if (borrowed) {
+    REXLOG_DEBUG("Portal menu: {}'s own picture came after another game's", sky->name);
+    g_replaced_textures.emplace_back(frame, std::move(g_textures[key]));
+    g_borrowed_pictures.erase(key);
+  } else if (!own) {
+    g_borrowed_pictures.insert(key);
+  }
+  g_textures[key] = std::move(texture);
   spent.uploaded = true;
   return id;
 }
@@ -7200,6 +7228,9 @@ void ShutdownPortalMenu() {
   g_check.reset();
   g_toast.reset();
   g_textures.clear();
+  g_borrowed_pictures.clear();
+  g_own_picture_asked.clear();
+  g_replaced_textures.clear();
   g_art_textures.clear();
   g_menu_frame.reset();
   g_menu_frame_tried = false;
