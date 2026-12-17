@@ -308,6 +308,10 @@ int PlaceNetworkFigure(uint32_t user, const std::array<uint8_t, 1024>& data, con
 void TakeOffNetworkFigure(int slot);
 // Whether a Skylander of the host's PC is on the portal, so not a co-op guest's, an item, a trap or a vehicle.
 bool HostSkylanderOn();
+// The guest user the co-op guest on `user` plays as with the Skylander that goes on now: a lower player's place if that
+// player has none on (GuestPlaceOfUser), else `user`. Nothing while that player's portal menu is open: their Skylander may
+// be in hand and come back. UI thread only.
+std::optional<uint32_t> NetworkFigurePlayer(uint32_t user);
 // Runs `fn` on the UI thread (false before RegisterPortalMenu). Any thread.
 bool CallInMenuThread(std::function<void()> fn);
 

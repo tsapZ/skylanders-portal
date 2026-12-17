@@ -47,6 +47,10 @@ constexpr auto kPollEvery = std::chrono::milliseconds(100);
 constexpr int kOpenEveryPolls = 10;  // a missing block is looked for once a second
 constexpr size_t kKeyBytes = 2 * portal::kBlockSize;  // blocks 0 and 1: the tag (SameFigure)
 constexpr size_t kPutOnKept = 16;
+// How long after the game began to read the figure before it the next guest's goes on; and after how long a figure the
+// game doesn't read holds nobody up any more.
+constexpr auto kNextAfterRead = std::chrono::milliseconds(2000);
+constexpr auto kNextUnread = std::chrono::milliseconds(8000);
 using FigureKey = std::array<uint8_t, kKeyBytes>;
 
 FigureKey KeyOf(const portal::FigureData& data) {
@@ -74,6 +78,7 @@ struct State {
   bool applying = false;              // a request is with the UI thread
   std::optional<uint32_t> applied;    // the last request applied
   std::optional<uint32_t> warned;     // the request "no free slot" was said for
+  bool queued = false;                // "waits for its turn" was said for it
   // The last figures the add-on put on, by tag: one the portal menu held while it went off is not put back
   // (IsGoneNetworkFigure).
   std::vector<FigureKey> put_on;
@@ -123,6 +128,19 @@ uint32_t GuestPlayer(int guest) {
   return menu_input::IsDeviceGuest(device) ? menu_input::UserOf(device) : NetworkPadSlotPlayer(guest);
 }
 
+// The guest's pad goes to the player their Skylander is; another guest's pad there takes this one's old player, so every
+// guest keeps a place. The host's own controllers stay where they are.
+void MoveGuestPad(int guest, uint32_t from, uint32_t to) {
+  const auto device = [](int slot) { return static_cast<rex::input::DeviceId>(kNetworkPadDeviceIds[slot]); };
+  if (!menu_input::IsDeviceGuest(device(guest))) return;  // no pads of guests here (coop_network_pad)
+  for (int other = 0; other < kNetworkPadSlots; ++other) {
+    if (other != guest && GuestPlayer(other) == to) menu_input::SetDevicePlayer(device(other), from);
+  }
+  menu_input::SetDevicePlayer(device(guest), to);
+  REXLOG_INFO("Co-op: player {} has no Skylander on, so {} is player {}'s, with its controller (was player {})",
+              PlayerIndexOfUser(to) + 1, GuestName(guest), PlayerIndexOfUser(to) + 1, PlayerIndexOfUser(from) + 1);
+}
+
 void ForgetPick(State& state) {
   state.picked = -1;
   state.pick_user.reset();
@@ -164,7 +182,7 @@ bool Apply(int guest, const portal::NetworkFigureRequest& request) {
   }
   if (!request.present) return true;
   // The guest's player: the one whose menu picked, else the one the guest's pad plays as now.
-  const uint32_t user = pick_user ? *pick_user : GuestPlayer(guest);
+  uint32_t user = pick_user ? *pick_user : GuestPlayer(guest);
   // Nobody's player (a third guest in a game with two): its Skylander would come in for one of the others. It waits,
   // the player menu may give the guest's controller a player (code review 2026-12-17).
   if (!UserPlays(user)) {
@@ -181,6 +199,26 @@ bool Apply(int guest, const portal::NetworkFigureRequest& request) {
     if (state.warned != request.request) REXLOG_INFO("Co-op: {} figure waits for the host's Skylander", who);
     state.warned = request.request;
     return false;
+  }
+  // One after the other, the host's first, then the guests in the order of their seats (Run asks them so): the game
+  // makes its players from the figures as it finds them, and from figures that came in one status report in any order.
+  // The host's and two guests' at once made the second guest the game's player 2 and the host player 3, while every
+  // pad stayed with its seat's player (lobby test r5, 2026-12-17).
+  if (!software->FiguresSettled(kNextAfterRead, kNextUnread)) {
+    std::lock_guard lock(state.mutex);
+    if (!state.queued) REXLOG_INFO("Co-op: {} figure waits for its turn", who);
+    state.queued = true;
+    return false;
+  }
+  // The game fills its players in their order: with player 2 gone or not come yet, this Skylander is its player 2, so the
+  // guest's controller has to be too.
+  if (user == GuestPlayer(guest)) {
+    const std::optional<uint32_t> place = NetworkFigurePlayer(user);
+    if (!place) return false;  // that player's menu is open: the next poll
+    if (*place != user) {
+      MoveGuestPad(guest, user, *place);
+      user = *place;
+    }
   }
   // Its card in the guest's list (the menu's "On the portal"), and whether it is the figure the menu picked: only
   // that one takes the pick's slots and ends the pick (code review 2026-12-14: any figure that came next took them
@@ -213,6 +251,7 @@ bool Apply(int guest, const portal::NetworkFigureRequest& request) {
     return true;
   }
   state.on = index;
+  state.queued = false;
   if (const FigureKey key = KeyOf(request.figure);
       std::find(state.put_on.begin(), state.put_on.end(), key) == state.put_on.end()) {
     if (state.put_on.size() >= kPutOnKept) state.put_on.erase(state.put_on.begin());

@@ -43,10 +43,7 @@ void SoftwarePortal::Write(const Report& in) {
           // 'A 01' about every 10 seconds while it is already active; announcing again then made
           // every figure look taken off and put straight back.
           for (Slot& s : slots_) {
-            if (s.present) {
-              s.state = SlotState::kAdded;
-              s.reports_left = kAddedReports;
-            }
+            if (s.present) AnnounceLocked(s);
           }
         } else if (!activate) {
           for (Slot& s : slots_) {
@@ -72,8 +69,9 @@ void SoftwarePortal::Write(const Report& in) {
         const uint8_t slot = in[1] & 0x0F;
         const uint8_t block = in[2];
         Report out = MakeReport({0x51, slot, block});
-        const Slot& s = slots_[slot];
+        Slot& s = slots_[slot];
         if (s.present && block < kBlockCount) {
+          if (!s.read_at) s.read_at = std::chrono::steady_clock::now();
           if (s.loading && !s.known.test(block)) {
             // Not read from the real toy yet: the reply waits for it (FillBlock).
             replies_.push_back({out, slot, block, std::chrono::steady_clock::now()});
@@ -187,6 +185,13 @@ Report SoftwarePortal::StatusReportLocked() {
   return r;
 }
 
+void SoftwarePortal::AnnounceLocked(Slot& s) {
+  s.state = SlotState::kAdded;
+  s.reports_left = kAddedReports;
+  s.added_at = std::chrono::steady_clock::now();
+  s.read_at.reset();
+}
+
 void SoftwarePortal::ApplySwapLocked(Slot& s) {
   EndLoadingLocked(static_cast<int>(&s - slots_.data()));
   s.swap_pending = false;
@@ -196,8 +201,7 @@ void SoftwarePortal::ApplySwapLocked(Slot& s) {
   s.next_data = FigureData{};
   s.next_source.reset();
   if (active_) {
-    s.state = SlotState::kAdded;
-    s.reports_left = kAddedReports;
+    AnnounceLocked(s);
   } else {
     s.state = SlotState::kEmpty;
   }
@@ -300,8 +304,7 @@ bool SoftwarePortal::PlaceLocked(int slot, const FigureData& data, std::optional
   s.data = data;
   s.source = std::move(source);
   if (active_) {
-    s.state = SlotState::kAdded;
-    s.reports_left = kAddedReports;
+    AnnounceLocked(s);
   } else {
     s.state = SlotState::kEmpty;  // shown as added once the game activates the portal
   }
@@ -328,6 +331,18 @@ bool SoftwarePortal::HasFigure(int slot) const {
   if (slot < 0 || slot >= kMaxFigures) return false;
   std::lock_guard<std::mutex> lock(mu_);
   return slots_[slot].present;
+}
+
+bool SoftwarePortal::FiguresSettled(std::chrono::milliseconds after_read, std::chrono::milliseconds unread_limit,
+                                    std::chrono::steady_clock::time_point now) const {
+  std::lock_guard<std::mutex> lock(mu_);
+  if (!active_) return false;  // nobody watches: what is on now is announced all at once later
+  for (const Slot& s : slots_) {
+    if (s.swap_pending) return false;
+    if (!s.present) continue;
+    if (s.read_at ? now - *s.read_at < after_read : now - s.added_at < unread_limit) return false;
+  }
+  return true;
 }
 
 void SoftwarePortal::SetWriteCallback(

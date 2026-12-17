@@ -28,6 +28,12 @@ struct PlayerColumns {
   // Without extras, and past the four users, the slot itself. Core of Light #183 (2026-12-14): with users in
   // connection order the fourth controller took player 3 from the third one as it connected.
   uint32_t UserOfSlot(uint32_t slot) const;
+  // The guest user a co-op guest on `user` plays as when their Skylander goes on: the first player after player 1 with no
+  // Skylander on, at most their own place (`taken`: bit n, a Skylander of guest user n's player is on). Only in a game
+  // with extra players: it gives them one only while players 1 and 2 have theirs, and while player 2 has none any
+  // Skylander that comes is player 2's, so a guest on player 3 couldn't join as long as player 2's guest had chosen
+  // none (code review 2026-12-17).
+  uint32_t GuestPlace(uint32_t user, uint32_t taken) const;
 };
 
 }  // namespace skylanders::portal

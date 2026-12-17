@@ -569,5 +569,38 @@ int main() {
     CHECK(portal.IsLoading(6));  // still loading: the game asks again
   }
 
+  // FiguresSettled: the game watches, and knows every figure that is on (a co-op guest's figure waits for it).
+  {
+    using namespace std::chrono_literals;
+    SoftwarePortal portal;
+    const auto settled_in = [&](std::chrono::milliseconds later) {
+      return portal.FiguresSettled(2s, 8s, std::chrono::steady_clock::now() + later);
+    };
+    CHECK(!settled_in(60s));  // nobody watches the portal yet
+    portal.PlaceFigure(0, FigureData{});
+    portal.Write(Cmd({'A', 0x01}));
+    CHECK(!settled_in(0s));
+    CHECK(!settled_in(7s));
+    CHECK(settled_in(9s));  // never read: it holds nobody up for ever
+    portal.Write(Cmd({'Q', 0x20, 0}));
+    CHECK(!settled_in(1s));
+    CHECK(settled_in(3s));
+    // The next one starts anew, the first stays known.
+    portal.PlaceFigure(1, FigureData{});
+    CHECK(!settled_in(3s));
+    portal.Write(Cmd({'Q', 0x21, 0}));
+    CHECK(settled_in(3s));
+    // A swap isn't settled before the new figure is in and read.
+    portal.PlaceFigure(1, FigureData{});
+    CHECK(!settled_in(60s));
+    while (portal.Read()[0] != 0x53) {
+    }
+    CHECK(!settled_in(3s));
+    portal.Write(Cmd({'Q', 0x21, 0}));
+    CHECK(settled_in(3s));
+    portal.RemoveFigure(1);
+    CHECK(settled_in(3s));
+  }
+
   return Finish("software_portal");
 }

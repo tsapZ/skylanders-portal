@@ -43,6 +43,24 @@ int main() {
       for (uint32_t natural = 0; natural < 4; ++natural) CHECK(c.ColumnOf(c.UserOfColumn(column, natural)) == column);
     }
   }
+  // A co-op guest's Skylander takes the first free place after player 1 (bits: guest users 0..3).
+  {
+    const PlayerColumns none{0}, three{1}, four{2};
+    constexpr uint32_t kOne = 1u << 0, kTwo = 1u << 1, kThree = 1u << 3, kFour = 1u << 2;  // the players' bits
+    // Two players: never moved.
+    for (uint32_t user = 0; user < 4; ++user) CHECK(none.GuestPlace(user, kOne) == user);
+    // The second guest's (player 3) comes first: it is player 2's. With player 2's on it stays player 3's.
+    CHECK(three.GuestPlace(3, kOne) == 1 && four.GuestPlace(3, kOne) == 1);
+    CHECK(three.GuestPlace(3, kOne | kTwo) == 3 && four.GuestPlace(3, kOne | kTwo) == 3);
+    // The third guest's (player 4, guest user 2) likewise, the first free one.
+    CHECK(four.GuestPlace(2, kOne) == 1 && four.GuestPlace(2, kOne | kTwo) == 3);
+    CHECK(four.GuestPlace(2, kOne | kThree) == 1 && four.GuestPlace(2, kOne | kTwo | kThree) == 2);
+    // Never a later place than their own, and never player 1's.
+    CHECK(four.GuestPlace(1, kOne | kTwo) == 1 && four.GuestPlace(1, 0) == 1 && four.GuestPlace(0, 0) == 0);
+    CHECK(four.GuestPlace(3, kTwo | kFour) == 3);
+    // A guest whose controller doesn't play stays where they are.
+    CHECK(three.GuestPlace(2, kOne) == 2);
+  }
   // Controllers in connection order (CoL #183): without extras slot n is guest user n; with extras the third controller
   // is player 3 (guest user 3) and the fourth player 4 (user 2), or Not playing with only player 3.
   {

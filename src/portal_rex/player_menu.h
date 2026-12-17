@@ -43,5 +43,7 @@ void SetPlayerMenuThirdPlayer(bool on);
 uint32_t PlayerIndexOfUser(uint32_t user);
 // Whether a controller on guest user `user` is a player's in this game (not in the menu's "Not playing" column).
 bool UserPlays(uint32_t user);
+// The guest user a co-op guest on `user` plays as when their Skylander goes on (portal::PlayerColumns::GuestPlace).
+uint32_t GuestPlaceOfUser(uint32_t user, uint32_t taken);
 
 }  // namespace skylanders

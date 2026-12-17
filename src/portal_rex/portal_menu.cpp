@@ -56,6 +56,7 @@
 #include "portal_rex/player_menu.h"
 #include "portal/network_pad_block.h"
 #include "portal_rex/network_figures.h"
+#include "portal_rex/network_pad.h"
 #include "portal_rex/portal_menu_input.h"
 #include "portal_rex/portal_rex.h"
 #include "portal_rex/png_file.h"
@@ -3289,6 +3290,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
  protected:
   void OnDraw(ImGuiIO& io) override {
+    // The co-op guest whose menu this is has gone: nobody can close it, and while it is open the game sees no controller
+    // at all. As with B: a figure in hand goes back, unless it left with its guest (IsGoneNetworkFigure).
+    if (state_ != State::kWaiting && state_ != State::kDone && CoopGuestGone(user_)) {
+      REXLOG_INFO("Portal menu: player {} was a co-op guest who is gone; the menu closes", player_ + 1);
+      StartCancel();
+    }
     // The game asks for a trap or a vehicle since this menu opened: what is chosen goes on at once, as in a menu opened
     // after the request, and the game isn't in its pause menu (it couldn't ask from there), so no B when this one closes.
     if (!companion_request_) {
@@ -6955,6 +6962,7 @@ std::atomic<uint32_t> g_auto_open_generation{0};
 constexpr auto kAutoOpenWithFigureDelay = std::chrono::milliseconds(1500);
 
 void OpenAutoMenu(uint32_t user) {
+  if (CoopGuestGone(user)) return;  // nobody is there to pick one
   // The player's controller steers it; without one, the keyboard.
   const auto device = menu_input::DeviceForUser(user);
   OpenMenu(device ? device->id : DeviceId::kInvalid, user, !device || device->keyboard, true);
@@ -6964,6 +6972,7 @@ void OpenAutoMenu(uint32_t user) {
 
 void AutoOpenPortalMenu(uint32_t user) {
   if (!g_app_context || user >= rex::input::kMaxGuestUsers) return;
+  if (LeaveForGoneGuest(user, LeaveButton())) return;  // a co-op guest who left: nobody is there to pick one
   g_app_context->CallInUIThread([user] {
     // Opened with the button for this player and waiting for the game's portal screen: here it is.
     if (g_menu) {
@@ -7176,6 +7185,7 @@ void ClosePortalCheck() {
 
 void CloseAutoOpenedPortalMenu() {
   if (!g_app_context) return;
+  EndGuestLeave();
   ++g_auto_open_generation;  // the game stopped asking: a deferred open doesn't come
   g_app_context->CallInUIThread([] {
     g_wanted_back.reset();
@@ -7870,6 +7880,19 @@ bool HostSkylanderOn() {
     if (!IsItem(sky) && !IsCompanion(sky)) return true;
   }
   return false;
+}
+
+std::optional<uint32_t> NetworkFigurePlayer(uint32_t user) {
+  uint32_t taken = 0;
+  for (uint32_t other = 0; other < g_player_slots.size(); ++other) {
+    for (int slot : PlayerSkylanderSlots(other)) {
+      const SkylanderInfo* sky = FigureIn(slot);
+      if (!IsItem(sky) && !IsCompanion(sky)) taken |= 1u << other;
+    }
+  }
+  const uint32_t place = GuestPlaceOfUser(user, taken);
+  if (place != user && g_menu && g_menu->user() == place) return std::nullopt;
+  return place;
 }
 
 bool CallInMenuThread(std::function<void()> fn) {
