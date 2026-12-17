@@ -254,6 +254,8 @@ enum class Text {
   kTeamSizeOff,
   kNewRun,
   kNewRunInfo,
+  kNewRunAsk,
+  kNewRunAskInfo,
   kNewRunDone,
   kTiredStays,
   kLevelFreed,
@@ -410,6 +412,8 @@ constexpr const char* kEnglish[] = {
     "No limit",
     "New run",
     "Back to the starters in all six games: every Soul Gem and level counts again",
+    "Start a new run?",
+    "Your run is deleted, and all six games go back to the starters. This can't be undone.",
     "New run: only the starters are unlocked.",
     "%s is out of health: back in the next level.",
     "Level finished, new in the run: %s",
@@ -575,6 +579,9 @@ constexpr const char* kGerman[] = {
     "Kein Limit",
     "Neuer Durchlauf",
     "Zur\xC3\xBC" "ck zu den Startern in allen sechs Spielen: Jeder Seelenstein und jedes Level z\xC3\xA4hlt neu",
+    "Neuen Durchlauf starten?",
+    "Dein Durchlauf wird gel\xC3\xB6scht, und alle sechs Spiele fangen wieder bei den Startern an. Das l\xC3\xA4sst "
+    "sich nicht r\xC3\xBC" "ckg\xC3\xA4ngig machen.",
     "Neuer Durchlauf: Nur die Starter sind freigeschaltet.",
     "%s ist ersch\xC3\xB6pft: im n\xC3\xA4" "chsten Level wieder dabei.",
     "Level geschafft, neu im Durchlauf: %s",
@@ -4096,10 +4103,20 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   void OpenOptions() {
     option_ = 0;
+    new_run_ask_ = false;
     state_ = State::kOptions;
   }
 
   void HandleOptions(const Actions& a) {
+    if (new_run_ask_) {
+      if (a.up || a.down) new_run_ask_choice_ = 1 - new_run_ask_choice_;
+      if (a.back) {
+        new_run_ask_ = false;
+      } else if (a.accept) {
+        ChooseNewRun(new_run_ask_choice_);
+      }
+      return;
+    }
     const std::vector<OptionRow> rows = OptionRows();
     if (a.back || a.options) {
       state_ = State::kBrowsing;
@@ -4145,10 +4162,20 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         REXLOG_INFO("Portal menu: team size per level {}", REXCVAR_GET(run_team_size));
         break;
       case OptionRow::Kind::kNewRun:
-        run::NewRun();
-        ShowToast(T(Text::kNewRunDone), 3.5f);
-        break;
+        // Asks first (the owner, 2026-12-17): it is the last row, one press up from the first, and the run is gone for good.
+        new_run_ask_ = true;
+        new_run_ask_choice_ = 1;  // "No" first: A twice by mistake deletes nothing
+        return;
     }
+    RebuildLibrary();
+  }
+
+  // The answer to "Start a new run?": 0 yes, 1 no.
+  void ChooseNewRun(int choice) {
+    new_run_ask_ = false;
+    if (choice != 0) return;
+    run::NewRun();
+    ShowToast(T(Text::kNewRunDone), 3.5f);
     RebuildLibrary();
   }
 
@@ -4208,7 +4235,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       const ImVec2 r0{a.x + S(24), a.y + S(78) + i * (row_h + S(8))};
       const ImVec2 r1{b.x - S(24), r0.y + row_h};
       const bool active = i == option_;
-      if (state_ == State::kOptions) {
+      if (state_ == State::kOptions && !new_run_ask_) {
         if (MouseSelects(r0, r1)) option_ = i;
         if (ImGui::IsMouseHoveringRect(r0, r1) && ImGui::IsMouseClicked(0)) {
           option_ = i;
@@ -4271,6 +4298,22 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       const char* state = *on ? T(Text::kOn) : T(Text::kOff);
       const ImVec2 ts = TextSize(BoldFont(), S(18), state);
       Label(dl, BoldFont(), S(18), {s0.x - ts.x - S(12), r0.y + (row_h - S(22)) / 2}, kDim, state);
+    }
+    if (new_run_ask_) DrawNewRunAsk(dl, area0, area1);
+  }
+
+  // The question before a new run: what happens, "Yes" / "No".
+  void DrawNewRunAsk(ImDrawList* dl, ImVec2 area0, ImVec2 area1) {
+    const float w = std::min(S(760), area1.x - area0.x - S(40));
+    const float tw = w - S(72);
+    const char* info = T(Text::kNewRunAskInfo);
+    const float info_h = TextSize(BoldFont(), S(20), info, tw).y;
+    ImVec2 a, b;
+    DrawOverlayPanel(dl, area0, area1, {w, S(250) + info_h}, a, b);
+    OutlinedLabel(dl, TitleFont(), S(32), {a.x + S(36), a.y + S(26)}, kGold, T(Text::kNewRunAsk), S(2));
+    Label(dl, BoldFont(), S(20), {a.x + S(36), a.y + S(80)}, kDim, info, tw);
+    if (const int picked = DrawYesNo(dl, a.x + S(36), b.x - S(36), a.y + S(100) + info_h, new_run_ask_choice_); picked >= 0) {
+      ChooseNewRun(picked);
     }
   }
 
@@ -4662,7 +4705,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       return;
     }
     if (state_ == State::kOptions) {
-      x += Hint(dl, {x, y}, "A", Rgba(76, 175, 80), T(Text::kToggle), true, "Enter");
+      x += Hint(dl, {x, y}, "A", Rgba(76, 175, 80), T(new_run_ask_ ? Text::kChoose : Text::kToggle), true, "Enter");
       Hint(dl, {x, y}, "B", Rgba(232, 73, 43), T(Text::kClose), true, "Esc");
       return;
     }
@@ -5948,22 +5991,26 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     dl->AddRectFilled(l0, l1, Rgba(8, 10, 30, 170), S(12));
     DrawBackupLine(dl, l0, l1, entry);
     Label(dl, BoldFont(), S(20), {a.x + S(36), l1.y + S(14)}, kDim, info, tw);
+    if (const int picked = DrawYesNo(dl, a.x + S(36), b.x - S(36), l1.y + S(34) + info_h, backup_ask_choice_); picked >= 0) {
+      ChooseRestore(picked);
+    }
+  }
+
+  // "Yes" and "No" below each other, `choice` (0 yes, 1 no) marked; the mouse moves it. The one clicked, or -1.
+  int DrawYesNo(ImDrawList* dl, float x0, float x1, float y, int& choice) {
     const char* options[2] = {T(Text::kYes), T(Text::kNo)};
-    float y = l1.y + S(34) + info_h;
     for (int i = 0; i < 2; ++i) {
-      const ImVec2 r0{a.x + S(36), y}, r1{b.x - S(36), y + S(56)};
-      if (MouseSelects(r0, r1)) backup_ask_choice_ = i;
-      if (ImGui::IsMouseHoveringRect(r0, r1) && ImGui::IsMouseClicked(0)) {
-        ChooseRestore(i);
-        return;
-      }
-      const bool active = i == backup_ask_choice_;
+      const ImVec2 r0{x0, y}, r1{x1, y + S(56)};
+      if (MouseSelects(r0, r1)) choice = i;
+      if (ImGui::IsMouseHoveringRect(r0, r1) && ImGui::IsMouseClicked(0)) return i;
+      const bool active = i == choice;
       dl->AddRectFilled(r0, r1, active ? Rgba(255, 255, 255, 52) : Rgba(255, 255, 255, 14), S(14));
       if (active) dl->AddRect(r0, r1, kGold, S(14), 0, S(3));
       Label(dl, BoldFont(), S(23), {r0.x + S(22), CapCentredY((r0.y + r1.y) / 2, S(23))},
             active ? kGold : kWhite, options[i]);
       y += S(66);
     }
+    return -1;
   }
 
   std::function<void()> on_done_;
@@ -5989,6 +6036,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   Clock::time_point second_start_ = Clock::now();
   bool leave_ = false;
   size_t option_ = 0;
+  bool new_run_ask_ = false;    // the options view asks before a new run
+  int new_run_ask_choice_ = 1;  // 0 yes, 1 no
   bool first_frame_ = true;
   bool waiting_for_release_ = true;
   std::optional<ImVec2> mouse_start_;

@@ -111,7 +111,7 @@ std::string SettingJson(const Setting& s) {
          ", \"category\": " + Json(category) + ", \"default\": " + Json(default_value) +
          ", \"value\": " + Json(rex::cvar::GetFlagByName(s.cvar)) + ", \"restart\": " +
          (restart ? "true" : "false") + ", \"buttons\": " + (s.buttons ? "true" : "false") +
-         ", \"enabled_by\": " + Json(s.enabled_by) + ", \"options\": " + Options(s.options) + "}";
+         ", \"enabled_by\": " + Json(s.enabled_by) + ", \"shown_by\": " + Json(s.shown_by) + ", \"options\": " + Options(s.options) + "}";
   return out;
 }
 

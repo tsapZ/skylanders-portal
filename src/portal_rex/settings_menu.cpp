@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -1783,6 +1784,27 @@ void RestartGame() {
 }  // namespace
 
 
+void AddFrameRateDisplay(SettingsPage& page) {
+  Setting fps;
+  fps.cvar = "show_fps";
+  fps.en = "Frame rate display";
+  fps.de = "FPS-Anzeige";
+  fps.help_en = "Shows the game's frame rate in the top left corner. F3 switches it in the game too.";
+  fps.help_de = "Zeigt oben links die Bildrate des Spiels. F3 schaltet sie im Spiel auch um.";
+  page.settings.push_back(std::move(fps));
+  // Min / avg / max under it (the SDK's debug_overlay_compact_stats, rexglue-sdk feat/overlay-fps-stats; a speedrunner's
+  // wish, Core of Light #175). With an SDK without that cvar the row isn't shown.
+  if (rex::cvar::GetFlagInfo("debug_overlay_compact_stats")) {
+    Setting fps_stats;
+    fps_stats.cvar = "debug_overlay_compact_stats";
+    fps_stats.en = "Frame rate details";
+    fps_stats.de = "FPS-Details";
+    fps_stats.help_en = "Under the frame rate: the lowest, average and highest of the last five seconds.";
+    fps_stats.help_de = "Unter der Bildrate: die niedrigste, mittlere und h\xC3\xB6" "chste der letzten f\xC3\xBC" "nf Sekunden.";
+    page.settings.push_back(std::move(fps_stats));
+  }
+}
+
 void AddQuitSettings(SettingsPage& page) {
   // The game's volume and the frame rate display, on every game's "Spiel" page (they come before
   // the rows below, which every game adds last).
@@ -1822,24 +1844,6 @@ void AddQuitSettings(SettingsPage& page) {
                    "das Richtige f\xC3\xBCr echte Raumklang-Boxen. Wirkt nach einem Neustart.";
   output.options = {{"auto", "Automatic", "Automatisch"}, {"stereo", "Stereo", "Stereo"}};
   page.settings.push_back(std::move(output));
-  Setting fps;
-  fps.cvar = "show_fps";
-  fps.en = "Frame rate display";
-  fps.de = "FPS-Anzeige";
-  fps.help_en = "Shows the game's frame rate in the top left corner. F3 switches it in the game too.";
-  fps.help_de = "Zeigt oben links die Bildrate des Spiels. F3 schaltet sie im Spiel auch um.";
-  page.settings.push_back(std::move(fps));
-  // Min / avg / max under it (the SDK's debug_overlay_compact_stats, rexglue-sdk feat/overlay-fps-stats; a speedrunner's
-  // wish, Core of Light #175). With an SDK without that cvar the row isn't shown.
-  if (rex::cvar::GetFlagInfo("debug_overlay_compact_stats")) {
-    Setting fps_stats;
-    fps_stats.cvar = "debug_overlay_compact_stats";
-    fps_stats.en = "Frame rate details";
-    fps_stats.de = "FPS-Details";
-    fps_stats.help_en = "Under the frame rate: the lowest, average and highest of the last five seconds.";
-    fps_stats.help_de = "Unter der Bildrate: die niedrigste, mittlere und h\xC3\xB6" "chste der letzten f\xC3\xBC" "nf Sekunden.";
-    page.settings.push_back(std::move(fps_stats));
-  }
   // Problem melden (problem_note.h): the picture of this moment, the kind of problem, a few words.
   Setting report;
   report.en = "Report a problem";
@@ -1860,7 +1864,6 @@ void AddQuitSettings(SettingsPage& page) {
       "Dazu legt es eine Bericht-Datei auf deinen Desktop (Einstellungen und Logs dieses Spiels), die du an "
       "ein Issue h\xC3\xA4ngst.";
   report.action = [] { OpenProblemNote(); };
-  page.settings.push_back(std::move(report));
   Setting quit;
   quit.en = "Quit the game";
   quit.de = "Spiel beenden";
@@ -1871,8 +1874,10 @@ void AddQuitSettings(SettingsPage& page) {
   quit.confirm_en = "Quit the game?";
   quit.confirm_de = "Spiel beenden?";
   quit.action = [] { CloseGameWindow(); };
-  page.settings.push_back(std::move(quit));
-  if (REXCVAR_GET(started_by_launcher)) return;
+  // At the top of the page, above the game's own rows (the owner, 2026-12-17): F4 is opened mostly to leave, and these were
+  // the last rows of it. Quit and Restart ask first, so an A too many closes nothing.
+  std::vector<Setting> top;
+  top.push_back(std::move(quit));
   Setting restart;
   restart.en = "Restart the game";
   restart.de = "Spiel neu starten";
@@ -1884,7 +1889,9 @@ void AddQuitSettings(SettingsPage& page) {
   restart.confirm_en = "Restart the game?";
   restart.confirm_de = "Spiel neu starten?";
   restart.action = [] { RestartGame(); };
-  page.settings.push_back(std::move(restart));
+  if (!REXCVAR_GET(started_by_launcher)) top.push_back(std::move(restart));
+  top.push_back(std::move(report));
+  page.settings.insert(page.settings.begin(), std::make_move_iterator(top.begin()), std::make_move_iterator(top.end()));
 }
 
 void WaitForRestartedInstance() {
