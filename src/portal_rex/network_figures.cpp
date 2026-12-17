@@ -47,6 +47,10 @@ constexpr auto kPollEvery = std::chrono::milliseconds(100);
 constexpr int kOpenEveryPolls = 10;  // a missing block is looked for once a second
 constexpr size_t kKeyBytes = 2 * portal::kBlockSize;  // blocks 0 and 1: the tag (SameFigure)
 constexpr size_t kPutOnKept = 16;
+// How long after the game began to read the figure before it the next guest's goes on; and after how long a figure the
+// game doesn't read holds nobody up any more.
+constexpr auto kNextAfterRead = std::chrono::milliseconds(2000);
+constexpr auto kNextUnread = std::chrono::milliseconds(8000);
 using FigureKey = std::array<uint8_t, kKeyBytes>;
 
 FigureKey KeyOf(const portal::FigureData& data) {
@@ -74,6 +78,7 @@ struct State {
   bool applying = false;              // a request is with the UI thread
   std::optional<uint32_t> applied;    // the last request applied
   std::optional<uint32_t> warned;     // the request "no free slot" was said for
+  bool queued = false;                // "waits for its turn" was said for it
   // The last figures the add-on put on, by tag: one the portal menu held while it went off is not put back
   // (IsGoneNetworkFigure).
   std::vector<FigureKey> put_on;
@@ -182,6 +187,16 @@ bool Apply(int guest, const portal::NetworkFigureRequest& request) {
     state.warned = request.request;
     return false;
   }
+  // One after the other, the host's first, then the guests in the order of their seats (Run asks them so): the game
+  // makes its players from the figures as it finds them, and from figures that came in one status report in any order.
+  // The host's and two guests' at once made the second guest the game's player 2 and the host player 3, while every
+  // pad stayed with its seat's player (lobby test r5, 2026-12-17).
+  if (!software->FiguresSettled(kNextAfterRead, kNextUnread)) {
+    std::lock_guard lock(state.mutex);
+    if (!state.queued) REXLOG_INFO("Co-op: {} figure waits for its turn", who);
+    state.queued = true;
+    return false;
+  }
   // Its card in the guest's list (the menu's "On the portal"), and whether it is the figure the menu picked: only
   // that one takes the pick's slots and ends the pick (code review 2026-12-14: any figure that came next took them
   // and the picked card's mark).
@@ -213,6 +228,7 @@ bool Apply(int guest, const portal::NetworkFigureRequest& request) {
     return true;
   }
   state.on = index;
+  state.queued = false;
   if (const FigureKey key = KeyOf(request.figure);
       std::find(state.put_on.begin(), state.put_on.end(), key) == state.put_on.end()) {
     if (state.put_on.size() >= kPutOnKept) state.put_on.erase(state.put_on.begin());

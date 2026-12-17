@@ -56,6 +56,7 @@
 #include "portal_rex/player_menu.h"
 #include "portal/network_pad_block.h"
 #include "portal_rex/network_figures.h"
+#include "portal_rex/network_pad.h"
 #include "portal_rex/portal_menu_input.h"
 #include "portal_rex/portal_rex.h"
 #include "portal_rex/png_file.h"
@@ -6915,6 +6916,7 @@ void OpenAutoMenu(uint32_t user) {
 
 void AutoOpenPortalMenu(uint32_t user) {
   if (!g_app_context || user >= rex::input::kMaxGuestUsers) return;
+  if (LeaveForGoneGuest(user)) return;  // a co-op guest who left: nobody is there to pick one
   g_app_context->CallInUIThread([user] {
     // Opened with the button for this player and waiting for the game's portal screen: here it is.
     if (g_menu) {
@@ -7127,6 +7129,7 @@ void ClosePortalCheck() {
 
 void CloseAutoOpenedPortalMenu() {
   if (!g_app_context) return;
+  EndGuestLeave();
   ++g_auto_open_generation;  // the game stopped asking: a deferred open doesn't come
   g_app_context->CallInUIThread([] {
     g_wanted_back.reset();

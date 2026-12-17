@@ -67,6 +67,13 @@ class SoftwarePortal : public PortalDevice {
   // How long a read of a loading copy's missing block waits at most.
   static constexpr std::chrono::milliseconds kReadHoldLimit{1000};
 
+  // Whether the game knows every figure that is on: it watches the portal, and has begun to read each of them at
+  // least `after_read` ago, or left it unread for `unread_limit` (a figure it has no use for). Figures that come in
+  // the same status report have no order: the game picks its players from them as it likes (network_figures.cpp).
+  // Thread-safe.
+  bool FiguresSettled(std::chrono::milliseconds after_read, std::chrono::milliseconds unread_limit,
+                      std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now()) const;
+
   // Called after a successful figure write ('W' to a present slot and a valid block), with the
   // slot index, the figure's full data at that point, and the source PlaceFigure was given for
   // that slot (nullopt if none). Runs on the calling thread (whichever thread called Write()),
@@ -95,6 +102,9 @@ class SoftwarePortal : public PortalDevice {
     bool present = false;
     SlotState state = SlotState::kEmpty;
     int reports_left = 0;  // status reports still to show kAdded
+    // When the game was told of the figure, and when it first read it since (FiguresSettled).
+    std::chrono::steady_clock::time_point added_at{};
+    std::optional<std::chrono::steady_clock::time_point> read_at;
     FigureData data{};
     std::optional<std::filesystem::path> source;
     // A swap onto this slot while the game watches (Core of Light #60): the old figure is reported
@@ -116,6 +126,8 @@ class SoftwarePortal : public PortalDevice {
     std::chrono::steady_clock::time_point since{};
   };
 
+  // The slot's figure is reported as added from now on.
+  static void AnnounceLocked(Slot& s);
   // Puts a pending swap's figure into the slot (as added while active).
   void ApplySwapLocked(Slot& s);
   // Answers the reads waiting for `slot` (only those for `block` if it is >= 0): with the block

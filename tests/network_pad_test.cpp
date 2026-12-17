@@ -33,6 +33,26 @@ static_assert(offsetof(NetworkPadBlock, heartbeat_ms) == 16 && offsetof(NetworkP
               "NetworkPadBlock changed: change SkylandersCoop's copy too");
 
 int main() {
+  // A guest who is gone leaves the game: after a moment the button, held shortly, a few times, then the pad is gone.
+  {
+    NetworkPadLeave leave{};
+    CHECK(!leave.Active(5000));
+    CHECK(leave.Buttons(5000) == 0);
+    leave = {10000, 0x0080};
+    CHECK(leave.Active(10000));
+    CHECK(leave.Buttons(10000) == 0);
+    int presses = 0;
+    uint16_t before = 0;
+    for (uint64_t ms = 10000; ms < 20000; ms += 10) {
+      const uint16_t now = leave.Buttons(ms);
+      if (now && !before) ++presses;
+      CHECK(!now || leave.Active(ms));
+      before = now;
+    }
+    CHECK(presses == int(NetworkPadLeave::kPresses));
+    CHECK(!leave.Active(20000));
+  }
+
   // Slot 0 keeps the first version's name: an add-on with one guest works unchanged.
   CHECK(std::wcscmp(kNetworkPadBlockName, L"Local\\SkylandersNetworkPad") == 0);
   CHECK(kNetworkPadBlockNames[0] == kNetworkPadBlockName);

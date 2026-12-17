@@ -80,6 +80,23 @@ inline bool NetworkPadQuiet(const NetworkPadBlock& block, uint64_t now_ms) {
   return block.heartbeat_ms < now_ms && now_ms - block.heartbeat_ms >= kNetworkPadQuietMs;
 }
 
+// The game's own "leave the game" for a guest who is gone. Once the guest's figure is off, the game stops and asks this
+// player for a Skylander until one is there or the player leaves with a button, and nobody is left to press it (a lobby
+// test, 2026-12-17: a friend sent home had been the game's player 2, and the other three stood still). So the pad
+// comes back for a moment with that button: pressed a few times, until the game stops asking.
+struct NetworkPadLeave {
+  static constexpr uint64_t kFirstMs = 400, kHeldMs = 150, kEveryMs = 1500, kPresses = 4;
+  uint64_t since_ms = 0;  // 0: not leaving
+  uint16_t button = 0;
+
+  bool Active(uint64_t now_ms) const { return since_ms && now_ms - since_ms < kFirstMs + kPresses * kEveryMs; }
+  // What is held at `now_ms`.
+  uint16_t Buttons(uint64_t now_ms) const {
+    if (!Active(now_ms) || now_ms - since_ms < kFirstMs) return 0;
+    return (now_ms - since_ms - kFirstMs) % kEveryMs < kHeldMs ? button : uint16_t(0);
+  }
+};
+
 // The block's pad with nothing held.
 inline void ReleaseNetworkPad(NetworkPadBlock& block) {
   block.buttons = 0;

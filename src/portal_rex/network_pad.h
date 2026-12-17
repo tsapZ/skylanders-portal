@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <memory>
 
 #include "portal/network_pad_block.h"
@@ -25,6 +26,15 @@ namespace skylanders {
 
 // The driver, or nullptr where there is none (only Windows for now) or coop_network_pad is off.
 std::unique_ptr<rex::input::InputDriver> CreateNetworkPadDriver();
+
+// The button with which a player leaves at the game's "put a Skylander on the portal" screen (XINPUT_GAMEPAD's bits; 0,
+// the default: not known for this game). With it, a co-op guest who is gone leaves there by itself.
+void SetGuestLeaveButton(uint16_t button);
+// The game asks `user` for a Skylander: true when that was a co-op guest who is gone, and the pad now presses the leave
+// button for it (NetworkPadLeave). False, and nothing happens, when somebody can answer. Any thread.
+bool LeaveForGoneGuest(uint32_t user);
+// The game stopped asking: no more presses. Any thread.
+void EndGuestLeave();
 
 // Whether a co-op add-on's block was found since the start: this game is, or was, hosted for a guest. Any thread.
 bool NetworkPadAddonSeen();
