@@ -238,7 +238,9 @@ class NetworkPadDriver final : public rex::input::InputDriver {
       return false;
     }
     // The time read after the copy (NetworkPadConnected says why).
-    const bool connected = NetworkPadConnected(out, GetTickCount64());
+    const uint64_t read_ms = GetTickCount64();
+    const bool connected = NetworkPadConnected(out, read_ms);
+    if (connected && NetworkPadQuiet(out, read_ms)) ReleaseNetworkPad(out);
     if (connected != s.was_connected) {
       s.was_connected = connected;
       REXLOG_INFO("{}: {}", SlotName(slot),

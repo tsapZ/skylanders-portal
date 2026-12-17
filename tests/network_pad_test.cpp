@@ -85,5 +85,27 @@ int main() {
   std::memset(&zero, 0, sizeof(zero));
   CHECK(!NetworkPadConnected(zero, now));
 
+  // A quiet line lets go of the sticks and buttons before the pad counts as gone; five missed writes, not one.
+  static_assert(kNetworkPadQuietMs < kNetworkPadStaleMs);
+  CHECK(!NetworkPadQuiet(Written(now), now));
+  CHECK(!NetworkPadQuiet(Written(now - 100), now));
+  CHECK(!NetworkPadQuiet(Written(now - kNetworkPadQuietMs + 1), now));
+  CHECK(NetworkPadQuiet(Written(now - kNetworkPadQuietMs), now));
+  CHECK(!NetworkPadQuiet(Written(now + 5), now));
+  block = Written(now - kNetworkPadQuietMs);
+  CHECK(NetworkPadConnected(block, now));
+  block.buttons = 0x1000;
+  block.left_trigger = 200;
+  block.right_trigger = 10;
+  block.thumb_lx = 32767;
+  block.thumb_ly = -32768;
+  block.thumb_rx = 1;
+  block.thumb_ry = -1;
+  block.rumble_left = 5;
+  ReleaseNetworkPad(block);
+  CHECK(block.buttons == 0 && block.left_trigger == 0 && block.right_trigger == 0);
+  CHECK(block.thumb_lx == 0 && block.thumb_ly == 0 && block.thumb_rx == 0 && block.thumb_ry == 0);
+  CHECK(block.rumble_left == 5 && block.connected == 1);  // the game's side and the connection stay
+
   return Finish("network_pad");
 }

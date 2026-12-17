@@ -25,6 +25,9 @@ inline constexpr uint32_t kNetworkPadVersion = 1;
 // The add-on writes on every change of the guest's pad and at least every 50 ms; a block older than this means the
 // guest (or the add-on) is gone.
 inline constexpr uint64_t kNetworkPadStaleMs = 1000;
+// Quiet for this long (five missed writes), and the guest's sticks and buttons count as let go: a guest whose line
+// dropped with the stick pushed ran on until the pad was gone, about 6 m (2026-12-17).
+inline constexpr uint64_t kNetworkPadQuietMs = 250;
 
 // The pad fields are XINPUT_GAMEPAD's. `sequence` is odd while the writer writes (a reader copies
 // the block and keeps the copy only when the sequence was even and the same before and after).
@@ -70,6 +73,18 @@ inline constexpr int NetworkPadSlotOfUser(uint32_t user) {
 inline bool NetworkPadConnected(const NetworkPadBlock& block, uint64_t now_ms) {
   const bool fresh = block.heartbeat_ms >= now_ms || now_ms - block.heartbeat_ms < kNetworkPadStaleMs;
   return block.magic == kNetworkPadMagic && block.version == kNetworkPadVersion && block.connected == 1 && fresh;
+}
+
+// Whether a connected guest has been quiet for kNetworkPadQuietMs; `now_ms` as above.
+inline bool NetworkPadQuiet(const NetworkPadBlock& block, uint64_t now_ms) {
+  return block.heartbeat_ms < now_ms && now_ms - block.heartbeat_ms >= kNetworkPadQuietMs;
+}
+
+// The block's pad with nothing held.
+inline void ReleaseNetworkPad(NetworkPadBlock& block) {
+  block.buttons = 0;
+  block.left_trigger = block.right_trigger = 0;
+  block.thumb_lx = block.thumb_ly = block.thumb_rx = block.thumb_ry = 0;
 }
 
 }  // namespace skylanders
