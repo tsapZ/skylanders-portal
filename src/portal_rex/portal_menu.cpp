@@ -7814,8 +7814,9 @@ bool HostSkylanderOn() {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   if (!software) return false;
   for (int slot = 0; slot < portal::kMaxFigures; ++slot) {
-    // A co-op guest's figure has no source file.
-    if (!software->HasFigure(slot) || !software->Source(slot) || OwnedByOther(slot, 0)) continue;
+    // A co-op guest's figure has no source file. Whose it is in the player menu doesn't matter: the host's controller may be
+    // another player there than the first.
+    if (!software->HasFigure(slot) || !software->Source(slot)) continue;
     const SkylanderInfo* sky = FigureIn(slot);
     if (!IsItem(sky) && !IsCompanion(sky)) return true;
   }
