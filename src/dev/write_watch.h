@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace rex::memory {
 class Memory;
@@ -53,7 +54,13 @@ std::string CurrentCallChain(int depth = 12);
 // and its guest registers, so a crash in a player's log says where in the game it happened. An
 // unhandled-exception filter, so exceptions the SDK or the game handle themselves never reach it;
 // and a SIGABRT handler for the SDK's fatal errors (REX_FATAL ends with std::abort(), e.g. "Call
-// to invalid or unregistered function", SSARecomp #42).
+// to invalid or unregistered function", SSARecomp #42). When several threads crash at once, up to four
+// of them are logged.
 void InstallCrashReport(rex::memory::Memory* memory);
+
+// Guest words the crash log shows with `name` in front, for a suspicion a crash is to settle ("frame
+// memory": how full it was). Call it before InstallCrashReport; the addresses are virtual ones below
+// E0000000.
+void AddCrashWords(std::string name, std::vector<uint32_t> addresses);
 
 }  // namespace skylanders::dev

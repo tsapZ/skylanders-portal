@@ -314,11 +314,56 @@ std::string HostFrameName(uintptr_t address) {
 std::string FrameName(uintptr_t address);
 
 LPTOP_LEVEL_EXCEPTION_FILTER g_previous_filter = nullptr;
-std::atomic<bool> g_crash_logged{false};
 
-// The unhandled-exception filter of InstallCrashReport: logs once, then lets the crash go on.
+// The threads whose crash is in the log. When something writes over memory that several threads use,
+// they crash within milliseconds of each other, and the one that did it is rarely the first (CoL
+// #251: two workers, then the main thread), so each thread logs its own, one after the other.
+std::array<std::atomic<DWORD>, 4> g_crashed{};
+SRWLOCK g_crash_lock = SRWLOCK_INIT;
+
+// The guest words of AddCrashWords.
+std::vector<std::pair<std::string, std::vector<uint32_t>>> g_crash_words;
+
+// Which crash of the process this is (0 is the first), with the log to itself until EndCrash; -1 when
+// this thread has logged one already (its abort after an exception, a crash of the crash log itself)
+// or the others are enough.
+int BeginCrash() {
+  const DWORD self = GetCurrentThreadId();
+  for (size_t i = 0; i < g_crashed.size(); ++i) {
+    DWORD owner = 0;
+    if (g_crashed[i].compare_exchange_strong(owner, self)) {
+      for (int wait = 0; !TryAcquireSRWLockExclusive(&g_crash_lock); ++wait) {
+        if (wait == 200) return -1;  // two seconds
+        Sleep(10);
+      }
+      return int(i);
+    }
+    if (owner == self) return -1;
+  }
+  return -1;
+}
+
+void EndCrash(int which) {
+  if (which == 0) {
+    for (const auto& [name, addresses] : g_crash_words) {
+      std::string text;
+      for (uint32_t at : addresses) {
+        uint32_t word = 0;
+        text += SafeCopy(&word, g_membase + at, sizeof(word))
+                    ? fmt::format(" {:08X}={:08X}", at, _byteswap_ulong(word))
+                    : fmt::format(" {:08X}=?", at);
+      }
+      REXLOG_ERROR("Crash: {}{}", name, text);
+    }
+    LogPlace("crash");
+  }
+  rex::FlushLogging();
+  ReleaseSRWLockExclusive(&g_crash_lock);
+}
+
+// The unhandled-exception filter of InstallCrashReport: logs once a thread, then lets the crash go on.
 LONG WINAPI OnCrash(PEXCEPTION_POINTERS info) {
-  if (!g_crash_logged.exchange(true)) {
+  if (const int which = BeginCrash(); which >= 0) {
     const EXCEPTION_RECORD& record = *info->ExceptionRecord;
     const CONTEXT& ctx = *info->ContextRecord;
     uintptr_t frames[16] = {};
@@ -348,8 +393,7 @@ LONG WINAPI OnCrash(PEXCEPTION_POINTERS info) {
       REXLOG_ERROR("Crash: guest registers{}", text);
       REXLOG_ERROR("Crash: what they point at{}", GuestObjects(guest));
     }
-    LogPlace("crash");
-    rex::FlushLogging();
+    EndCrash(which);
   }
   return g_previous_filter ? g_previous_filter(info) : EXCEPTION_CONTINUE_SEARCH;
 }
@@ -382,7 +426,8 @@ std::string FrameName(uintptr_t address) {
 // once, and the guest registers of the first recompiled frame in it (the guest code that made the
 // bad call), then lets the abort go on.
 void OnAbort(int) {
-  if (g_crash_logged.exchange(true)) return;
+  const int which = BeginCrash();
+  if (which < 0) return;
   constexpr int kAbortFrames = 24;
   static CONTEXT contexts[kAbortFrames];  // static: the handler may run on a small stack
   CONTEXT ctx{};
@@ -411,8 +456,7 @@ void OnAbort(int) {
       REXLOG_ERROR("Crash: what they point at{}", GuestObjects(guest));
     }
   }
-  LogPlace("crash");
-  rex::FlushLogging();
+  EndCrash(which);
 }
 
 std::thread g_poller;  // the poll watch's thread
@@ -754,6 +798,15 @@ std::string CurrentCallChain(int depth) {
 #else
   (void)depth;
   return "(only on Windows)";
+#endif
+}
+
+void AddCrashWords(std::string name, std::vector<uint32_t> addresses) {
+#ifdef _WIN32
+  g_crash_words.emplace_back(std::move(name), std::move(addresses));
+#else
+  (void)name;
+  (void)addresses;
 #endif
 }
 
