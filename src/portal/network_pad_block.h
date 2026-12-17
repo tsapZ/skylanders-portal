@@ -80,21 +80,58 @@ inline bool NetworkPadQuiet(const NetworkPadBlock& block, uint64_t now_ms) {
   return block.heartbeat_ms < now_ms && now_ms - block.heartbeat_ms >= kNetworkPadQuietMs;
 }
 
-// The game's own "leave the game" for a guest who is gone. Once the guest's figure is off, the game stops and asks this
+// The game's own "leave the game" for guests who are gone. Once a guest's figure is off, the game stops and asks this
 // player for a Skylander until one is there or the player leaves with a button, and nobody is left to press it (a lobby
 // test, 2026-12-17: a friend sent home had been the game's player 2, and the other three stood still). So the guest's
-// pad, which stays there with nothing held (portal_rex/network_pad.cpp), presses that button: a few times, until the
-// game stops asking.
-struct NetworkPadLeave {
-  static constexpr uint64_t kFirstMs = 400, kHeldMs = 150, kEveryMs = 1500, kPresses = 8;
-  uint64_t since_ms = 0;  // 0: not leaving
+// pad, which stays there with nothing held (portal_rex/network_pad.cpp), presses that button every now and then, for as
+// long as the game asks and the guest is gone: a guest may go after the game asked, and while a menu is open the game
+// sees no press (code review 2026-12-17).
+struct NetworkPadGuests {
+  static constexpr uint64_t kFirstMs = 400, kHeldMs = 150, kEveryMs = 1500;
+  struct Slot {
+    bool here = false;
+    bool was_here = false;
+    uint64_t changed_ms = 0;
+  };
+  Slot slots[kNetworkPadSlots];
+  uint32_t asked = 0;  // the slots (bits) that play as the player the game asks; 0: it asks none of them
   uint16_t button = 0;
+  uint64_t asked_ms = 0;
 
-  bool Active(uint64_t now_ms) const { return since_ms && now_ms - since_ms < kFirstMs + kPresses * kEveryMs; }
-  // What is held at `now_ms`.
-  uint16_t Buttons(uint64_t now_ms) const {
-    if (!Active(now_ms) || now_ms - since_ms < kFirstMs) return 0;
-    return (now_ms - since_ms - kFirstMs) % kEveryMs < kHeldMs ? button : uint16_t(0);
+  bool Gone(int slot) const { return slots[slot].was_here && !slots[slot].here; }
+  // The slot's guest is there, or not; true when that is new.
+  bool SetHere(int slot, bool here, uint64_t now_ms) {
+    Slot& s = slots[slot];
+    if (s.here == here) return false;
+    s.here = here;
+    s.was_here = true;
+    s.changed_ms = now_ms;
+    return true;
+  }
+  // Nobody of the asked slots is there, and one of them had a guest.
+  bool NobodyAnswers() const {
+    bool gone = false;
+    for (int slot = 0; slot < kNetworkPadSlots; ++slot) {
+      if (!((asked >> slot) & 1u)) continue;
+      if (slots[slot].here) return false;
+      gone = gone || slots[slot].was_here;
+    }
+    return gone;
+  }
+  // The game asks the player these slots play as, who leaves with `leave_button`; true when nobody answers.
+  bool Ask(uint32_t asked_slots, uint16_t leave_button, uint64_t now_ms) {
+    asked = asked_slots;
+    button = leave_button;
+    asked_ms = now_ms;
+    return NobodyAnswers();
+  }
+  void EndAsk() { asked = 0; }
+  // What the slot's pad holds at `now_ms` for a guest who is gone.
+  uint16_t Buttons(int slot, uint64_t now_ms) const {
+    if (!((asked >> slot) & 1u) || !Gone(slot) || !NobodyAnswers()) return 0;
+    const uint64_t since = asked_ms > slots[slot].changed_ms ? asked_ms : slots[slot].changed_ms;
+    if (now_ms < since + kFirstMs) return 0;
+    return (now_ms - since - kFirstMs) % kEveryMs < kHeldMs ? button : uint16_t(0);
   }
 };
 

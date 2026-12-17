@@ -638,6 +638,13 @@ class MenuInputDriver final : public InputDriver {
       }
       if (!synthetic) skylanders::dev::RecordPad(uint64_t(id), state.gamepad);
     }
+    // A guest who is gone: what its pad presses (network_pad.cpp) is for the game alone. No menu opens by it, and the
+    // host's button settings don't make another button of it (code review 2026-12-17).
+    uint16_t leaving = 0;
+    if (GuestPadGone(uint32_t(id))) {
+      leaving = uint16_t(state.gamepad.buttons);
+      state.gamepad.buttons = 0;
+    }
     bool hide = !is_active() || g_menu_open.load();
     if (!keyboard_) {
       std::lock_guard lock(g_mutex);
@@ -657,6 +664,7 @@ class MenuInputDriver final : public InputDriver {
         uint16_t(visible & uint16_t(~uint16_t(rex::input::X_INPUT_GAMEPAD_GUIDE)));
     // The jobs F4 > Controller gave the buttons; the keyboard has its own keys page.
     if (!keyboard_) RemapPad(state.gamepad);
+    if (leaving) state.gamepad.buttons = leaving;
     if (hide) {
       std::memset(&state.gamepad, 0, sizeof(state.gamepad));
     }
@@ -1109,6 +1117,15 @@ std::vector<DeviceId> PadsOfUser(uint32_t user) {
     }
   }
   return pads;
+}
+
+bool LocalDeviceOfUser(uint32_t user) {
+  std::lock_guard lock(g_mutex);
+  return std::any_of(g_connected.begin(), g_connected.end(), [user](DeviceId id) {
+    const auto it = g_devices.find(uint64_t(id));
+    return it != g_devices.end() && it->second.driver && !it->second.guest &&
+           (it->second.keyboard || it->second.driver->pollable()) && UserOfLocked(it->second) == user;
+  });
 }
 
 void SetDeviceGuest(DeviceId device, uint32_t home_user) {

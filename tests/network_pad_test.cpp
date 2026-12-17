@@ -33,24 +33,55 @@ static_assert(offsetof(NetworkPadBlock, heartbeat_ms) == 16 && offsetof(NetworkP
               "NetworkPadBlock changed: change SkylandersCoop's copy too");
 
 int main() {
-  // A guest who is gone leaves the game: after a moment the button, held shortly, a few times, then the pad is gone.
+  // A guest who is gone leaves the game: after a moment the button, held shortly, again and again while the game asks.
   {
-    NetworkPadLeave leave{};
-    CHECK(!leave.Active(5000));
-    CHECK(leave.Buttons(5000) == 0);
-    leave = {10000, 0x0080};
-    CHECK(leave.Active(10000));
-    CHECK(leave.Buttons(10000) == 0);
-    int presses = 0;
-    uint16_t before = 0;
-    for (uint64_t ms = 10000; ms < 30000; ms += 10) {
-      const uint16_t now = leave.Buttons(ms);
-      if (now && !before) ++presses;
-      CHECK(!now || leave.Active(ms));
-      before = now;
-    }
-    CHECK(presses == int(NetworkPadLeave::kPresses));
-    CHECK(!leave.Active(30000));
+    constexpr uint16_t kB = 0x2000;
+    const auto presses = [](const NetworkPadGuests& guests, int slot, uint64_t from, uint64_t to) {
+      int count = 0, held = 0, longest = 0;
+      for (uint64_t ms = from; ms < to; ms += 10) {
+        const bool now = guests.Buttons(slot, ms) != 0;
+        if (now && !held) ++count;
+        held = now ? held + 10 : 0;
+        longest = held > longest ? held : longest;
+      }
+      CHECK(longest <= int(NetworkPadGuests::kHeldMs));
+      return count;
+    };
+    NetworkPadGuests guests;
+    // Slots nobody ever used: nobody answers for them, but nobody left either.
+    CHECK(!guests.Ask(0b001, kB, 1000));
+    CHECK(presses(guests, 0, 1000, 20000) == 0);
+    guests.EndAsk();
+    // A guest who is there answers for itself.
+    CHECK(guests.SetHere(0, true, 20000));
+    CHECK(!guests.SetHere(0, true, 20100));
+    CHECK(!guests.Gone(0));
+    CHECK(!guests.Ask(0b001, kB, 21000));
+    CHECK(presses(guests, 0, 21000, 30000) == 0);
+    // It goes while the game still asks: the presses start then, and don't end by themselves (a menu may hide them).
+    CHECK(guests.SetHere(0, false, 30000));
+    CHECK(guests.Gone(0));
+    CHECK(guests.Buttons(0, 30000) == 0);
+    CHECK(guests.Buttons(0, 30000 + NetworkPadGuests::kFirstMs) == kB);
+    CHECK(presses(guests, 0, 30000, 30000 + 100 * NetworkPadGuests::kEveryMs) == 100);
+    // It comes back: none any more, until it goes again.
+    CHECK(guests.SetHere(0, true, 200000));
+    CHECK(presses(guests, 0, 200000, 210000) == 0);
+    CHECK(guests.SetHere(0, false, 210000));
+    CHECK(presses(guests, 0, 210000, 213000) == 2);
+    // The game has stopped asking.
+    guests.EndAsk();
+    CHECK(presses(guests, 0, 213000, 230000) == 0);
+    // Gone before the game asks: at once true. The other slots' pads press nothing.
+    CHECK(guests.SetHere(1, true, 230000));
+    CHECK(guests.SetHere(1, false, 231000));
+    CHECK(guests.Ask(0b001, kB, 240000));
+    CHECK(presses(guests, 0, 240000, 243000) == 2);
+    CHECK(presses(guests, 1, 240000, 243000) == 0);
+    // Two guests on one player (the player menu moved one there): one of them still answers.
+    CHECK(guests.SetHere(1, true, 250000));
+    CHECK(!guests.Ask(0b011, kB, 251000));
+    CHECK(presses(guests, 0, 251000, 260000) == 0);
   }
 
   // Slot 0 keeps the first version's name: an add-on with one guest works unchanged.

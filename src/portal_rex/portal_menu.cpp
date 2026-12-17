@@ -3283,6 +3283,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
  protected:
   void OnDraw(ImGuiIO& io) override {
+    // The co-op guest whose menu this is has gone: nobody can close it, and while it is open the game sees no controller
+    // at all. As with B: a figure in hand goes back, unless it left with its guest (IsGoneNetworkFigure).
+    if (state_ != State::kWaiting && state_ != State::kDone && CoopGuestGone(user_)) {
+      REXLOG_INFO("Portal menu: player {} was a co-op guest who is gone; the menu closes", player_ + 1);
+      StartCancel();
+    }
     // The game asks for a trap or a vehicle since this menu opened: what is chosen goes on at once, as in a menu opened
     // after the request, and the game isn't in its pause menu (it couldn't ask from there), so no B when this one closes.
     if (!companion_request_) {
@@ -6907,6 +6913,7 @@ std::atomic<uint32_t> g_auto_open_generation{0};
 constexpr auto kAutoOpenWithFigureDelay = std::chrono::milliseconds(1500);
 
 void OpenAutoMenu(uint32_t user) {
+  if (CoopGuestGone(user)) return;  // nobody is there to pick one
   // The player's controller steers it; without one, the keyboard.
   const auto device = menu_input::DeviceForUser(user);
   OpenMenu(device ? device->id : DeviceId::kInvalid, user, !device || device->keyboard, true);
