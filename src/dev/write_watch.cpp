@@ -180,7 +180,8 @@ std::string GuestObjects(const uint32_t (&guest)[32]) {
       continue;
     }
     uint32_t words[4];
-    if (!SafeCopy(words, g_membase + at, sizeof(words))) continue;
+    // From E0000000 on the host's pages sit 4 KB further (as the games' own loads have it).
+    if (!SafeCopy(words, g_membase + at + (at >= 0xE0000000u ? 0x1000u : 0u), sizeof(words))) continue;
     text += fmt::format(" r{}:", r);
     for (int i = 0; i < 4; ++i) text += fmt::format("{}{:08X}", i ? "," : "", _byteswap_ulong(words[i]));
   }
