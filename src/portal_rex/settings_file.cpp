@@ -8,40 +8,14 @@
 #include <rex/cvar.h>
 #include <rex/logging.h>
 
+#include "portal/settings_lines.h"
+
 namespace skylanders {
 namespace {
 
 std::string PathUtf8(const std::filesystem::path& path) {
   const std::u8string u8 = path.u8string();
   return std::string(u8.begin(), u8.end());
-}
-
-// Where a line's comment starts (a '#' outside a quoted string after the '='), or npos.
-size_t CommentStart(const std::string& line) {
-  const size_t eq = line.find('=');
-  if (eq == std::string::npos) return std::string::npos;
-  bool quoted = false;
-  for (size_t i = eq + 1; i < line.size(); ++i) {
-    if (line[i] == '\\' && quoted) {
-      ++i;
-    } else if (line[i] == '"') {
-      quoted = !quoted;
-    } else if (line[i] == '#' && !quoted) {
-      return i;
-    }
-  }
-  return std::string::npos;
-}
-
-// The setting a line assigns ("portal_mode" for `portal_mode = "usb"   # comment`), or empty.
-std::string KeyOf(const std::string& line) {
-  const size_t start = line.find_first_not_of(" \t");
-  if (start == std::string::npos || line[start] == '#' || line[start] == '[') return {};
-  const size_t eq = line.find('=', start);
-  if (eq == std::string::npos) return {};
-  std::string key = line.substr(start, eq - start);
-  key.erase(key.find_last_not_of(" \t") + 1);
-  return key;
 }
 
 }  // namespace
@@ -55,50 +29,13 @@ void WriteSetting(const std::filesystem::path& path, std::string_view category,
     while (std::getline(in, line)) lines.push_back(line);
   }
   const bool crlf = !lines.empty() && !lines[0].empty() && lines[0].back() == '\r';
-  // Nothing there yet (no setup made it): a new file has had every one-time update, else a Fast render path
-  // chosen into it would count as an older setup's at the next start (settings_schema.h: UpdateOldSettings).
-  const bool new_file = lines.empty();
   for (std::string& line : lines) {
     if (!line.empty() && line.back() == '\r') line.pop_back();
   }
-  const std::string entry = std::string(name) + " = " + toml_value;
-  bool done = false;
-  for (std::string& line : lines) {
-    if (KeyOf(line) == name) {
-      // The comment after the value stays, in its column if the new value leaves room.
-      const size_t comment = CommentStart(line);
-      std::string replaced = entry;
-      if (comment != std::string::npos) {
-        replaced.append(comment > replaced.size() + 1 ? comment - replaced.size() : 2, ' ');
-        replaced += line.substr(comment);
-      }
-      line = replaced;
-      done = true;
-      break;
-    }
-  }
-  if (!done) {
-    const std::string quoted = "[\"" + std::string(category) + "\"]";
-    const std::string bare = "[" + std::string(category) + "]";
-    for (size_t i = 0; i < lines.size() && !done; ++i) {
-      std::string header = lines[i];
-      header.erase(header.find_last_not_of(" \t") + 1);
-      if (header == quoted || header == bare) {
-        lines.insert(lines.begin() + ptrdiff_t(i) + 1, entry);
-        done = true;
-      }
-    }
-  }
-  if (!done) {
-    if (!lines.empty() && !lines.back().empty()) lines.emplace_back();
-    lines.push_back("[\"" + std::string(category) + "\"]");
-    lines.push_back(entry);
-  }
-  if (new_file && name != "settings_version") {
-    lines.emplace_back();
-    lines.push_back("[\"Runtime\"]");
-    lines.push_back("settings_version = " + std::to_string(kSettingsVersion));
-  }
+  // The lines themselves: portal/settings_lines.cpp (unit tested). A file with nothing in it yet (no setup made it)
+  // gets settings_version: a new file has had every one-time update, else a Fast render path chosen into it would
+  // count as an older setup's at the next start (settings_schema.h: UpdateOldSettings).
+  portal::SetSettingLine(lines, category, name, toml_value, kSettingsVersion);
   std::ofstream out(path, std::ios::binary | std::ios::trunc);
   if (!out) {
     REXLOG_WARN("Settings: cannot write {}", PathUtf8(path));

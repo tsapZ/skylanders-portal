@@ -123,6 +123,7 @@ add_library(skylanders_portal_core STATIC
     src/portal/prompt_tables.cpp
     src/portal/run_logic.cpp
     src/portal/save_medals.cpp
+    src/portal/settings_lines.cpp
     src/portal/soul_gem_cache.cpp
     src/portal/soul_gem_view.cpp
     src/portal/soul_gem_names.cpp
@@ -156,7 +157,8 @@ if(SKYLANDERS_PORTAL_TESTS)
               old_portal_light_test prompt_icons_test run_logic_test save_medals_test soul_gem_names_test mod_list_test
               vv_save_test vv_tracker_bits_test menu_favourites_test problem_report_test case_path_test font_file_test
               soul_gem_cache_test soul_gem_view_test player_ring_test script_numbers_test tab_row_test
-              player_columns_test data_folder_test one_copy_test network_figures_test network_pad_test)
+              player_columns_test data_folder_test one_copy_test network_figures_test network_pad_test
+              settings_lines_test)
         add_executable(skylanders_${t} tests/${t}.cpp)
         target_include_directories(skylanders_${t} PRIVATE tests)
         target_link_libraries(skylanders_${t} PRIVATE skylanders_portal_core)
