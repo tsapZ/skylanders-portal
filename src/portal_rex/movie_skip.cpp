@@ -14,6 +14,11 @@
 REXCVAR_DEFINE_STRING(movie_skip_buttons, "start", "Game",
                       "Controller buttons that skip the movie that is playing, comma-separated "
                       "(start, a, b, x, y, back); none for off");
+// For test runs (2026-12-18): the dev kit's level sweeps sat through every level's intro movie, so their load times were
+// the movies' lengths (Swap Force 35 to 105 s a level, the load itself about 4 s). Every movie then ends at its second
+// frame, as if a skip button had been pressed. Not in the settings menu; off unless a test run sets it.
+REXCVAR_DEFINE_BOOL(movie_skip_all, false, "Game",
+                    "End every movie as soon as it starts, as if it had been skipped (for test runs)");
 
 namespace skylanders {
 namespace {
@@ -83,7 +88,8 @@ void MovieEndCheck(uint8_t* membase, uint32_t hbink) {
   if (fresh) g_skipped = 0;
   g_movie = hbink;
   g_last_frame = frame;
-  if (fresh || !(pressed & SkipMask()) || menu_input::MenuOpen() || frame >= frames) return;
+  const bool skip = (pressed & SkipMask()) || REXCVAR_GET(movie_skip_all);
+  if (fresh || !skip || menu_input::MenuOpen() || frame >= frames) return;
   g_skipped = hbink;
   g_skipped_frames = frames;
   g_skipped_at = frame;
