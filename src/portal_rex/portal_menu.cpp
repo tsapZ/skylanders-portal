@@ -4987,10 +4987,14 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                       *owned->trap);
       // The villain's picture from the game, round as a badge in the picture's bottom-right corner
       // (SkylandersCoreOfLight #98); above the "on the portal" pill while the trap is on the portal.
+      // Over half the card wide since 2026-12-18 (TrapTeamRecomp #35: a player wanted the villain as the main
+      // picture; the owner: bigger, but the trap stays visible as the symbol behind it), so it also sits above
+      // the "N versions" pill, which it would cover.
       if (owned->trap->villain_id != 0) {
         if (ImTextureID art = GameArtTexture("villain:" + std::to_string(owned->trap->villain_id))) {
-          const float r = (p1.x - p0.x) * 0.38f / 2;
-          const float bottom = on_portal ? p1.y - S(36) : p1.y - S(6);
+          const float r = (p1.x - p0.x) * 0.56f / 2;
+          const bool versions_pill = character.versions.size() > 1 && !on_portal;
+          const float bottom = on_portal ? p1.y - S(36) : versions_pill ? p1.y - S(33) : p1.y - S(6);
           const ImVec2 c{p1.x - S(6) - r, bottom - r};
           dl->AddCircleFilled(c, r + S(3), Rgba(120, 40, 160, 235), 64);
           dl->AddImageRounded(art, {c.x - r, c.y - r}, {c.x + r, c.y + r}, {0, 0}, {1, 1},
