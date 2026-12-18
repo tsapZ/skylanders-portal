@@ -21,8 +21,9 @@ namespace {
 std::mutex g_mutex;
 uint32_t g_movie = 0;       // the HBINK seen last
 uint32_t g_last_frame = 0;  // its frame then
-uint32_t g_skipped = 0;     // the movie whose Frames was set, and its own Frames
+uint32_t g_skipped = 0;     // the movie whose Frames was set, its own Frames, and the frame written there
 uint32_t g_skipped_frames = 0;
+uint32_t g_skipped_at = 0;
 
 uint32_t Load(const uint8_t* p) {
   return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | uint32_t(p[3]);
@@ -72,8 +73,11 @@ void MovieEndCheck(uint8_t* membase, uint32_t hbink) {
   const uint16_t pressed = menu_input::TakeNewPresses();
   std::lock_guard lock(g_mutex);
   const bool fresh = hbink != g_movie || frame < g_last_frame;
-  if (fresh && g_skipped == hbink && frame < g_last_frame) {
-    // A movie the game loops (a menu background) started over: its own length again.
+  // A movie the game loops (a menu background) started over: its own length again. Only while its Frames is still the
+  // frame the skip wrote: a new movie opened at the same address has its own Frames from its header (2026-12-18,
+  // SuperChargers: NAT2_Intro, 2177 frames, after a skipped Nat1_Intro got Nat1's 1693 and ended 16 s early; a movie
+  // shorter than the skipped one would have played in a loop until skipped).
+  if (fresh && g_skipped == hbink && frame < g_last_frame && frames == g_skipped_at) {
     Store(movie + 8, g_skipped_frames);
   }
   if (fresh) g_skipped = 0;
@@ -82,6 +86,7 @@ void MovieEndCheck(uint8_t* membase, uint32_t hbink) {
   if (fresh || !(pressed & SkipMask()) || menu_input::MenuOpen() || frame >= frames) return;
   g_skipped = hbink;
   g_skipped_frames = frames;
+  g_skipped_at = frame;
   Store(movie + 8, frame);
   REXLOG_INFO("Movie: skipped at frame {} of {}", frame, frames);
 }
