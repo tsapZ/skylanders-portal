@@ -49,6 +49,12 @@ std::vector<size_t> FavouriteCharacters(const std::vector<std::string>& characte
 
 std::string FavouriteName(const SkylanderInfo& sky) {
   if (sky.category == "Items") return {};
+  // SuperChargers' drivers are characters of their own, with their own toy ids, also the eight named after an older
+  // Skylander ("Super Shot Stealth Elf" is no version of Stealth Elf: the older games don't take it). Their versions
+  // (Dark, Legendary, Instant) share the id, so the name is the plain figure's.
+  for (const SkylanderInfo& driver : AllSkylanders()) {
+    if (driver.id == sky.id && driver.category == "SuperChargers") return DisplayName(driver.name);
+  }
   std::string name(CharacterName(sky));
   if (name.empty()) name = DisplayName(SwapperBaseName(sky));
   return name;

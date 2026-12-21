@@ -71,6 +71,22 @@ int main() {
   CHECK(bottom && FavouriteName(*bottom) == FavouriteName(*SwapperPartner(*bottom)));
   CHECK(item && FavouriteName(*item).empty());
 
+  // SuperChargers' drivers are their own characters, their versions under the plain figure's name; the older
+  // Skylanders they are named after keep theirs.
+  int drivers = 0;
+  for (const SkylanderInfo& sky : AllSkylanders()) {
+    if (sky.name == "Super Shot Stealth Elf" || sky.name == "Dark Super Shot Stealth Elf") {
+      ++drivers;
+      CHECK(FavouriteName(sky) == "Super Shot Stealth Elf");
+    }
+    if (sky.name == "Dark Spitfire") {
+      ++drivers;
+      CHECK(FavouriteName(sky) == "Spitfire");
+    }
+    if (sky.name == "Stealth Elf") CHECK(FavouriteName(sky) == "Stealth Elf");
+  }
+  CHECK(drivers == 3);
+
   fs::remove_all(dir, ec);
   return Finish("menu_favourites");
 }
