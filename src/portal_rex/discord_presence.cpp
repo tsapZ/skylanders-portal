@@ -1,5 +1,6 @@
 #include "portal_rex/discord_presence.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -22,6 +23,7 @@
 #include "portal/software/software_portal.h"
 #include "portal/trap_villain.h"
 #include "portal_rex/menu_draw.h"
+#include "portal_rex/network_pad.h"
 #include "portal_rex/portal_rex.h"
 
 #ifdef _WIN32
@@ -174,18 +176,30 @@ std::string LevelText() {
 
 // The activity as Discord's JSON; `start` is the play time's start (Unix seconds), `party` this
 // game's party id. Two players are a party of two, which Discord shows after the level as
-// "(2 of 2)" ("Co-op (2 of 2)" without a level name). `shown`: its two lines, for the log.
+// "(2 of 2)" ("Co-op (2 of 2)" without a level name). With guests of the co-op add-on it says so:
+// "Online co-op: Shattered Island (2 of 2)", the host and the guests counted, nobody's name.
+// `shown`: its two lines, for the log.
 std::string Activity(int64_t start, const std::string& party, std::string* shown) {
   const bool german = menu_draw::GermanText();
   const Lineup lineup = PortalLineup();
   const std::string details = DetailsText(lineup, german);
-  const bool coop = lineup.characters.size() == 2;
+  const int guests = CoopGuestsHere();
+  const int players = std::max(int(lineup.characters.size()), guests ? guests + 1 : 0);
+  const bool coop = players >= 2;
   std::string level = LevelText();
-  if (level.size() < 2 && coop) level = german ? "Koop" : "Co-op";
+  if (guests) {
+    const std::string online = german ? "Online-Koop" : "Online co-op";
+    level = level.size() < 2 ? online : online + ": " + level;
+  } else if (level.size() < 2 && coop) {
+    level = german ? "Koop" : "Co-op";
+  }
   std::string json = "{";
   if (!details.empty()) json += "\"details\":" + JsonString(details) + ",";
   if (level.size() >= 2) json += "\"state\":" + JsonString(level) + ",";
-  if (coop) json += "\"party\":{\"id\":" + JsonString(party) + ",\"size\":[2,2]},";
+  if (coop) {
+    const std::string size = std::to_string(players);
+    json += "\"party\":{\"id\":" + JsonString(party) + ",\"size\":[" + size + "," + size + "]},";
+  }
   json += "\"timestamps\":{\"start\":" + std::to_string(start) + "},";
   json += "\"assets\":{\"large_image\":\"logo\",\"large_text\":" +
           JsonString(german ? "Inoffizieller PC-Port (Recomp)" : "Unofficial PC port (recomp)") +

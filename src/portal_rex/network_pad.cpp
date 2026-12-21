@@ -318,6 +318,13 @@ class NetworkPadDriver final : public rex::input::InputDriver {
 
 bool NetworkPadAddonSeen() { return g_addon_seen; }
 
+int CoopGuestsHere() {
+  const uint32_t here = g_here_slots.load(std::memory_order_relaxed);
+  int count = 0;
+  for (int slot = 0; slot < kNetworkPadSlots; ++slot) count += int((here >> slot) & 1u);
+  return count;
+}
+
 bool LeaveForGoneGuest(uint32_t user, uint16_t button) {
 #if REX_PLATFORM_WIN32
   if (!g_addon_seen) return false;

@@ -40,6 +40,9 @@ bool CoopGuestGone(uint32_t user);
 // The device (its id) is the pad of a guest who is gone. Takes no lock.
 bool GuestPadGone(uint32_t device);
 
+// How many online co-op guests are connected right now (0 without the add-on). Takes no lock; any thread.
+int CoopGuestsHere();
+
 // Whether a co-op add-on's block was found since the start: this game is, or was, hosted for a guest. Any thread.
 bool NetworkPadAddonSeen();
 
