@@ -426,6 +426,12 @@ skylanders::portal::UsbPortal* SetUpUsbPortal() {
   return nullptr;
 }
 
+// The USB portal in use is given up (unplugged, or another mode takes over): never freed, but it lets go of
+// the device, so the next one can open it (Core of Light #277).
+void DropUsbPortal() {
+  if (skylanders::portal::UsbPortal* usb = g_usb_portal.exchange(nullptr)) usb->CloseDevice();
+}
+
 // The USB side of a live switch: on top of the same announce dance TransitioningPortal does, this
 // one also owns hot-plug recovery. A device that was never found yet (portal_mode set to "usb"
 // before anything was plugged in) and a device that was working and got unplugged look the same
@@ -551,6 +557,7 @@ class UsbHotPlugPortal final : public skylanders::portal::PortalDevice {
     if (current_ && !current_->SeemsDisconnected()) return;
     if (current_) {
       REXLOG_WARN("Portal: usb device appears to have been disconnected; will keep retrying");
+      current_->CloseDevice();
       current_ = nullptr;
       g_usb_portal.store(nullptr);
     }
@@ -732,6 +739,7 @@ void BridgeThread(skylanders::portal::RealPortalBridge* bridge, uint32_t generat
   while (g_bridge_generation.load() == generation) {
     if (usb && usb->SeemsDisconnected()) {
       REXLOG_WARN("Hybrid portal: the USB portal seems unplugged; looking for it again");
+      usb->CloseDevice();
       usb = nullptr;  // never freed, like every portal
       g_usb_portal.store(nullptr);
     }
@@ -882,6 +890,7 @@ void SwitchPortalMode(std::string_view mode_text) {
   g_bridge_generation.fetch_add(1);
   g_bridge.store(nullptr);
   g_xbox360.store(nullptr);  // only the USB mode looks for one (UsbHotPlugPortal)
+  DropUsbPortal();           // the next mode opens it anew
   if (*mode == skylanders::portal::PortalMode::kNone) {
     g_portal.store(nullptr);
     g_software_portal.store(nullptr);

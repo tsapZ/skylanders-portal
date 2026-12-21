@@ -186,6 +186,10 @@ UsbPortal::~UsbPortal() {
   if (device_ != nullptr) hid_close(device_);
 }
 
+void UsbPortal::CloseDevice() {
+  if (winusb_) winusb_->Close();
+}
+
 void UsbPortal::SendRaw(const Report& report) {
   if (winusb_) {
     const bool ok = winusb_->SetReport(report.data(), report.size());

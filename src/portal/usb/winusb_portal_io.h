@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <deque>
 #include <mutex>
+#include <shared_mutex>
 #include <string>
 #include <thread>
 
@@ -33,7 +34,12 @@ class WinUsbPortalIo {
   WinUsbPortalIo(const WinUsbPortalIo&) = delete;
   WinUsbPortalIo& operator=(const WinUsbPortalIo&) = delete;
 
-  bool IsOpen() const { return winusb_ != nullptr; }
+  // Whether the constructor opened a portal; stays true after Close().
+  bool IsOpen() const { return opened_; }
+  // Gives the portal back to Windows; everything after it fails like an unplugged portal. WinUSB lets
+  // one handle at a time in, so a portal that was given up but never closed kept the game itself out
+  // (error 5) until it ended (Core of Light #277). Other threads may still be calling in.
+  void Close();
   // A command (kReportSize bytes) as a SET_REPORT of output report 0; false if it wasn't taken.
   bool SetReport(const uint8_t* data, size_t size);
   // The oldest queued answer into `out` (kReportSize bytes): 1 if there was one, 0 if none, -1 once
@@ -49,6 +55,7 @@ class WinUsbPortalIo {
  private:
   void ReaderLoop();
 
+  bool opened_ = false;     // set once, by the constructor
   void* file_ = nullptr;    // HANDLE
   void* winusb_ = nullptr;  // WINUSB_INTERFACE_HANDLE
   void* write_event_ = nullptr;
@@ -64,6 +71,8 @@ class WinUsbPortalIo {
   std::mutex answers_mutex_;
   std::deque<std::array<uint8_t, kReportSize>> answers_;
   std::mutex write_mutex_;  // one interrupt OUT write at a time (write_event_)
+  std::mutex close_mutex_;  // one Close at a time
+  std::shared_mutex handle_mutex_;  // shared: using the handles; exclusive: Close freeing them
 };
 
 }  // namespace skylanders::portal

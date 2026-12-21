@@ -30,6 +30,14 @@ namespace {
 constexpr size_t kMaxQueuedAnswers = 64;  // a second or two of answers; older ones are dropped
 constexpr ULONG kPipeTimeoutMs = 200;     // lets the reader thread see a stop request
 constexpr ULONG kControlTimeoutMs = 500;  // a command the portal doesn't take in time is dropped
+constexpr int kReadRetries = 5;           // failed reads in a row before the portal counts as unplugged
+constexpr DWORD kReadRetryMs = 50;
+
+// The errors of a portal that is really gone: no use in reading again.
+bool DeviceGone(DWORD error) {
+  return error == ERROR_FILE_NOT_FOUND || error == ERROR_BAD_COMMAND || error == ERROR_NO_SUCH_DEVICE ||
+         error == ERROR_DEVICE_NOT_CONNECTED;
+}
 }  // namespace
 
 std::wstring FindWinUsbDevicePath(const wchar_t* hardware_id) {
@@ -142,19 +150,26 @@ WinUsbPortalIo::WinUsbPortalIo(uint16_t product_id) {
   WinUsb_FlushPipe(winusb, in_pipe_);
   file_ = file;
   winusb_ = winusb;
+  opened_ = true;
   write_event_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
   REXLOG_INFO("Portal (usb): opened 1430:{:04x} on WinUSB (interface {}, in {:02x} size {}, out {:02x})", product_id,
               interface_number_, in_pipe_, in_packet_size_, out_pipe_);
   reader_ = std::thread([this] { ReaderLoop(); });
 }
 
-WinUsbPortalIo::~WinUsbPortalIo() {
+WinUsbPortalIo::~WinUsbPortalIo() { Close(); }
+
+void WinUsbPortalIo::Close() {
+  std::lock_guard<std::mutex> close_lock(close_mutex_);
   stopping_.store(true);
+  failed_.store(true);  // calls from now on fail before they reach the handles
   if (winusb_) WinUsb_AbortPipe(static_cast<WINUSB_INTERFACE_HANDLE>(winusb_), in_pipe_);
   if (reader_.joinable()) reader_.join();
+  std::unique_lock<std::shared_mutex> handles(handle_mutex_);  // waits for a call still under way
   if (winusb_) WinUsb_Free(static_cast<WINUSB_INTERFACE_HANDLE>(winusb_));
   if (write_event_) CloseHandle(static_cast<HANDLE>(write_event_));
   if (file_) CloseHandle(static_cast<HANDLE>(file_));
+  winusb_ = write_event_ = file_ = nullptr;
 }
 
 void WinUsbPortalIo::ReaderLoop() {
@@ -163,6 +178,8 @@ void WinUsbPortalIo::ReaderLoop() {
   // Xbox 360 portal's lesson, TrapTeamRecomp #19).
   HANDLE event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
   std::vector<uint8_t> buffer(std::max<size_t>(in_packet_size_, kReportSize));
+  int failed_reads = 0;       // in a row
+  bool retry_logged = false;  // the first failed read only, for the log
   while (!stopping_.load()) {
     ULONG got = 0;
     OVERLAPPED overlapped{};
@@ -179,12 +196,24 @@ void WinUsbPortalIo::ReaderLoop() {
     }
     if (!ok) {
       if (error == ERROR_SEM_TIMEOUT || error == ERROR_OPERATION_ABORTED) continue;  // idle, or stopping
+      // One failed read is no unplugged portal (Core of Light #277: error 31 within a second of the start, the
+      // portal still there): the pipe is reset, which also clears a stall, and read again.
+      if (!stopping_.load() && !DeviceGone(error) && ++failed_reads <= kReadRetries) {
+        if (!retry_logged) {
+          retry_logged = true;
+          REXLOG_WARN("Portal (usb): WinUSB read failed (error {}); trying again", error);
+        }
+        WinUsb_ResetPipe(winusb, in_pipe_);
+        Sleep(kReadRetryMs);
+        continue;
+      }
       if (!stopping_.load()) {
         REXLOG_WARN("Portal (usb): WinUSB read failed (error {}); treating the portal as unplugged", error);
         failed_.store(true);
       }
       break;
     }
+    failed_reads = 0;
     // The portal's reports are 32 bytes; a read of a bigger packet size is split into them.
     for (size_t offset = 0; offset < got; offset += kReportSize) {
       std::array<uint8_t, kReportSize> report{};
@@ -198,6 +227,7 @@ void WinUsbPortalIo::ReaderLoop() {
 }
 
 bool WinUsbPortalIo::SetReport(const uint8_t* data, size_t size) {
+  std::shared_lock<std::shared_mutex> handles(handle_mutex_);
   if (!winusb_ || failed_.load()) return false;
   // HID SET_REPORT (class request to the interface): output report, id 0.
   WINUSB_SETUP_PACKET setup{};
@@ -222,6 +252,7 @@ int WinUsbPortalIo::Read(uint8_t* out, size_t size) {
 }
 
 bool WinUsbPortalIo::WriteInterrupt(const uint8_t* data, size_t size) {
+  std::shared_lock<std::shared_mutex> handles(handle_mutex_);
   if (!winusb_ || !out_pipe_ || failed_.load()) return false;
   std::lock_guard<std::mutex> lock(write_mutex_);
   auto* winusb = static_cast<WINUSB_INTERFACE_HANDLE>(winusb_);
@@ -255,6 +286,7 @@ bool WinUsbPortalIo::WriteInterrupt(const uint8_t* data, size_t size) {
 std::wstring FindWinUsbDevicePath(const wchar_t*) { return {}; }
 WinUsbPortalIo::WinUsbPortalIo(uint16_t) {}
 WinUsbPortalIo::~WinUsbPortalIo() = default;
+void WinUsbPortalIo::Close() {}
 void WinUsbPortalIo::ReaderLoop() {}
 bool WinUsbPortalIo::SetReport(const uint8_t*, size_t) { return false; }
 int WinUsbPortalIo::Read(uint8_t*, size_t) { return -1; }
