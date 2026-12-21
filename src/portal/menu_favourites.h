@@ -35,7 +35,8 @@ std::vector<size_t> FavouriteCharacters(const std::vector<std::string>& characte
 
 // The name a figure's favourite is kept under: its character's, as the portal menu's game tabs
 // group the versions ("Chop Chop" for "Legendary Chop Chop"; a swapper's halves under the
-// swapper's name). Empty for a magic item, which has no favourite. Core of Light's figure
+// swapper's name; a SuperChargers driver under its own, not the older Skylander's it is named after).
+// Empty for a magic item, which has no favourite. Core of Light's figure
 // library uses it too, so a mark made in one shows in the other.
 std::string FavouriteName(const SkylanderInfo& sky);
 
