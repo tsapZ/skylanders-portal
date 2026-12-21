@@ -301,7 +301,7 @@ class XamPortalHandler final : public rex::kernel::xam::NonControllerHandler {
     skylanders::portal::Xbox360Portal* x360 = g_xbox360.load();
     if (x360 && x360->SeemsDisconnected()) {
       REXLOG_WARN("Portal: the Xbox 360 portal appears to have been disconnected; will keep retrying");
-      g_xbox360.store(nullptr);
+      if (g_xbox360.compare_exchange_strong(x360, nullptr)) x360->Close();  // else it can't be opened again (#277)
       return nullptr;
     }
     return x360;
@@ -651,6 +651,7 @@ class Xbox360BridgeDevice final : public skylanders::portal::PortalDevice {
   // An Xbox 360 portal answers the speaker switch without the audio version, so any answer from it
   // means a speaker (RealPortalBridge).
   bool IsXbox360Portal() const override { return true; }
+  void CloseDevice() { x360_->Close(); }
 
   // From the game's thread: one of its speaker frames (0B 17, G.726) for this portal. The bridge's
   // thread sends it (FlushSpeakerFrames), as it sends everything else here: Xbox360Portal's writes
@@ -745,6 +746,7 @@ void BridgeThread(skylanders::portal::RealPortalBridge* bridge, uint32_t generat
     }
     if (x360 && x360->SeemsDisconnected()) {
       REXLOG_WARN("Hybrid portal: the Xbox 360 portal seems unplugged; looking for it again");
+      x360->CloseDevice();
       x360 = nullptr;
       g_hybrid_x360.store(nullptr);
     }
@@ -783,6 +785,7 @@ void BridgeThread(skylanders::portal::RealPortalBridge* bridge, uint32_t generat
   g_bridge_has_real.store(false);
   g_hybrid_x360.store(nullptr);
   bridge->Step(nullptr);  // takes the copies off
+  if (x360) x360->CloseDevice();  // the next mode opens it anew
 }
 
 // Keeps a copy of a figure file before the game first saves over it in this run, and again when the
@@ -889,7 +892,8 @@ void SwitchPortalMode(std::string_view mode_text) {
   // Whatever comes next, a running bridge stops (its thread sees the new generation).
   g_bridge_generation.fetch_add(1);
   g_bridge.store(nullptr);
-  g_xbox360.store(nullptr);  // only the USB mode looks for one (UsbHotPlugPortal)
+  // Only the USB mode looks for one (UsbHotPlugPortal); given back, or the hybrid mode couldn't open it.
+  if (skylanders::portal::Xbox360Portal* x360 = g_xbox360.exchange(nullptr)) x360->Close();
   DropUsbPortal();           // the next mode opens it anew
   if (*mode == skylanders::portal::PortalMode::kNone) {
     g_portal.store(nullptr);
