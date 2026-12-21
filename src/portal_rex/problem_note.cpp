@@ -28,6 +28,7 @@
 
 #include "dev/where.h"
 #include "portal_rex/menu_draw.h"
+#include "portal_rex/pc_facts.h"
 #include "portal_rex/png_file.h"
 #include "portal_rex/portal_menu.h"
 #include "portal_rex/portal_menu_input.h"
@@ -94,7 +95,7 @@ std::string SettingsText() {
 struct Note {
   std::string kind;   // kKinds' English name, or the quick note's
   std::string words;  // typed by the player, may be empty
-  std::string portal, place, settings;
+  std::string portal, place, settings, screens, helpers;
   std::tm when{};
   long long ran = 0;  // seconds since the program started
   bool has_picture = false;
@@ -111,6 +112,8 @@ Note TakeNote(std::string kind) {
   note.portal = PortalFiguresText();
   note.place = dev::PlaceText();
   note.settings = SettingsText();
+  note.screens = ScreensText();
+  note.helpers = HelpersText();
   const std::time_t now = std::time(nullptr);
 #if defined(_WIN32)
   localtime_s(&note.when, &now);
@@ -164,6 +167,8 @@ std::string SaveNote(Note note) {
         << "On the portal: " << (note.portal.empty() ? "nothing" : note.portal) << "\n";
     // Where the player was when the note was made (games that report it, dev/where.h).
     if (!note.place.empty()) out << "Where: " << note.place << "\n";
+    if (!note.screens.empty()) out << "Screens: " << note.screens << "\n";
+    if (!note.helpers.empty()) out << "Overlays and helpers in the game: " << note.helpers << "\n";
     out << "Settings: " << note.settings << "\n"
         << "Picture: "
         << (packing ? name + ".png" : note.has_picture ? std::string("none (the last ones were still being saved)")
@@ -385,6 +390,8 @@ std::unique_ptr<ProblemNoteDialog> g_dialog;  // UI thread only
 void RegisterProblemNote(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContext* app_context) {
   g_drawer = drawer;
   g_app_context = app_context;
+  // For a report without a note; the helpers load into the game later, so they are in the notes only.
+  if (const std::string screens = ScreensText(); !screens.empty()) REXLOG_INFO("Screens: {}", screens);
   // F12: the quick note. F12 is free in the games (the SDK has F3, F4, F7 and the backtick; the
   // menus F2, F4, F5, F6, F8, F9); F10 is a Windows menu key and Print a Windows screenshot key.
   // Under a debugger Windows takes F12 for itself (a break), so there the key does nothing.

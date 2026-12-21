@@ -207,6 +207,7 @@ if(TARGET rex::runtime)
         src/portal_rex/title_music.cpp
         src/portal_rex/title_icon.cpp
         src/portal_rex/png_file.cpp
+        src/portal_rex/pc_facts.cpp
         src/portal_rex/problem_note.cpp
         src/portal_rex/problem_report.cpp
         src/portal_rex/movie_skip.cpp
