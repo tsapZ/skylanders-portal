@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <deque>
 #include <mutex>
+#include <shared_mutex>
 #include <span>
 #include <thread>
 
@@ -31,7 +32,12 @@ class Xbox360Portal {
   Xbox360Portal(const Xbox360Portal&) = delete;
   Xbox360Portal& operator=(const Xbox360Portal&) = delete;
 
-  bool IsOpen() const { return winusb_ != nullptr; }
+  // Whether the constructor opened a portal; stays true after Close().
+  bool IsOpen() const { return opened_; }
+  // Gives the portal back to Windows; everything after it fails like an unplugged portal. WinUSB lets one handle at
+  // a time in, so a portal given up but never closed kept the game itself out until it ended (as WinUsbPortalIo,
+  // Core of Light #277). Other threads may still be calling in.
+  void Close();
   // True once a transfer failed for another reason than a timeout (unplugged, driver gone).
   bool SeemsDisconnected() const { return failed_.load(); }
 
@@ -44,6 +50,7 @@ class Xbox360Portal {
  private:
   void ReaderLoop();
 
+  bool opened_ = false;     // set once, by the constructor
   void* file_ = nullptr;    // HANDLE of the device interface
   void* winusb_ = nullptr;  // WINUSB_INTERFACE_HANDLE
   void* write_event_ = nullptr;  // HANDLE, the overlapped writes' event (writes come one at a time)
@@ -59,6 +66,8 @@ class Xbox360Portal {
   std::atomic<int> logged_results_{0};       // write results logged (the first 24)
   std::atomic<uint32_t> commands_sent_{0};   // writes the portal took
   std::atomic<uint32_t> write_timeouts_{0};  // writes the portal didn't take within the timeout
+  std::mutex close_mutex_;          // one Close at a time
+  std::shared_mutex handle_mutex_;  // shared: using the handles; exclusive: Close freeing them
   std::mutex answers_mutex_;
   std::deque<std::array<uint8_t, kFrameSize>> answers_;  // guarded by answers_mutex_
 };

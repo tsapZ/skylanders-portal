@@ -36,6 +36,16 @@ namespace {
 constexpr size_t kMaxQueuedAnswers = 64;  // about a second of answers; older ones are dropped
 constexpr unsigned int kPipeTimeoutMs = 200;  // lets the reader thread see a stop request
 constexpr int kWriteTimeoutMs = 500;
+#ifdef _WIN32
+constexpr int kReadRetries = 5;  // failed reads in a row before the portal counts as unplugged (as winusb_portal_io.cpp)
+constexpr DWORD kReadRetryMs = 50;
+
+// The errors of a portal that is really gone: no use in reading again.
+bool DeviceGone(DWORD error) {
+  return error == ERROR_FILE_NOT_FOUND || error == ERROR_BAD_COMMAND || error == ERROR_NO_SUCH_DEVICE ||
+         error == ERROR_DEVICE_NOT_CONNECTED;
+}
+#endif
 
 std::string Hex(const uint8_t* data, size_t n) {
   static constexpr char kHex[] = "0123456789abcdef";
@@ -140,18 +150,25 @@ Xbox360Portal::Xbox360Portal() {
   WinUsb_FlushPipe(winusb, in_pipe_);
   file_ = file;
   winusb_ = winusb;
+  opened_ = true;
   write_event_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
   REXLOG_INFO("Portal (Xbox 360): opened on WinUSB, pipes in {:02x} out {:02x}", in_pipe_, out_pipe_);
   reader_ = std::thread([this] { ReaderLoop(); });
 }
 
-Xbox360Portal::~Xbox360Portal() {
+Xbox360Portal::~Xbox360Portal() { Close(); }
+
+void Xbox360Portal::Close() {
+  std::lock_guard<std::mutex> close_lock(close_mutex_);
   stopping_.store(true);
+  failed_.store(true);  // calls from now on fail before they reach the handles
   if (winusb_) WinUsb_AbortPipe(static_cast<WINUSB_INTERFACE_HANDLE>(winusb_), in_pipe_);
   if (reader_.joinable()) reader_.join();
+  std::unique_lock<std::shared_mutex> handles(handle_mutex_);  // waits for a write still under way
   if (winusb_) WinUsb_Free(static_cast<WINUSB_INTERFACE_HANDLE>(winusb_));
   if (write_event_) CloseHandle(static_cast<HANDLE>(write_event_));
   if (file_) CloseHandle(static_cast<HANDLE>(file_));
+  winusb_ = write_event_ = file_ = nullptr;
 }
 
 void Xbox360Portal::ReaderLoop() {
@@ -160,6 +177,8 @@ void Xbox360Portal::ReaderLoop() {
   // and the game's writes queued behind it (TrapTeamRecomp #19).
   HANDLE event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
   ReaderStats stats;
+  int failed_reads = 0;       // in a row
+  bool retry_logged = false;  // the first failed read only, for the log
   while (!stopping_.load()) {
     // One packet per read, as Xenia reads it: the portal's packets are 32 bytes.
     uint8_t buffer[kFrameSize] = {};
@@ -179,12 +198,23 @@ void Xbox360Portal::ReaderLoop() {
     }
     if (!ok) {
       if (error == ERROR_SEM_TIMEOUT || error == ERROR_OPERATION_ABORTED) continue;  // idle, or stopping
+      // One failed read is no unplugged portal (Core of Light #277): the pipe is reset and read again.
+      if (!stopping_.load() && !DeviceGone(error) && ++failed_reads <= kReadRetries) {
+        if (!retry_logged) {
+          retry_logged = true;
+          REXLOG_WARN("Portal (Xbox 360): read failed (error {}); trying again", error);
+        }
+        WinUsb_ResetPipe(winusb, in_pipe_);
+        Sleep(kReadRetryMs);
+        continue;
+      }
       if (!stopping_.load()) {
         REXLOG_WARN("Portal (Xbox 360): read failed (error {}); treating it as unplugged", error);
         failed_.store(true);
       }
       break;
     }
+    failed_reads = 0;
     if (got == 0) continue;
     // The portal sends full 32-byte packets (a 64-byte read held two, and the replies to the game's
     // commands were among the dropped halves once: "incompatible portal", TrapTeamRecomp #19).
@@ -223,6 +253,7 @@ void Xbox360Portal::ReaderLoop() {
 }
 
 bool Xbox360Portal::Write(std::span<const uint8_t> buffer) {
+  std::shared_lock<std::shared_mutex> handles(handle_mutex_);
   if (failed_.load() || !winusb_ || !write_event_) return false;
   // The game's first commands raw, next to the answers they get.
   if (const int n = logged_writes_.fetch_add(1); n < 24) {
@@ -370,21 +401,28 @@ Xbox360Portal::Xbox360Portal() {
   libusb_clear_halt(handle, out_ep);
   file_ = ctx;
   winusb_ = handle;
+  opened_ = true;
   in_pipe_ = in_ep;
   out_pipe_ = out_ep;
   REXLOG_INFO("Portal (Xbox 360): opened on libusb, endpoints in {:02x} out {:02x}", in_pipe_, out_pipe_);
   reader_ = std::thread([this] { ReaderLoop(); });
 }
 
-Xbox360Portal::~Xbox360Portal() {
+Xbox360Portal::~Xbox360Portal() { Close(); }
+
+void Xbox360Portal::Close() {
+  std::lock_guard<std::mutex> close_lock(close_mutex_);
   stopping_.store(true);
+  failed_.store(true);  // calls from now on fail before they reach the handles
   if (reader_.joinable()) reader_.join();
+  std::unique_lock<std::shared_mutex> handles(handle_mutex_);  // waits for a write still under way
   if (winusb_) {
     auto* handle = static_cast<libusb_device_handle*>(winusb_);
     libusb_release_interface(handle, 0);
     libusb_close(handle);
   }
   if (file_) libusb_exit(static_cast<libusb_context*>(file_));
+  winusb_ = file_ = nullptr;
 }
 
 void Xbox360Portal::ReaderLoop() {
@@ -439,6 +477,7 @@ void Xbox360Portal::ReaderLoop() {
 }
 
 bool Xbox360Portal::Write(std::span<const uint8_t> buffer) {
+  std::shared_lock<std::shared_mutex> handles(handle_mutex_);
   if (failed_.load() || !winusb_) return false;
   if (const int n = logged_writes_.fetch_add(1); n < 24) {
     REXLOG_INFO("Portal (Xbox 360): command {} -> {}", n + 1,
@@ -482,6 +521,7 @@ bool Xbox360Portal::Write(std::span<const uint8_t> buffer) {
 
 Xbox360Portal::Xbox360Portal() = default;
 Xbox360Portal::~Xbox360Portal() = default;
+void Xbox360Portal::Close() {}
 void Xbox360Portal::ReaderLoop() {}
 bool Xbox360Portal::Write(std::span<const uint8_t>) { return false; }
 

@@ -111,6 +111,10 @@ class UsbPortal final : public PortalDevice {
   // failing. Used by the hot-plug wrapper in portal_hook.cpp to decide when to retry.
   bool SeemsDisconnected() const { return consecutive_errors_.load() >= kDisconnectThreshold; }
 
+  // For a portal given up but, like every portal, never freed: a WinUSB one lets go of the device, else the
+  // next UsbPortal can't open it (Core of Light #277). A HID one stays open: Windows shares those.
+  void CloseDevice();
+
   // Best-effort full figure data for `slot`, built the same passive way as FigurePresent/
   // DetectedIdVariant above -- assembled from whichever blocks the game's own polling has already
   // read, never by actively polling the device ourselves. Returns nullopt until every block
