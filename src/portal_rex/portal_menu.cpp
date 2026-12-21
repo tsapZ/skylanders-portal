@@ -120,6 +120,7 @@ enum class Text {
   kTitle,
   kPlayer,
   kRecent,
+  kAllTab,
   kFavourites,
   kFavourite,
   kUnfavourite,
@@ -271,6 +272,7 @@ constexpr const char* kEnglish[] = {
     "PORTAL OF POWER",
     "Player %u",
     "Recent",
+    "All",
     "Favourites",
     "Favourite",
     "Unfavourite",
@@ -427,6 +429,7 @@ constexpr const char* kGerman[] = {
     "MAGISCHES PORTAL",
     "Spieler %u",
     "Zuletzt",
+    "Alle",
     "Favoriten",
     "Favorit",
     "Kein Favorit",
@@ -1179,6 +1182,7 @@ struct Tab {
   std::string game;  // game tabs: every character with a version from this game
   bool recent = false;
   bool favourites = false;  // the player's favourite characters, grouped like a game tab
+  bool all = false;         // every Skylander of the game tabs, grouped like one
   bool items = false;
   bool guest = false;  // the co-op guest's own figures (network_figures.h), in a menu the guest's pad opened
   bool titled = false;                   // rows named by row_titles (items: games; vehicles: terrain)
@@ -1741,6 +1745,8 @@ class Library {
       if (!sorted.elements.empty() || sorted.empty_text) tabs_.push_back(std::move(sorted));
     }
 
+    AddAllTab(games);
+
     // Magic items and adventure packs last, one row per game.
     Tab item_tab;
     item_tab.title = T(Text::kItems);
@@ -1756,6 +1762,46 @@ class Library {
       item_tab.rows.push_back(std::move(row));
     }
     if (!item_tab.rows.empty()) tabs_.push_back(std::move(item_tab));
+  }
+
+  // Every Skylander of the game tabs in one tab before them (twiztedgh on Discord, 2026-12-21): a row per element, in it
+  // by the game the character first came out in, one card per character with all its versions. No traps or vehicles, they
+  // have their own tab where the game takes them. With a single game tab (Spyro's Adventure) it would be the same list
+  // twice, so it isn't there.
+  void AddAllTab(const std::vector<std::string>& games) {
+    size_t first = tabs_.size(), game_tabs = 0;
+    for (size_t t = 0; t < tabs_.size(); ++t) {
+      if (tabs_[t].game.empty()) continue;
+      first = std::min(first, t);
+      if (!tabs_[t].rows.empty()) ++game_tabs;
+    }
+    if (game_tabs < 2) return;
+    std::vector<size_t> chars;
+    for (size_t i = 0; i < characters_.size(); ++i) {
+      const Character& character = characters_[i];
+      if (character.item) continue;
+      const std::string_view category = character.versions.front().sky->category;
+      if (category == "Traps" || category == "Vehicles" || category == "Vehicle Variants") continue;
+      chars.push_back(i);
+    }
+    const auto debut = [&](size_t i) {
+      return std::find(games.begin(), games.end(), characters_[i].debut_game) - games.begin();
+    };
+    std::stable_sort(chars.begin(), chars.end(), [&](size_t a, size_t b) {
+      const auto element_a = ElementRank(characters_[a].element), element_b = ElementRank(characters_[b].element);
+      return element_a != element_b ? element_a < element_b : debut(a) < debut(b);
+    });
+    Tab tab;
+    tab.title = T(Text::kAllTab);
+    tab.all = true;
+    for (size_t i : chars) {
+      if (tab.elements.empty() || tab.elements.back() != characters_[i].element) {
+        tab.elements.push_back(characters_[i].element);
+        tab.rows.emplace_back();
+      }
+      tab.rows.back().push_back(i);
+    }
+    if (!tab.rows.empty()) tabs_.insert(tabs_.begin() + first, std::move(tab));
   }
 
   // The character a figure plays as in this game ("Chop Chop" for Eon's Elite Chop Chop, the
@@ -1926,13 +1972,14 @@ class Library {
   }
 
   // Finds the tab, element and position of the character a figure belongs to, in the tab of the
-  // figure's own game if it is listed there.
+  // figure's own game if it is listed there, in the "All" tab only when no other has it.
   bool Locate(const SkylanderInfo* sky, size_t& tab, size_t& element, size_t& position) const {
     std::vector<size_t> order;
     for (size_t t = 0; t < tabs_.size(); ++t) {
       if (tabs_[t].game == sky->game) order.insert(order.begin(), t);
       else order.push_back(t);
     }
+    std::stable_partition(order.begin(), order.end(), [&](size_t t) { return !tabs_[t].all; });
     for (size_t t : order) {
       for (size_t e = 0; e < tabs_[t].rows.size(); ++e) {
         const auto& chars = tabs_[t].rows[e];
@@ -3485,8 +3532,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (!library_.recent().empty()) selected_ = extras_.size();
     if (library_.recent().empty() && extras_.empty() && library_.tabs().size() > 1) {
       tab_ = 1;
-      // The favourites tab comes right after Recent: with nothing to open there, a game tab.
-      while (tab_ + 1 < library_.tabs().size() && library_.tabs()[tab_].favourites) ++tab_;
+      // The favourites and "All" come right after Recent: with nothing to open there, a game tab.
+      while (tab_ + 1 < library_.tabs().size() && (library_.tabs()[tab_].favourites || library_.tabs()[tab_].all)) ++tab_;
       for (const LiftedFigure& figure : lifted_) {
         if (figure.sky && library_.Locate(figure.sky, tab_, element_, selected_)) break;
       }
@@ -3627,10 +3674,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     return &library_.recent()[std::min(selected_ - extras_.size(), library_.recent().size() - 1)];
   }
 
-  // A card on a game tab, or on the Favourites tab, which has the same cards.
+  // A card on a game tab, or on the Favourites or "All" tab, which have the same cards.
   bool OnGameCardTab() const {
     const Tab& tab = CurrentTab();
-    return tab.favourites || (!tab.recent && !tab.items && !tab.game.empty());
+    return tab.favourites || tab.all || (!tab.recent && !tab.items && !tab.game.empty());
   }
 
   // The player who has this character on the portal, if it's another one.
