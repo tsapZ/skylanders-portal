@@ -82,6 +82,10 @@ REXCVAR_DEFINE_BOOL(portal_menu_later_versions, false, "Portal",
                     "characters this game knows (those figures, Series 2 Spyro in Spyro's "
                     "Adventure, are among each character's versions anyway; the game plays them as "
                     "its own)");
+REXCVAR_DEFINE_BOOL(portal_menu_take_off, false, "Portal",
+                    "Opening the portal menu during play takes the player's Skylander off the portal, and the game "
+                    "shows its own portal screen; B puts it back. Off: the Skylander stays on and the game pauses. Not "
+                    "for Giants: it writes the gold to the toy only at area changes, so the gold collected since is lost");
 REXCVAR_DEFINE_STRING(portal_menu_leave_button, "b", "Portal",
                       "The button of the game's portal screen that lets a second player leave "
                       "(\"b\" in Giants and Swap Force, \"rs\" in Spyro's Adventure); the menu's "
@@ -3208,8 +3212,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       library_.Build(user_);
       // Asked for a trap or a vehicle: the Skylander stays on (lifting it made the game forget the
       // request); it comes off only if the player picks another Skylander after all. The same in a
-      // game that keeps it on (KeepSkylanderOnWhileMenuOpen, Giants: its gold, #99).
-      stays_on_ = companion_request_.has_value() || g_keep_on_open.load();
+      // game that keeps it on (KeepSkylanderOnWhileMenuOpen, Giants: its gold, #99), unless the player wants it off.
+      stays_on_ = companion_request_.has_value() || (g_keep_on_open.load() && !REXCVAR_GET(portal_menu_take_off));
       if (!stays_on_) lifted_ = LiftPlayer(user_);
       lift_time_ = Clock::now();
       // What this player has on the portal, for the cards' pills: the Skylander just lifted (back on
