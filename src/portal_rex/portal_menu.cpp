@@ -163,6 +163,7 @@ enum class Text {
   kClose,
   kNothingOwned,
   kItemTakenOff,
+  kExtraWaits,
   kXpToNext,
   kXpTop,
   kPlayTime,
@@ -315,6 +316,7 @@ constexpr const char* kEnglish[] = {
     "Close",
     "No figures of your own here. Start: options",
     "Magic item taken off the portal",
+    "It goes on with your Skylander. Now choose the Skylander.",
     "Level %u \xC2\xB7 %u XP \xC2\xB7 %u more to level %u",
     "Level %u \xC2\xB7 %u XP \xC2\xB7 top level",
     "Play time",
@@ -474,6 +476,7 @@ constexpr const char* kGerman[] = {
     "en",
     "Hier gibt es keine eigenen Figuren. Start: Optionen",
     "Magisches Objekt vom Portal genommen",
+    "Es kommt mit deinem Skylander aufs Portal. W\xC3\xA4hl jetzt den Skylander.",
     "Level %u \xC2\xB7 %u EP \xC2\xB7 noch %u bis Level %u",
     "Level %u \xC2\xB7 %u EP \xC2\xB7 h\xC3\xB6" "chstes Level",
     "Spielzeit",
@@ -3300,7 +3303,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (state_ == State::kWaiting || state_ == State::kDone) return;
     pending_paths_.clear();
     restore_ = false;
-    item_change_ = sidekick_change_ = false;
+    if (!held_extra_) item_change_ = sidekick_change_ = false;  // kept for a Skylander: the real one is it
     ResumeGame();
     state_ = State::kWaiting;
     REXLOG_INFO("Portal menu: player {} put a figure on the real portal", player_ + 1);
@@ -4377,6 +4380,21 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   // --- placing ---
 
+  // The menu the game opened because this player has no Skylander on the portal: closing it with only a magic item or a
+  // sidekick chosen leaves the game asking, the menu comes up again, and the item goes on without a Skylander, which the
+  // game doesn't take in a Heroic Challenge (Core of Light #278). There the choice is kept for the Skylander chosen next.
+  bool GameWaitsForSkylander() const {
+    return auto_opened_ && !companion_request_ && lifted_.empty() && PlayerSkylanderSlots(user_).empty();
+  }
+
+  // Kept (`chosen`) or let go again; back to the Skylanders either way only when there is something to go on with one.
+  void HoldExtra(bool chosen) {
+    held_extra_ = true;
+    if (!chosen) return;
+    ShowToast(T(Text::kExtraWaits), 4.0f);
+    OpenFirstTab();
+  }
+
   void ToggleItem(const SkylanderInfo& item) {
     if (current_item_ == &item) {
       item_path_.reset();
@@ -4404,6 +4422,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       REXLOG_INFO("Portal menu: player {} puts on {}", player_ + 1, item.name);
     }
     item_change_ = true;
+    if (GameWaitsForSkylander()) {
+      current_item_ = item_path_ ? &item : nullptr;
+      HoldExtra(current_item_ != nullptr);
+      return;
+    }
     StartCancel();
   }
 
@@ -4446,6 +4469,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       REXLOG_INFO("Portal menu: player {} brings companion {}", player_ + 1, sidekick.name);
     }
     sidekick_change_ = true;
+    if (GameWaitsForSkylander()) {
+      current_sidekick_ = sidekick_path_ ? &sidekick : nullptr;
+      HoldExtra(current_sidekick_ != nullptr);
+      return;
+    }
     StartCancel();
   }
 
@@ -4678,6 +4706,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   }
 
   void StartCancel() {
+    // B with a magic item or sidekick kept for a Skylander nobody chose: none of it goes on.
+    if (held_extra_) item_change_ = sidekick_change_ = false;
     ResumeGame();
     restore_ = true;
     state_ = State::kWaiting;
@@ -6122,6 +6152,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   std::vector<std::filesystem::path> pending_paths_;
   bool restore_ = false;
   bool item_change_ = false;
+  bool held_extra_ = false;  // an item or sidekick chosen while the game waits for a Skylander (HoldExtra)
   std::optional<std::filesystem::path> item_path_;
   const SkylanderInfo* current_sidekick_ = nullptr;  // the sidekick on the portal
   // Recent's first cards: the item and the sidekick on the portal (character indices, FindExtras).
