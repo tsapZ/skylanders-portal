@@ -380,4 +380,33 @@ Setting PlayerMenuSetting() {
   return s;
 }
 
+void AddSwapWheelSettings(SettingsPage& page) {
+  Setting button{
+      "portal_swap_wheel_buttons", "Swap wheel", "Tauschrad",
+      "Hold the button and a wheel with eight Skylanders comes up: point at one with the right stick and let go, and "
+      "it takes the place of yours. The others play on. Pinned Skylanders (R3 under Recent in the portal menu) keep "
+      "their place, the rest are the ones you played last.\n"
+      "\n"
+      "The game no longer sees the button you choose here.",
+      "Halte die Taste, und ein Rad mit acht Skylandern erscheint: Zeig mit dem rechten Stick auf einen und lass "
+      "los, dann kommt er anstelle von deinem aufs Portal. Die anderen spielen weiter. Angepinnte Skylander (R3 "
+      "unter Zuletzt im Portal-Men\xC3\xBC) behalten ihren Platz, der Rest sind die zuletzt gespielten.\n"
+      "\n"
+      "Das Spiel sieht die Taste, die du hier w\xC3\xA4hlst, nicht mehr.",
+      {{"", "Off", "Aus"},
+       {"lb", "LB", "LB"},
+       {"rb", "RB", "RB"},
+       {"ls", "L3 (press the left stick)", "L3 (linken Stick dr\xC3\xBC" "cken)"}}};
+  button.buttons = true;
+  page.settings.push_back(std::move(button));
+  page.settings.push_back(
+      {"portal_swap_wheel_place", "Swap wheel's place", "Platz des Tauschrads",
+       "Above your Skylander, or at your health bar. Where the game doesn't say where your Skylander is, it is the "
+       "health bar.",
+       "\xC3\x9C" "ber deinem Skylander oder an deiner Lebensleiste. Wo das Spiel nicht sagt, wo dein Skylander ist, "
+       "erscheint es an der Lebensleiste.",
+       {{"skylander", "Above the Skylander", "\xC3\x9C" "ber dem Skylander"},
+        {"bar", "Health bar", "Lebensleiste"}}});
+}
+
 }  // namespace skylanders

@@ -25,6 +25,8 @@ void RegisterPlayerMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
 // from there too (its button combination can be switched off).
 struct Setting;
 Setting PlayerMenuSetting();
+// The swap wheel's rows for the Controls page, after Quick swap: its button and where it comes up.
+void AddSwapWheelSettings(SettingsPage& page);
 
 // Closes the menu; call from ReXApp::OnShutdown.
 void ShutdownPlayerMenu();
