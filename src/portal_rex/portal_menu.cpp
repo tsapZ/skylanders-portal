@@ -839,6 +839,23 @@ void DrawElementBadge(ImDrawList* dl, ImVec2 c, float r, Element element, int al
     return;
   }
   dl->AddCircleFilled({c.x, c.y + r * 0.08f}, r * 1.04f, IM_COL32(0, 0, 0, alpha / 3));
+  // Kaos (only Imaginators has a picture of his): his mark as the games show it, white and glowing on a dark disc. As a
+  // pink coin it stood out beside Trap Team's own symbols.
+  if (element == Element::kKaos) {
+    for (int i = 0; i < 8; ++i) {
+      const int shade = 18 + 7 * i;
+      dl->AddCircleFilled({c.x, c.y - r * 0.03f * float(i)}, r * (1.0f - 0.08f * float(i)),
+                          IM_COL32(shade, shade, shade + 6, alpha));
+    }
+    dl->AddCircle(c, r * 0.97f, IM_COL32(6, 6, 12, alpha), 0, r * 0.07f);
+    for (int i = 0; i < 3; ++i) {
+      const ImU32 glow = IM_COL32(225, 225, 255, alpha / 7);
+      DrawElementShape(dl, c, r * (0.90f - 0.04f * float(i)), element, glow, glow, glow);
+    }
+    const ImU32 white = IM_COL32(255, 255, 255, alpha);
+    DrawElementShape(dl, c, r * 0.76f, element, white, white, white);
+    return;
+  }
   for (int i = 0; i < 8; ++i) {
     const float k = float(i) / 7.0f;
     dl->AddCircleFilled({c.x - r * 0.10f * k, c.y - r * 0.12f * k}, r * (1.0f - 0.55f * k),
