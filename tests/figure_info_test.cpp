@@ -170,6 +170,20 @@ int main() {
   CHECK(ChestCardName("Bronze Mystery Chest 12") == "Bronze Mystery Chest 12");
   CHECK(ChestCardName("Platinum Treasure Chest") == "Platinum Treasure Chest");
   CHECK(DisplayName("Eon\xE2\x80\x99s Elite Boomer") == "Eon's Elite Boomer");
+  // The marks of the special toys, a variant's as its base figure's.
+  auto kind = [](std::string_view name) {
+    const SkylanderInfo* sky = ByName(name);
+    return sky ? ToyKindOf(*sky) : ToyKind::kNone;
+  };
+  CHECK(kind("Spyro") == ToyKind::kNone);
+  CHECK(kind("Tree Rex") == ToyKind::kGiant);
+  CHECK(kind("Legendary Bouncer") == ToyKind::kGiant);
+  CHECK(kind("Nitro Freeze Blade Top") == ToyKind::kSwapper);
+  CHECK(kind("Snap Shot") == ToyKind::kTrapMaster);
+  CHECK(kind("Spitfire") == ToyKind::kSuperCharger);
+  CHECK(kind("Hot Streak") == ToyKind::kNone);
+  CHECK(kind("King Pen") == ToyKind::kSensei);
+  CHECK(kind("Sparx Dragonfly") == ToyKind::kNone);
   CHECK(ElementName(Element::kTech) == "Tech");
   CHECK(ElementName(Element::kKaos) == "Kaos");
   CHECK(ElementName(Element::kNone).empty());

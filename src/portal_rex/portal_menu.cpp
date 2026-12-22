@@ -5776,6 +5776,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       on = real || (character.sidekick ? current_sidekick_ && current_sidekick_->id == shown->id
                                        : mine_on_.count(character.name) != 0);
     }
+    // What is special about the toy, at the bottom left (the tick is at the right, the star at the top).
+    if (!character.item && !character.sidekick) {
+      DrawToyKindMark(dl, {c.x - r * 0.72f, c.y + r * 0.72f}, std::max(S(12), r * 0.28f), portal::ToyKindOf(*shown));
+    }
     if (!character.item && !character.sidekick && run::Fallen(*shown)) {
       dl->AddCircleFilled(c, r + S(1), Rgba(20, 14, 26, 105), 64);
       DrawFallenCross(dl, c, r * 0.8f);

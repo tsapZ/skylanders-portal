@@ -272,6 +272,19 @@ std::string VersionBadge(const SkylanderInfo& sky) {
 
 
 
+ToyKind ToyKindOf(const SkylanderInfo& sky) {
+  if (GetSwapperHalf(sky) != SwapperHalf::kNone) return ToyKind::kSwapper;
+  // A variant's category says only that; a figure with the same id has the kind's.
+  for (const SkylanderInfo& other : AllSkylanders()) {
+    if (other.id != sky.id) continue;
+    if (other.category == "Giants") return ToyKind::kGiant;
+    if (other.category == "Trap Masters") return ToyKind::kTrapMaster;
+    if (other.category == "SuperChargers") return ToyKind::kSuperCharger;
+    if (other.category == "Senseis" || other.category == "Villain Senseis") return ToyKind::kSensei;
+  }
+  return ToyKind::kNone;
+}
+
 std::string_view ElementName(Element element) {
   switch (element) {
     case Element::kMagic:

@@ -46,6 +46,11 @@ std::string_view CharacterName(const SkylanderInfo& sky);
 // "Swapper", "Variant", "Chase".
 std::string VersionBadge(const SkylanderInfo& sky);
 
+// The special kinds of toy, each a game's own idea, for the small mark on a menu's round picture. Variants and chase
+// variants are of their base figure's kind; plain Skylanders, items and vehicles have none.
+enum class ToyKind { kNone, kGiant, kSwapper, kTrapMaster, kSuperCharger, kSensei };
+ToyKind ToyKindOf(const SkylanderInfo& sky);
+
 // English element name ("Magic"), empty for kNone.
 std::string_view ElementName(Element element);
 

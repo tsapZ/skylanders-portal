@@ -206,4 +206,55 @@ void DrawElementShape(ImDrawList* dl, ImVec2 c, float r, Element element, ImU32 
   }
 }
 
+void DrawToyKindMark(ImDrawList* dl, ImVec2 c, float r, portal::ToyKind kind, int alpha) {
+  using portal::ToyKind;
+  if (kind == ToyKind::kNone) return;
+  constexpr float kPi = 3.14159265f;
+  const ImU32 disc = IM_COL32(16, 22, 48, alpha), rim = IM_COL32(150, 172, 216, alpha), fill = IM_COL32(236, 241, 252, alpha);
+  dl->AddCircleFilled(c, r, rim, 32);
+  dl->AddCircleFilled(c, r * 0.88f, disc, 32);
+  const float s = r * 0.62f;
+  auto P = [&](float x, float y) { return ImVec2{c.x + x * s, c.y + y * s}; };
+  switch (kind) {
+    case ToyKind::kGiant: {
+      const ImVec2 body[] = {P(-0.62f, -0.30f), P(0.62f, -0.30f), P(1.0f, 0.06f), P(0.56f, 0.92f), P(-0.56f, 0.92f), P(-1.0f, 0.06f)};
+      dl->AddConvexPolyFilled(body, 6, fill);
+      dl->AddCircleFilled(P(0, -0.66f), s * 0.30f, fill, 20);
+      break;
+    }
+    case ToyKind::kSwapper: {
+      dl->PathArcTo(P(-0.16f, -0.12f), s * 0.86f, kPi, 2 * kPi, 20);
+      dl->PathFillConvex(fill);
+      dl->PathArcTo(P(0.16f, 0.12f), s * 0.86f, 0, kPi, 20);
+      dl->PathFillConvex(fill);
+      break;
+    }
+    case ToyKind::kTrapMaster: {
+      const ImVec2 left[] = {P(-0.08f, -1.05f), P(-0.08f, 1.05f), P(-0.60f, 0.42f), P(-0.60f, -0.42f)};
+      const ImVec2 right[] = {P(0.08f, -1.05f), P(0.60f, -0.42f), P(0.60f, 0.42f), P(0.08f, 1.05f)};
+      dl->AddConvexPolyFilled(left, 4, fill);
+      dl->AddConvexPolyFilled(right, 4, IM_COL32(176, 194, 232, alpha));
+      break;
+    }
+    case ToyKind::kSuperCharger: {
+      dl->AddCircle(c, s * 0.88f, fill, 32, s * 0.26f);
+      for (const float a : {0.0f, kPi, kPi / 2}) dl->AddLine(c, P(std::cos(a) * 0.8f, std::sin(a) * 0.8f), fill, s * 0.26f);
+      dl->AddCircleFilled(c, s * 0.28f, fill, 16);
+      break;
+    }
+    case ToyKind::kSensei: {
+      ImVec2 star[8];
+      for (int i = 0; i < 8; ++i) {
+        const float a = -kPi / 2 + float(i) * kPi / 4, reach = i % 2 ? 0.42f : 1.08f;
+        star[i] = P(std::cos(a) * reach, std::sin(a) * reach);
+      }
+      dl->AddConcavePolyFilled(star, 8, fill);
+      dl->AddCircleFilled(c, s * 0.19f, disc, 16);
+      break;
+    }
+    case ToyKind::kNone:
+      break;
+  }
+}
+
 }  // namespace skylanders::menu_draw
