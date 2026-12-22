@@ -1532,15 +1532,6 @@ std::string WithFileNote(const std::string& name, const std::string& note) {
   return letters(note) == letters(name) ? note : name + " (" + note + ")";
 }
 
-// A chest card's name: the catalog's ends with a dump pack's number ("Bronze Mystery Chest 1", "Blue Chest 1 (Cursed
-// Tiki Temple)"), which says nothing on a card that stands for all of its kind.
-std::string ChestCardName(std::string name) {
-  constexpr std::string_view kNumbered = "Chest 1";
-  const size_t at = name.find(kNumbered), end = at + kNumbered.size();
-  if (at != std::string::npos && (end == name.size() || name[end] == ' ')) name.erase(end - 2, 2);
-  return name;
-}
-
 // The entry a figure stands for: its file's own (SplitToys), else the catalog's.
 const SkylanderInfo* SkyOfFile(const portal::FigureData& data,
                                const std::optional<std::filesystem::path>& path) {
@@ -2161,7 +2152,7 @@ class Library {
   // Files with one UID are copies of one toy and stay one, as for every other figure.
   static bool SplitKind(const SkylanderInfo& sky) {
     return sky.game == "Imaginators" &&
-           (sky.category == "Creation Crystals" || (sky.category == "Items" && sky.id == 235));
+           (sky.category == "Creation Crystals" || (sky.category == "Items" && sky.id == portal::kChestId));
   }
 
   void SplitToys() {
@@ -5383,7 +5374,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         const SkylanderInfo* sky = ShownVersion(character).sky;
         DrawFace(dl, c, r, sky, character.element != Element::kNone ? character.element : ElementOf(*sky), chosen);
         DrawFaceMarks(dl, c, r, character, !tab.recent && !tab.items && library_.IsFavourite(character.FavouriteKey()));
-        name = character.item ? ChestCardName(FigureName(*sky)) : character.Shown();
+        name = character.item ? portal::ChestCardName(FigureName(*sky)) : character.Shown();
       }
       // Two lines at most, each in the middle.
       const float size = S(18), wrap = step - S(8);
@@ -5764,7 +5755,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                          bool selected, bool favourite) {
     const Version& version = ShownVersion(character);
     const SkylanderInfo* shown = version.sky;
-    const std::string name = character.item ? ChestCardName(FigureName(*shown)) : character.Shown();
+    const std::string name = character.item ? portal::ChestCardName(FigureName(*shown)) : character.Shown();
     const Element element = character.element != Element::kNone ? character.element : ElementOf(*shown);
     const auto [p0, p1] =
         DrawTile(dl, a, b, element, selected, shown, name, ShortBadge(*shown));

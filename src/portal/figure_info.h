@@ -72,4 +72,10 @@ std::optional<size_t> OtherHalfFor(const SkylanderInfo& real,
 // typographic apostrophes become plain ones.
 std::string DisplayName(std::string_view catalog_name);
 
+// The mystery chests' id (Imaginators). Their catalog names end with a dump pack's number ("Bronze Mystery Chest 1",
+// "Blue Chest 1 (Cursed Tiki Temple)"), which says nothing on a card that stands for all chests of its kind (Core of
+// Light #290): the name without it. Any other name stays as it is.
+inline constexpr uint16_t kChestId = 235;
+std::string ChestCardName(std::string name);
+
 }  // namespace skylanders::portal

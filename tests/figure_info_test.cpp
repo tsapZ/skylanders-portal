@@ -162,6 +162,10 @@ int main() {
 
   CHECK(DisplayName("Dragon_s Peak") == "Dragon's Peak");
   CHECK(DisplayName("Spyro") == "Spyro");
+  CHECK(ChestCardName("Bronze Mystery Chest 1") == "Bronze Mystery Chest");
+  CHECK(ChestCardName("Blue Chest 1 (Cursed Tiki Temple)") == "Blue Chest (Cursed Tiki Temple)");
+  CHECK(ChestCardName("Bronze Mystery Chest 12") == "Bronze Mystery Chest 12");
+  CHECK(ChestCardName("Platinum Treasure Chest") == "Platinum Treasure Chest");
   CHECK(DisplayName("Eon\xE2\x80\x99s Elite Boomer") == "Eon's Elite Boomer");
   CHECK(ElementName(Element::kTech) == "Tech");
   CHECK(ElementName(Element::kKaos) == "Kaos");

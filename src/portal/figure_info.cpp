@@ -357,4 +357,13 @@ std::string DisplayName(std::string_view catalog_name) {
   return out;
 }
 
+std::string ChestCardName(std::string name) {
+  constexpr std::string_view kNumbered = "Chest 1";
+  const size_t at = name.find(kNumbered);
+  if (at == std::string::npos) return name;
+  const size_t end = at + kNumbered.size();
+  if (end == name.size() || name[end] == ' ') name.erase(end - 2, 2);
+  return name;
+}
+
 }  // namespace skylanders::portal
