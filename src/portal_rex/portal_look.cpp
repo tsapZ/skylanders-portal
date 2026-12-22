@@ -1,6 +1,7 @@
 #include "portal_rex/portal_look.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "portal/tab_row.h"
 #include "portal_rex/menu_draw.h"
@@ -69,6 +70,14 @@ MenuPage DrawMenuPage(ImDrawList* dl, float width, float height, const char* tit
   page.hints = {std::max(x0, bar0.x + S(58)), (bar0.y + bar1.y) / 2 - S(17)};
   page.hints_right = std::min(x1, bar1.x - S(58));
   return page;
+}
+
+void CentreHints(ImDrawList* dl, const MenuPage& page, int first_vertex, float end) {
+  if (page.classic) return;
+  // Whole pixels, so that the letters stay as sharp as they were drawn; a button's width holds the gap behind it.
+  const float by = std::floor((page.hints_right - (end - S(28))) / 2);
+  if (by <= 0) return;
+  for (int i = first_vertex; i < dl->VtxBuffer.Size; ++i) dl->VtxBuffer[i].pos.x += by;
 }
 
 void DrawListRow(ImDrawList* dl, ImVec2 a, ImVec2 b, bool active) {

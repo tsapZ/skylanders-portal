@@ -356,6 +356,7 @@ class AchievementsMenu final : public rex::ui::ImGuiDialog {
     }
     float x = page.hints.x;
     const float y = page.hints.y;
+    const int first_hint = dl->VtxBuffer.Size;
     if (!show_gems_ || gem_max_scroll_ > 0) {
       x += Hint(dl, {x, y}, Tr("Up / Down", "Hoch / Runter"), kHintGrey, Tr("Scroll", "Bl\xC3\xA4ttern"), false);
     }
@@ -368,7 +369,8 @@ class AchievementsMenu final : public rex::ui::ImGuiDialog {
       x += Hint(dl, {x, y}, "Y", kYellow, show_gems_ ? Tr("Achievements", "Erfolge") : Tr("Soul Gems", "Seelensteine"),
                 true, "P");
     }
-    Hint(dl, {x, y}, "B", kBackRed, Tr("Close", "Schlie\xC3\x9F" "en"), true, "Esc");
+    x += Hint(dl, {x, y}, "B", kBackRed, Tr("Close", "Schlie\xC3\x9F" "en"), true, "Esc");
+    CentreHints(dl, page, first_hint, x);
     FadeVertices(dl, first_vertex, std::chrono::duration<float>(Clock::now() - open_time_).count() / 0.15f);
     ImGui::End();
   }

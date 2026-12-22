@@ -188,9 +188,11 @@ class PlayerMenuDialog final : public rex::ui::ImGuiDialog {
     DrawColumns(dl, {page.a.x, page.a.y + S(30)}, {page.b.x, std::min(page.b.y, page.a.y + S(660))}, devices);
     float x = page.hints.x;
     const float y = page.hints.y;
+    const int first_hint = dl->VtxBuffer.Size;
     x += Hint(dl, {x, y}, "< / >", kHintGrey, Tr("Change player", "Spieler wechseln"), false);
     x += Hint(dl, {x, y}, "Y", kYellow, Tr("Connection order", "Verbindungsreihenfolge"), true, "R");
-    Hint(dl, {x, y}, "A", kAcceptGreen, Tr("Done", "Fertig"), true, "Enter");
+    x += Hint(dl, {x, y}, "A", kAcceptGreen, Tr("Done", "Fertig"), true, "Enter");
+    CentreHints(dl, page, first_hint, x);
     FadeVertices(dl, first_vertex,
                  std::chrono::duration<float>(Clock::now() - open_time_).count() / 0.15f);
     ImGui::End();

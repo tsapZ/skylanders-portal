@@ -40,6 +40,10 @@ struct MenuPage {
 };
 MenuPage DrawMenuPage(ImDrawList* dl, float width, float height, const char* title, float max_width);
 
+// Moves the row of buttons drawn from `page.hints` on (its first vertex, where the next button would start) to the
+// middle of the bar. For a page without a note at the right. Classic: they stay at the left.
+void CentreHints(ImDrawList* dl, const MenuPage& page, int first_vertex, float end);
+
 // A line of a list or a question's answer: the chosen one on a soft blue band, the others plain. Classic: a tile
 // each, the chosen one with a gold rim.
 void DrawListRow(ImDrawList* dl, ImVec2 a, ImVec2 b, bool active);

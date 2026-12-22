@@ -3558,7 +3558,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       DrawStonePortal(dl, c, r, light, true);
       const float below = c.y + r * kStonePortalBelow + S(40);
       DrawMessage(dl, {page.a.x - S(60), below - S(60)}, {page.b.x + S(60), below + S(120)}, actions);
-      DrawFooter(dl, {page.hints.x - S(38), 0}, {page.hints_right + S(38), page.hints.y + S(54)});
+      float x = page.hints.x;
+      const int first_hint = dl->VtxBuffer.Size;
+      for (const Button& h : FooterButtons()) x += Hint(dl, {x, page.hints.y}, h.glyph, h.colour, h.label, h.round, h.key);
+      CentreHints(dl, page, first_hint, x);
     } else {
       // The game stays visible, dimmed, around and slightly through the panel.
       dl->AddRectFilled({0, 0}, {W, H}, Rgba(6, 10, 30, 120));
@@ -7874,8 +7877,10 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
       line(KindOf(e), S(18), f.y + r + S(50), kDim);
     }
     float x = page.hints.x;
+    const int first_hint = dl->VtxBuffer.Size;
     if (!entries_.empty()) x += Hint(dl, {x, page.hints.y}, "A", kAcceptGreen, T(Text::kTakeOff), true, "Enter");
-    Hint(dl, {x, page.hints.y}, "B", kBackRed, T(Text::kClose), true, "Esc");
+    x += Hint(dl, {x, page.hints.y}, "B", kBackRed, T(Text::kClose), true, "Esc");
+    CentreHints(dl, page, first_hint, x);
   }
 
   void Draw(ImDrawList* dl, ImVec2 size) {
