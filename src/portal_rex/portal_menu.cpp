@@ -3654,7 +3654,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // The guest's figures this game can play (the ids it knows), from the add-on's list.
   void LoadGuestFigures() {
     guest_.clear();
-    for (const portal::NetworkGuestFigure& figure : NetworkGuestFigures(guest_slot_)) {
+    const std::vector<portal::NetworkGuestFigure> listed = NetworkGuestFigures(guest_slot_);
+    for (const portal::NetworkGuestFigure& figure : listed) {
       if (!library_.KnowsId(figure.id)) continue;
       const SkylanderInfo* sky = portal::FindSkylander(figure.id, figure.variant);
       if (!sky) continue;
@@ -3664,6 +3665,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       if (figure.name != FigureName(*sky)) card.file = figure.name;
       guest_.push_back(std::move(card));
     }
+    REXLOG_INFO("Co-op: player {}'s own figures: {} listed, {} this game knows", PlayerIndexOfUser(user_) + 1, listed.size(),
+                guest_.size());
     guest_on_ = NetworkGuestFigureOn(guest_slot_);
     if (!guest_.empty()) library_.AddGuestTab(T(Text::kGuestFigures));
   }
