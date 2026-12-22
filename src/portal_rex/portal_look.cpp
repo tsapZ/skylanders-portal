@@ -182,7 +182,7 @@ MenuPage DrawMenuPage(ImDrawList* dl, float width, float height, const char* tit
     page.hints_right = p1.x - S(38);
     return page;
   }
-  dl->AddRectFilled({0, 0}, {width, height}, Rgba(12, 20, 54, 205));
+  dl->AddRectFilled({0, 0}, {width, height}, kBackdrop);
   // The portal menu's margins, so the menus open in the same place.
   const float w = std::min({width * 0.92f, S(1900), max_width});
   const float x0 = (width - w) / 2, x1 = (width + w) / 2;

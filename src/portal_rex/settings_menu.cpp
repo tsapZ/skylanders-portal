@@ -1242,7 +1242,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
           : index >= 0 ? Tr(options[size_t(index)].en, options[size_t(index)].de)
           : s.current ? std::string(Tr("Custom", "Eigene"))
                       : CurrentValue(s);
-      const float box_w = S(270);
+      const float box_w = S(classic ? 270 : 400);
       const ImVec2 v0{r1.x - S(18) - box_w, r0.y + S(12)}, v1{r1.x - S(18), r1.y - S(12)};
       // The value's box: deep blue, lighter at the top, with a fine blue rim (the stone frame's colour).
       // The new look has the value plain on the row, its arrows on the chosen row and under the mouse.

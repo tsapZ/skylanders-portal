@@ -5317,7 +5317,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   }
 
   void DrawNewLook(ImDrawList* dl, float W, float H, const Actions& actions) {
-    dl->AddRectFilled({0, 0}, {W, H}, Rgba(12, 20, 54, 205));
+    dl->AddRectFilled({0, 0}, {W, H}, kBackdrop);
     const float margin = std::max(W * 0.04f, (W - S(1900)) / 2);
     const float x0 = margin, x1 = W - margin;
     const float hero_w = std::min(S(580), (x1 - x0) * 0.33f);
@@ -5365,7 +5365,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const State overlay = state_ == State::kDetails ? previous_state_ : state_;
     if (overlay == State::kChoosing) DrawChoices(dl, area0, area1);
     if (overlay == State::kBuilding) DrawBuilder(dl, area0, area1);
-    if (state_ == State::kDetails) DrawDetails(dl, area0, area1);
+    // One window at a time: the backups in place of the details they belong to.
+    if (state_ == State::kDetails && !backups_open_) DrawDetails(dl, area0, area1);
     if (state_ == State::kDetails && backups_open_) DrawBackups(dl, area0, area1);
     if (state_ == State::kOptions) DrawOptions(dl, area0, area1);
 
@@ -7754,7 +7755,62 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
     }
   }
 
+  // The new look: the figures as round pictures in the light of the stone portal.
+  void DrawOnStone(ImDrawList* dl, ImVec2 size) {
+    const MenuPage page = DrawMenuPage(dl, size.x, size.y, T(Text::kOverviewTitle), S(1500));
+    const float width = page.b.x - page.a.x, cx = (page.a.x + page.b.x) / 2;
+    Label(dl, BoldFont(), S(21), {page.a.x + S(2), page.a.y - S(16)}, kDim, T(Text::kOverviewHint), width);
+    const SkylanderInfo* chosen =
+        cursor_ < entries_.size() && !entries_[cursor_].figures.empty() ? entries_[cursor_].figures[0] : nullptr;
+    const ImU32 light = chosen ? ElementColor(ElementOf(*chosen), 1.25f, 255) : Rgba(150, 190, 240);
+    const float pr = S(270);
+    const ImVec2 c{cx, page.b.y - pr * kStonePortalBelow - S(30)};
+    DrawStonePortal(dl, c, pr, light, false);
+    DrawStonePortal(dl, c, pr, light, true);
+    if (entries_.empty()) {
+      const char* none = T(Text::kOverviewEmpty);
+      OutlinedLabel(dl, BoldFont(), S(28), {cx - TextSize(BoldFont(), S(28), none).x / 2, page.a.y + S(190)}, kWhite, none,
+                    S(1.5f));
+    }
+    const float step = std::min(S(250), width / std::max(1.0f, float(entries_.size()))), r = step * 0.37f;
+    const float y = page.a.y + S(60) + S(250) * 0.37f;
+    for (size_t i = 0; i < entries_.size(); ++i) {
+      const PortalEntry& e = entries_[i];
+      const ImVec2 f{cx + (float(i) - float(entries_.size() - 1) / 2) * step, y};
+      if (ImGui::IsMouseHoveringRect({f.x - step / 2, f.y - r}, {f.x + step / 2, f.y + r + S(70)})) {
+        const ImGuiIO& io = ImGui::GetIO();
+        if (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f) cursor_ = i;
+        if (ImGui::IsMouseClicked(0)) {
+          cursor_ = i;
+          TakeOff(i);
+          return;  // the list changed
+        }
+      }
+      const bool active = i == cursor_;
+      const SkylanderInfo* sky = e.figures.empty() ? nullptr : e.figures[0];
+      if (active) {
+        dl->AddCircleFilled(f, r + S(13), Rgba(255, 203, 61, 46), 64);
+        dl->AddCircleFilled(f, r + S(6), kGold, 64);
+      }
+      dl->AddCircleFilled(f, r, ElementColor(sky ? ElementOf(*sky) : Element::kNone, 0.42f), 64);
+      DrawFigurePicture(dl, {f.x - r, f.y - r}, {f.x + r, f.y + r}, sky, r);
+      const auto line = [&](const std::string& text, float size, float at, ImU32 colour) {
+        const float tw = TextSize(BoldFont(), size, text).x, fit = std::min(size, size * (step - S(12)) / std::max(1.0f, tw));
+        OutlinedLabel(dl, BoldFont(), fit, {f.x - tw * fit / size / 2, at}, colour, text, S(1.5f));
+      };
+      line(NameOf(e), S(24), f.y + r + S(18), active ? kGold : kWhite);
+      line(KindOf(e), S(18), f.y + r + S(50), kDim);
+    }
+    float x = page.hints.x;
+    if (!entries_.empty()) x += Hint(dl, {x, page.hints.y}, "A", kAcceptGreen, T(Text::kTakeOff), true, "Enter");
+    Hint(dl, {x, page.hints.y}, "B", kBackRed, T(Text::kClose), true, "Esc");
+  }
+
   void Draw(ImDrawList* dl, ImVec2 size) {
+    if (NewLook()) {
+      DrawOnStone(dl, size);
+      return;
+    }
     dl->AddRectFilled({0, 0}, size, Rgba(6, 10, 30, 150));
     const float w = std::min(S(1400), size.x - S(80));
     const float h = std::min(S(860), size.y - S(60));

@@ -27,6 +27,10 @@ int DrawPlainTabs(ImDrawList* dl, ImVec2 a, float right, float size, const std::
 // The bar at the bottom that holds the buttons: morpheus284's options bar from Core of Light (assets/README.md), its ends
 // kept in shape. A plain dark bar when the picture couldn't be made.
 void DrawMenuBar(ImDrawList* dl, ImVec2 a, ImVec2 b);
+// Over the game's picture: dark enough that a menu of the game behind it (its pause menu has large white words)
+// doesn't get between the lines.
+inline constexpr ImU32 kBackdrop = IM_COL32(10, 17, 46, 228);
+
 // Off with portal_menu_classic (portal_menu.cpp), which keeps the framed panels in every menu.
 bool NewLook();
 
