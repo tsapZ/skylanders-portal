@@ -5565,7 +5565,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     } else if (overlay == State::kChoosing) {
       DrawChoices(dl, area0, area1);
     } else if (overlay == State::kBuilding) {
-      DrawBuilder(dl, area0, area1);
+      DrawBuilderPage(dl, area0, area1);
     }
     // One window at a time: the backups in place of the details they belong to.
     if (state_ == State::kDetails && !backups_open_) DrawDetailsPage(dl, area0, area1);
@@ -6288,6 +6288,79 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   // The two grids, the top one above, each with the chosen version's name; the preview shows
   // the combination.
+  // The new look's builder: the elements once over both halves, each half two rows of round pictures. The one built so far
+  // stands in the portal beside it.
+  void DrawBuilderPage(ImDrawList* dl, ImVec2 a, ImVec2 b) {
+    size_t cols = 1, rows[2] = {1, 1};
+    for (int half = 0; half < 2; ++half) {
+      cols = std::max(cols, build_[half].columns.size());
+      for (const auto& column : build_[half].columns) rows[half] = std::max(rows[half], column.size());
+    }
+    const float step = std::min(S(136), (b.x - a.x) / float(cols));
+    const float title_h = S(52), head = S(92), half_gap = S(18);
+    const float row_h = std::min(step * 0.80f + S(36), (b.y - a.y - head - 2 * title_h - half_gap) / float(rows[0] + rows[1]));
+    const float r = std::min(step * 0.40f, row_h / 2 - S(12));
+
+    // The elements, lit where the choice of the half in hand is.
+    const BuildHalf& hand = build_[build_focus_ == 1 ? 1 : 0];
+    for (size_t c = 0; c < hand.columns.size(); ++c) {
+      const float x = a.x + (float(c) + 0.5f) * step;
+      DrawElementBadge(dl, {x, a.y + S(40)}, std::min(S(30), step * 0.27f), hand.columns[c].front().element,
+                       c == hand.col ? 255 : 205);
+    }
+
+    float y = a.y + head;
+    for (int half = 0; half < 2; ++half) {
+      BuildHalf& grid = build_[half];
+      const bool focused = build_focus_ == half;
+      const char* title = T(half == 0 ? Text::kTop : Text::kBottom);
+      Label(dl, BoldFont(), S(25), {a.x + S(6), y + S(6)}, focused ? kGold : kDim, title);
+      if (const BuildTile* tile = BuildTileAt(half)) {
+        const float tx = a.x + S(6) + TextSize(BoldFont(), S(25), title).x + S(18);
+        Label(dl, BoldFont(), S(25), {tx, y + S(6)}, focused ? kWhite : kDim,
+              portal::DisplayName(portal::SwapperBaseName(*tile->sky())));
+      }
+      y += title_h;
+      if (focused && grid.col < grid.columns.size()) {
+        const float x = a.x + (float(grid.col) + 0.5f) * step;
+        dl->AddRectFilled({x - step * 0.47f, y}, {x + step * 0.47f, y + float(rows[half]) * row_h},
+                          ElementColor(grid.columns[grid.col].front().element, 1.0f, 92), step * 0.47f);
+      }
+      for (size_t c = 0; c < grid.columns.size(); ++c) {
+        for (size_t i = 0; i < grid.columns[c].size(); ++i) {
+          const ImVec2 at{a.x + (float(c) + 0.5f) * step, y + (float(i) + 0.5f) * row_h};
+          const ImVec2 t0{at.x - r, at.y - r}, t1{at.x + r, at.y + r};
+          if (state_ == State::kBuilding &&
+              (MouseSelects(t0, t1) || (ImGui::IsMouseHoveringRect(t0, t1) && ImGui::IsMouseClicked(0)))) {
+            build_focus_ = half;
+            grid.col = c;
+            grid.row = i;
+          }
+          DrawBuildFace(dl, at, r, grid.columns[c][i], c == grid.col && i == grid.row, build_focus_ == half);
+        }
+      }
+      y += float(rows[half]) * row_h + half_gap;
+    }
+  }
+
+  // One of its pictures: a dot per version under it, the other half dimmed but for its choice.
+  void DrawBuildFace(ImDrawList* dl, ImVec2 c, float r, const BuildTile& tile, bool chosen, bool focused) {
+    const SkylanderInfo* sky = tile.sky();
+    const float rr = chosen && focused ? r * 1.1f : r;
+    DrawFace(dl, c, rr, sky, tile.element, chosen && focused);
+    if (chosen && !focused) dl->AddCircle(c, r + S(3), Rgba(255, 255, 255, 210), 64, S(4));
+    if (tile.versions.size() > 1) {
+      const float dot = S(13);
+      float x = c.x - dot * float(tile.versions.size() - 1) / 2;
+      for (size_t i = 0; i < tile.versions.size(); ++i, x += dot) {
+        dl->AddCircleFilled({x, c.y + rr - S(6)}, S(6), Rgba(10, 12, 30, 220));
+        dl->AddCircleFilled({x, c.y + rr - S(6)}, S(4.2f), i == tile.version ? kGold : Rgba(255, 255, 255, 140));
+      }
+    }
+    if (!focused && !chosen) dl->AddCircleFilled(c, r + S(1), Rgba(8, 10, 26, 110), 64);
+    if (auto owner = TakenBy(sky)) DrawHolder(dl, c, rr, *owner);
+  }
+
   void DrawBuilder(ImDrawList* dl, ImVec2 area0, ImVec2 area1) {
     ImVec2 a, b;
     const float w = std::min(area1.x - area0.x, S(1240));
