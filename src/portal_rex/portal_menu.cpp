@@ -1495,6 +1495,25 @@ std::unordered_map<const SkylanderInfo*, ImaginatorPicture> g_imaginator_picture
 std::set<const SkylanderInfo*> g_split_set;
 std::mutex g_file_skies_mutex;
 std::unordered_map<std::string, const SkylanderInfo*> g_file_skies;
+// The entry of each of the player's own creation crystals, by catalog key and UID, and the entries for crystals that are not
+// theirs (a co-op guest's, one on the real portal without a file). Those must not be the catalog's own entry: it stands for
+// the player's first crystal of that kind, with its name and picture (code review 2026-12-22). With g_file_skies_mutex.
+std::map<std::pair<uint32_t, uint32_t>, const SkylanderInfo*> g_own_crystals;
+std::map<std::pair<uint32_t, uint32_t>, const SkylanderInfo*> g_other_crystals;
+std::deque<SkylanderInfo> g_other_crystal_entries;  // kept for the menu's life, as g_split_entries
+
+// The entry for the crystal `uid` of the catalog's `sky`; any other figure's is `sky` itself. `uid` 0: not known, not theirs.
+const SkylanderInfo* CrystalEntry(const SkylanderInfo* sky, uint32_t uid) {
+  if (!sky || sky->category != "Creation Crystals") return sky;
+  const auto key = std::make_pair(Key(*sky), uid);
+  std::lock_guard lock(g_file_skies_mutex);
+  if (const auto own = g_own_crystals.find(key); own != g_own_crystals.end()) return own->second;
+  const auto kind = g_own_crystals.lower_bound({key.first, 0});
+  if (kind == g_own_crystals.end() || kind->first.first != key.first) return sky;  // they have none: the entry is nobody's
+  auto [other, is_new] = g_other_crystals.try_emplace(key, nullptr);
+  if (is_new) other->second = &g_other_crystal_entries.emplace_back(*sky);
+  return other->second;
+}
 
 // A split toy's name (SplitToys) with its file's: the file's alone when the two differ only in their
 // digits (a dump pack's "Bronze Mystery Chest 22" for the catalog's "Bronze Mystery Chest 1"), else both
@@ -1521,7 +1540,9 @@ const SkylanderInfo* SkyOfFile(const portal::FigureData& data,
       if (it != g_file_skies.end()) return it->second;
     }
   }
-  return portal::FindSkylander(portal::ReadFigureId(data), portal::ReadFigureVariant(data));
+  const SkylanderInfo* sky = portal::FindSkylander(portal::ReadFigureId(data), portal::ReadFigureVariant(data));
+  if (!sky || sky->category != "Creation Crystals") return sky;
+  return CrystalEntry(sky, portal::RealPortalBridge::UidOf(data));
 }
 
 class Library {
@@ -2336,6 +2357,12 @@ class Library {
     }
     std::lock_guard lock(g_file_skies_mutex);
     g_file_skies = std::move(file_skies);
+    g_own_crystals.clear();
+    for (const OwnedFigure* figure : toys) {
+      if (figure->catalog->category == "Creation Crystals") {
+        g_own_crystals[{Key(*figure->catalog), figure->uid}] = figure->sky;
+      }
+    }
   }
 
   std::vector<OwnedFigure> storage_;
@@ -3725,6 +3752,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       // (0.9 s in Spyro's Adventure), and its "leave the game" there needs a moment. Without that screen nothing is pressed.
       if (leave_ && leave_lifted_) {
         const auto now = Clock::now();
+        // The game asks only for its own two players; Spyro's Adventure's third and fourth leave with B as soon as their
+        // Skylander is off (code review 2026-12-22: the wait held every controller for 5 s and nobody left).
+        if (!leave_asked_ && user_ >= 2) leave_asked_ = lift_time_;
         if (leave_asked_ ? now - *leave_asked_ < std::chrono::milliseconds(700)
                          : now - lift_time_ < std::chrono::seconds(5)) {
           return;
@@ -4051,7 +4081,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       if (!sky) continue;
       GuestCard card;
       card.figure = figure;
-      card.sky = sky;
+      card.sky = CrystalEntry(sky, 0);  // a guest's Imaginator, not the player's own
       if (figure.name != FigureName(*sky)) card.file = figure.name;
       guest_.push_back(std::move(card));
     }
@@ -4923,8 +4953,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   // The plainest figure of a run's character, for its picture (the names are CharacterName's).
   static const SkylanderInfo* RunFigureOf(const std::string& name) {
+    static std::unordered_map<std::string, const SkylanderInfo*> known;  // asked every frame; UI thread
+    const auto [it, is_new] = known.try_emplace(name, nullptr);
+    if (!is_new) return it->second;
     for (const SkylanderInfo& sky : portal::AllSkylanders()) {
-      if (portal::CharacterName(sky) == name && portal::run::IsRunCharacter(sky)) return &sky;
+      if (portal::CharacterName(sky) == name && portal::run::IsRunCharacter(sky)) return it->second = &sky;
     }
     return nullptr;
   }
@@ -9401,6 +9434,15 @@ void PlayerSkylanderTired(uint32_t user) {
   });
 }
 
+// Writes the last portrait; waited for before the next one and when the game closes. UI thread.
+static struct PortraitThread {
+  std::thread thread;
+  void Wait() {
+    if (thread.joinable()) thread.join();
+  }
+  ~PortraitThread() { Wait(); }
+} g_portrait_thread;
+
 void KeepImaginatorPicture(uint32_t user, int width, int height, std::vector<uint8_t> rgba) {
   if (!g_app_context || user >= rex::input::kMaxGuestUsers || width <= 0 || height <= 0 ||
       rgba.size() < size_t(width) * height * 4) {
@@ -9415,13 +9457,15 @@ void KeepImaginatorPicture(uint32_t user, int width, int height, std::vector<uin
       const auto data = software->Figure(slot);
       const uint32_t uid = data ? portal::RealPortalBridge::UidOf(*data) : 0;
       if (!uid) continue;
+      sky = CrystalEntry(sky, uid);  // a file made since the last look through the folder has the catalog's entry
       // Written on a thread of its own: a PNG takes some 20 ms, a frame has less.
-      std::thread([path = portal::GameImaginatorPicture(FiguresDir(), uid), sky, user, width, height,
+      g_portrait_thread.Wait();
+      g_portrait_thread.thread = std::thread([path = portal::GameImaginatorPicture(FiguresDir(), uid), sky, user, width, height,
                    rgba = std::move(rgba)] {
         std::error_code ec;
         std::filesystem::create_directories(path.parent_path(), ec);
         if (!WritePng(path, width, height, rgba.data())) {
-          REXLOG_WARN("Portal menu: an Imaginator's portrait couldn't be written to {}", PathUtf8(path.parent_path()));
+          REXLOG_WARN("Portal menu: an Imaginator's portrait couldn't be written");
           return;
         }
         // No name and no number in the log: the Imaginator is the player's own.
@@ -9434,7 +9478,7 @@ void KeepImaginatorPicture(uint32_t user, int width, int height, std::vector<uin
           std::error_code time_ec;
           g_imaginator_pictures[sky] = {path, std::filesystem::last_write_time(path, time_ec)};
         });
-      }).detach();
+      });
       return;
     }
   });
@@ -9687,6 +9731,7 @@ void ShutdownPortalMenu() {
   TurnRealPortalLightsOff();
   ShutdownDevOverlay();
   g_picture_cache_stop = true;
+  g_portrait_thread.Wait();
   StopItemThread();
   // The windows go before the drawer they take themselves off.
   g_overview.reset();

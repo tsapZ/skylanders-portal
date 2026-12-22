@@ -151,8 +151,15 @@ std::string WithoutFolders(const std::string& text) {
       out += text[pos++];
       continue;
     }
+    // An apostrophe ends only a path that began behind one, and only where no word goes on: "Spyro's Adventure" and
+    // "Somebody's Knight.dump" are names (code review 2026-12-22: the rest of such a path stayed in the report).
+    const bool quoted = pos > 0 && text[pos - 1] == '\'';
+    const auto ends = [&](size_t at) {
+      if (text[at] == '\'') return quoted && (at + 1 >= text.size() || !WordByte(text[at + 1]));
+      return OneOf(text[at], "\"<>|*?\r\n\t") || PathStart(text, at);
+    };
     size_t end = pos + 1;
-    while (end < text.size() && !OneOf(text[end], "\"'<>|*?\r\n\t") && !PathStart(text, end)) ++end;
+    while (end < text.size() && !ends(end)) ++end;
     const std::string_view path = std::string_view(text).substr(pos, end - pos);
     const size_t cut = path.find_last_of("/\\");
     if (cut == std::string_view::npos) {

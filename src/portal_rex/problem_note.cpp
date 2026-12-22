@@ -106,8 +106,22 @@ std::string SettingsText() {
   return text;
 }
 
+// A setting that holds the player's own words or files, whatever its value looks like: Core of Light starts each game with
+// the profile's name in user_name, and a figure's file can be named after its owner (code review 2026-12-22).
+bool OwnWords(std::string_view name) {
+  for (std::string_view own : {"user_name", "portal_figure", "portal_swap_row", "mods", "input_script", "input_record", "cl",
+                               "dump_shaders", "dump_source"}) {
+    if (name == own) return true;
+  }
+  for (std::string_view end : {"_dir", "_root", "_roots", "_path", "_file"}) {
+    if (name.ends_with(end)) return true;
+  }
+  return false;
+}
+
 // Every setting that isn't at its default, "name=value (default), ...": the difference to a fresh start is what explains a
-// problem only one player has. Never a folder, a file or a text of the player's own (those hold a slash, a space or an @).
+// problem only one player has. Never a folder, a file or a text of the player's own (OwnWords; others that hold a slash, a
+// space or an @).
 std::string ChangedSettingsText() {
   const auto tame = [](const std::string& value) {
     return value.size() <= 40 && value.find_first_of("/\\@ \"'\r\n") == std::string::npos;
@@ -118,7 +132,7 @@ std::string ChangedSettingsText() {
     if (!info || info->type == rex::cvar::FlagType::Command || name == "settings_version") continue;
     const std::string default_value = info->default_value;  // copied: the pointer lasts until the registry changes
     const std::string value = rex::cvar::GetFlagByName(name);
-    text += (text.empty() ? "" : ", ") + name + "=" + (tame(value) ? value : "<own>") + " (" +
+    text += (text.empty() ? "" : ", ") + name + "=" + (tame(value) && !OwnWords(name) ? value : "<own>") + " (" +
             (tame(default_value) ? default_value : "<own>") + ")";
   }
   return text.empty() ? "none" : text;

@@ -169,6 +169,7 @@ int main() {
     for (int i = 0; i < 9; ++i) log += "[12:00:0" + std::to_string(i) + "] saved changes back to slot 1's figure file\n";
     log +=
         "[12:00:10] Where: Level_1 at 1.0 2.0 3.0\n[12:05:10] Where: Level_1 at 4.0 5.0 6.0\n"
+        "cannot load 'E:\\Somebody's Toys\\Somebody's Knight.dump'\nlast F:\\Spyro's Adventure\\Somebody\\d.xex\n"
         "figure 'E:\\Toys\\Somebody 1.dump' on\npath='game:\\movies\\a.bik'\nsee https://example.org/a/b\n"
         "audio endpoint 'Tim's Head: Phones': 2 ch, 48000 Hz\nfrom C:/one/a.txt to C:/two/b.txt\nmine %USERPROFILE%\\OneDrive\\Somebody 2.dump\ndrive /run/media/someone/Disk/c.iso\n";
     WriteFile(tidy / L"logs" / L"session.log", log);
@@ -183,6 +184,7 @@ int main() {
     CHECK(text.find("[12:00:08] saved changes back to slot 1's figure file (9 of these in all)\n") != std::string::npos);
     CHECK(text.find("4.0 5.0 6.0") != std::string::npos);
     CHECK(text.find("'<path>\\<figure>.dump' on") != std::string::npos);
+    CHECK(text.find("cannot load '<path>\\<figure>.dump'\nlast <path>\\d.xex\n") != std::string::npos);
     CHECK(text.find("path='game:\\movies\\a.bik'") != std::string::npos);
     CHECK(text.find("https://example.org/a/b") != std::string::npos);
     CHECK(text.find("from <path>/a.txt to <path>/b.txt\n") != std::string::npos);
