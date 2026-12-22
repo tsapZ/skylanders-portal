@@ -8078,8 +8078,8 @@ bool DrawSymbol(ImDrawList* dl, ImVec2 c, float r, Symbol symbol, ImU32 col) {
   }
   if (!g_menu_symbols) return false;
   // The small row up to its own size and a bit, so a small symbol isn't shrunk to a third and flickers.
-  const bool small = 2 * r <= float(kSmall) * 1.25f;
-  const float cell = float(small ? kSmall : kLarge), top = small ? float(kLarge) : 0.0f;
+  const bool tiny = 2 * r <= float(kSmall) * 1.25f;
+  const float cell = float(tiny ? kSmall : kLarge), top = tiny ? float(kLarge) : 0.0f;
   const float w = float(kLarge * kCount), h = float(kLarge + kSmall), i = float(int(symbol));
   dl->AddImage(reinterpret_cast<ImTextureID>(g_menu_symbols.get()), {c.x - r, c.y - r}, {c.x + r, c.y + r},
                {i * cell / w, top / h}, {(i + 1) * cell / w, (top + cell) / h}, col);
