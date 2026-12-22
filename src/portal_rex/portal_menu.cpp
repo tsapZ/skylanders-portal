@@ -3642,6 +3642,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         if (figure.sky && library_.Locate(figure.sky, tab_, element_, selected_)) break;
       }
     }
+    kind_ = CurrentTab().kind;  // LT/RT keeps the kind that is open now, not the one before
   }
 
   // --- input ---
@@ -4113,6 +4114,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       choice_ = 0;
       choice_scroll_ = 0;
       followed_choice_ = SIZE_MAX;  // follow the choice again
+      choices_frame_ = ImGui::GetFrameCount();
       state_ = State::kChoosing;
       return;
     }
@@ -4129,6 +4131,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         choice_ = 0;
         choice_scroll_ = 0;
         followed_choice_ = SIZE_MAX;  // follow the choice again
+        choices_frame_ = ImGui::GetFrameCount();
         state_ = State::kChoosing;
         return;
       }
@@ -4160,6 +4163,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     choice_ = 0;
     choice_scroll_ = 0;
     followed_choice_ = SIZE_MAX;  // follow the choice again
+    choices_frame_ = ImGui::GetFrameCount();
     state_ = State::kChoosing;
   }
 
@@ -4391,7 +4395,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       case OptionRow::Kind::kClassic:
         SetOption("portal_menu_classic", REXCVAR_GET(portal_menu_classic) ? "false" : "true");
         REXLOG_INFO("Portal menu: option: classic look {}", REXCVAR_GET(portal_menu_classic) ? "on" : "off");
-        return;  // the lists stay as they are
+        break;  // each look has its own tabs: made anew below
       case OptionRow::Kind::kSoulGemRun:
         SetOption("run_soul_gems", REXCVAR_GET(run_soul_gems) ? "false" : "true");
         REXLOG_INFO("Portal menu: Soul Gem run {} ({} found)", REXCVAR_GET(run_soul_gems) ? "on" : "off",
@@ -5466,8 +5470,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       Label(dl, BoldFont(), S(22), {lx + S(22), y}, kDim, trait->name);
     }
     y += S(44);
-    const OwnedFigure* owned = FileOf(figures[0]);
-    if (item || !owned || !owned->stats || IsCompanion(figures[0])) return;  // no level on a trap or vehicle
+    // A swapper's details show one half at a time, each with its own level, gold and hat.
+    const auto* shown = figures[state_ == State::kDetails ? std::min(detail_half_, figures.size() - 1) : 0];
+    const OwnedFigure* owned = FileOf(shown);
+    if (item || !owned || !owned->stats || IsCompanion(shown)) return;  // no level on a trap or vehicle
     const portal::FigureStats& stats = *owned->stats;
     char text[64];
     std::snprintf(text, sizeof(text), "Level %u", unsigned(stats.level));
@@ -5488,7 +5494,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       DrawHat(dl, {x, y}, width, stats.hat, true);
       y += S(64);
     }
-    if (state_ != State::kDetails || backups_open_ || !UpgradesFor(*figures[0])) return;  // else they stand on the page
+    if (state_ != State::kDetails || backups_open_ || !UpgradesFor(*shown)) return;  // else they stand on the page
     for (const std::string& fact : StatsLines(stats)) {
       const float h = TextSize(BoldFont(), S(18), fact, width).y;
       if (y + h > b.y) break;
@@ -6248,7 +6254,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         // Not the second click of a double click: the first one, on the card, opened this list, and the line that came
         // up under the mouse was picked unseen (Core of Light #252: a new trap with a villain nobody asked for).
         if (ImGui::IsMouseHoveringRect(r0, r1) && ImGui::IsMouseClicked(0) &&
-            ImGui::GetIO().MouseClickedCount[0] == 1) {
+            ImGui::GetIO().MouseClickedCount[0] == 1 &&
+            ImGui::GetFrameCount() != choices_frame_) {  // nor that first click itself: the list is drawn in its frame
           ConfirmChoice(choice);
           return;
         }
@@ -7065,6 +7072,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     ImVec2 a, b;
   };
   size_t detail_half_ = 0;
+  int choices_frame_ = -1;  // the frame in which the list of versions opened
   size_t detail_focus_ = 0;
   std::vector<DetailIcon> detail_icons_;
   // Details view: the backups of the file shown (Y), the one chosen, and the question before one
