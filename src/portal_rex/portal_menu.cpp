@@ -4779,9 +4779,14 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       }
       return;
     }
-    if (a.back) {  // they stay for the next time the menu opens
+    if (a.back) {  // they stay for the next time the menu opens; the library behind them has no Skylander to pick yet
+      StartCancel();
+      return;
+    }
+    if (a.options) {  // the mode is changed or left there; closed again, the page comes back
       run_packs_.clear();
-      state_ = State::kBrowsing;
+      run_offer_shown_ = false;
+      OpenOptions();
       return;
     }
     const size_t places = run_packs_.size();
@@ -5629,7 +5634,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         std::snprintf(text, sizeof(text), T(Text::kNewPacks), unsigned(left));
         add("X", Rgba(46, 134, 222), text, true, "L");
       }
-      if (!opened) add("B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
+      if (!opened) {
+        add("B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
+        add("Start", grey, T(Text::kOptions), false, "O");
+      }
       return out;
     }
     if (state_ == State::kRun) {
