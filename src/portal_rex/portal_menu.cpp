@@ -47,6 +47,7 @@
 #include "portal/figure_info.h"
 #include "portal/figure_stats.h"
 #include "portal/hybrid/real_portal_bridge.h"
+#include "portal/imaginator_picture.h"
 #include "portal/menu_favourites.h"
 #include "portal/software/software_portal.h"
 #include "portal/swap_wheel.h"
@@ -1472,6 +1473,13 @@ std::map<std::pair<uint32_t, uint32_t>, const SkylanderInfo*> g_split_by_uid;
 // The Imaginators' own names by their crystal's entry (Library::IndexOwned), for the screen only: a player's words, so the
 // log and the problem reports keep the catalog's name (FigureName, ComboName). UI thread.
 std::unordered_map<const SkylanderInfo*, std::string> g_imaginator_names;
+// Their pictures (imaginator_picture.h, Core of Light #296), looked up with the names: the crystals share one catalog
+// entry and so one picture otherwise.
+struct ImaginatorPicture {
+  std::filesystem::path file;
+  std::filesystem::file_time_type time{};
+};
+std::unordered_map<const SkylanderInfo*, ImaginatorPicture> g_imaginator_pictures;
 std::set<const SkylanderInfo*> g_split_set;
 std::mutex g_file_skies_mutex;
 std::unordered_map<std::string, const SkylanderInfo*> g_file_skies;
@@ -2252,12 +2260,18 @@ class Library {
       if (it == owned_.end() || figure.mtime > it->second.mtime) owned_[Key(*figure.sky)] = figure;
     }
     g_imaginator_names.clear();
+    g_imaginator_pictures.clear();
     for (const OwnedFigure& figure : storage_) {
       if (!figure.sky || figure.sky->category != "Creation Crystals") continue;
       const OwnedFigure* owned = Owned(figure.sky);
-      if (owned && owned->stats && !owned->stats->nickname.empty()) {
-        g_imaginator_names[figure.sky] = owned->stats->nickname;
-      }
+      if (!owned) continue;
+      const std::string nickname = owned->stats ? owned->stats->nickname : std::string();
+      if (!nickname.empty()) g_imaginator_names[figure.sky] = nickname;
+      ImaginatorPicture picture{portal::FindImaginatorPicture(FiguresDir(), owned->path, nickname, owned->uid)};
+      if (picture.file.empty()) continue;
+      std::error_code ec;
+      picture.time = std::filesystem::last_write_time(picture.file, ec);
+      g_imaginator_pictures[figure.sky] = std::move(picture);
     }
   }
 
@@ -2426,9 +2440,46 @@ std::set<uint32_t> g_square_pictures;                      // keys of g_textures
 // A replaced texture may still be in this frame's draw list: kept for a few frames.
 std::vector<std::pair<int, std::unique_ptr<rex::ui::ImmediateTexture>>> g_replaced_textures;
 
+// An Imaginator's own picture as a texture, by its file; read again when the file changed.
+struct ImaginatorTexture {
+  std::filesystem::file_time_type time{};
+  std::unique_ptr<rex::ui::ImmediateTexture> texture;  // null: the file can't be shown
+  bool square = false;
+};
+std::map<std::filesystem::path, ImaginatorTexture> g_imaginator_textures;
+
+const ImaginatorTexture* ImaginatorTextureOf(const SkylanderInfo* sky) {
+  const auto picture = g_imaginator_pictures.find(sky);
+  if (picture == g_imaginator_pictures.end()) return nullptr;
+  const auto held = g_imaginator_textures.find(picture->second.file);
+  const ImaginatorTexture* before = held != g_imaginator_textures.end() ? &held->second : nullptr;
+  if (before && before->time == picture->second.time) return before->texture ? before : nullptr;
+  if (!g_picture_budget.Take()) return before && before->texture ? before : nullptr;
+  PictureSpent spent;
+  ImaginatorTexture made;
+  made.time = picture->second.time;
+  int width = 0, height = 0;
+  std::vector<uint8_t> rgba;
+  // The player's own can be any PNG: nothing a graphics card wouldn't take.
+  if (ReadPng(picture->second.file, width, height, rgba) && width > 0 && height > 0 && width <= 4096 && height <= 4096 &&
+      rgba.size() >= size_t(width) * height * 4) {
+    made.texture = g_immediate_drawer->CreateTexture(uint32_t(width), uint32_t(height),
+                                                     rex::ui::ImmediateTextureFilter::kLinear, false, rgba.data());
+    made.square = portal::IsSquarePicture(rgba.data(), width, height);
+    spent.uploaded = made.texture != nullptr;
+  }
+  const int frame = ImGui::GetFrameCount();
+  std::erase_if(g_replaced_textures, [frame](const auto& old) { return frame - old.first > 4; });
+  ImaginatorTexture& kept = g_imaginator_textures[picture->second.file];
+  if (kept.texture) g_replaced_textures.emplace_back(frame, std::move(kept.texture));
+  kept = std::move(made);
+  return kept.texture ? &kept : nullptr;
+}
+
 // The figure's picture as a texture, or null while there is none (yet).
 ImTextureID FigureTexture(const SkylanderInfo* sky) {
   if (!sky || !g_immediate_drawer) return ImTextureID{};
+  if (const ImaginatorTexture* own = ImaginatorTextureOf(sky)) return reinterpret_cast<ImTextureID>(own->texture.get());
   const uint32_t key = Key(*sky);
   ImTextureID borrowed{};
   if (auto it = g_textures.find(key); it != g_textures.end()) {
@@ -2675,7 +2726,9 @@ void DrawFigurePicture(ImDrawList* dl, ImVec2 a, ImVec2 b, const SkylanderInfo* 
   if (ImTextureID texture = FigureTexture(sky)) {
     // In a circle a square picture without its light rim.
     const bool circle = rounding * 2.0f >= (b.x - a.x) * 0.98f;
-    const float in = circle && g_square_pictures.contains(Key(*sky)) ? portal::kSquarePictureInset : 0.0f;
+    const ImaginatorTexture* own = ImaginatorTextureOf(sky);
+    const bool square = own ? own->square : g_square_pictures.contains(Key(*sky));
+    const float in = circle && square ? portal::kSquarePictureInset : 0.0f;
     dl->AddImageRounded(texture, a, b, {in, in}, {1 - in, 1 - in}, IM_COL32_WHITE, rounding);
     return;
   }
@@ -9539,6 +9592,7 @@ void ShutdownPortalMenu() {
   g_check.reset();
   g_toast.reset();
   g_textures.clear();
+  g_imaginator_textures.clear();
   g_borrowed_pictures.clear();
   g_square_pictures.clear();
   g_own_picture_asked.clear();
