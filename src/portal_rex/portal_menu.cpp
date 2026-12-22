@@ -1693,7 +1693,9 @@ class Library {
       if (character.item) return Kind::kItems;
       const std::string_view category = character.versions.front().sky->category;
       if (category == "Traps") return Kind::kTraps;
-      if (category == "Creation Crystals") return Kind::kCrystals;
+      // By their ids too: the unreleased crystals ("Corrupted Air Acorn 1") lay among the Skylanders.
+      const uint16_t id = character.versions.front().sky->id;
+      if (category == "Creation Crystals" || (id >= 680 && id <= 699)) return Kind::kCrystals;
       return category == "Vehicles" || category == "Vehicle Variants" ? Kind::kVehicles : Kind::kSkylanders;
     };
     const auto columns = [&](Tab& tab, const std::vector<size_t>& chars) {
