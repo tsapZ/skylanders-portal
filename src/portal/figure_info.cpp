@@ -208,11 +208,12 @@ const CharacterElement* FindCharacter(const SkylanderInfo& sky) {
 }  // namespace
 
 Element FigureElement(const SkylanderInfo& sky) {
-  if (sky.category == "Creation Crystals") {
+  // The unreleased crystals too ("Corrupted Air Acorn 1"): they lay among the magic items in the element grid.
+  if (sky.category == "Creation Crystals" || sky.category == "Unreleased") {
     for (const CrystalElement& crystal : kCrystals) {
       if (crystal.id == sky.id) return crystal.element;
     }
-    return Element::kNone;
+    if (sky.category == "Creation Crystals") return Element::kNone;
   }
   const CharacterElement* character = FindCharacter(sky);
   return character ? character->element : Element::kNone;

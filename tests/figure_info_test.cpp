@@ -77,6 +77,8 @@ int main() {
     CHECK(food_fight && CharacterName(*food_fight) == "Food Fight");
     CHECK(food_fight && FigureElement(*food_fight) == FigureElement(*ByName("Food Fight")));
     CHECK(food_fight && FigureElement(*food_fight) != Element::kNone);
+    const SkylanderInfo* corrupted = ByName("Corrupted Air Acorn 1");  // an unreleased crystal: its id says the element
+    CHECK(corrupted && FigureElement(*corrupted) == Element::kAir);
     const SkylanderInfo* hot_streak = ByName("Instant Hot Streak");
     CHECK(hot_streak && CharacterName(*hot_streak) == CharacterName(*ByName("Hot Streak")));
     const SkylanderInfo* minion = ByName("Debug Minion");
