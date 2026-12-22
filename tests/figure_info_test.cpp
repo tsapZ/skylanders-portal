@@ -57,6 +57,10 @@ int main() {
   CHECK(ElementOf("Crypt Crusher") == Element::kUndead);
   // Creation crystals by id: "Magic Bazooker" contains Zook (Life).
   CHECK(ElementOf("Magic Bazooker") == Element::kMagic);
+  // And no crystal is a version of a character whose name is in its own.
+  for (const SkylanderInfo& sky : AllSkylanders()) {
+    if (sky.category == "Creation Crystals") CHECK(CharacterName(sky).empty());
+  }
   CHECK(ElementOf("Cy (@echoseeker715)") == Element::kMagic);
   // Traps have none, though "Fire Torch" contains Torch (Fire).
   CHECK(ElementOf("Fire Torch (Eternal Flame)") == Element::kNone);

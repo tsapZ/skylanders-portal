@@ -175,9 +175,10 @@ std::string Normalize(std::string_view s) {
 }
 
 // Traps are left out: their names say an element and a shape ("Fire Torch"), which would match
-// characters ("Torch").
+// characters ("Torch"). Imaginators' creation crystals too: "Magic Bazooker" has "Zook" in it and a crystal by
+// "echoseeker" has "Echo", so both lay among the Skylanders as versions of those two.
 bool IsCharacterCategory(std::string_view category) {
-  return category != "Items" && category != "Traps" && category != "Unreleased";
+  return category != "Items" && category != "Traps" && category != "Unreleased" && category != "Creation Crystals";
 }
 
 // The character entry whose name the figure's name contains; the longest match wins, so a variant
