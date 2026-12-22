@@ -159,6 +159,7 @@ constexpr CrystalElement kCrystals[] = {
     {680, Element::kMagic}, {681, Element::kWater}, {682, Element::kAir},  {683, Element::kUndead},
     {684, Element::kTech},  {685, Element::kFire},  {686, Element::kEarth}, {687, Element::kLife},
     {688, Element::kDark},  {689, Element::kLight},
+    {661, Element::kEarth},  // "Earth Quickshot Bebop", a player's own 3D-printed figure; no real crystal has this id
 };
 
 // Lower-case letters and digits only, so "Eye-Brawl" and "Eye Brawl" compare equal.

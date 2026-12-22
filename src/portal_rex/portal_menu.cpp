@@ -925,22 +925,21 @@ void DrawElementShape(ImDrawList* dl, ImVec2 c, float r, Element element, ImU32 
       break;
     }
     case Element::kKaos: {
-      // The chaos star: eight arrows out of a ring.
-      for (int i = 0; i < 8; ++i) {
-        const float a = i * kPi / 4.0f;
-        const float ca = std::cos(a), sa = std::sin(a), px = -sa, py = ca;
-        // Clockwise, as ImGui's filled shapes want (the anti-aliased edge goes inward otherwise).
-        const ImVec2 shaft[] = {P(ca * 0.30f - px * 0.07f, sa * 0.30f - py * 0.07f),
-                                P(ca * 0.66f - px * 0.07f, sa * 0.66f - py * 0.07f),
-                                P(ca * 0.66f + px * 0.07f, sa * 0.66f + py * 0.07f),
-                                P(ca * 0.30f + px * 0.07f, sa * 0.30f + py * 0.07f)};
-        dl->AddConvexPolyFilled(shaft, 4, fill);
-        const ImVec2 head[] = {P(ca * 0.98f, sa * 0.98f), P(ca * 0.62f + px * 0.20f, sa * 0.62f + py * 0.20f),
-                               P(ca * 0.62f - px * 0.20f, sa * 0.62f - py * 0.20f)};
-        dl->AddConvexPolyFilled(head, 3, fill);
+      // The mark on his forehead: six petals around nothing, the upper one the longest.
+      struct Petal { float degrees, from, to, half; };
+      static constexpr Petal kPetals[] = {{-90, 0.26f, 0.98f, 0.24f}, {-12, 0.34f, 0.86f, 0.19f}, {33, 0.34f, 0.84f, 0.17f},
+                                          {90, 0.34f, 0.92f, 0.16f},  {147, 0.34f, 0.84f, 0.17f}, {192, 0.34f, 0.86f, 0.19f}};
+      for (const Petal& petal : kPetals) {
+        const float a = petal.degrees * kPi / 180.0f, ca = std::cos(a), sa = std::sin(a);
+        ImVec2 points[16];
+        for (int i = 0; i < 16; ++i) {
+          const float t = float(i) * kPi / 8.0f;
+          const float along = (petal.from + petal.to) * 0.5f + std::cos(t) * (petal.to - petal.from) * 0.5f;
+          const float across = std::sin(t) * petal.half * (1.0f - 0.45f * std::cos(t));  // wider inside, narrow at its tip
+          points[i] = P(ca * along - sa * across, sa * along + ca * across);
+        }
+        dl->AddConvexPolyFilled(points, 16, fill);
       }
-      dl->AddCircleFilled(c, r * 0.36f, fill);
-      dl->AddCircleFilled(c, r * 0.18f, detail);
       break;
     }
     case Element::kNone: {

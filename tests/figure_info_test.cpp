@@ -88,11 +88,10 @@ int main() {
   // The gold Hand of Fate is a magic item like the plain one, not a variant.
   CHECK(ByName("Legendary Hand of Fate") && ByName("Legendary Hand of Fate")->category == "Items");
 
-  // Every character entry has an element, but a creation crystal with an id of no element.
+  // Every character entry has an element.
   for (const SkylanderInfo& sky : AllSkylanders()) {
     bool character = sky.category != "Items" && sky.category != "Unreleased" && sky.category != "Traps";
-    bool exception = sky.name == "Earth Quickshot Bebop (@echoseeker715)";
-    if (character && !exception && FigureElement(sky) == Element::kNone) {
+    if (character && FigureElement(sky) == Element::kNone) {
       std::fprintf(stderr, "no element: %s\n", std::string(sky.name).c_str());
       CHECK(!"every character has an element");
     }
