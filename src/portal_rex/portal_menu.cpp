@@ -1768,6 +1768,14 @@ class Library {
         tab.rows.erase(tab.rows.begin() + std::ptrdiff_t(e));
         tab.elements.erase(tab.elements.begin() + std::ptrdiff_t(e));
       }
+      // Without the items the last column may hold only what has no element (Giants' Debug Minion): it goes to the end of
+      // the column before it, not under a symbol of its own.
+      if (tab.elements.size() > 1 && tab.elements.back() == Element::kNone) {
+        const std::vector<size_t> rest = std::move(tab.rows.back());
+        tab.rows.pop_back();
+        tab.elements.pop_back();
+        tab.rows.back().insert(tab.rows.back().end(), rest.begin(), rest.end());
+      }
       if (tab.all) {
         // "All" is made without the vehicles and traps (AddAllTab).
         for (size_t i = 0; i < characters_.size(); ++i) {
