@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 namespace skylanders {
 
@@ -18,9 +19,13 @@ void NoteGameCamera(const float* view, const float* projection);
 // The camera of the last frame puts it into the picture.
 void NotePlayerPlace(uint32_t player, float x, float y, float z);
 
-// The same for a game that names its objects after the figure (467 is Enigma) and not after the player: the point is
-// for the player who has that figure on. Two players with the same Skylander share the last one told.
-void NoteFigurePlace(uint32_t toy, float x, float y, float z);
+// The player is in the game but its Skylander has no place of its own (it sits in a vehicle).
+void NotePlayerAboard(uint32_t player);
+
+// The same as NotePlayerPlace for a game that names its objects after the figure ("467_Void" is Enigma,
+// portal/object_toy.h) and not after the player: the point is for the player who has that figure on; any other name is
+// left alone. Two players with the same Skylander share the last one told.
+void NoteFigurePlace(std::string_view name, float x, float y, float z);
 
 // Has the menu ask here (SetPlayerScreenPoint). Once, after RegisterPortalMenu.
 void UsePlayerPlaces();

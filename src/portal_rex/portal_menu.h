@@ -320,6 +320,7 @@ bool CallInMenuThread(std::function<void()> fn);
 // Called on the UI thread. Without one the wheel comes up at the health bar.
 struct ScreenPoint {
   float x = 0, y = 0;
+  bool known = true;  // false: the player is in the game, but where isn't known (in a vehicle); at the health bar then
 };
 void SetPlayerScreenPoint(std::function<std::optional<ScreenPoint>(uint32_t user)> where);
 // The figure numbers (467 Enigma) of the Skylander a player has on the software portal, both halves of a swapped one.

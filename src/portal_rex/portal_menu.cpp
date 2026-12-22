@@ -29,6 +29,7 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 #include <rex/cvar.h>
+#include <rex/graphics/video_mode_util.h>
 #include <rex/input/device.h>
 #include <rex/input/input.h>
 #include <rex/logging.h>
@@ -67,6 +68,8 @@
 #include "portal_rex/run_rules.h"
 #include "portal_rex/settings_file.h"
 #include "portal_rex/soul_gems.h"
+
+REXCVAR_DECLARE(bool, present_use_actual_aspect);  // the presenter in the SDK
 
 REXCVAR_DEFINE_STRING(export_pictures, "", "Launcher",
                       "Write the figure, hat and achievement pictures to this folder and quit; for the "
@@ -7164,12 +7167,22 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
   // something that stands still.
   ImVec2 Middle(ImGuiIO& io) {
     if (REXCVAR_GET(portal_swap_wheel_place) != "bar" && g_player_point) {
-      if (const auto point = g_player_point(user_)) {
+      if (const auto point = g_player_point(user_); point && point->known) {
         const float edge = Outer() + S(12);
-        // The game's picture: 16:9 in the middle of the window, or all of it (the ultrawide view, no bars).
-        const bool bars = REXCVAR_GET(present_letterbox);
-        const float w = bars ? std::min(io.DisplaySize.x, io.DisplaySize.y * 16.0f / 9.0f) : io.DisplaySize.x;
-        const float h = bars ? w * 9.0f / 16.0f : io.DisplaySize.y;
+        // The game's picture: in the middle of the window with bars around it, in the shape the SDK gives it (the
+        // resolution's, else 16:9), or all of the window (the ultrawide view, no bars).
+        float w = io.DisplaySize.x, h = io.DisplaySize.y;
+        if (REXCVAR_GET(present_letterbox)) {
+          int32_t across = 0, down = 0;
+          if (!REXCVAR_GET(present_use_actual_aspect) ||
+              !rex::graphics::video_mode_util::TryParseResolutionPreset(REXCVAR_GET(resolution), across, down) ||
+              across <= 0 || down <= 0) {
+            across = 16;
+            down = 9;
+          }
+          w = std::min(w, h * float(across) / float(down));
+          h = w * float(down) / float(across);
+        }
         const ImVec2 p{(io.DisplaySize.x - w) / 2 + point->x * w, (io.DisplaySize.y - h) / 2 + point->y * h - Outer() - S(16)};
         return {std::clamp(p.x, edge, std::max(edge, io.DisplaySize.x - edge)),
                 std::clamp(p.y, edge, std::max(edge, io.DisplaySize.y - edge))};
@@ -7319,7 +7332,7 @@ class SwapRowOverlay final : public rex::ui::ImGuiDialog {
     std::vector<Place> places;
     Clock::time_point changed{};
     float shown = 0;
-    bool told = false;  // the game told where this player's Skylander is at least once
+    bool told = false;  // the game told where this player's Skylander is, since it is on
   };
 
   // Reads the lists again only when one of them, the setting or the player's figure changed.
@@ -7338,6 +7351,7 @@ class SwapRowOverlay final : public rex::ui::ImGuiDialog {
     }
     if (on_portal == row.on_portal && seen == row.seen) return;
     if (!on_portal.empty() && on_portal != row.on_portal) row.changed = now;
+    if (on_portal != row.on_portal) row.told = false;  // the game may not know a place for the new one
     row.on_portal = on_portal;
     row.seen = seen;
     row.places.clear();

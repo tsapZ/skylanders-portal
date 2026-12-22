@@ -10,6 +10,7 @@
 
 #include <rex/cvar.h>
 
+#include "portal/object_toy.h"
 #include "portal/screen_place.h"
 #include "portal_rex/player_menu.h"
 #include "portal_rex/portal_menu.h"
@@ -47,11 +48,14 @@ std::optional<ScreenPoint> InPicture(Clock::time_point now, float x, float y, fl
 std::optional<ScreenPoint> PlaceOf(uint32_t user) {
   const uint32_t player = PlayerIndexOfUser(user);
   const std::vector<uint16_t> toys = ToysOfPlayer(user);
+  const auto is_on = [&](uint32_t toy) {
+    return std::any_of(toys.begin(), toys.end(), [&](uint16_t t) { return t == toy || portal::FolderToy(t) == toy; });
+  };
   std::lock_guard lock(g_mutex);
   const auto now = Clock::now();
   if (player < std::size(g_players) && now - g_players[player].at <= kFresh) return g_players[player].point;
   for (const Spot& spot : g_figures) {
-    if (now - spot.at <= kFresh && std::find(toys.begin(), toys.end(), spot.toy) != toys.end()) return spot.point;
+    if (now - spot.at <= kFresh && is_on(spot.toy)) return spot.point;
   }
   return std::nullopt;
 }
@@ -86,7 +90,16 @@ void NotePlayerPlace(uint32_t player, float x, float y, float z) {
   if (const auto point = InPicture(now, x, y, z)) g_players[player] = {*point, now};
 }
 
-void NoteFigurePlace(uint32_t toy, float x, float y, float z) {
+void NotePlayerAboard(uint32_t player) {
+  if (player >= std::size(g_players)) return;
+  std::lock_guard lock(g_mutex);
+  g_players[player] = {ScreenPoint{0.5f, 0.5f, false}, Clock::now()};
+}
+
+void NoteFigurePlace(std::string_view name, float x, float y, float z) {
+  const auto known = portal::ToyOfObjectName(name);
+  if (!known) return;
+  const uint32_t toy = *known;
   const auto now = Clock::now();
   std::lock_guard lock(g_mutex);
   const auto point = InPicture(now, x, y, z);
