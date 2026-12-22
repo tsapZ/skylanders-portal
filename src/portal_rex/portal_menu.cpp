@@ -57,6 +57,7 @@
 #include "portal_rex/player_menu.h"
 #include "portal_rex/portal_look.h"
 #include "portal/network_pad_block.h"
+#include "portal/picture_shape.h"
 #include "portal_rex/network_figures.h"
 #include "portal_rex/network_pad.h"
 #include "portal_rex/portal_menu_input.h"
@@ -2285,6 +2286,7 @@ struct PictureSpent {
 constexpr double kOwnPictureWaitSeconds = 1.0;
 std::unordered_map<uint32_t, double> g_own_picture_asked;  // when each was first asked for and not there
 std::set<uint32_t> g_borrowed_pictures;                    // keys of g_textures from another game
+std::set<uint32_t> g_square_pictures;                      // keys of g_textures with a square picture (picture_shape.h)
 // A replaced texture may still be in this frame's draw list: kept for a few frames.
 std::vector<std::pair<int, std::unique_ptr<rex::ui::ImmediateTexture>>> g_replaced_textures;
 
@@ -2333,6 +2335,11 @@ ImTextureID FigureTexture(const SkylanderInfo* sky) {
     g_borrowed_pictures.erase(key);
   } else if (!own) {
     g_borrowed_pictures.insert(key);
+  }
+  if (portal::IsSquarePicture(image->rgba.data(), image->width, image->height)) {
+    g_square_pictures.insert(key);
+  } else {
+    g_square_pictures.erase(key);
   }
   g_textures[key] = std::move(texture);
   spent.uploaded = true;
@@ -2530,7 +2537,10 @@ std::string StatText(const HatStat& stat) {
 void DrawFigurePicture(ImDrawList* dl, ImVec2 a, ImVec2 b, const SkylanderInfo* sky,
                        float rounding) {
   if (ImTextureID texture = FigureTexture(sky)) {
-    dl->AddImageRounded(texture, a, b, {0, 0}, {1, 1}, IM_COL32_WHITE, rounding);
+    // In a circle a square picture without its light rim.
+    const bool circle = rounding * 2.0f >= (b.x - a.x) * 0.98f;
+    const float in = circle && g_square_pictures.contains(Key(*sky)) ? portal::kSquarePictureInset : 0.0f;
+    dl->AddImageRounded(texture, a, b, {in, in}, {1 - in, 1 - in}, IM_COL32_WHITE, rounding);
     return;
   }
   const Element element = sky ? ElementOf(*sky) : Element::kNone;
@@ -8495,6 +8505,7 @@ void ShutdownPortalMenu() {
   g_toast.reset();
   g_textures.clear();
   g_borrowed_pictures.clear();
+  g_square_pictures.clear();
   g_own_picture_asked.clear();
   g_replaced_textures.clear();
   g_art_textures.clear();
