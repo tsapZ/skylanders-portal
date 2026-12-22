@@ -1346,6 +1346,25 @@ std::string RunningGame() {
   return newest;
 }
 
+bool OfferUnreleased(const SkylanderInfo& sky, const std::string& running_game, bool owned);
+
+// Whether the running game can use this figure, for the ways past the menu's lists (quick swap, the swap wheel, the small
+// preview): the recent and pinned lists are the same files in all six games, and a Skylander of a later game only gets
+// the game's "can't be used" screen (2026-12-22). By the figure's number, as the menu's known_ids_: a later version of
+// a character the game knows is fine. With no games set, everything is.
+bool GameTakes(const SkylanderInfo& figure) {
+  const std::vector<std::string> games = SplitList(REXCVAR_GET(portal_menu_games));
+  if (games.empty()) return true;
+  if (figure.category == "Unreleased") return OfferUnreleased(figure, RunningGame(), true);
+  for (const SkylanderInfo& sky : portal::AllSkylanders()) {
+    if (sky.id == figure.id && Contains(games, sky.game) && IsPlayableCategory(sky.category) &&
+        !IsHiddenCategory(sky.category)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Whether an unreleased figure is offered (Core of Light #194): only in its own game, where a test
 // run saw it play (portal::IsPlayableUnreleased; no other game was tried with them). Imaginators'
 // unreleased toys are offered as the player's own files only, and untested: the menu can't make an
@@ -6770,7 +6789,7 @@ void QuickSwap(DeviceId device, uint32_t user) {
       }
       const std::optional<portal::FigureData> data = portal::LoadFigureFile(path);
       const SkylanderInfo* sky = data ? SkyOfFile(*data, path) : nullptr;
-      if (!sky) {  // a file the catalog doesn't know (ComboName and the log need the figure)
+      if (!sky || !GameTakes(*sky)) {  // a file the catalog doesn't know (ComboName and the log need the figure)
         usable = false;
         break;
       }
@@ -6786,7 +6805,7 @@ void QuickSwap(DeviceId device, uint32_t user) {
   ShowToast(T(Text::kQuickSwapNone));
 }
 
-// The figures in these files, or none when a file is gone or the catalog doesn't know one of them.
+// The figures in these files, or none when a file is gone or the catalog or the running game doesn't know one of them.
 std::vector<const SkylanderInfo*> FiguresOfFiles(const std::vector<std::filesystem::path>& paths) {
   std::vector<const SkylanderInfo*> figures;
   for (const auto& path : paths) {
@@ -6794,7 +6813,7 @@ std::vector<const SkylanderInfo*> FiguresOfFiles(const std::vector<std::filesyst
     if (!std::filesystem::exists(path, ec)) return {};
     const std::optional<portal::FigureData> data = portal::LoadFigureFile(path);
     const SkylanderInfo* sky = data ? SkyOfFile(*data, path) : nullptr;
-    if (!sky) return {};
+    if (!sky || !GameTakes(*sky)) return {};
     figures.push_back(sky);
   }
   return figures;
