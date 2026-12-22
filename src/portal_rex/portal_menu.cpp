@@ -9396,6 +9396,45 @@ void PlayerSkylanderTired(uint32_t user) {
   });
 }
 
+void KeepImaginatorPicture(uint32_t user, int width, int height, std::vector<uint8_t> rgba) {
+  if (!g_app_context || user >= rex::input::kMaxGuestUsers || width <= 0 || height <= 0 ||
+      rgba.size() < size_t(width) * height * 4) {
+    return;
+  }
+  g_app_context->CallInUIThread([user, width, height, rgba = std::move(rgba)]() mutable {
+    portal::SoftwarePortal* software = GetSoftwarePortal();
+    if (!software) return;
+    for (int slot : g_player_slots[user]) {
+      const SkylanderInfo* sky = FigureIn(slot);
+      if (!sky || sky->category != "Creation Crystals") continue;
+      const auto data = software->Figure(slot);
+      const uint32_t uid = data ? portal::RealPortalBridge::UidOf(*data) : 0;
+      if (!uid) continue;
+      // Written on a thread of its own: a PNG takes some 20 ms, a frame has less.
+      std::thread([path = portal::GameImaginatorPicture(FiguresDir(), uid), sky, user, width, height,
+                   rgba = std::move(rgba)] {
+        std::error_code ec;
+        std::filesystem::create_directories(path.parent_path(), ec);
+        if (!WritePng(path, width, height, rgba.data())) {
+          REXLOG_WARN("Portal menu: an Imaginator's portrait couldn't be written to {}", PathUtf8(path.parent_path()));
+          return;
+        }
+        // No name and no number in the log: the Imaginator is the player's own.
+        REXLOG_INFO("Portal menu: kept the portrait of player {}'s Imaginator", user + 1);
+        if (!g_app_context) return;
+        g_app_context->CallInUIThread([path, sky] {
+          // On its card without a new look through the folder, unless the player put a picture of their own there.
+          const auto held = g_imaginator_pictures.find(sky);
+          if (held != g_imaginator_pictures.end() && held->second.file != path) return;
+          std::error_code time_ec;
+          g_imaginator_pictures[sky] = {path, std::filesystem::last_write_time(path, time_ec)};
+        });
+      }).detach();
+      return;
+    }
+  });
+}
+
 // For tests: an input script's `tired <player 1-4>` marks that player's Skylander as out of health,
 // as the game's own signal does (the games tell it at different moments, hard to bring about).
 static struct TiredCommand {

@@ -246,6 +246,11 @@ void CompanionRequestEnded();
 // stays pickable. Any thread.
 void PlayerSkylanderTired(uint32_t user);
 
+// The portrait the game just drew for player `user`'s (0-3) Imaginator, `rgba` width * height * 4 bytes, rows top to
+// bottom: kept as its picture for the menu and the launcher (portal/imaginator_picture.h, Core of Light #296), the newest
+// each time. Nothing happens while that player's Skylander isn't a creation crystal. Any thread.
+void KeepImaginatorPicture(uint32_t user, int width, int height, std::vector<uint8_t> rgba);
+
 // The game wants back the Skylander player `user` took off and takes no other (Giants' "put the
 // Skylander back on the portal", 301_PortalError_ToyMissing, after it came off in a shop or a
 // talk; the console does the same): the menu for that player opens (unless portal_menu_auto_open
