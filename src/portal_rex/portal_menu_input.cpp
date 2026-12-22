@@ -66,6 +66,9 @@ REXCVAR_DEFINE_STRING(portal_quick_swap_buttons, "back+x", "Portal",
 REXCVAR_DEFINE_STRING(portal_swap_wheel_buttons, "", "Portal",
                       "Controller buttons that open the swap wheel while they are held: point at a Skylander "
                       "with the right stick and let go; same format as portal_menu_open_buttons, empty for none");
+REXCVAR_DEFINE_STRING(portal_swap_wheel_place, "skylander", "Portal",
+                      "Where the swap wheel comes up: above the player's Skylander, or at the health bar")
+    .allowed({"skylander", "bar"});
 // A controller button doing another button's job (F4 > Controller; SwapForceRecomp #71).
 REXCVAR_DEFINE_STRING(pad_layout, "xbox", "Input",
                       "xbox: buttons by position (the bottom one is A, as on an Xbox pad); nintendo: on Nintendo "

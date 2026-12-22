@@ -315,4 +315,12 @@ std::optional<uint32_t> NetworkFigurePlayer(uint32_t user);
 // Runs `fn` on the UI thread (false before RegisterPortalMenu). Any thread.
 bool CallInMenuThread(std::function<void()> fn);
 
+// Where a player's Skylander is on the screen, for the swap wheel over it (portal_swap_wheel_place): the point above
+// its head, 0 .. 1 from the left and from the top of the game's picture; nullopt while it isn't there or not in view.
+// Called on the UI thread. Without one the wheel comes up at the health bar.
+struct ScreenPoint {
+  float x = 0, y = 0;
+};
+void SetPlayerScreenPoint(std::function<std::optional<ScreenPoint>(uint32_t user)> where);
+
 }  // namespace skylanders

@@ -6340,8 +6340,10 @@ std::filesystem::path WheelFile(uint32_t user) {
   return FiguresDir() / ("portal_menu_wheel_p" + std::to_string(user + 1) + ".txt");
 }
 
-// Open while the player holds portal_swap_wheel_buttons: eight Skylanders in a ring at the player's side of the
-// screen, the right stick points, and letting go puts that one on the portal in place of the player's own. The game
+std::function<std::optional<ScreenPoint>(uint32_t)> g_player_point;  // SetPlayerScreenPoint; UI thread only
+
+// Open while the player holds portal_swap_wheel_buttons: eight Skylanders in a ring over the player's Skylander or
+// at the player's health bar, the right stick points, and letting go puts that one on the portal in place of the player's own. The game
 // goes on, for this player too: only the right stick and the buttons held are kept from it. UI thread.
 class SwapWheelDialog final : public rex::ui::ImGuiDialog {
  public:
@@ -6380,6 +6382,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     }
     chosen_ = portal::PointAt(float(int16_t(pad->thumb_rx)) / 32767.0f, float(int16_t(pad->thumb_ry)) / 32767.0f, chosen_);
     SetScale(io.DisplaySize.y / 1080.0f);
+    if (!middle_) middle_ = Middle(io);
     Draw(io);
   }
 
@@ -6464,14 +6467,34 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     if (on_done_) on_done_();
   }
 
-  void Draw(ImGuiIO& io) {
+  static float Ring() { return S(124); }
+  static float Size() { return S(80); }
+  static float Outer() { return Ring() + Size() * 0.68f; }
+
+  // The wheel's middle, once when it opens: it doesn't run along with the Skylander, the thumb aims better at
+  // something that stands still.
+  ImVec2 Middle(ImGuiIO& io) {
+    if (REXCVAR_GET(portal_swap_wheel_place) != "bar" && g_player_point) {
+      if (const auto point = g_player_point(user_)) {
+        const float edge = Outer() + S(12);
+        // The game's picture is 16:9 in the middle of the window.
+        const float w = std::min(io.DisplaySize.x, io.DisplaySize.y * 16.0f / 9.0f), h = w * 9.0f / 16.0f;
+        const ImVec2 p{(io.DisplaySize.x - w) / 2 + point->x * w, (io.DisplaySize.y - h) / 2 + point->y * h - Outer() - S(16)};
+        return {std::clamp(p.x, edge, std::max(edge, io.DisplaySize.x - edge)),
+                std::clamp(p.y, edge, std::max(edge, io.DisplaySize.y - edge))};
+      }
+    }
+    // Over the player's health bar: players 1 and 3 on the left, 2 and 4 on the right, 3 and 4 further in.
+    const uint32_t player = PlayerIndexOfUser(user_);
+    const float side = S(262) + (player >= 2 ? S(400) : 0.0f);
+    return {player % 2 == 0 ? side : io.DisplaySize.x - side, S(412)};
+  }
+
+  void Draw(ImGuiIO&) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const int first_vertex = dl->VtxBuffer.Size;
-    const uint32_t player = PlayerIndexOfUser(user_);
-    // Over the player's health bar: players 1 and 3 on the left, 2 and 4 on the right, 3 and 4 further in.
-    const float side = S(262) + (player >= 2 ? S(440) : 0.0f);
-    const ImVec2 c{player % 2 == 0 ? side : io.DisplaySize.x - side, S(392)};
-    const float ring = S(146), size = S(92), outer = ring + size * 0.68f, inner = ring - size * 0.72f;
+    const ImVec2 c = *middle_;
+    const float ring = Ring(), size = Size(), outer = Outer(), inner = ring - size * 0.72f;
     dl->AddCircleFilled(c, outer, Rgba(10, 24, 62, 205), 64);
     dl->AddCircle(c, outer, Rgba(95, 151, 214, 255), 64, S(5));
     constexpr float kTurn = 6.2831853f / portal::kWheelSlots;
@@ -6517,16 +6540,16 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
   // The name in the middle, a word per line when it is too long for one.
   void DrawName(ImDrawList* dl, ImVec2 c, const std::string& name) {
     std::vector<std::string> lines{name};
-    if (TextSize(BoldFont(), S(24), name).x > S(130)) {
+    if (TextSize(BoldFont(), S(22), name).x > S(104)) {
       lines.clear();
       std::stringstream words(name);
       std::string word;
       while (words >> word) lines.push_back(word);
     }
-    float y = c.y - float(lines.size()) * S(14);
+    float y = c.y - float(lines.size()) * S(13);
     for (const std::string& line : lines) {
-      Label(dl, BoldFont(), S(24), {c.x - TextSize(BoldFont(), S(24), line).x / 2, y}, kGold, line);
-      y += S(28);
+      Label(dl, BoldFont(), S(22), {c.x - TextSize(BoldFont(), S(22), line).x / 2, y}, kGold, line);
+      y += S(26);
     }
   }
 
@@ -6535,6 +6558,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
   std::function<void()> on_done_;
   std::array<Place, portal::kWheelSlots> places_;
   std::optional<int> chosen_;
+  std::optional<ImVec2> middle_;
   Clock::time_point opened_ = Clock::now();
   Clock::time_point let_go_{};
   bool waiting_ = false;
@@ -8175,6 +8199,10 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
                             OpenMenu(DeviceId::kInvalid, 0, true);
                           }
                         });
+}
+
+void SetPlayerScreenPoint(std::function<std::optional<ScreenPoint>(uint32_t user)> where) {
+  g_player_point = std::move(where);
 }
 
 int PlaceNetworkFigure(uint32_t user, const std::array<uint8_t, 1024>& data, const std::vector<int>& preferred,
