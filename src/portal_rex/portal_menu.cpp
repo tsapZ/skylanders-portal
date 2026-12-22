@@ -323,6 +323,8 @@ enum class Text {
   kNewPacks,
   kPlayOn,
   kFell,
+  kFallen,
+  kFallenInfo,
   kRunLost,
   kNewNuzlockeInfo,
   kNewNuzlockeAsk,
@@ -521,6 +523,8 @@ constexpr const char* kEnglish[] = {
     "New packs (%u left)",
     "Play",
     "%s fell and is out of the run.",
+    "Fallen",
+    "Gone until you start a new run.",
     "Everyone fell, the run is over. Options > Game mode > New run starts again.",
     "Three new packs: everyone in the run is gone, in all six games",
     "Your run is deleted, and all six games start again with three packs. This can't be undone.",
@@ -729,6 +733,8 @@ constexpr const char* kGerman[] = {
     "Neue Packs (noch %u)",
     "Spielen",
     "%s ist gefallen und nicht mehr im Durchlauf.",
+    "Gefallen",
+    "Weg, bis du einen neuen Durchlauf startest.",
     "Alle sind gefallen, der Durchlauf ist vorbei. Optionen > Spielmodus > Neuer Durchlauf f\xC3\xA4ngt neu an.",
     "Drei neue Packs: Alle im Durchlauf sind weg, in allen sechs Spielen",
     "Dein Durchlauf wird gel\xC3\xB6scht, und alle sechs Spiele fangen wieder mit drei Packs an. Das l\xC3\xA4sst "
@@ -1606,7 +1612,7 @@ class Library {
       }
       if (!listed(version.sky, version.bottom)) continue;
       playable.emplace_back(portal::CharacterName(sky));
-      if (run::Hidden(sky)) continue;  // a Nuzlocke run shows only who is in it (the owner, 2026-12-22)
+      if (run::Hidden(sky)) continue;  // a Nuzlocke run shows only who is or was in it (the owner, 2026-12-22)
       auto [it, inserted] = index.emplace(name, characters_.size());
       if (inserted) {
         Character character;
@@ -1686,7 +1692,7 @@ class Library {
             return sky->category == "Unreleased" && !OfferUnreleased(*sky, running_game, true);
           });
       const bool hidden = std::any_of(entry.figures.begin(), entry.figures.end(),
-                                      [](const SkylanderInfo* sky) { return run::Hidden(*sky); });
+                                      [](const SkylanderInfo* sky) { return run::Nuzlocke() && run::Locked(*sky); });
       if (!entry.figures.empty() && !unoffered && !hidden && known_ids_.contains(entry.figures[0]->id)) {
         recent_.push_back(std::move(entry));
       }
@@ -5629,6 +5635,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       on = real || (character.sidekick ? current_sidekick_ && current_sidekick_->id == shown->id
                                        : mine_on_.count(character.name) != 0);
     }
+    if (!character.item && !character.sidekick && run::Fallen(*shown)) {
+      dl->AddCircleFilled(c, r + S(1), Rgba(20, 14, 26, 105), 64);
+      DrawFallenCross(dl, c, r * 0.8f);
+      return;
+    }
     if (!character.item && !character.sidekick && (run::Locked(*shown) || CrystalCardLocked(character))) {
       dl->AddCircleFilled(c, r + S(1), Rgba(8, 10, 24, 185), 64);
       DrawPadlock(dl, {c.x, c.y + r * 0.12f}, r * 0.62f);
@@ -5964,6 +5975,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         dl->AddCircleFilled(half, big * 0.5f + S(4), Rgba(12, 18, 44), 64);
         DrawFace(dl, half, big * 0.5f, figures[1], ElementOf(*figures[1]), false);
       }
+      if (run::Fallen(*figures[0])) DrawFallenCross(dl, face, big * 0.72f);
     }
     DrawStonePortal(dl, c, r, light, true, item ? Element::kNone : element, !menu_draw::Animated());
     if (figures.empty()) return;
@@ -5987,6 +5999,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       Label(dl, BoldFont(), S(22), {lx + S(22), y}, kDim, trait->name);
     }
     y += S(44);
+    if (run::Fallen(*figures[0])) {
+      Label(dl, BoldFont(), S(30), {x, y}, Rgba(244, 96, 88), T(Text::kFallen));
+      Label(dl, BoldFont(), S(22), {x, y + S(42)}, kDim, T(Text::kFallenInfo), width);
+      return;
+    }
     // A swapper's details show one half at a time, each with its own level, gold and hat.
     const auto* shown = figures[state_ == State::kDetails ? std::min(detail_half_, figures.size() - 1) : 0];
     const OwnedFigure* owned = FileOf(shown);
@@ -6403,7 +6420,30 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (IsTired(shown)) DrawTired(dl, a, b);
     // Companions (sidekicks, traps, vehicles) go on another way and aren't locked (run_rules.h); a
     // creation crystal card by its Imaginators' classes.
-    if (!character.sidekick && (run::Locked(*shown) || CrystalCardLocked(character))) DrawLocked(dl, a, b);
+    if (!character.sidekick && run::Fallen(*shown)) {
+      const float w = b.x - a.x;
+      dl->AddRectFilled(a, b, Rgba(20, 14, 26, 105), S(12));
+      DrawFallenCross(dl, {(a.x + b.x) / 2, a.y + w * 0.5f}, w * 0.38f);
+    } else if (!character.sidekick && (run::Locked(*shown) || CrystalCardLocked(character))) {
+      DrawLocked(dl, a, b);
+    }
+  }
+
+  // Fallen in a Nuzlocke run: an X of two brush strokes, see-through, so the face under it stays clear.
+  void DrawFallenCross(ImDrawList* dl, ImVec2 c, float r) {
+    for (const float side : {1.0f, -1.0f}) {
+      const ImVec2 p{c.x - r * side, c.y - r}, q{c.x + r * side, c.y + r};
+      // Across the stroke, one long: thin at the ends, wide in the middle.
+      const ImVec2 n{0.7071f, -0.7071f * side};
+      const auto stroke = [&](float middle, float ends, ImU32 col) {
+        const ImVec2 shape[] = {{p.x + n.x * ends, p.y + n.y * ends},     {c.x + n.x * middle, c.y + n.y * middle},
+                                {q.x + n.x * ends, q.y + n.y * ends},     {q.x - n.x * ends, q.y - n.y * ends},
+                                {c.x - n.x * middle, c.y - n.y * middle}, {p.x - n.x * ends, p.y - n.y * ends}};
+        dl->AddConvexPolyFilled(shape, 6, col);
+      };
+      stroke(r * 0.23f, r * 0.13f, Rgba(40, 6, 10, 90));
+      stroke(r * 0.18f, r * 0.08f, Rgba(235, 48, 44, 150));
+    }
   }
 
   // Locked in a Soul Gem run: the card dimmed, a padlock and "Soul Gem" over its picture.
@@ -7818,7 +7858,7 @@ void QuickSwap(DeviceId device, uint32_t user) {
     }
     if (!usable || OtherPlayerWith(user, paths, figures)) continue;
     // Somebody who isn't in the Nuzlocke run, or fell in it: the one before.
-    if (std::any_of(figures.begin(), figures.end(), [](const SkylanderInfo* sky) { return run::Hidden(*sky); })) continue;
+    if (std::any_of(figures.begin(), figures.end(), [](const SkylanderInfo* sky) { return run::Nuzlocke() && run::Locked(*sky); })) continue;
     char text[160];
     std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), ComboName(figures).c_str());
     ShowToast(text);

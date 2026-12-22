@@ -369,7 +369,15 @@ void SetPlayable(const std::vector<std::string>& characters) {
   g_file.state.only = g_playable;
 }
 
-bool Hidden(const portal::SkylanderInfo& sky) { return Nuzlocke() && Locked(sky); }
+bool Fallen(const portal::SkylanderInfo& figure) {
+  if (!Nuzlocke()) return false;
+  const portal::SkylanderInfo& sky = RunFigure(figure);
+  std::lock_guard lock(g_mutex);
+  const std::string& fallen = State().fallen;
+  return !fallen.empty() && logic::ListHas(fallen, portal::CharacterName(sky));
+}
+
+bool Hidden(const portal::SkylanderInfo& sky) { return Nuzlocke() && Locked(sky) && !Fallen(sky); }
 
 std::vector<std::string> Packs(uint32_t user) {
   if (!Nuzlocke()) return {};

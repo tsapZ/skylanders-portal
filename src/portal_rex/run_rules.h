@@ -57,8 +57,10 @@ bool StoreMode(std::string_view name, const std::string& value);
 // Imaginators' toys need a file of the player's own.
 void SetPlayable(const std::vector<std::string>& characters);
 
-// A Nuzlocke run shows only who is in it: true for the others, those that fell too.
+// A Nuzlocke run shows only who is or was in it: Hidden is true for the others. Fallen: it was in the run and fell; it
+// keeps its place in the menu, crossed out, and can't be put on (Locked).
 bool Hidden(const portal::SkylanderInfo& sky);
+bool Fallen(const portal::SkylanderInfo& sky);
 
 // The packs `user` chooses the first Skylander from (dealt when there are none yet), empty when they have one or no
 // Nuzlocke run is on. OpenPack: who was in pack `index`, now in the run; "" when that isn't possible.
