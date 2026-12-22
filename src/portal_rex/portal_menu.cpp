@@ -1532,6 +1532,15 @@ std::string WithFileNote(const std::string& name, const std::string& note) {
   return letters(note) == letters(name) ? note : name + " (" + note + ")";
 }
 
+// A chest card's name: the catalog's ends with a dump pack's number ("Bronze Mystery Chest 1", "Blue Chest 1 (Cursed
+// Tiki Temple)"), which says nothing on a card that stands for all of its kind.
+std::string ChestCardName(std::string name) {
+  constexpr std::string_view kNumbered = "Chest 1";
+  const size_t at = name.find(kNumbered), end = at + kNumbered.size();
+  if (at != std::string::npos && (end == name.size() || name[end] == ' ')) name.erase(end - 2, 2);
+  return name;
+}
+
 // The entry a figure stands for: its file's own (SplitToys), else the catalog's.
 const SkylanderInfo* SkyOfFile(const portal::FigureData& data,
                                const std::optional<std::filesystem::path>& path) {
@@ -1597,10 +1606,15 @@ class Library {
       if (const SkylanderInfo* base = portal::ChaseTwinBase(twin)) twins[base].push_back(&twin);
     }
     std::vector<const SkylanderInfo*> entries;
+    // Chests of one kind share a card, as its versions (Core of Light #290): a split-off chest -> its catalog entry, and
+    // that entry's card.
+    std::unordered_map<const SkylanderInfo*, const SkylanderInfo*> split_from;
+    std::unordered_map<const SkylanderInfo*, size_t> item_cards;
     for (const SkylanderInfo& sky : portal::AllSkylanders()) {
       entries.push_back(&sky);
       if (auto it = splits_.find(&sky); it != splits_.end()) {
         entries.insert(entries.end(), it->second.begin(), it->second.end());
+        for (const SkylanderInfo* split : it->second) split_from.emplace(split, &sky);
       }
       if (auto it = twins.find(&sky); it != twins.end()) {
         entries.insert(entries.end(), it->second.begin(), it->second.end());
@@ -1611,6 +1625,12 @@ class Library {
       const bool game_allowed = std::find(games.begin(), games.end(), sky.game) != games.end();
       if (sky.category == "Items" && game_allowed) {
         if (!listed(&sky, nullptr)) continue;
+        const auto from = split_from.find(&sky);
+        const SkylanderInfo* kind = from == split_from.end() ? &sky : from->second;
+        if (const auto [card, is_new] = item_cards.emplace(kind, characters_.size()); !is_new) {
+          characters_[card->second].versions.push_back({&sky, nullptr});
+          continue;
+        }
         Character item;
         item.name = portal::DisplayName(sky.name);
         item.debut_game = sky.game;
@@ -2136,7 +2156,8 @@ class Library {
   // Imaginator made on it), and a dump pack has several of one kind ("Fire Acorn 0", "Fire Acorn
   // 1", ...): one catalog entry, other UIDs. With one card per entry the menu showed only the one
   // played last (ImaginatorsRecomp #18). The first UID by file name keeps the catalog's entry; each
-  // other UID gets a copy of it, its own version on the crystal's card or its own chest card.
+  // other UID gets a copy of it, a version of its own on the crystal's or the chest's card (Core of Light #290: chests
+  // had a card each).
   // Files with one UID are copies of one toy and stay one, as for every other figure.
   static bool SplitKind(const SkylanderInfo& sky) {
     return sky.game == "Imaginators" &&
@@ -3878,7 +3899,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       for (const Version& v : character.versions) {
         if (!game.empty() && (v.sky->game == game) != (pass == 0)) continue;
         if (game.empty() && pass == 1) continue;
-        // Crystals of one kind (SplitToys) by their file's name.
+        // Crystals and chests of one kind (SplitToys) by their file's name.
         choices.push_back({WithFileNote(FigureName(*v.sky), library_.SplitNote(v.sky)),
                            portal::VersionBadge(*v.sky), {v.sky}});
       }
@@ -3904,6 +3925,14 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                             [](const Choice& c) { return !c.holding.empty(); });
     }
     return choices;
+  }
+
+  // The one of an item card's toys that is on the portal, or nullptr.
+  const SkylanderInfo* ItemOnPortal(const Character& character) const {
+    if (!character.item || !current_item_) return nullptr;
+    const bool here = std::any_of(character.versions.begin(), character.versions.end(),
+                                  [&](const Version& v) { return v.sky == current_item_; });
+    return here ? current_item_ : nullptr;
   }
 
   // The version a character's card stands for in the current tab: its version from the tab's game
@@ -4102,7 +4131,21 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const Character* character = SelectedCharacter();
     if (!character) return;
     if (character->item) {
-      ToggleItem(*character->versions.front().sky);
+      // The one on the portal comes off; else, with several chests of one kind, which one.
+      if (const SkylanderInfo* on = ItemOnPortal(*character)) {
+        ToggleItem(*on);
+        return;
+      }
+      choosing_companion_ = false;
+      choices_ = ChoicesFor(*character);
+      if (choices_.size() < 2) {
+        ToggleItem(*ShownVersion(*character).sky);
+        return;
+      }
+      choice_ = 0;
+      choice_scroll_ = 0;
+      followed_choice_ = SIZE_MAX;  // follow the choice again
+      state_ = State::kChoosing;
       return;
     }
     if (character->sidekick) {
@@ -4698,6 +4741,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       if (!choice.figures.empty() && choice.figures.front()) ToggleSidekick(*choice.figures.front());
       return;
     }
+    if (choice.figures.size() == 1 && choice.figures.front() && choice.figures.front()->category == "Items") {
+      ToggleItem(*choice.figures.front());  // a chest picked among its kind
+      return;
+    }
     Confirm(choice.figures);
   }
 
@@ -4995,7 +5042,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const Character* character = SelectedCharacter();
     const bool item = state_ == State::kBrowsing && character && character->item;
     const bool sidekick = state_ == State::kBrowsing && character && character->sidekick;
-    const char* accept = item && current_item_ == character->versions.front().sky
+    const char* accept = item && ItemOnPortal(*character)
                              ? T(Text::kTakeOff)
                          : sidekick ? (current_sidekick_ &&
                                                current_sidekick_->id == ShownVersion(*character).sky->id
@@ -5107,7 +5154,17 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const SkylanderInfo* shown = ShownVersion(character).sky;
     bool on = false, real = false;
     if (character.item) {
-      on = current_item_ == character.versions.front().sky;
+      on = ItemOnPortal(character) != nullptr;
+      if (character.versions.size() > 1) {
+        // How many chests of this kind there are, on the picture's edge.
+        const std::string count = "x" + std::to_string(character.versions.size());
+        const float size = std::max(S(17), r * 0.3f);
+        const ImVec2 ts = TextSize(BoldFont(), size, count.c_str());
+        const ImVec2 at{c.x + r * 0.72f, c.y - r * 0.72f};
+        const float w = std::max(ts.x + S(14), ts.y + S(4)), h = ts.y + S(4);
+        dl->AddRectFilled({at.x - w / 2, at.y - h / 2}, {at.x + w / 2, at.y + h / 2}, kGold, h / 2);
+        dl->AddText(BoldFont(), size, {at.x - ts.x / 2, at.y - ts.y / 2}, kInk, count.c_str());
+      }
     } else {
       real = !character.sidekick && mine_real_.count(character.name) != 0;
       on = real || (character.sidekick ? current_sidekick_ && current_sidekick_->id == shown->id
@@ -5326,7 +5383,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         const SkylanderInfo* sky = ShownVersion(character).sky;
         DrawFace(dl, c, r, sky, character.element != Element::kNone ? character.element : ElementOf(*sky), chosen);
         DrawFaceMarks(dl, c, r, character, !tab.recent && !tab.items && library_.IsFavourite(character.FavouriteKey()));
-        name = character.item ? WithFileNote(FigureName(*sky), library_.SplitNote(sky)) : character.Shown();
+        name = character.item ? ChestCardName(FigureName(*sky)) : character.Shown();
       }
       // Two lines at most, each in the middle.
       const float size = S(18), wrap = step - S(8);
@@ -5707,14 +5764,15 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                          bool selected, bool favourite) {
     const Version& version = ShownVersion(character);
     const SkylanderInfo* shown = version.sky;
-    // Chests of one kind (SplitToys) by their file's name.
-    const std::string name = character.item ? WithFileNote(FigureName(*shown), library_.SplitNote(shown))
-                                            : character.Shown();
+    const std::string name = character.item ? ChestCardName(FigureName(*shown)) : character.Shown();
     const Element element = character.element != Element::kNone ? character.element : ElementOf(*shown);
     const auto [p0, p1] =
         DrawTile(dl, a, b, element, selected, shown, name, ShortBadge(*shown));
     if (character.item) {
-      if (current_item_ == character.versions.front().sky) {
+      if (character.versions.size() > 1) {
+        Pill(dl, {p0.x + S(6), p0.y + S(6)}, "x" + std::to_string(character.versions.size()), kGold, kInk);
+      }
+      if (ItemOnPortal(character)) {
         const float w = PillWidth(T(Text::kOnPortal), 15);
         Pill(dl, {(p0.x + p1.x - w) / 2, p1.y - S(30)}, T(Text::kOnPortal), Rgba(60, 170, 80),
              kWhite, 15);
