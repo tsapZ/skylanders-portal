@@ -4507,7 +4507,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (stays_on_ && lifted_.empty()) {
       lifted_ = LiftPlayer(user_);
       lift_time_ = Clock::now();
-      leave_lifted_ = true;
+      leave_lifted_ = !lifted_.empty();  // nothing on: the game asks for this player already
     }
     state_ = State::kWaiting;
     REXLOG_INFO("Portal menu: player {} leaves the game", player_ + 1);
