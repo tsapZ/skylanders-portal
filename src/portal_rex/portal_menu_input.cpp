@@ -161,6 +161,7 @@ struct DeviceRecord {
   // A press the menu makes on the game's behalf (TapButton).
   uint16_t tap = 0;
   Clock::time_point tap_from{}, tap_until{};
+  Clock::time_point tap_again_until{};  // TapButtonUntilEnd: pressed again until then
   uint16_t menu_tap = 0;  // TapButtonThroughMenu: reaches the game while a menu is open
   uint16_t pad_seen = 0;  // the buttons NoteLastPadLocked saw last
   uint16_t last_shown = 0;  // the buttons shown to the game last (TakeUserPresses)
@@ -698,8 +699,15 @@ class MenuInputDriver final : public InputDriver {
       DeviceRecord& record = g_devices[uint64_t(id)];
       const auto now = Clock::now();
       if (!g_menu_open.load()) {
+        // A press of the player's own ends the repeated ones: they do something else by now.
+        if (record.tap && state.gamepad.buttons) record.tap_again_until = {};
         if (record.tap && now >= record.tap_until) {
-          record.tap = 0;
+          if (now < record.tap_again_until) {
+            record.tap_from = now + std::chrono::milliseconds(1350);
+            record.tap_until = record.tap_from + std::chrono::milliseconds(150);
+          } else {
+            record.tap = 0;
+          }
         } else if (record.tap && now >= record.tap_from) {
           state.gamepad.buttons = uint16_t(uint16_t(state.gamepad.buttons) | record.tap);
         }
@@ -1263,6 +1271,24 @@ void TapButton(uint32_t user, uint16_t button) {
     it->second.tap = button;
     it->second.tap_from = now + std::chrono::milliseconds(100);
     it->second.tap_until = now + std::chrono::milliseconds(260);
+    it->second.tap_again_until = {};
+  }
+}
+
+void TapButtonUntilEnd(uint32_t user, uint16_t button) {
+  TapButton(user, button);
+  std::lock_guard lock(g_mutex);
+  for (auto& [id, record] : g_devices) {
+    if (record.tap && UserOfLocked(record) == user) record.tap_again_until = Clock::now() + std::chrono::seconds(12);
+  }
+}
+
+void EndTaps() {
+  std::lock_guard lock(g_mutex);
+  for (auto& [id, record] : g_devices) {
+    if (record.tap_again_until == Clock::time_point{}) continue;
+    record.tap = 0;
+    record.tap_again_until = {};
   }
 }
 

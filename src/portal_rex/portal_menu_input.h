@@ -154,6 +154,10 @@ uint32_t GuestHomeUser(rex::input::DeviceId device);
 // from now and even while the device is still hidden after a menu: the menu presses the game's own
 // buttons with it (B "leave the game" on the portal screen).
 void TapButton(uint32_t user, uint16_t button);
+// The same press again and again until EndTaps, for a game screen that takes the button only after a while (Swap Force's
+// "Unjoin Game"). It also ends when the player presses something, and after 12 s.
+void TapButtonUntilEnd(uint32_t user, uint16_t button);
+void EndTaps();
 // The same, but it reaches the game while a menu is open too (its own slot, so a TapButton doesn't replace it):
 // the portal menu's pause behind it (PauseGameWhileMenuOpen: Start on open, B before a swap).
 void TapButtonThroughMenu(uint32_t user, uint16_t button);

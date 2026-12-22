@@ -3790,7 +3790,14 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           ScheduleSidekickChange(user_, sidekick_path_);
         }
         // The game's own way out: "leave the game" on its portal screen for this player.
-        if (leave_) menu_input::TapButton(user_, LeaveButton());
+        // Again until the game stops asking (CloseAutoOpenedPortalMenu); players 3 and 4 aren't asked, once does it.
+        if (leave_) {
+          if (user_ < 2) {
+            menu_input::TapButtonUntilEnd(user_, LeaveButton());
+          } else {
+            menu_input::TapButton(user_, LeaveButton());
+          }
+        }
         Finish();
       }
       return;
@@ -9631,6 +9638,7 @@ void ClosePortalCheck() {
 void CloseAutoOpenedPortalMenu() {
   if (!g_app_context) return;
   EndGuestLeave();
+  menu_input::EndTaps();
   ++g_auto_open_generation;  // the game stopped asking: a deferred open doesn't come
   g_app_context->CallInUIThread([] {
     g_wanted_back.reset();
