@@ -14,9 +14,16 @@ namespace skylanders::menu_draw {
 // cut gem for none. `fill` is the symbol, `detail` the lines and holes cut into it, `glow` the lighter inner parts.
 void DrawElementShape(ImDrawList* dl, ImVec2 c, float r, portal::Element element, ImU32 fill, ImU32 detail, ImU32 glow);
 
-// The small mark of a special toy on a dark disc of radius r with a rim: broad shoulders for a Giant, a disc in two shifted
-// halves for a Swapper, a crystal for a Trap Master, a steering wheel for a SuperCharger, a throwing star for a Sensei.
-// Nothing for kNone. Our own drawings, not the symbols on the packages.
-void DrawToyKindMark(ImDrawList* dl, ImVec2 c, float r, portal::ToyKind kind, int alpha = 255);
+// The small mark of a special toy, about r big: `art` is the games' own symbol from the player's disc (ToyKindKey: Swap
+// Force and SuperChargers have the Swappers', Imaginators the Senseis'). Without one our own drawing in the same gold: a
+// horned head for a Giant, two arrows for a Swapper, a crystal for a Trap Master, a steering wheel for a SuperCharger, a
+// bud for a Sensei. Nothing for kNone.
+void DrawToyKindMark(ImDrawList* dl, ImVec2 c, float r, portal::ToyKind kind, int alpha = 255, ImTextureID art = ImTextureID{});
+
+// The symbol's name in the art keys ("kind:swapper") and in the shared picture folders ("kind-swapper.png"); empty for the
+// kinds no game has a picture of.
+inline const char* ToyKindKey(portal::ToyKind kind) {
+  return kind == portal::ToyKind::kSwapper ? "swapper" : kind == portal::ToyKind::kSensei ? "sensei" : "";
+}
 
 }  // namespace skylanders::menu_draw

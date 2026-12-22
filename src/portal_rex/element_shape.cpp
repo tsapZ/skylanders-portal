@@ -206,50 +206,77 @@ void DrawElementShape(ImDrawList* dl, ImVec2 c, float r, Element element, ImU32 
   }
 }
 
-void DrawToyKindMark(ImDrawList* dl, ImVec2 c, float r, portal::ToyKind kind, int alpha) {
+void DrawToyKindMark(ImDrawList* dl, ImVec2 c, float r, portal::ToyKind kind, int alpha, ImTextureID art) {
   using portal::ToyKind;
   if (kind == ToyKind::kNone) return;
   constexpr float kPi = 3.14159265f;
-  const ImU32 disc = IM_COL32(16, 22, 48, alpha), rim = IM_COL32(150, 172, 216, alpha), fill = IM_COL32(236, 241, 252, alpha);
-  dl->AddCircleFilled(c, r, rim, 32);
-  dl->AddCircleFilled(c, r * 0.88f, disc, 32);
-  const float s = r * 0.62f;
+  const ImU32 disc = IM_COL32(14, 20, 46, alpha), gold = IM_COL32(250, 204, 74, alpha), dark = IM_COL32(206, 146, 34, alpha);
+  if (art && kind == ToyKind::kSwapper) {
+    // The game's symbol is a finished sign with a dark ground of its own.
+    const float q = r * 1.18f;
+    dl->AddImage(art, {c.x - q, c.y - q}, {c.x + q, c.y + q}, {0, 0}, {1, 1}, IM_COL32(255, 255, 255, alpha));
+    return;
+  }
+  dl->AddCircleFilled(c, r, dark, 32);
+  dl->AddCircleFilled(c, r * 0.90f, disc, 32);
+  if (art) {
+    const float q = r * 0.86f;
+    dl->AddImage(art, {c.x - q, c.y - q}, {c.x + q, c.y + q}, {0, 0}, {1, 1}, IM_COL32(255, 255, 255, alpha));
+    return;
+  }
+  const float s = r * 0.66f;
   auto P = [&](float x, float y) { return ImVec2{c.x + x * s, c.y + y * s}; };
   switch (kind) {
     case ToyKind::kGiant: {
-      const ImVec2 body[] = {P(-0.62f, -0.30f), P(0.62f, -0.30f), P(1.0f, 0.06f), P(0.56f, 0.92f), P(-0.56f, 0.92f), P(-1.0f, 0.06f)};
-      dl->AddConvexPolyFilled(body, 6, fill);
-      dl->AddCircleFilled(P(0, -0.66f), s * 0.30f, fill, 20);
+      // A broad head with two horns.
+      for (const float side : {-1.0f, 1.0f}) {
+        ImVec2 horn[14];
+        for (int i = 0; i < 7; ++i) {
+          const float t = float(i) / 6.0f, a = 0.15f * kPi - t * 0.62f * kPi, thick = 0.24f * (1.0f - t);
+          const float x = 0.42f + std::cos(a) * 0.46f, y = -0.34f + std::sin(a) * 0.54f;
+          horn[i] = P(side * (x + std::cos(a) * thick), y + std::sin(a) * thick);
+          horn[13 - i] = P(side * (x - std::cos(a) * thick), y - std::sin(a) * thick);
+        }
+        dl->AddConcavePolyFilled(horn, 14, gold);
+      }
+      const ImVec2 head[] = {P(-0.62f, -0.22f), P(-0.30f, -0.40f), P(0.30f, -0.40f), P(0.62f, -0.22f), P(0.44f, 0.72f),
+                             P(0.16f, 0.94f),   P(-0.16f, 0.94f),  P(-0.44f, 0.72f)};
+      dl->AddConvexPolyFilled(head, 8, gold);
+      for (const float side : {-1.0f, 1.0f}) {
+        const ImVec2 eye[] = {P(side * 0.10f, 0.14f), P(side * 0.42f, -0.02f), P(side * 0.36f, 0.24f)};
+        dl->AddTriangleFilled(eye[0], eye[1], eye[2], disc);
+      }
       break;
     }
     case ToyKind::kSwapper: {
-      dl->PathArcTo(P(-0.16f, -0.12f), s * 0.86f, kPi, 2 * kPi, 20);
-      dl->PathFillConvex(fill);
-      dl->PathArcTo(P(0.16f, 0.12f), s * 0.86f, 0, kPi, 20);
-      dl->PathFillConvex(fill);
+      // One arrow up, one down: the halves change places.
+      for (const float way : {-1.0f, 1.0f}) {
+        dl->AddTriangleFilled(P(way * 0.42f - 0.46f, way * 0.18f), P(way * 0.42f + 0.46f, way * 0.18f), P(way * 0.42f, way * 0.98f), gold);
+        dl->AddRectFilled(P(way * 0.42f - 0.19f, way > 0 ? -0.72f : -0.20f), P(way * 0.42f + 0.19f, way > 0 ? 0.20f : 0.72f), gold);
+      }
       break;
     }
     case ToyKind::kTrapMaster: {
-      const ImVec2 left[] = {P(-0.08f, -1.05f), P(-0.08f, 1.05f), P(-0.60f, 0.42f), P(-0.60f, -0.42f)};
-      const ImVec2 right[] = {P(0.08f, -1.05f), P(0.60f, -0.42f), P(0.60f, 0.42f), P(0.08f, 1.05f)};
-      dl->AddConvexPolyFilled(left, 4, fill);
-      dl->AddConvexPolyFilled(right, 4, IM_COL32(176, 194, 232, alpha));
+      // A cut crystal.
+      const ImVec2 left[] = {P(-0.05f, -1.08f), P(-0.05f, 1.08f), P(-0.62f, 0.40f), P(-0.62f, -0.46f)};
+      const ImVec2 right[] = {P(0.05f, -1.08f), P(0.62f, -0.46f), P(0.62f, 0.40f), P(0.05f, 1.08f)};
+      dl->AddConvexPolyFilled(left, 4, gold);
+      dl->AddConvexPolyFilled(right, 4, dark);
       break;
     }
     case ToyKind::kSuperCharger: {
-      dl->AddCircle(c, s * 0.88f, fill, 32, s * 0.26f);
-      for (const float a : {0.0f, kPi, kPi / 2}) dl->AddLine(c, P(std::cos(a) * 0.8f, std::sin(a) * 0.8f), fill, s * 0.26f);
-      dl->AddCircleFilled(c, s * 0.28f, fill, 16);
+      // A steering wheel.
+      dl->AddCircle(c, s * 0.88f, gold, 32, s * 0.26f);
+      for (const float a : {0.0f, kPi, kPi / 2}) dl->AddLine(c, P(std::cos(a) * 0.8f, std::sin(a) * 0.8f), gold, s * 0.26f);
+      dl->AddCircleFilled(c, s * 0.28f, gold, 16);
       break;
     }
     case ToyKind::kSensei: {
-      ImVec2 star[8];
-      for (int i = 0; i < 8; ++i) {
-        const float a = -kPi / 2 + float(i) * kPi / 4, reach = i % 2 ? 0.42f : 1.08f;
-        star[i] = P(std::cos(a) * reach, std::sin(a) * reach);
-      }
-      dl->AddConcavePolyFilled(star, 8, fill);
-      dl->AddCircleFilled(c, s * 0.19f, disc, 16);
+      // A bud between two leaves.
+      const ImVec2 bud[] = {P(0, -1.0f), P(0.30f, -0.22f), P(0, 0.56f), P(-0.30f, -0.22f)};
+      dl->AddConvexPolyFilled(bud, 4, gold);
+      dl->PathArcTo(P(0, -0.02f), s * 0.80f, -0.12f * kPi, 1.12f * kPi, 24);
+      dl->PathStroke(gold, 0, s * 0.30f);
       break;
     }
     case ToyKind::kNone:

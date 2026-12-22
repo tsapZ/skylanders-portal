@@ -2588,18 +2588,18 @@ ImTextureID ArtTexture(const std::string& key) {
   return id;
 }
 
-// A hat's picture from another game's picture folder (OtherGameHatPicture, below) as a texture;
+// A picture from another game's picture folder (OtherGameFile, below: "hat-12.png") as a texture;
 // null while there is none.
-std::shared_ptr<const FigureImage> OtherGameHatPicture(uint16_t hat);
-ImTextureID OtherGameHatTexture(uint16_t hat) {
+std::shared_ptr<const FigureImage> OtherGameFile(const std::string& name);
+ImTextureID OtherGameTexture(const std::string& name) {
   if (!g_immediate_drawer) return ImTextureID{};
-  const std::string key = "other-game-hat:" + std::to_string(hat);
+  const std::string key = "other-game:" + name;
   if (auto it = g_art_textures.find(key); it != g_art_textures.end()) {
     return reinterpret_cast<ImTextureID>(it->second.get());
   }
   if (!g_picture_budget.Take()) return ImTextureID{};
   PictureSpent spent;
-  std::shared_ptr<const FigureImage> image = OtherGameHatPicture(hat);
+  std::shared_ptr<const FigureImage> image = OtherGameFile(name);
   if (!image || image->width <= 0 || image->height <= 0 ||
       image->rgba.size() < size_t(image->width) * image->height * 4) {
     return ImTextureID{};
@@ -2819,6 +2819,20 @@ bool IsAdventurePack(const SkylanderInfo* sky) {
 void DrawFigureBadge(ImDrawList* dl, ImVec2 c, float r, const SkylanderInfo& sky, Element element) {
   if (IsAdventurePack(&sky) && DrawSymbolBadge(dl, c, r, Symbol::kLevel)) return;
   DrawElementBadge(dl, c, r, element);
+}
+
+// A special toy's symbol (DrawToyKindMark): this game's own, else one another game left. A game without one is asked again only
+// every two seconds, not for every picture on the page.
+ImTextureID ToyKindTexture(portal::ToyKind kind) {
+  const std::string name = ToyKindKey(kind);
+  if (name.empty()) return ImTextureID{};
+  static std::map<std::string, std::chrono::steady_clock::time_point> asked;  // UI thread
+  const auto now = std::chrono::steady_clock::now();
+  if (auto it = asked.find(name); it != asked.end() && now - it->second < std::chrono::seconds(2)) return ImTextureID{};
+  if (const ImTextureID art = ArtTexture("kind:" + name)) return art;
+  if (const ImTextureID art = OtherGameTexture("kind-" + name + ".png")) return art;
+  asked[name] = now;
+  return ImTextureID{};
 }
 
 // The figure's trait, if the game names one: from its file's stats when there is one
@@ -5778,7 +5792,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     // What is special about the toy, at the bottom left (the tick is at the right, the star at the top).
     if (!character.item && !character.sidekick) {
-      DrawToyKindMark(dl, {c.x - r * 0.72f, c.y + r * 0.72f}, std::max(S(12), r * 0.28f), portal::ToyKindOf(*shown));
+      const portal::ToyKind kind = portal::ToyKindOf(*shown);
+      DrawToyKindMark(dl, {c.x - r * 0.72f, c.y + r * 0.72f}, std::max(S(13), r * 0.31f), kind, 255, ToyKindTexture(kind));
     }
     if (!character.item && !character.sidekick && run::Fallen(*shown)) {
       dl->AddCircleFilled(c, r + S(1), Rgba(20, 14, 26, 105), 64);
@@ -6781,7 +6796,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     dl->AddRectFilled(a, {a.x + pic, a.y + pic}, Rgba(255, 255, 255, 26), S(10));
     ImTextureID t = info ? ArtTexture(info->image) : ImTextureID{};
     // None on this disc (Imaginators shows its hats as 3D models): another game's of the same hat.
-    if (!t) t = OtherGameHatTexture(hat);
+    if (!t) t = OtherGameTexture("hat-" + std::to_string(hat) + ".png");
     if (t) {
       dl->AddImageRounded(t, {a.x + S(3), a.y + S(3)}, {a.x + pic - S(3), a.y + pic - S(3)}, {0, 0},
                           {1, 1}, IM_COL32_WHITE, S(8));
@@ -9795,16 +9810,15 @@ std::shared_ptr<const FigureImage> OtherGamePicture(uint16_t id, uint16_t varian
 
 namespace {
 
-// "hat-<number>.png" from the other games' picture folders (SuperChargers first: it has a picture
-// of every hat; the numbers are the series' own, the same in every game). Looked up once per hat.
-std::map<uint16_t, std::shared_ptr<const FigureImage>> g_other_hat_pictures;  // also the misses
+// "hat-<number>.png" or "kind-<name>.png" from the other games' picture folders (SuperChargers first: it has a picture
+// of every hat; the numbers are the series' own, the same in every game). Looked up once per name.
+std::map<std::string, std::shared_ptr<const FigureImage>> g_other_files;  // also the misses
 
-std::shared_ptr<const FigureImage> OtherGameHatPicture(uint16_t hat) {
+std::shared_ptr<const FigureImage> OtherGameFile(const std::string& name) {
   if (g_own_pictures_dir.empty()) return nullptr;
-  if (auto it = g_other_hat_pictures.find(hat); it != g_other_hat_pictures.end()) return it->second;
+  if (auto it = g_other_files.find(name); it != g_other_files.end()) return it->second;
   static constexpr std::string_view kGames[] = {"SuperChargers", "Imaginators", "Trap Team",
                                                 "Swap Force", "Giants", "Spyro's Adventure"};
-  const std::string name = "hat-" + std::to_string(hat) + ".png";
   std::shared_ptr<const FigureImage> found;
   for (const std::string_view game : kGames) {
     const std::filesystem::path dir =
@@ -9818,7 +9832,7 @@ std::shared_ptr<const FigureImage> OtherGameHatPicture(uint16_t hat) {
       break;
     }
   }
-  g_other_hat_pictures.emplace(hat, found);
+  g_other_files.emplace(name, found);
   return found;
 }
 
@@ -9868,19 +9882,24 @@ void StartFigurePictureCache(std::filesystem::path dir, int pictures_version) {
 
 namespace {
 
-// The element symbols the menu shows ("element:<name>" from the art provider), as
-// element-<name>.png for the launcher's figure library. Asked for a few rounds (some games read
-// them on demand once asked); the ones a game doesn't have (Light and Dark before Trap Team) never
+// The element symbols the menu shows ("element:<name>" from the art provider) and the special toys' ("kind:<name>"), as
+// element-<name>.png and kind-<name>.png for the launcher's figure library and the other games. Asked for a few rounds
+// (some games read them on demand once asked); the ones a game doesn't have (Light and Dark before Trap Team) never
 // come. A file once there is kept.
 void WriteElementPictures(const std::filesystem::path& dir) {
   namespace fs = std::filesystem;
   using namespace std::chrono_literals;
-  static constexpr std::string_view kElements[] = {"magic", "earth",  "water", "fire",  "tech",
-                                                   "undead", "life", "air",   "light", "dark", "kaos"};
+  static constexpr std::string_view kSymbols[] = {
+      "element:magic", "element:earth", "element:water", "element:fire",  "element:tech", "element:undead", "element:life",
+      "element:air",   "element:light", "element:dark",  "element:kaos", "kind:swapper", "kind:sensei"};
+  const auto file_of = [&](std::string key) {
+    std::replace(key.begin(), key.end(), ':', '-');
+    return dir / (key + ".png");
+  };
   std::error_code ec;
   std::vector<std::string> missing;
-  for (const std::string_view element : kElements) {
-    if (!fs::exists(dir / ("element-" + std::string(element) + ".png"), ec)) missing.emplace_back(element);
+  for (const std::string_view symbol : kSymbols) {
+    if (!fs::exists(file_of(std::string(symbol)), ec)) missing.emplace_back(symbol);
   }
   size_t written = 0;
   for (int round = 0; round < 6 && !missing.empty() && !g_picture_cache_stop; ++round) {
@@ -9896,8 +9915,8 @@ void WriteElementPictures(const std::filesystem::path& dir) {
         art_provider = g_art_provider;
       }
       Found out;
-      for (const std::string& element : *batch) {
-        if (auto image = art_provider ? art_provider("element:" + element) : nullptr) out.emplace_back(element, image);
+      for (const std::string& symbol : *batch) {
+        if (auto image = art_provider ? art_provider(symbol) : nullptr) out.emplace_back(symbol, image);
       }
       found->set_value(std::move(out));
     });
@@ -9905,18 +9924,18 @@ void WriteElementPictures(const std::filesystem::path& dir) {
     const Found images = result.get();
     // Done once a round adds none while the game has given some (in this run or an earlier one):
     // the rest it doesn't have.
-    if (images.empty() && missing.size() < std::size(kElements)) break;
-    for (const auto& [element, image] : images) {
+    if (images.empty() && missing.size() < std::size(kSymbols)) break;
+    for (const auto& [symbol, image] : images) {
       if (image->width > 0 && image->height > 0 &&
           image->rgba.size() >= size_t(image->width) * image->height * 4 &&
-          WritePng(dir / ("element-" + element + ".png"), image->width, image->height, image->rgba.data())) {
+          WritePng(file_of(symbol), image->width, image->height, image->rgba.data())) {
         ++written;
       }
-      std::erase(missing, element);
+      std::erase(missing, symbol);
     }
     for (int i = 0; i < 4 && !missing.empty() && !g_picture_cache_stop; ++i) std::this_thread::sleep_for(500ms);
   }
-  if (written) REXLOG_INFO("Portal menu: {} element symbols for the launcher", written);
+  if (written) REXLOG_INFO("Portal menu: {} symbols for the launcher", written);
 }
 
 // The cache's work, on its own thread: the figures' pictures, the element symbols, the hats, the
