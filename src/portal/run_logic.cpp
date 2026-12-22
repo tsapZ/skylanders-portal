@@ -176,6 +176,10 @@ std::string FormatRunState(const RunState& state) {
   return out;
 }
 
+bool IsWholeRunText(std::string_view text) {
+  return text.starts_with("open=") && text.find("\ndone=") != std::string_view::npos && text.back() == '\n';
+}
+
 std::string LevelKey(std::string_view game, std::string_view level) {
   return std::string(game) + "/" + std::string(level);
 }
@@ -374,12 +378,24 @@ Element ElementOfCharacter(std::string_view name) {
 }  // namespace
 
 bool DealPacks(RunState& state, std::string_view game, uint32_t player, const Random& random) {
-  if (!state.nuzlocke || state.starters > player) return false;
-  if (!state.packs.empty()) return true;
+  if (!state.nuzlocke || player >= Teams::kPlayers || (state.starters >> player) & 1) return false;
   const std::vector<std::string> candidates = NuzlockeCandidates(game, state.only);
   std::string taken = Taken(state);
   std::vector<Element> elements;
-  for (size_t i = 0; i < kPacks; ++i) {
+  // The packs dealt before, without those nobody could open here.
+  const std::vector<std::string> before = SplitList(state.packs);
+  state.packs.clear();
+  for (const std::string& name : before) {
+    if (elements.size() >= kPacks || ListHas(taken, name) ||
+        std::none_of(candidates.begin(), candidates.end(),
+                     [&](const std::string& c) { return NameKey(c) == NameKey(name); })) {
+      continue;
+    }
+    elements.push_back(ElementOfCharacter(name));
+    taken = ListAdd(taken, name);
+    state.packs = ListAdd(state.packs, name);
+  }
+  while (elements.size() < kPacks) {
     // Another element than the packs before it, while there is one.
     std::vector<std::string> fresh;
     for (const std::string& name : candidates) {
@@ -395,19 +411,20 @@ bool DealPacks(RunState& state, std::string_view game, uint32_t player, const Ra
   return !state.packs.empty();
 }
 
-bool RedrawPacks(RunState& state, std::string_view game, uint32_t allowed, const Random& random) {
+bool RedrawPacks(RunState& state, std::string_view game, uint32_t player, uint32_t allowed, const Random& random) {
   if (state.packs.empty() || state.redrawn >= allowed) return false;
   state.packs.clear();
   ++state.redrawn;
-  return DealPacks(state, game, state.starters, random);
+  return DealPacks(state, game, player, random);
 }
 
-std::string OpenPack(RunState& state, size_t index) {
+std::string OpenPack(RunState& state, uint32_t player, size_t index) {
   const std::vector<std::string> packs = SplitList(state.packs);
-  if (index >= packs.size()) return {};
+  if (index >= packs.size() || player >= Teams::kPlayers || (state.starters >> player) & 1) return {};
+  if (ListHas(Taken(state), packs[index])) return {};
   state.open = ListAdd(state.open, packs[index]);
   state.packs.clear();
-  ++state.starters;
+  state.starters |= 1u << player;
   return packs[index];
 }
 
@@ -438,7 +455,10 @@ Grave GraveOf(const RunState& state, std::string_view name) {
 }
 
 bool RunLost(const RunState& state) {
-  return state.nuzlocke && state.open.empty() && !state.fallen.empty() && state.picks == 0;
+  // Not while the shop could still bring someone.
+  const std::vector<std::string> stock = SplitList(state.coins >= kShopPrice ? std::string_view(state.shop) : std::string_view());
+  return state.nuzlocke && state.open.empty() && !state.fallen.empty() && state.picks == 0 &&
+         std::all_of(stock.begin(), stock.end(), [&](const std::string& n) { return ListHas(state.fallen, n); });
 }
 
 std::vector<std::pair<std::string, std::string>> ParseModeFile(std::string_view text) {
@@ -553,7 +573,7 @@ std::vector<std::string> FinishLevel(RunState& state, std::string_view game, std
 
 bool TakeOffer(RunState& state, std::string_view game, std::string_view name, const Random& random) {
   // One that came free in the meantime (a Soul Gem) must not use the choice up; RefreshOffer replaces it.
-  if (state.picks == 0 || !ListHas(state.offer, name) || ListHas(state.open, name)) return false;
+  if (state.picks == 0 || !ListHas(state.offer, name) || ListHas(Taken(state), name)) return false;
   for (const std::string& offered : SplitList(state.offer)) {
     // The list's own spelling, whatever the caller's.
     if (NameKey(offered) == NameKey(name)) state.open = ListAdd(state.open, offered);
@@ -574,7 +594,7 @@ bool DeclineOffer(RunState& state, std::string_view game, const Random& random) 
 }
 
 bool Buy(RunState& state, std::string_view name) {
-  if (!ListHas(state.shop, name) || state.coins < kShopPrice || ListHas(state.open, name)) return false;
+  if (!ListHas(state.shop, name) || state.coins < kShopPrice || ListHas(Taken(state), name)) return false;
   std::string stock;
   for (const std::string& item : SplitList(state.shop)) {
     if (NameKey(item) == NameKey(name)) state.open = ListAdd(state.open, item);

@@ -41,12 +41,41 @@ void TestNuzlocke() {
   const std::string before = s.packs;
   CHECK(DealPacks(s, game, 0, Counting()) && s.packs == before);
   // Drawn again as often as allowed, not more.
-  CHECK(!RedrawPacks(s, game, 0, Counting()) && s.packs == before);
+  CHECK(!RedrawPacks(s, game, 0, 0, Counting()) && s.packs == before);
   uint32_t next = 1000;
-  CHECK(RedrawPacks(s, game, 1, [&next] { return next += 7; }) && s.redrawn == 1);
-  CHECK(!RedrawPacks(s, game, 1, Counting()));
-  CHECK(OpenPack(s, 3).empty() && s.starters == 0);
-  const std::string first = OpenPack(s, 1);
+  CHECK(RedrawPacks(s, game, 0, 1, [&next] { return next += 7; }) && s.redrawn == 1);
+  CHECK(!RedrawPacks(s, game, 0, 1, Counting()));
+  {
+    // Packs dealt for a later game: here only Skylanders this one has.
+    RunState other;
+    other.nuzlocke = true;
+    other.packs = "Snap Shot;Spyro;Wash Buckler";
+    CHECK(DealPacks(other, "Spyro's Adventure", 0, Counting()));
+    const auto dealt = SplitList(other.packs);
+    CHECK(dealt.size() == kPacks && ListHas(other.packs, "Spyro"));
+    CHECK(!ListHas(other.packs, "Snap Shot") && !ListHas(other.packs, "Wash Buckler"));
+    // The second player first: the first one still has a pack to open, the second none.
+    CHECK(!OpenPack(other, 1, 0).empty());
+    CHECK(!DealPacks(other, "Spyro's Adventure", 1, Counting()));
+    CHECK(DealPacks(other, "Spyro's Adventure", 0, Counting()));
+    // Who fell can't be bought back, nor come out of a pack.
+    RunState shop;
+    shop.nuzlocke = true;
+    shop.fallen = "Bash";
+    shop.shop = shop.packs = "Bash";
+    shop.coins = 500;
+    CHECK(!Buy(shop, "Bash") && OpenPack(shop, 0, 0).empty());
+    CHECK(RunLost(shop));
+    shop.shop = "Bash;Zap";
+    CHECK(!RunLost(shop));
+    shop.coins = 0;
+    CHECK(RunLost(shop));
+    // A file a power cut left.
+    CHECK(IsWholeRunText(FormatRunState(shop)) && IsWholeRunText(FormatRunState({})));
+    CHECK(!IsWholeRunText("") && !IsWholeRunText("open=Bash") && !IsWholeRunText(std::string(40, '\0')));
+  }
+  CHECK(OpenPack(s, 0, 3).empty() && s.starters == 0);
+  const std::string first = OpenPack(s, 0, 1);
   CHECK(!first.empty() && s.open == first && s.packs.empty() && s.starters == 1);
   CHECK(!DealPacks(s, game, 0, Counting()));  // the first player has one
   RunState two = s;

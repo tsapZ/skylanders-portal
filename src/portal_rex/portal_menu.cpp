@@ -1524,10 +1524,12 @@ class Library {
     // (portal error reason 0; Air Strike, a Water crystal and a Bronze Mystery Chest, 2026-10-23).
     // The earlier games' figures have zeros there. The menu can't make such a toy, so only the
     // files there are of them (read from the real portal, docs/hybrid-portal.md) are offered.
-    auto listed = [&](const SkylanderInfo* sky, const SkylanderInfo* bottom) {
+    auto possible = [&](const SkylanderInfo* sky) {
       if (Contains(games, sky->game) && !Contains(shown, sky->game)) return false;
-      if (sky->game == "Imaginators" && !Owned(sky)) return false;
-      return !owned_only || Owned(sky) || (bottom && Owned(bottom));
+      return sky->game != "Imaginators" || Owned(sky);
+    };
+    auto listed = [&](const SkylanderInfo* sky, const SkylanderInfo* bottom) {
+      return possible(sky) && (!owned_only || Owned(sky) || (bottom && Owned(bottom)));
     };
 
     // Characters with all their versions (catalog order is release order). Figures from later
@@ -1629,8 +1631,11 @@ class Library {
       if (portal::GetSwapperHalf(sky) == SwapperHalf::kTop) {
         version.bottom = portal::SwapperPartner(sky);
       }
-      if (!listed(version.sky, version.bottom)) continue;
-      playable.emplace_back(portal::CharacterName(sky));
+      // A Nuzlocke run draws from everyone the menu can put on, and whoever is in it is listed, also with "only my
+      // figures": a Skylander out of a pack without a file of it was in the run and nowhere to be found.
+      if (possible(version.sky)) playable.emplace_back(portal::CharacterName(sky));
+      const bool in_run = run::Nuzlocke() && portal::run::IsRunCharacter(sky) && !run::Hidden(sky);
+      if (in_run ? !possible(version.sky) : !listed(version.sky, version.bottom)) continue;
       if (run::Hidden(sky)) continue;  // a Nuzlocke run shows only who is or was in it (the owner, 2026-12-22)
       auto [it, inserted] = index.emplace(name, characters_.size());
       if (inserted) {
@@ -4713,7 +4718,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const size_t places = run_packs_.size();
     if (a.left) run_focus_ = (run_focus_ + places - 1) % places;
     if (a.right) run_focus_ = (run_focus_ + 1) % places;
-    if (a.details && run::RedrawsLeft() > 0 && run::RedrawPacks()) {
+    if (a.details && run::RedrawsLeft() > 0 && run::RedrawPacks(user_)) {
       run_packs_ = run::Packs(user_);
       run_focus_ = 0;
       if (run_packs_.empty()) state_ = State::kBrowsing;
@@ -4723,7 +4728,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   }
 
   void TakePack(size_t index) {
-    run_opened_ = run::OpenPack(index);
+    run_opened_ = run::OpenPack(user_, index);
     run_packs_.clear();
     if (run_opened_.empty()) {  // the run file can't be written right now: the packs stay for the next time
       state_ = State::kBrowsing;
@@ -4807,6 +4812,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (name.empty()) std::snprintf(line, sizeof(line), T(Text::kRunCoins), unsigned(run_choices_.coins));
     else std::snprintf(line, sizeof(line), T(Text::kRunJoined), name.c_str());
     ShowToast(line, 3.5f);
+    if (!name.empty() && run::Nuzlocke()) RebuildLibrary();  // the menu lists only who is in the run
     run_focus_ = 0;
     // The next choice when the level brought more than one.
     if (!run_shop_page_ && run_choices_.offer.empty()) state_ = State::kBrowsing;

@@ -68,10 +68,10 @@ portal::run::Grave GraveOf(const portal::SkylanderInfo& sky);
 // The packs `user` chooses the first Skylander from (dealt when there are none yet), empty when they have one or no
 // Nuzlocke run is on. OpenPack: who was in pack `index`, now in the run; "" when that isn't possible.
 std::vector<std::string> Packs(uint32_t user);
-std::string OpenPack(size_t index);
+std::string OpenPack(uint32_t user, size_t index);
 // Three new packs, run_redraw times in a run.
 uint32_t RedrawsLeft();
-bool RedrawPacks();
+bool RedrawPacks(uint32_t user);
 
 // The game says this Skylander is out of health: in a Nuzlocke run it is gone now. True when it was in the run; not in a
 // hub, and not in Battle Mode against another player.

@@ -122,27 +122,33 @@ std::optional<std::string> ReadAll(const std::filesystem::path& path) {
   return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
+// The copy of a run file, kept by Write: a power cut can leave the file itself empty or cut off.
+std::filesystem::path CopyOf(const std::filesystem::path& path) { return std::filesystem::path(path) += ".bak"; }
+
 // g_file up to date (g_mutex held).
 const logic::RunState& State() {
   // Once a second at most (the cards ask in every frame): the path from the setting only then.
   const Clock::time_point now = Clock::now();
-  if (g_file.read && now - g_file.checked < std::chrono::seconds(1)) return g_file.state;
+  // Each kind of run has its file: the other kind's state must not go into this one's.
+  const bool same_kind = g_file.state.nuzlocke == Nuzlocke();
+  if (g_file.read && same_kind && now - g_file.checked < std::chrono::seconds(1)) return g_file.state;
   g_file.checked = now;
   const std::filesystem::path path = RunFilePath();
   std::error_code ec;
   const auto time = path.empty() ? std::filesystem::file_time_type{} : std::filesystem::last_write_time(path, ec);
-  if (g_file.read && g_file.readable && path == g_file.path &&
+  if (g_file.read && same_kind && g_file.readable && path == g_file.path &&
       (ec ? std::filesystem::file_time_type{} : time) == g_file.time) {
     return g_file.state;
   }
   logic::RunState state;
-  if (!ec && !path.empty()) {
+  // Only "no such file" is a run not begun; any other error is a file that can't be read right now.
+  if (!path.empty() && (!ec || ec != std::errc::no_such_file_or_directory)) {
     std::ifstream in(path, std::ios::binary);
     if (!in.is_open()) {
       // There but not readable right now (a virus scan, another program): keep the last state and try
       // again in a second; an empty run here would be written back over the file at the next find.
       if (g_file.readable) REXLOG_WARN("Run: the run file can't be read right now, trying again");
-      if (path != g_file.path) {  // another folder: nothing known of its run yet
+      if (path != g_file.path || !same_kind) {  // another folder: nothing known of its run yet
         g_file.state = {};
         g_file.state.nuzlocke = Nuzlocke();
         ++g_file.generation;
@@ -152,7 +158,13 @@ const logic::RunState& State() {
       g_file.readable = false;
       return g_file.state;
     }
-    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (!logic::IsWholeRunText(text)) {
+      std::optional<std::string> copy = ReadAll(CopyOf(path));
+      const bool use = copy && logic::IsWholeRunText(*copy);
+      REXLOG_WARN("Run: the run file is damaged, {}", use ? "its copy is used" : "and there is no whole copy of it");
+      if (use) text = std::move(*copy);
+    }
     state = logic::ParseRunState(text);
   }
   g_file.path = path;
@@ -176,6 +188,10 @@ void Write(const logic::RunState& state) {
   g_file.readable = true;
   ++g_file.generation;
   g_file.path = RunFilePath();
+  if (const auto before = ReadAll(g_file.path); before && logic::IsWholeRunText(*before)) {
+    std::error_code ec;
+    std::filesystem::copy_file(g_file.path, CopyOf(g_file.path), std::filesystem::copy_options::overwrite_existing, ec);
+  }
   if (g_file.path.empty() || !Replace(g_file.path, logic::FormatRunState(state))) return;
   std::error_code ec;
   g_file.time = std::filesystem::last_write_time(g_file.path, ec);
@@ -398,9 +414,9 @@ std::vector<std::string> Packs(uint32_t user) {
   return logic::SplitList(state.packs);
 }
 
-std::string OpenPack(size_t index) {
+std::string OpenPack(uint32_t user, size_t index) {
   std::string name;
-  Change([&](logic::RunState& state) { return !(name = logic::OpenPack(state, index)).empty(); }, "a pack opened", {});
+  Change([&](logic::RunState& state) { return !(name = logic::OpenPack(state, user, index)).empty(); }, "a pack opened", {});
   if (!name.empty()) REXLOG_INFO("Run: {} came out of the pack", name);
   return name;
 }
@@ -411,10 +427,10 @@ uint32_t RedrawsLeft() {
   return allowed > used ? allowed - used : 0;
 }
 
-bool RedrawPacks() {
+bool RedrawPacks(uint32_t user) {
   const std::string game = ThisGame();
   return Change([&](logic::RunState& state) {
-    return logic::RedrawPacks(state, game, uint32_t(std::max(REXCVAR_GET(run_redraw), 0)), Draw());
+    return logic::RedrawPacks(state, game, user, uint32_t(std::max(REXCVAR_GET(run_redraw), 0)), Draw());
   }, "three new packs", {});
 }
 

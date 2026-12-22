@@ -81,7 +81,7 @@ struct RunState {
   std::string fallen;     // the Skylanders that fell: gone until a new run
   std::string graves;     // where they fell: a ';' list of "<name>|<level's name>|<the Skylander's level>"
   std::string packs;      // the packs to choose a first Skylander from, one in each
-  uint32_t starters = 0;  // first Skylanders taken from packs: one per player
+  uint32_t starters = 0;  // who has taken a first Skylander from the packs: bit 0 the first player, bit 1 the second, ...
   uint32_t redrawn = 0;   // how often the packs were drawn again
   // Which rules the functions below go by. Not in the file: the file it was read from says it.
   bool nuzlocke = false;
@@ -91,6 +91,9 @@ struct RunState {
 };
 RunState ParseRunState(std::string_view text);
 std::string FormatRunState(const RunState& state);
+// Whether `text` is a whole run file as FormatRunState writes it: not empty, not cut off, not the zeros a power cut
+// leaves. Another one is read from the copy next to it (<file>.bak), else as far as it goes.
+bool IsWholeRunText(std::string_view text);
 // The key a finished level has in RunState::done.
 std::string LevelKey(std::string_view game, std::string_view level);
 
@@ -146,12 +149,14 @@ bool Buy(RunState& state, std::string_view name);
 std::vector<std::string> NuzlockeCandidates(std::string_view game, const std::unordered_set<std::string>& only = {});
 inline constexpr size_t kPacks = 3;
 // Deals the packs when `player` (0 = the first) has no first Skylander yet: three different ones, of three different
-// elements while there are enough. Packs dealt before stay. False when there is nothing to open for this player.
+// elements while there are enough. Packs dealt before stay, but one whose Skylander `game` doesn't have (they were dealt
+// for another game) or who is in the run by now is dealt anew. False when there is nothing to open for this player.
 bool DealPacks(RunState& state, std::string_view game, uint32_t player, const Random& random);
 // Three new packs, at most `allowed` times in a run. False when that is used up or no packs are there.
-bool RedrawPacks(RunState& state, std::string_view game, uint32_t allowed, const Random& random);
-// Opens pack `index`: the Skylander in it joins, the others go. Its name, "" when there is no such pack.
-std::string OpenPack(RunState& state, size_t index);
+bool RedrawPacks(RunState& state, std::string_view game, uint32_t player, uint32_t allowed, const Random& random);
+// `player` opens pack `index`: the Skylander in it joins, the others go. Its name, "" when there is no such pack, the
+// player has a first Skylander already or this one was in the run before.
+std::string OpenPack(RunState& state, uint32_t player, size_t index);
 // `name` fell: out of the run. False when it wasn't in it (one that fell before, another player's).
 // `place`: the level's name as the player reads it ("": not known), `level`: the Skylander's own (0: not known).
 bool Fall(RunState& state, std::string_view name, std::string_view place = {}, uint32_t level = 0);
