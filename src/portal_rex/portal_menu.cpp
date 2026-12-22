@@ -245,6 +245,7 @@ enum class Text {
   kTrapsTab,
   kVehiclesTab,
   kSkylandersTab,
+  kCrystalsTab,
   kTerrain,
   kOverviewTitle,
   kOverviewHint,
@@ -403,6 +404,7 @@ constexpr const char* kEnglish[] = {
     "Traps",
     "Vehicles",
     "Skylanders",
+    "Crystals",
     "Terrain",
     "On the portal",
     "Take single figures off without the portal menu: your Skylander stays where it is.",
@@ -568,6 +570,7 @@ constexpr const char* kGerman[] = {
     "Fallen",
     "Fahrzeuge",
     "Skylander",
+    "Kristalle",
     "Gel\xC3\xA4nde",
     "Auf dem Portal",
     "Nimm einzelne Figuren runter, ohne das Portal-Men\xC3\xBC: Dein Skylander bleibt stehen.",
@@ -1027,7 +1030,7 @@ struct RecentEntry {
 
 // A game tab has one row per element; the items tab one row per game.
 // What a game's tab shows (new look): LB / RB go through the kinds the game has, LT / RT through the games.
-enum class Kind { kSkylanders, kItems, kVehicles, kTraps };
+enum class Kind { kSkylanders, kCrystals, kItems, kVehicles, kTraps };
 
 struct Tab {
   std::string title;
@@ -1659,14 +1662,15 @@ class Library {
   }
 
   // New look (the owner's design, 2026-12-22): behind each game's Skylanders its magic items, vehicles and traps as tabs
-  // of the same title, and all of them behind "All". Vehicles and traps leave the Skylanders' columns and get their own,
-  // by their element.
+  // of the same title, and all of them behind "All"; the favourites are split the same way. Vehicles, traps and
+  // Imaginators' creation crystals leave the Skylanders' columns and get their own, by their element.
   void AddKinds(const std::vector<std::string>& shown, const Tab& items) {
     const auto kind_of = [&](size_t i) {
       const Character& character = characters_[i];
       if (character.item) return Kind::kItems;
       const std::string_view category = character.versions.front().sky->category;
       if (category == "Traps") return Kind::kTraps;
+      if (category == "Creation Crystals") return Kind::kCrystals;
       return category == "Vehicles" || category == "Vehicle Variants" ? Kind::kVehicles : Kind::kSkylanders;
     };
     const auto columns = [&](Tab& tab, const std::vector<size_t>& chars) {
@@ -1722,46 +1726,49 @@ class Library {
       tabs_.push_back(std::move(tab));
     }
     for (Tab& tab : tabs_) {
-      if (tab.game.empty() && !tab.all) {
+      if (tab.game.empty() && !tab.all && !tab.favourites) {
         out.push_back(std::move(tab));
         continue;
       }
-      std::vector<size_t> vehicles, traps;
+      std::array<std::vector<size_t>, 5> kinds;  // by Kind, without the Skylanders and the magic items
+      for (size_t e = 0; e < tab.rows.size();) {
+        std::vector<size_t> stay;
+        for (size_t i : tab.rows[e]) {
+          const Kind kind = kind_of(i);
+          (kind == Kind::kSkylanders ? stay : kinds[size_t(kind)]).push_back(i);
+        }
+        tab.rows[e] = std::move(stay);
+        if (!tab.rows[e].empty()) {
+          ++e;
+          continue;
+        }
+        tab.rows.erase(tab.rows.begin() + std::ptrdiff_t(e));
+        tab.elements.erase(tab.elements.begin() + std::ptrdiff_t(e));
+      }
       if (tab.all) {
+        // "All" is made without the vehicles and traps (AddAllTab).
         for (size_t i = 0; i < characters_.size(); ++i) {
           const Kind kind = kind_of(i);
-          if (kind == Kind::kVehicles) vehicles.push_back(i);
-          if (kind == Kind::kTraps) traps.push_back(i);
-        }
-      } else {
-        for (size_t e = 0; e < tab.rows.size();) {
-          std::vector<size_t> stay;
-          for (size_t i : tab.rows[e]) {
-            const Kind kind = kind_of(i);
-            (kind == Kind::kVehicles ? vehicles : kind == Kind::kTraps ? traps : stay).push_back(i);
-          }
-          tab.rows[e] = std::move(stay);
-          if (!tab.rows[e].empty()) {
-            ++e;
-            continue;
-          }
-          tab.rows.erase(tab.rows.begin() + std::ptrdiff_t(e));
-          tab.elements.erase(tab.elements.begin() + std::ptrdiff_t(e));
+          if (kind == Kind::kVehicles || kind == Kind::kTraps) kinds[size_t(kind)].push_back(i);
         }
       }
       const Tab like = tab;
       if (!tab.rows.empty() || tab.empty_text) out.push_back(std::move(tab));
-      add_items(like, item_rows(like.game));
-      for (const auto& [kind, chars] : {std::pair{Kind::kVehicles, &vehicles}, std::pair{Kind::kTraps, &traps}}) {
-        if (chars->empty()) continue;
+      const auto add_kind = [&](Kind kind) {
+        if (kinds[size_t(kind)].empty()) return;
         Tab own;
         own.title = like.title;
         own.game = like.game;
         own.all = like.all;
+        own.favourites = like.favourites;
         own.kind = kind;
-        columns(own, *chars);
+        columns(own, kinds[size_t(kind)]);
         out.push_back(std::move(own));
-      }
+      };
+      add_kind(Kind::kCrystals);
+      if (!like.favourites) add_items(like, item_rows(like.game));  // a magic item can't be a favourite
+      add_kind(Kind::kVehicles);
+      add_kind(Kind::kTraps);
     }
     tabs_ = std::move(out);
   }
@@ -5384,6 +5391,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       titles.emplace_back(T(kind == Kind::kItems      ? Text::kItems
                             : kind == Kind::kVehicles ? Text::kVehiclesTab
                             : kind == Kind::kTraps    ? Text::kTrapsTab
+                            : kind == Kind::kCrystals ? Text::kCrystalsTab
                                                       : Text::kSkylandersTab));
     }
     const ImU32 grey = Rgba(50, 74, 124);
