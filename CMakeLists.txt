@@ -202,6 +202,7 @@ if(TARGET rex::runtime)
         src/portal_rex/network_figures.cpp
         src/portal_rex/menu_draw.cpp
         src/portal_rex/portal_look.cpp
+        src/portal_rex/stone_portal.cpp
         src/portal_rex/achievements_ui.cpp
         src/portal_rex/discord_presence.cpp
         src/portal_rex/input_pictures.cpp

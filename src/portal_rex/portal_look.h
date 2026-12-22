@@ -10,14 +10,9 @@
 
 #include <imgui.h>
 
-namespace skylanders::menu_draw {
+#include "portal_rex/stone_portal.h"
 
-// The Portal of Power as the top of a stone tower, `c` the middle of its opening, `r` its radius, `light` the colour it
-// shines in. Drawn in two parts, the figure's picture between them: first everything behind it (front = false), then the
-// near half of the rim, over its foot.
-void DrawStonePortal(ImDrawList* dl, ImVec2 c, float r, ImU32 light, bool front);
-// How far below `c` the portal reaches, in radii.
-inline constexpr float kStonePortalBelow = 0.62f;
+namespace skylanders::menu_draw {
 
 // A row of tabs as plain words, the chosen one gold; scrolls like DrawTabRow. Returns the tab clicked, else -1. `end`: where
 // the last word ended.
