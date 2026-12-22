@@ -323,7 +323,7 @@ constexpr const char* kEnglish[] = {
     "Player %u takes their Skylander off and leaves the game",
     "Show games",
     "Only my figures",
-    "Classic look",
+    "Classic menus",
     "Open a level",
     "On",
     "Off",
@@ -484,7 +484,7 @@ constexpr const char* kGerman[] = {
     "Spieler %u nimmt seinen Skylander runter und verl\xC3\xA4sst das Spiel",
     "Spiele anzeigen",
     "Nur eigene Figuren",
-    "Klassische Ansicht",
+    "Klassische Men\xC3\xBCs",
     "\xC3\x96" "ffnen ein Level",
     "An",
     "Aus",
@@ -8487,6 +8487,9 @@ void ShutdownPortalMenu() {
   ShutdownDevOverlay();
   g_picture_cache_stop = true;
   StopItemThread();
+  // The windows go before the drawer they take themselves off.
+  g_overview.reset();
+  for (auto& wheel : g_wheels) wheel.reset();
   g_menu.reset();
   g_check.reset();
   g_toast.reset();
