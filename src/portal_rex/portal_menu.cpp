@@ -311,6 +311,24 @@ enum class Text {
   kRunShopEmpty,
   kRunChooseSoon,
   kSidekicksTab,
+  kModeNormal,
+  kModeNormalInfo,
+  kNuzlocke,
+  kNuzlockeInfo,
+  kRedraw,
+  kNever,
+  kPacksTitle,
+  kPacksInfo,
+  kOpenPack,
+  kNewPacks,
+  kPlayOn,
+  kFell,
+  kRunLost,
+  kNewNuzlockeInfo,
+  kNewNuzlockeAsk,
+  kNewNuzlockeDone,
+  kFallenInRun,
+  kNobodyFell,
   kCount,
 };
 
@@ -491,6 +509,24 @@ constexpr const char* kEnglish[] = {
     "Sold out until the next new level.",
     "Level finished: choose a Skylander in the portal menu.",
     "Sidekicks",
+    "Normal game",
+    "Every figure is there from the start",
+    "Nuzlocke",
+    "One Skylander at first, a new one per level; one that falls is gone (all six games)",
+    "Draw the packs again",
+    "Never",
+    "Your first Skylander",
+    "Three packs, one Skylander in each",
+    "Open",
+    "New packs (%u left)",
+    "Play",
+    "%s fell and is out of the run.",
+    "Everyone fell, the run is over. Options > Game mode > New run starts again.",
+    "Three new packs: everyone in the run is gone, in all six games",
+    "Your run is deleted, and all six games start again with three packs. This can't be undone.",
+    "New run: choose your first Skylander.",
+    "%u in the run, fallen: %s",
+    "%u in the run, nobody fell",
 };
 constexpr const char* kGerman[] = {
     "MAGISCHES PORTAL",
@@ -681,6 +717,25 @@ constexpr const char* kGerman[] = {
     "Ausverkauft bis zum n\xC3\xA4" "chsten neuen Level.",
     "Level geschafft: Such dir im Portal-Men\xC3\xBC einen Skylander aus.",
     "Mini-Skylander",
+    "Normales Spiel",
+    "Alle Figuren sind von Anfang an da",
+    "Nuzlocke",
+    "Am Anfang ein Skylander, pro Level ein neuer; wer f\xC3\xA4llt, ist weg (alle sechs Spiele)",
+    "Packs neu ziehen",
+    "Nie",
+    "Dein erster Skylander",
+    "Drei Packs, in jedem steckt ein Skylander",
+    "\xC3\x96" "ffnen",
+    "Neue Packs (noch %u)",
+    "Spielen",
+    "%s ist gefallen und nicht mehr im Durchlauf.",
+    "Alle sind gefallen, der Durchlauf ist vorbei. Optionen > Spielmodus > Neuer Durchlauf f\xC3\xA4ngt neu an.",
+    "Drei neue Packs: Alle im Durchlauf sind weg, in allen sechs Spielen",
+    "Dein Durchlauf wird gel\xC3\xB6scht, und alle sechs Spiele fangen wieder mit drei Packs an. Das l\xC3\xA4sst "
+    "sich nicht r\xC3\xBC" "ckg\xC3\xA4ngig machen.",
+    "Neuer Durchlauf: Such dir deinen ersten Skylander aus.",
+    "%u im Durchlauf, gefallen: %s",
+    "%u im Durchlauf, niemand gefallen",
 };
 static_assert(std::size(kEnglish) == size_t(Text::kCount));
 static_assert(std::size(kGerman) == size_t(Text::kCount));
@@ -1463,6 +1518,7 @@ class Library {
     std::unordered_map<std::string, std::string> debut;  // character -> first game, unfiltered
     known_ids_.clear();
     std::vector<size_t> items;
+    std::vector<std::string> playable;  // the run's characters this menu could put on (run::SetPlayable)
     // The catalog, each entry followed by the toys split off it (SplitToys) and the chase figures made as it
     // (portal::ChaseTwins, Core of Light #195: Spyro's Adventure's, versions of their character under their own name).
     std::unordered_map<const SkylanderInfo*, std::vector<const SkylanderInfo*>> twins;
@@ -1549,6 +1605,8 @@ class Library {
         version.bottom = portal::SwapperPartner(sky);
       }
       if (!listed(version.sky, version.bottom)) continue;
+      playable.emplace_back(portal::CharacterName(sky));
+      if (run::Hidden(sky)) continue;  // a Nuzlocke run shows only who is in it (the owner, 2026-12-22)
       auto [it, inserted] = index.emplace(name, characters_.size());
       if (inserted) {
         Character character;
@@ -1563,6 +1621,8 @@ class Library {
       }
       characters_[it->second].versions.push_back(version);
     }
+
+    run::SetPlayable(playable);
 
     // Recent first, then the favourites and one tab per game with every character that has a
     // version from that game (Drobot is in Spyro's Adventure with Series 1 and in Giants with
@@ -1625,7 +1685,9 @@ class Library {
           std::any_of(entry.figures.begin(), entry.figures.end(), [&](const SkylanderInfo* sky) {
             return sky->category == "Unreleased" && !OfferUnreleased(*sky, running_game, true);
           });
-      if (!entry.figures.empty() && !unoffered && known_ids_.contains(entry.figures[0]->id)) {
+      const bool hidden = std::any_of(entry.figures.begin(), entry.figures.end(),
+                                      [](const SkylanderInfo* sky) { return run::Hidden(*sky); });
+      if (!entry.figures.empty() && !unoffered && !hidden && known_ids_.contains(entry.figures[0]->id)) {
         recent_.push_back(std::move(entry));
       }
     };
@@ -3597,9 +3659,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       actions = {};
     }
     if (!software_) state_ = State::kMessage;
-    if (!run_offer_shown_) {
+    if (!run_offer_shown_ && state_ == State::kBrowsing) {
       run_offer_shown_ = true;
-      if (state_ == State::kBrowsing && !companion_request_ && OpenRunPage(false)) actions = {};
+      if (!companion_request_ && (OpenPackPage() || OpenRunPage(false))) actions = {};
     }
 
     ImGui::SetNextWindowPos({0, 0});
@@ -3816,7 +3878,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // Only the crystals with a file count: a card also lists the catalog's other versions of the toy, which the menu
   // can't put on (Imaginators' toys are signed), and those, without stats, kept every card open (2026-12-03 test).
   bool CrystalCardLocked(const Character& character) const {
-    if (!REXCVAR_GET(run_soul_gems)) return false;
+    if (!run::Active()) return false;
     bool any = false;
     for (const Version& v : character.versions) {
       if (!v.sky || !library_.Owned(v.sky)) continue;
@@ -4414,7 +4476,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   struct OptionRow {
     enum class Kind {
       kLeave, kGame, kOwnedOnly, kClassic, kGameMode,  // the first page
-      kSoulGemRun, kRunRandom, kRunPick, kRunShop, kShop, kTeamSize, kNewRun  // the page "Game mode"
+      kRunMode, kRunRandom, kRunPick, kRunShop, kShop, kRedraw, kTeamSize, kNewRun  // the page "Game mode"
     } kind;
     std::string game;
   };
@@ -4424,15 +4486,16 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // The run's rules (run_rules.h), a page of their own since the run has more than one switch (Core of Light #284);
     // what belongs to a run only while one is on.
     if (game_mode_page_) {
-      rows.push_back({OptionRow::Kind::kSoulGemRun, {}});
-      if (REXCVAR_GET(run_soul_gems)) {
+      rows.push_back({OptionRow::Kind::kRunMode, {}});
+      if (run::Active()) {
         rows.push_back({OptionRow::Kind::kRunRandom, {}});
         rows.push_back({OptionRow::Kind::kRunPick, {}});
         rows.push_back({OptionRow::Kind::kRunShop, {}});
         if (REXCVAR_GET(run_shop)) rows.push_back({OptionRow::Kind::kShop, {}});
       }
+      if (run::Nuzlocke()) rows.push_back({OptionRow::Kind::kRedraw, {}});
       rows.push_back({OptionRow::Kind::kTeamSize, {}});
-      if (REXCVAR_GET(run_soul_gems)) rows.push_back({OptionRow::Kind::kNewRun, {}});
+      if (run::Active()) rows.push_back({OptionRow::Kind::kNewRun, {}});
       return rows;
     }
     // Leaving only means something for a second player: player 1 alone would just be asked for a
@@ -4515,28 +4578,38 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         option_ = 0;
         return;
       case OptionRow::Kind::kRunRandom:
-        SetOption("run_level_random", REXCVAR_GET(run_level_random) ? "false" : "true");
+        run::StoreMode("run_level_random", REXCVAR_GET(run_level_random) ? "false" : "true");
         REXLOG_INFO("Portal menu: run: random Skylander after a level {}", REXCVAR_GET(run_level_random) ? "on" : "off");
         return;
       case OptionRow::Kind::kRunPick:
-        SetOption("run_level_pick", REXCVAR_GET(run_level_pick) ? "false" : "true");
+        run::StoreMode("run_level_pick", REXCVAR_GET(run_level_pick) ? "false" : "true");
         REXLOG_INFO("Portal menu: run: one of three after a level {}", REXCVAR_GET(run_level_pick) ? "on" : "off");
         return;
       case OptionRow::Kind::kRunShop:
-        SetOption("run_shop", REXCVAR_GET(run_shop) ? "false" : "true");
+        run::StoreMode("run_shop", REXCVAR_GET(run_shop) ? "false" : "true");
         REXLOG_INFO("Portal menu: run: shop {}", REXCVAR_GET(run_shop) ? "on" : "off");
         return;
       case OptionRow::Kind::kShop:
         OpenRunPage(true);
         return;
-      case OptionRow::Kind::kSoulGemRun:
-        SetOption("run_soul_gems", REXCVAR_GET(run_soul_gems) ? "false" : "true");
-        REXLOG_INFO("Portal menu: Soul Gem run {} ({} found)", REXCVAR_GET(run_soul_gems) ? "on" : "off",
+      case OptionRow::Kind::kRunMode: {
+        // Normal game, Soul Gem run, Nuzlocke, and again; each run stays as it is meanwhile.
+        const bool gems = !run::Active();
+        const bool nuzlocke = !gems && !run::Nuzlocke();
+        run::StoreMode("run_soul_gems", gems ? "true" : "false");
+        run::StoreMode("run_nuzlocke", nuzlocke ? "true" : "false");
+        REXLOG_INFO("Portal menu: game mode: {} ({} in the run)", nuzlocke ? "Nuzlocke" : gems ? "Soul Gem run" : "normal",
                     run::FoundCount());
+        run_offer_shown_ = false;  // the packs come up when the options close
         break;
+      }
+      case OptionRow::Kind::kRedraw:
+        run::StoreMode("run_redraw", std::to_string((REXCVAR_GET(run_redraw) + 1) % 4));
+        REXLOG_INFO("Portal menu: run: the packs can be drawn again {} times", REXCVAR_GET(run_redraw));
+        return;
       case OptionRow::Kind::kTeamSize:
         // Off, 1, 2, ... 6, off again.
-        SetOption("run_team_size", std::to_string((REXCVAR_GET(run_team_size) + 1) % 7));
+        run::StoreMode("run_team_size", std::to_string((REXCVAR_GET(run_team_size) + 1) % 7));
         REXLOG_INFO("Portal menu: team size per level {}", REXCVAR_GET(run_team_size));
         break;
       case OptionRow::Kind::kNewRun:
@@ -4562,10 +4635,101 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     return true;
   }
 
+  // A Nuzlocke run's start: three packs, one Skylander in each, told apart by their element only. False when this player
+  // has a first Skylander already. State::kRun with run_packs_ filled; then the one who came out (run_opened_).
+  bool OpenPackPage() {
+    run_packs_ = run::Packs(user_);
+    run_opened_.clear();
+    if (run_packs_.empty()) return false;
+    run_focus_ = 0;
+    state_ = State::kRun;
+    REXLOG_INFO("Portal menu: run: three packs for player {}", player_ + 1);
+    return true;
+  }
+  bool OnPackPage() const { return !run_packs_.empty() || !run_opened_.empty(); }
+
+  void HandlePacks(const Actions& a) {
+    if (!run_opened_.empty()) {
+      if (a.accept || a.back) {
+        run_opened_.clear();
+        state_ = State::kBrowsing;
+      }
+      return;
+    }
+    if (a.back) {  // they stay for the next time the menu opens
+      run_packs_.clear();
+      state_ = State::kBrowsing;
+      return;
+    }
+    const size_t places = run_packs_.size();
+    if (a.left) run_focus_ = (run_focus_ + places - 1) % places;
+    if (a.right) run_focus_ = (run_focus_ + 1) % places;
+    if (a.details && run::RedrawsLeft() > 0 && run::RedrawPacks()) {
+      run_packs_ = run::Packs(user_);
+      run_focus_ = 0;
+      if (run_packs_.empty()) state_ = State::kBrowsing;
+      return;
+    }
+    if (a.accept) TakePack(std::min(run_focus_, places - 1));
+  }
+
+  void TakePack(size_t index) {
+    run_opened_ = run::OpenPack(index);
+    run_packs_.clear();
+    if (run_opened_.empty()) {  // the run file can't be written right now: the packs stay for the next time
+      state_ = State::kBrowsing;
+      return;
+    }
+    RebuildLibrary();
+  }
+
+  void DrawPacks(ImDrawList* dl, ImVec2 area0, ImVec2 area1) {
+    const bool opened = !run_opened_.empty();
+    const float card_w = S(230), card_h = S(320), step = S(270);
+    ImVec2 a, b;
+    DrawOverlayPanel(dl, area0, area1, {3 * step + S(72), S(520)}, a, b);
+    OutlinedLabel(dl, TitleFont(), S(34), {a.x + S(36), a.y + S(28)}, kGold, T(Text::kPacksTitle), S(2));
+    const float middle = (a.x + b.x) / 2;
+    if (opened) {
+      const ImVec2 c{middle, a.y + S(250)};
+      if (const SkylanderInfo* sky = RunFigureOf(run_opened_)) DrawFace(dl, c, S(130), sky, ElementOf(*sky), true);
+      const ImVec2 ns = TextSize(TitleFont(), S(36), run_opened_);
+      OutlinedLabel(dl, TitleFont(), S(36), {middle - ns.x / 2, c.y + S(152)}, kWhite, run_opened_.c_str(), S(2));
+      return;
+    }
+    Label(dl, BoldFont(), S(20), {a.x + S(36), a.y + S(76)}, kDim, T(Text::kPacksInfo));
+    for (size_t i = 0; i < run_packs_.size(); ++i) {
+      const float x = middle + (float(i) - float(run_packs_.size() - 1) / 2) * step;
+      const bool hovered = MouseSelects({x - card_w / 2, a.y + S(130)}, {x + card_w / 2, a.y + S(130) + card_h});
+      if (hovered) run_focus_ = i;
+      const bool chosen = i == run_focus_;
+      const float y = a.y + S(chosen ? 122 : 134);
+      const ImVec2 p0{x - card_w / 2, y}, p1{x + card_w / 2, y + card_h};
+      const SkylanderInfo* sky = RunFigureOf(run_packs_[i]);
+      const Element element = sky ? ElementOf(*sky) : Element::kNone;
+      if (chosen) dl->AddRectFilled({p0.x - S(5), p0.y - S(5)}, {p1.x + S(5), p1.y + S(5)}, kGold, S(26));
+      dl->AddRectFilled(p0, p1, ElementColor(element, 0.75f), S(22));
+      // The strip to tear off, with its perforation.
+      dl->AddRectFilled(p0, {p1.x, p0.y + S(58)}, ElementColor(element, 1.05f), S(22), ImDrawFlags_RoundCornersTop);
+      for (float dash = p0.x + S(10); dash < p1.x - S(12); dash += S(18)) {
+        dl->AddLine({dash, p0.y + S(58)}, {dash + S(9), p0.y + S(58)}, Rgba(255, 255, 255, 170), S(3));
+      }
+      DrawElementBadge(dl, {x, y + S(180)}, S(72), element);
+      if (ImGui::IsMouseHoveringRect(p0, p1) && ImGui::IsMouseClicked(0)) {
+        TakePack(i);
+        return;
+      }
+    }
+  }
+
   const std::vector<std::string>& RunNames() const { return run_shop_page_ ? run_choices_.shop : run_choices_.offer; }
   size_t RunPlaces() const { return RunNames().size() + (run_shop_page_ ? 0 : 1); }
 
   void HandleRun(const Actions& a) {
+    if (OnPackPage()) {
+      HandlePacks(a);
+      return;
+    }
     const size_t places = RunPlaces();
     if (a.back) {
       // The choice stays for the next time the menu opens.
@@ -4608,6 +4772,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   }
 
   void DrawRun(ImDrawList* dl, ImVec2 area0, ImVec2 area1) {
+    if (OnPackPage()) {
+      DrawPacks(dl, area0, area1);
+      return;
+    }
     const std::vector<std::string>& names = RunNames();
     const size_t places = RunPlaces();
     const float step = S(230), r = S(84);
@@ -4665,7 +4833,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     new_run_ask_ = false;
     if (choice != 0) return;
     run::NewRun();
-    ShowToast(T(Text::kNewRunDone), 3.5f);
+    ShowToast(T(run::Nuzlocke() ? Text::kNewNuzlockeDone : Text::kNewRunDone), 3.5f);
+    run_offer_shown_ = false;  // a Nuzlocke run: its packs come up when the options close
     RebuildLibrary();
   }
 
@@ -4790,11 +4959,38 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         case OptionRow::Kind::kShop:
           Label(dl, BoldFont(), S(23), {r0.x + S(20), mid}, kGold, T(Text::kRunShopOpen));
           continue;
-        case OptionRow::Kind::kSoulGemRun: {
-          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, T(Text::kSoulGemRun));
-          if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, T(Text::kSoulGemRunInfo));
-          on = REXCVAR_GET(run_soul_gems);
-          break;
+        case OptionRow::Kind::kRunMode: {
+          const bool nuzlocke = run::Nuzlocke(), normal = !run::Active();
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, normal ? kWhite : kGold,
+                T(nuzlocke ? Text::kNuzlocke : normal ? Text::kModeNormal : Text::kSoulGemRun));
+          std::string info = T(nuzlocke ? Text::kNuzlockeInfo : normal ? Text::kModeNormalInfo : Text::kSoulGemRunInfo);
+          if (nuzlocke) {
+            // Under way: how it stands instead of the rules.
+            const run::Standing now = run::CurrentStanding();
+            if (!now.alive.empty() || !now.fallen.empty()) {
+              std::string names;
+              for (const std::string& name : now.fallen) names += (names.empty() ? "" : ", ") + name;
+              char text[512];
+              std::snprintf(text, sizeof(text), T(names.empty() ? Text::kNobodyFell : Text::kFallenInRun),
+                            unsigned(now.alive.size()), names.c_str());
+              info = text;
+            }
+          }
+          if (roomy) {
+            float size = S(15);
+            const float room = r1.x - r0.x - S(40);
+            if (const float w = TextSize(BoldFont(), size, info).x; w > room) size = std::max(size * room / w, S(11));
+            Label(dl, BoldFont(), size, {r0.x + S(20), r0.y + S(36)}, kDim, info);
+          }
+          continue;
+        }
+        case OptionRow::Kind::kRedraw: {
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), mid}, kWhite, T(Text::kRedraw));
+          const int32_t times = REXCVAR_GET(run_redraw);
+          const std::string value = times > 0 ? std::to_string(times) + "x" : std::string(T(Text::kNever));
+          const ImVec2 vs = TextSize(BoldFont(), S(23), value.c_str());
+          Label(dl, BoldFont(), S(23), {r1.x - vs.x - S(24), mid}, times > 0 ? kGold : kDim, value);
+          continue;
         }
         case OptionRow::Kind::kTeamSize: {
           Label(dl, BoldFont(), S(23), {r0.x + S(20), mid}, kWhite, T(Text::kTeamSize));
@@ -4806,7 +5002,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         }
         case OptionRow::Kind::kNewRun: {
           Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kGold, T(Text::kNewRun));
-          if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, T(Text::kNewRunInfo));
+          if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim,
+                           T(run::Nuzlocke() ? Text::kNewNuzlockeInfo : Text::kNewRunInfo));
           continue;
         }
       }
@@ -4828,7 +5025,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   void DrawNewRunAsk(ImDrawList* dl, ImVec2 area0, ImVec2 area1) {
     const float w = std::min(S(760), area1.x - area0.x - S(40));
     const float tw = w - S(72);
-    const char* info = T(Text::kNewRunAskInfo);
+    const char* info = T(run::Nuzlocke() ? Text::kNewNuzlockeAsk : Text::kNewRunAskInfo);
     const float info_h = TextSize(BoldFont(), S(20), info, tw).y;
     ImVec2 a, b;
     DrawOverlayPanel(dl, area0, area1, {w, S(250) + info_h}, a, b);
@@ -5066,7 +5263,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // health stays out until the level ends (Core of Light #52; not in a hub, as the team), and a
     // full team takes no one new (the placement is one member, led by its first figure).
     // A creation crystal by the class of the Imaginator in the file going on (Core of Light #71).
-    for (size_t i = 0; REXCVAR_GET(run_soul_gems) && i < figures.size() && i < paths.size(); ++i) {
+    for (size_t i = 0; run::Active() && i < figures.size() && i < paths.size(); ++i) {
       if (!figures[i] || figures[i]->category != "Creation Crystals") continue;
       std::optional<portal::FigureStats> stats;
       if (const auto data = portal::LoadFigureFile(paths[i])) stats = portal::ParseFigureStats(*data);
@@ -5283,6 +5480,17 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (state_ == State::kOptions) {
       add("A", Rgba(76, 175, 80), T(new_run_ask_ ? Text::kChoose : Text::kToggle), true, "Enter");
       add("B", Rgba(232, 73, 43), T(Text::kClose), true, "Esc");
+      return out;
+    }
+    if (state_ == State::kRun && OnPackPage()) {
+      const bool opened = !run_opened_.empty();
+      add("A", Rgba(76, 175, 80), T(opened ? Text::kPlayOn : Text::kOpenPack), true, "Enter");
+      if (const uint32_t left = opened ? 0 : run::RedrawsLeft(); left > 0) {
+        char text[64];
+        std::snprintf(text, sizeof(text), T(Text::kNewPacks), unsigned(left));
+        add("X", Rgba(46, 134, 222), text, true, "L");
+      }
+      if (!opened) add("B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
       return out;
     }
     if (state_ == State::kRun) {
@@ -7426,6 +7634,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   bool run_shop_page_ = false;    // State::kRun: the shop, else the choice
   size_t run_focus_ = 0;
   run::Choices run_choices_;
+  std::vector<std::string> run_packs_;  // State::kRun: a Nuzlocke run's packs to open
+  std::string run_opened_;              // who came out of the pack, until the player goes on
   bool first_frame_ = true;
   bool waiting_for_release_ = true;
   std::optional<ImVec2> mouse_start_;
@@ -7562,6 +7772,7 @@ void OpenMenu(DeviceId device, uint32_t user, bool keyboard, bool auto_opened = 
   // another, the menu opened for it, and the overview behind it went on reading the buttons (A on
   // a vehicle also took the Skylander off, the owner, 2026-10-25).
   CloseOverviewIfOpen();
+  run::FollowMode();  // the profile's game mode: Core of Light or another game may have changed it
   g_menu = std::make_unique<PortalMenuDialog>(
       g_drawer,
       [] {
@@ -7606,6 +7817,8 @@ void QuickSwap(DeviceId device, uint32_t user) {
       figures.push_back(sky);
     }
     if (!usable || OtherPlayerWith(user, paths, figures)) continue;
+    // Somebody who isn't in the Nuzlocke run, or fell in it: the one before.
+    if (std::any_of(figures.begin(), figures.end(), [](const SkylanderInfo* sky) { return run::Hidden(*sky); })) continue;
     char text[160];
     std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), ComboName(figures).c_str());
     ShowToast(text);
@@ -8968,6 +9181,12 @@ void PlayerSkylanderTired(uint32_t user) {
       if (g_tired.insert(key).second) {
         REXLOG_INFO("Portal menu: {} is out of health for this level (marked)", FigureName(*sky));
       }
+      if (run::Fell(*sky)) {
+        char line[256];
+        std::snprintf(line, sizeof(line), T(Text::kFell), std::string(portal::CharacterName(*sky)).c_str());
+        const bool lost = run::CurrentStanding().lost;
+        ShowToast(lost ? std::string(line) + "\n" + T(Text::kRunLost) : std::string(line), lost ? 9.0f : 5.0f);
+      }
     }
   });
 }
@@ -9177,7 +9396,7 @@ void KeepSkylanderOnWhileMenuOpen(bool keep) { g_keep_on_open.store(keep); }
 void PauseGameWhileMenuOpen(bool pause) { g_pause_with_menu.store(pause); }
 
 void LevelFinished(std::string_view level) {
-  if (!g_app_context || !REXCVAR_GET(run_soul_gems)) return;
+  if (!g_app_context || !run::Active()) return;
   g_app_context->CallInUIThread([level = std::string(level)] {
     const std::vector<std::string> freed = run::LevelFinished(level);
     // A choice waits (this level's, or one put off): said again after every level.
@@ -9737,6 +9956,7 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
   ImVec2 frame_size;
   menu_draw::MenuFrameTexture(frame_size);
   menu_draw::MenuBarTexture(frame_size);
+  run::FollowMode();  // the profile's game mode, before the first Skylander goes on
   g_swap_row = std::make_unique<SwapRowOverlay>(drawer);
   RegisterDevOverlay(drawer);  // the dev_overlay line (off by default)
   menu_input::SetOpenHandler([](DeviceId device, uint32_t user) {

@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "portal/figure_catalog.h"
@@ -72,6 +73,16 @@ struct RunState {
   uint32_t picks = 0;  // choices the player still has to make, the one of `offer` counted
   std::string offer;   // the Skylanders to choose from now; kept, so leaving the game doesn't deal new ones
   std::string shop;    // what the shop has until the next level is finished for the first time
+  // A Nuzlocke run only (Core of Light #263), kept in a file of its own, so a Soul Gem run going on stays as it is:
+  std::string fallen;     // the Skylanders that fell: gone until a new run
+  std::string packs;      // the packs to choose a first Skylander from, one in each
+  uint32_t starters = 0;  // first Skylanders taken from packs: one per player
+  uint32_t redrawn = 0;   // how often the packs were drawn again
+  // Which rules the functions below go by. Not in the file: the file it was read from says it.
+  bool nuzlocke = false;
+  // A Nuzlocke run: only these can come, as keys (NameKey); empty: everyone. The ones the menu can put on, since
+  // Imaginators' toys need a file of the player's own. Not in the file either.
+  std::unordered_set<std::string> only;
 };
 RunState ParseRunState(std::string_view text);
 std::string FormatRunState(const RunState& state);
@@ -119,6 +130,37 @@ bool DeclineOffer(RunState& state, std::string_view game, const Random& random);
 // Buys `name` from the shop. False when it isn't in the stock or the coins don't reach. Its place stays empty until the
 // next level, so a full purse can't empty the list in one go.
 bool Buy(RunState& state, std::string_view name);
+
+// A Nuzlocke run, as with Pokemon (the owner, 2026-12-22): nobody is there at the start, not even the game's starters; the
+// first Skylander comes from one of three packs; a level finished for the first time brings one new Skylander (at random,
+// or one of three to choose); one that falls is gone for the whole run. Soul Gems bring nobody. FinishLevel, TakeOffer,
+// DeclineOffer, RefreshOffer and Buy above follow these rules for a state with `nuzlocke`.
+
+// Everyone who can turn up in `game`: each character it can use, the starters and those with a Soul Gem too.
+// `only`: as RunState::only.
+std::vector<std::string> NuzlockeCandidates(std::string_view game, const std::unordered_set<std::string>& only = {});
+inline constexpr size_t kPacks = 3;
+// Deals the packs when `player` (0 = the first) has no first Skylander yet: three different ones, of three different
+// elements while there are enough. Packs dealt before stay. False when there is nothing to open for this player.
+bool DealPacks(RunState& state, std::string_view game, uint32_t player, const Random& random);
+// Three new packs, at most `allowed` times in a run. False when that is used up or no packs are there.
+bool RedrawPacks(RunState& state, std::string_view game, uint32_t allowed, const Random& random);
+// Opens pack `index`: the Skylander in it joins, the others go. Its name, "" when there is no such pack.
+std::string OpenPack(RunState& state, size_t index);
+// `name` fell: out of the run. False when it wasn't in it (one that fell before, another player's).
+bool Fall(RunState& state, std::string_view name);
+// Whether the run is over: somebody fell, nobody is left and no choice waits.
+bool RunLost(const RunState& state);
+
+// The profile's game mode (game_mode.txt next to its figures, for all six games: the owner, 2026-12-22): lines
+// "<setting>=<value>" with the names of the run's settings. A setting the file has goes before the game's own settings
+// file. The settings it may have; other names are left alone (a newer version's).
+inline constexpr std::string_view kModeSettings[] = {"run_soul_gems", "run_nuzlocke", "run_level_random", "run_level_pick",
+                                                     "run_shop",      "run_redraw",   "run_team_size"};
+// The lines of `text` with a name of kModeSettings and a value, in the file's order, each name once (its last line).
+std::vector<std::pair<std::string, std::string>> ParseModeFile(std::string_view text);
+// `text` with `name` set to `value`: its line replaced, or added at the end. Every other line stays.
+std::string SetModeLine(std::string_view text, std::string_view name, std::string_view value);
 
 // Soul Gems by game, from the discs' level archives (2026-11-13): each game has one for each
 // Skylander it brought (Giants its 16, Trap Team its 36 with the starters, Swap Force its swappers

@@ -18,6 +18,7 @@
 #include "dev/where.h"
 #include "portal/figure_info.h"
 #include "portal/run_logic.h"
+#include "portal_rex/settings_file.h"
 
 REXCVAR_DEFINE_BOOL(run_soul_gems, false, "Portal",
                     "Soul Gem run: the portal menu puts on only the starters and the Skylanders freed in this run "
@@ -32,6 +33,12 @@ REXCVAR_DEFINE_BOOL(run_level_pick, false, "Portal",
 REXCVAR_DEFINE_BOOL(run_shop, false, "Portal",
                     "Soul Gem run: levels give coins, and the shop sells Skylanders for them; its stock changes with "
                     "every level finished for the first time");
+REXCVAR_DEFINE_BOOL(run_nuzlocke, false, "Portal",
+                    "Nuzlocke run: the first Skylander comes from one of three packs, a level finished for the first "
+                    "time brings a new one, and one that falls is gone for the whole run, in all six games "
+                    "(nuzlocke_run.txt in the figures folder). Goes before run_soul_gems");
+REXCVAR_DEFINE_INT32(run_redraw, 1, "Portal", "Nuzlocke run: how often the three packs can be drawn again")
+    .range(0, 3);
 REXCVAR_DEFINE_INT32(run_team_size, 0, "Portal",
                      "In a level, each player puts on at most this many different Skylanders through "
                      "the portal menu (0: no limit; the hubs don't count)")
@@ -69,10 +76,50 @@ std::string ThisGame() {
   return games.empty() ? std::string() : games.back();
 }
 
-std::filesystem::path RunFilePath() {
+// A file next to the figures of this profile, "" without a figures folder.
+std::filesystem::path ProfileFile(std::string_view name) {
   const std::string dir = REXCVAR_GET(portal_figures_dir);
   if (dir.empty()) return {};
-  return std::filesystem::path(std::u8string(dir.begin(), dir.end())) / "soul_gem_run.txt";
+  return std::filesystem::path(std::u8string(dir.begin(), dir.end())) / name;
+}
+
+// Each kind of run has its file, so starting the one leaves the other as it is.
+std::filesystem::path RunFilePath() { return ProfileFile(Nuzlocke() ? "nuzlocke_run.txt" : "soul_gem_run.txt"); }
+
+// The characters the menu can put on (SetPlayable), as keys.
+std::unordered_set<std::string> g_playable;
+
+// Writes `text` as `path` through a temporary file; false when it wasn't kept.
+bool Replace(const std::filesystem::path& path, const std::string& text) {
+  std::error_code ec;
+  const std::filesystem::path temp = std::filesystem::path(path) += ".new";
+  {
+    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+    out << text;
+    // Checked after the close: a full disk shows only when the buffer goes out, and a cut-off file
+    // renamed over the run would lose every Skylander freed in all six games.
+    out.close();
+    if (!out) {
+      REXLOG_WARN("Run: could not write {} next to the figures", path.filename().string());
+      std::filesystem::remove(temp, ec);
+      return false;
+    }
+  }
+  // A virus scan or another program may hold the file for a moment: three tries.
+  for (int attempt = 0; attempt < 3; ++attempt) {
+    std::filesystem::rename(temp, path, ec);
+    if (!ec) return true;
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  }
+  REXLOG_WARN("Run: could not keep {} ({})", path.filename().string(), ec.message());
+  return false;
+}
+
+// The whole file, nothing when it isn't there or can't be read.
+std::optional<std::string> ReadAll(const std::filesystem::path& path) {
+  std::ifstream in(path, std::ios::binary);
+  if (!in.is_open()) return std::nullopt;
+  return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
 // g_file up to date (g_mutex held).
@@ -97,6 +144,7 @@ const logic::RunState& State() {
       if (g_file.readable) REXLOG_WARN("Run: the run file can't be read right now, trying again");
       if (path != g_file.path) {  // another folder: nothing known of its run yet
         g_file.state = {};
+        g_file.state.nuzlocke = Nuzlocke();
         ++g_file.generation;
       }
       g_file.path = path;
@@ -111,6 +159,8 @@ const logic::RunState& State() {
   g_file.time = ec ? std::filesystem::file_time_type{} : time;
   g_file.read = true;
   g_file.readable = true;
+  state.nuzlocke = Nuzlocke();
+  state.only = g_playable;
   g_file.state = std::move(state);
   ++g_file.generation;
   return g_file.state;
@@ -120,32 +170,14 @@ const logic::RunState& State() {
 // even when there's no folder or the write fails.
 void Write(const logic::RunState& state) {
   g_file.state = state;
+  g_file.state.nuzlocke = Nuzlocke();
+  g_file.state.only = g_playable;
   g_file.read = true;
   g_file.readable = true;
   ++g_file.generation;
   g_file.path = RunFilePath();
-  if (g_file.path.empty()) return;
+  if (g_file.path.empty() || !Replace(g_file.path, logic::FormatRunState(state))) return;
   std::error_code ec;
-  const std::filesystem::path temp = std::filesystem::path(g_file.path) += ".new";
-  {
-    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
-    out << logic::FormatRunState(state);
-    // Checked after the close: a full disk shows only when the buffer goes out, and a cut-off file
-    // renamed over the run would lose every Skylander freed in all six games.
-    out.close();
-    if (!out) {
-      REXLOG_WARN("Run: could not write the run file next to the figures");
-      std::filesystem::remove(temp, ec);
-      return;
-    }
-  }
-  // A virus scan or another program may hold the file for a moment: three tries.
-  for (int attempt = 0; attempt < 3; ++attempt) {
-    std::filesystem::rename(temp, g_file.path, ec);
-    if (!ec) break;
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-  }
-  if (ec) REXLOG_WARN("Run: could not keep the run file ({})", ec.message());
   g_file.time = std::filesystem::last_write_time(g_file.path, ec);
   g_file.checked = Clock::now();
 }
@@ -161,7 +193,7 @@ logic::Random Draw() {
 // One answer of the player's to the run file (takes g_mutex): false, and nothing written, when `change` refuses it.
 template <typename F>
 bool Change(F&& change, std::string_view what, std::string_view skylander) {
-  if (!REXCVAR_GET(run_soul_gems)) return false;
+  if (!Active()) return false;
   std::lock_guard lock(g_mutex);
   logic::RunState state = State();
   if (!g_file.readable) {
@@ -222,7 +254,9 @@ void RefreshOpen() {
   if (g_cache.built && g_file.generation == g_cache.generation && games == g_cache.games) return;
   const std::string& open = state.open;
   g_cache.open_keys.clear();
-  for (const std::string_view name : logic::StartersOf(ThisGame())) g_cache.open_keys.insert(logic::NameKey(name));
+  if (!state.nuzlocke) {
+    for (const std::string_view name : logic::StartersOf(ThisGame())) g_cache.open_keys.insert(logic::NameKey(name));
+  }
   // A run file from before the fix keeps Imaginators' gem code names ("WeedWhacker" for Ambush).
   for (const std::string& name : logic::SplitList(open)) {
     const std::string_view sensei = logic::SenseiOfGemCode(name);
@@ -247,7 +281,7 @@ std::unordered_map<uint8_t, KnownClass> g_crystal_classes;
 
 // The class of a creation crystal whose Imaginator is locked in this run, else null. UI thread.
 const KnownClass* LockedCrystalClass(const portal::SkylanderInfo& sky, const portal::FigureStats* stats) {
-  if (!REXCVAR_GET(run_soul_gems) || !stats || !stats->creation_class || sky.category != "Creation Crystals") {
+  if (!Active() || !stats || !stats->creation_class || sky.category != "Creation Crystals") {
     return nullptr;
   }
   const uint8_t number = *stats->creation_class;
@@ -282,8 +316,115 @@ void SetStoryLevels(std::vector<std::string> levels) {
   g_story = std::move(levels);
 }
 
+bool Nuzlocke() { return REXCVAR_GET(run_nuzlocke); }
+bool Active() { return Nuzlocke() || REXCVAR_GET(run_soul_gems); }
+
+void FollowMode() {
+  static std::filesystem::path last_path;
+  static std::string last_text;
+  const std::filesystem::path path = ProfileFile("game_mode.txt");
+  if (path.empty()) return;
+  const std::string text = ReadAll(path).value_or(std::string());
+  // Only what changed since the last look: a setting changed in the F4 settings stays until the file says otherwise.
+  if (path == last_path && text == last_text) return;
+  last_path = path;
+  last_text = text;
+  for (const auto& [name, value] : logic::ParseModeFile(text)) {
+    if (rex::cvar::GetFlagByName(name) != value) StoreSetting({}, name, value);
+  }
+  std::lock_guard lock(g_mutex);
+  g_file.checked = {};  // the other kind of run has another file
+}
+
+bool StoreMode(std::string_view name, const std::string& value) {
+  if (!StoreSetting({}, name, value)) return false;
+  const std::filesystem::path path = ProfileFile("game_mode.txt");
+  if (path.empty()) return false;
+  std::error_code ec;
+  const std::optional<std::string> before = ReadAll(path);
+  if (!before && std::filesystem::exists(path, ec)) {
+    REXLOG_WARN("Run: the game mode can't be read right now, {} counts for this session only", name);
+    return false;
+  }
+  std::string text = before.value_or(std::string());
+  // The first time all of them, so the other games play by the same rules and not by their own settings files.
+  if (text.empty()) {
+    for (const std::string_view setting : logic::kModeSettings) {
+      text = logic::SetModeLine(text, setting, rex::cvar::GetFlagByName(setting));
+    }
+  }
+  text = logic::SetModeLine(text, name, value);
+  const bool kept = Replace(path, text);
+  std::lock_guard lock(g_mutex);
+  g_file.checked = {};
+  return kept;
+}
+
+void SetPlayable(const std::vector<std::string>& characters) {
+  std::unordered_set<std::string> keys;
+  for (const std::string& name : characters) keys.insert(logic::NameKey(name));
+  std::lock_guard lock(g_mutex);
+  if (keys == g_playable) return;
+  g_playable = std::move(keys);
+  g_file.state.only = g_playable;
+}
+
+bool Hidden(const portal::SkylanderInfo& sky) { return Nuzlocke() && Locked(sky); }
+
+std::vector<std::string> Packs(uint32_t user) {
+  if (!Nuzlocke()) return {};
+  const std::string game = ThisGame();
+  std::lock_guard lock(g_mutex);
+  logic::RunState state = State();
+  if (game.empty() || !g_file.readable) return {};
+  const std::string before = state.packs;
+  if (!logic::DealPacks(state, game, user, Draw())) return {};
+  if (state.packs != before) Write(state);  // kept, so leaving the game doesn't deal new ones
+  return logic::SplitList(state.packs);
+}
+
+std::string OpenPack(size_t index) {
+  std::string name;
+  Change([&](logic::RunState& state) { return !(name = logic::OpenPack(state, index)).empty(); }, "a pack opened", {});
+  if (!name.empty()) REXLOG_INFO("Run: {} came out of the pack", name);
+  return name;
+}
+
+uint32_t RedrawsLeft() {
+  std::lock_guard lock(g_mutex);
+  const uint32_t used = State().redrawn, allowed = uint32_t(std::max(REXCVAR_GET(run_redraw), 0));
+  return allowed > used ? allowed - used : 0;
+}
+
+bool RedrawPacks() {
+  const std::string game = ThisGame();
+  return Change([&](logic::RunState& state) {
+    return logic::RedrawPacks(state, game, uint32_t(std::max(REXCVAR_GET(run_redraw), 0)), Draw());
+  }, "three new packs", {});
+}
+
+bool Fell(const portal::SkylanderInfo& figure) {
+  if (!Nuzlocke() || !InPlay()) return false;
+  const portal::SkylanderInfo& sky = RunFigure(figure);
+  if (KeyOf(sky).empty()) return false;
+  const std::string_view name = portal::CharacterName(sky);
+  return Change([&](logic::RunState& state) { return logic::Fall(state, name); }, "fell and is out of the run", name);
+}
+
+Standing CurrentStanding() {
+  Standing out;
+  if (!Nuzlocke()) return out;
+  std::lock_guard lock(g_mutex);
+  const logic::RunState& state = State();
+  out.alive = logic::SplitList(state.open);
+  out.fallen = logic::SplitList(state.fallen);
+  out.levels = logic::SplitList(state.done).size();
+  out.lost = logic::RunLost(state);
+  return out;
+}
+
 bool Locked(const portal::SkylanderInfo& figure) {
-  if (!REXCVAR_GET(run_soul_gems)) return false;
+  if (!Active()) return false;
   const portal::SkylanderInfo& sky = RunFigure(figure);
   const std::string& key = KeyOf(sky);
   if (key.empty()) return false;
@@ -302,6 +443,21 @@ bool Locked(const portal::SkylanderInfo& figure) {
 bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& why) {
   if (!Locked(sky)) return false;
   const std::string name(portal::CharacterName(RunFigure(sky)));
+  if (Nuzlocke()) {
+    bool fell = false;
+    {
+      std::lock_guard lock(g_mutex);
+      fell = logic::ListHas(State().fallen, name);
+    }
+    if (fell) {
+      why = german ? fmt::format("{} ist in diesem Durchlauf gefallen.", name)
+                   : fmt::format("{} fell in this run.", name);
+    } else {
+      why = german ? fmt::format("{} geh\xC3\xB6rt noch nicht zu deinem Durchlauf.", name)
+                   : fmt::format("{} isn't part of your run yet.", name);
+    }
+    return true;
+  }
   // What frees this one: a Skylander with a Soul Gem in this game only by it (never a level's reward),
   // the others only by levels.
   std::string game;
@@ -344,7 +500,7 @@ bool CrystalLockedMessage(const portal::SkylanderInfo& sky, const portal::Figure
 
 bool InPlay() { return !logic::IsHubLevel(dev::CurrentLevel()); }
 
-bool KeepsTiredOut() { return REXCVAR_GET(run_team_size) > 0 || REXCVAR_GET(run_soul_gems); }
+bool KeepsTiredOut() { return REXCVAR_GET(run_team_size) > 0 || Active(); }
 
 bool TeamRefuses(uint32_t user, const portal::SkylanderInfo& lead, bool german, std::string& why) {
   const int32_t size = REXCVAR_GET(run_team_size);
@@ -370,7 +526,8 @@ void Placed(uint32_t user, const portal::SkylanderInfo& lead) {
 }
 
 bool SoulGemFound(std::string_view skylander, bool from_save) {
-  if (!REXCVAR_GET(run_soul_gems) || logic::NameKey(skylander).empty()) return false;
+  // A Nuzlocke run gets nobody from a Soul Gem.
+  if (Nuzlocke() || !REXCVAR_GET(run_soul_gems) || logic::NameKey(skylander).empty()) return false;
   // A movie in a hub can be one watched again; a gem's bit in the save comes only from a pickup (Swap
   // Force has two gems in its hub, Woodburrow).
   if (const std::string level = dev::CurrentLevel(); !from_save && logic::IsHubLevel(level)) {
@@ -395,7 +552,7 @@ bool SoulGemFound(std::string_view skylander, bool from_save) {
 
 std::vector<std::string> LevelFinished(std::string_view level) {
   std::vector<std::string> freed;
-  if (!REXCVAR_GET(run_soul_gems)) return freed;
+  if (!Active()) return freed;
   const std::string game = ThisGame();
   std::lock_guard lock(g_mutex);
   logic::RunState state = State();
@@ -414,7 +571,7 @@ std::vector<std::string> LevelFinished(std::string_view level) {
 
 Choices CurrentChoices() {
   Choices out;
-  if (!REXCVAR_GET(run_soul_gems)) return out;
+  if (!Active()) return out;
   const std::string game = ThisGame();
   std::lock_guard lock(g_mutex);
   logic::RunState state = State();
@@ -452,8 +609,12 @@ bool Buy(std::string_view skylander) {
 void NewRun() {
   std::lock_guard lock(g_mutex);
   Write({});
-  REXLOG_INFO("Run: a new run for all six games, only the starters ({})",
-              ThisGame().empty() ? "every game's" : ThisGame());
+  if (Nuzlocke()) {
+    REXLOG_INFO("Run: a new Nuzlocke run for all six games, three packs");
+  } else {
+    REXLOG_INFO("Run: a new run for all six games, only the starters ({})",
+                ThisGame().empty() ? "every game's" : ThisGame());
+  }
 }
 
 size_t FoundCount() {

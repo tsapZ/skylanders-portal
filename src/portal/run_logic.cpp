@@ -150,6 +150,10 @@ RunState ParseRunState(std::string_view text) {
     if (line.starts_with("picks=")) state.picks = std::min<uint32_t>(Number(line.substr(6)), 99);
     if (line.starts_with("offer=")) state.offer = std::string(line.substr(6));
     if (line.starts_with("shop=")) state.shop = std::string(line.substr(5));
+    if (line.starts_with("fallen=")) state.fallen = std::string(line.substr(7));
+    if (line.starts_with("packs=")) state.packs = std::string(line.substr(6));
+    if (line.starts_with("starters=")) state.starters = std::min<uint32_t>(Number(line.substr(9)), 99);
+    if (line.starts_with("redrawn=")) state.redrawn = std::min<uint32_t>(Number(line.substr(8)), 99);
     start = end + 1;
   }
   return state;
@@ -161,6 +165,10 @@ std::string FormatRunState(const RunState& state) {
   if (state.picks) out += "picks=" + std::to_string(state.picks) + "\n";
   if (!state.offer.empty()) out += "offer=" + state.offer + "\n";
   if (!state.shop.empty()) out += "shop=" + state.shop + "\n";
+  if (!state.fallen.empty()) out += "fallen=" + state.fallen + "\n";
+  if (!state.packs.empty()) out += "packs=" + state.packs + "\n";
+  if (state.starters) out += "starters=" + std::to_string(state.starters) + "\n";
+  if (state.redrawn) out += "redrawn=" + std::to_string(state.redrawn) + "\n";
   return out;
 }
 
@@ -312,6 +320,148 @@ std::vector<std::string> RewardCandidates(std::string_view game) {
   return out;
 }
 
+std::vector<std::string> NuzlockeCandidates(std::string_view game, const std::unordered_set<std::string>& only) {
+  std::vector<std::string> out;
+  std::unordered_set<std::string> seen;
+  const int rank = GameRank(game);
+  if (rank < 0) return out;
+  for (const SkylanderInfo& sky : AllSkylanders()) {
+    if (!IsRunCategory(sky.category)) continue;
+    const std::string_view name = CharacterName(sky);
+    const int home = HomeRank(name);
+    if (name.empty() || home < 0 || home > rank) continue;
+    if (!only.empty() && !only.contains(NameKey(name))) continue;
+    if (seen.insert(NameKey(name)).second) out.emplace_back(name);
+  }
+  return out;
+}
+
+namespace {
+
+// Who this run can still bring in `game`, by its rules.
+std::vector<std::string> Candidates(const RunState& state, std::string_view game) {
+  return state.nuzlocke ? NuzlockeCandidates(game, state.only) : RewardCandidates(game);
+}
+
+// Who can't come any more: in the run already, or fallen in it.
+std::string Taken(const RunState& state) {
+  std::string out = state.open;
+  for (const std::string& name : SplitList(state.fallen)) out = ListAdd(out, name);
+  return out;
+}
+
+std::string Without(std::string_view list, std::string_view name) {
+  std::string out;
+  for (const std::string& item : SplitList(list)) {
+    if (NameKey(item) != NameKey(name)) out = ListAdd(out, item);
+  }
+  return out;
+}
+
+// The element of a character's first figure in the catalog.
+Element ElementOfCharacter(std::string_view name) {
+  const std::string key = NameKey(name);
+  for (const SkylanderInfo& sky : AllSkylanders()) {
+    if (IsRunCategory(sky.category) && NameKey(CharacterName(sky)) == key) return FigureElement(sky);
+  }
+  return Element::kNone;
+}
+
+}  // namespace
+
+bool DealPacks(RunState& state, std::string_view game, uint32_t player, const Random& random) {
+  if (!state.nuzlocke || state.starters > player) return false;
+  if (!state.packs.empty()) return true;
+  const std::vector<std::string> candidates = NuzlockeCandidates(game, state.only);
+  std::string taken = Taken(state);
+  std::vector<Element> elements;
+  for (size_t i = 0; i < kPacks; ++i) {
+    // Another element than the packs before it, while there is one.
+    std::vector<std::string> fresh;
+    for (const std::string& name : candidates) {
+      if (std::find(elements.begin(), elements.end(), ElementOfCharacter(name)) == elements.end()) fresh.push_back(name);
+    }
+    std::string name = PickReward(fresh, taken, random());
+    if (name.empty()) name = PickReward(candidates, taken, random());
+    if (name.empty()) break;
+    elements.push_back(ElementOfCharacter(name));
+    taken = ListAdd(taken, name);
+    state.packs = ListAdd(state.packs, name);
+  }
+  return !state.packs.empty();
+}
+
+bool RedrawPacks(RunState& state, std::string_view game, uint32_t allowed, const Random& random) {
+  if (state.packs.empty() || state.redrawn >= allowed) return false;
+  state.packs.clear();
+  ++state.redrawn;
+  return DealPacks(state, game, state.starters, random);
+}
+
+std::string OpenPack(RunState& state, size_t index) {
+  const std::vector<std::string> packs = SplitList(state.packs);
+  if (index >= packs.size()) return {};
+  state.open = ListAdd(state.open, packs[index]);
+  state.packs.clear();
+  ++state.starters;
+  return packs[index];
+}
+
+bool Fall(RunState& state, std::string_view name) {
+  if (!state.nuzlocke || !ListHas(state.open, name)) return false;
+  for (const std::string& item : SplitList(state.open)) {
+    // The list's own spelling, whatever the caller's.
+    if (NameKey(item) == NameKey(name)) state.fallen = ListAdd(state.fallen, item);
+  }
+  state.open = Without(state.open, name);
+  return true;
+}
+
+bool RunLost(const RunState& state) {
+  return state.nuzlocke && state.open.empty() && !state.fallen.empty() && state.picks == 0;
+}
+
+std::vector<std::pair<std::string, std::string>> ParseModeFile(std::string_view text) {
+  std::vector<std::pair<std::string, std::string>> out;
+  size_t start = 0;
+  while (start < text.size()) {
+    size_t end = text.find('\n', start);
+    if (end == std::string_view::npos) end = text.size();
+    std::string_view line = text.substr(start, end - start);
+    if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+    start = end + 1;
+    const size_t equals = line.find('=');
+    if (equals == std::string_view::npos || equals + 1 == line.size()) continue;
+    const std::string_view name = line.substr(0, equals);
+    if (std::find(std::begin(kModeSettings), std::end(kModeSettings), name) == std::end(kModeSettings)) continue;
+    std::erase_if(out, [&](const auto& entry) { return entry.first == name; });
+    out.emplace_back(name, line.substr(equals + 1));
+  }
+  return out;
+}
+
+std::string SetModeLine(std::string_view text, std::string_view name, std::string_view value) {
+  const std::string wanted = std::string(name) + "=" + std::string(value);
+  std::string out;
+  bool done = false;
+  size_t start = 0;
+  while (start < text.size()) {
+    size_t end = text.find('\n', start);
+    if (end == std::string_view::npos) end = text.size();
+    std::string_view line = text.substr(start, end - start);
+    if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+    start = end + 1;
+    if (line.size() > name.size() && line.starts_with(name) && line[name.size()] == '=') {
+      if (!done) out += wanted + "\n";  // a second line of the same name goes
+      done = true;
+    } else {
+      out += std::string(line) + "\n";
+    }
+  }
+  if (!done) out += wanted + "\n";
+  return out;
+}
+
 std::string Deal(const std::vector<std::string>& candidates, std::string_view open, std::string_view keep, size_t count,
                  const Random& random) {
   std::string out;
@@ -340,7 +490,7 @@ void RefreshOffer(RunState& state, std::string_view game, const Random& random) 
     state.offer.clear();
     return;
   }
-  state.offer = Deal(RewardCandidates(game), state.open, state.offer, kOfferSize, random);
+  state.offer = Deal(Candidates(state, game), Taken(state), state.offer, kOfferSize, random);
   if (state.offer.empty()) state.picks = 0;
 }
 
@@ -349,31 +499,34 @@ std::vector<std::string> FinishLevel(RunState& state, std::string_view game, std
   std::vector<std::string> freed;
   if (game.empty() || !FirstFinish(game, level, state.done)) return freed;
   // The ones still locked, spread over the story levels not done yet (this one counted).
-  const std::vector<std::string> candidates = RewardCandidates(game);
+  const std::vector<std::string> candidates = Candidates(state, game);
+  const std::string taken = Taken(state);
   size_t left = 0;
-  for (const std::string& name : candidates) left += ListHas(state.open, name) ? 0 : 1;
+  for (const std::string& name : candidates) left += ListHas(taken, name) ? 0 : 1;
   size_t levels_left = 0;
   for (const std::string& name : story) {
     if (IsHubLevel(name)) continue;  // never finished
     levels_left += ListHas(state.done, LevelKey(game, name)) ? 0 : 1;
   }
   const size_t count =
-      story.empty() ? std::min<size_t>(left, 1) : RewardCount(left, std::max<size_t>(levels_left, 1));
+      // A Nuzlocke run brings one per level, as Pokemon's one catch per area.
+      story.empty() || state.nuzlocke ? std::min<size_t>(left, 1) : RewardCount(left, std::max<size_t>(levels_left, 1));
   // Choices not made yet stay open and count among the Skylanders still to come.
   const size_t choices = !rules.pick ? 0 : rules.random ? std::min<size_t>(count, 1) : count;
   for (size_t i = choices; rules.random && i < count; ++i) {
-    const std::string name = PickReward(candidates, state.open, random());
+    const std::string name = PickReward(candidates, Taken(state), random());
     if (name.empty()) break;
     state.open = ListAdd(state.open, name);
     freed.push_back(name);
   }
   state.done = ListAdd(state.done, LevelKey(game, level));
-  state.open = WithStarters(state.open, game);  // this game's starters stay free later (WithStarters)
+  // This game's starters stay free later (WithStarters); a Nuzlocke run has none.
+  if (!state.nuzlocke) state.open = WithStarters(state.open, game);
   state.picks = uint32_t(std::min<size_t>(state.picks + choices, 99));
   RefreshOffer(state, game, random);
   if (rules.shop) {
     state.coins = std::min(state.coins + kCoinsLevel, kMaxCoins);
-    state.shop = Deal(candidates, state.open, {}, kShopSize, random);
+    state.shop = Deal(candidates, Taken(state), {}, kShopSize, random);
   }
   return freed;
 }

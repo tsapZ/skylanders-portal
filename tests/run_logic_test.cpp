@@ -27,6 +27,79 @@ size_t Locked(std::string_view game, std::string_view open) {
   return left;
 }
 
+// Core of Light #263: a Nuzlocke run.
+void TestNuzlocke() {
+  const std::string_view game = "Giants";
+  const std::vector<std::string> story = {"Level_201", "Level_202", "Level_203"};
+  RunState s;
+  s.nuzlocke = true;
+  // The packs: three different Skylanders of three elements, the same ones until one is opened.
+  CHECK(DealPacks(s, game, 0, Counting()));
+  const auto packs = SplitList(s.packs);
+  CHECK(packs.size() == kPacks);
+  CHECK(packs[0] != packs[1] && packs[1] != packs[2] && packs[0] != packs[2]);
+  const std::string before = s.packs;
+  CHECK(DealPacks(s, game, 0, Counting()) && s.packs == before);
+  // Drawn again as often as allowed, not more.
+  CHECK(!RedrawPacks(s, game, 0, Counting()) && s.packs == before);
+  uint32_t next = 1000;
+  CHECK(RedrawPacks(s, game, 1, [&next] { return next += 7; }) && s.redrawn == 1);
+  CHECK(!RedrawPacks(s, game, 1, Counting()));
+  CHECK(OpenPack(s, 3).empty() && s.starters == 0);
+  const std::string first = OpenPack(s, 1);
+  CHECK(!first.empty() && s.open == first && s.packs.empty() && s.starters == 1);
+  CHECK(!DealPacks(s, game, 0, Counting()));  // the first player has one
+  RunState two = s;
+  CHECK(DealPacks(two, game, 1, Counting()) && !ListHas(two.packs, first));  // the second player's packs
+
+  // One new Skylander per level, no starters for free.
+  const auto freed = FinishLevel(s, game, "Level_201", story, {}, Counting());
+  CHECK(freed.size() == 1 && SplitList(s.open).size() == 2);
+  CHECK(!ListHas(s.open, "Tree Rex") || first == "Tree Rex" || freed[0] == "Tree Rex");
+  CHECK(FinishLevel(s, game, "Level_201", story, {}, Counting()).empty());
+  // A choice instead.
+  RunState pick = s;
+  CHECK(FinishLevel(pick, game, "Level_202", story, {true, true, false}, Counting()).empty());
+  CHECK(pick.picks == 1 && SplitList(pick.offer).size() == kOfferSize);
+
+  // Fallen: gone, never offered or dealt again, also after the file was read back.
+  CHECK(!Fall(s, "Nobody"));
+  CHECK(Fall(s, NameKey(first)));
+  CHECK(!ListHas(s.open, first) && s.fallen == first && !RunLost(s));
+  CHECK(!Fall(s, first));
+  RunState back = ParseRunState(FormatRunState(s));
+  CHECK(back.fallen == s.fallen && back.starters == 1 && back.redrawn == 1);
+  back.nuzlocke = true;
+  for (int i = 0; i < 400; ++i) {
+    back.done.clear();
+    FinishLevel(back, game, "Level_202", story, {true, false, true}, Counting());
+    CHECK(!ListHas(back.shop, first));
+  }
+  CHECK(!ListHas(back.open, first));
+  CHECK(Fall(s, freed[0]) && RunLost(s));
+  s.picks = 1;
+  CHECK(!RunLost(s));  // a choice still waits
+
+  // Nobody falls in a Soul Gem run.
+  RunState gems;
+  gems.open = "Bash";
+  CHECK(!Fall(gems, "Bash") && gems.open == "Bash" && !DealPacks(gems, game, 0, Counting()));
+}
+
+// The profile's game mode file.
+void TestModeFile() {
+  CHECK(ParseModeFile("").empty());
+  const auto mode = ParseModeFile("# mine\r\nrun_soul_gems=true\r\nrun_team_size=3\nother=1\nrun_shop=\nrun_soul_gems=false\n");
+  CHECK(mode.size() == 2);
+  for (const auto& [name, value] : mode) CHECK(name == "run_soul_gems" ? value == "false" : name == "run_team_size" && value == "3");
+  CHECK(SetModeLine("", "run_shop", "true") == "run_shop=true\n");
+  // Lines of a newer version and other settings stay; a setting has one line.
+  CHECK(SetModeLine("new_thing=2\nrun_shop=true\nrun_team_size=1", "run_shop", "false") ==
+        "new_thing=2\nrun_shop=false\nrun_team_size=1\n");
+  CHECK(SetModeLine("run_shop=true\nrun_shop=true\n", "run_shop", "false") == "run_shop=false\n");
+  CHECK(SetModeLine("run_shop_extra=1\n", "run_shop", "true") == "run_shop_extra=1\nrun_shop=true\n");
+}
+
 // Core of Light #284: choosing after a level, coins, the shop.
 void TestChoices() {
   const std::string_view game = "Giants";
@@ -137,6 +210,8 @@ void TestChoices() {
 
 int main() {
   TestChoices();
+  TestNuzlocke();
+  TestModeFile();
   // Names compare by their letters and digits only.
   CHECK(NameKey("Jet-Vac") == "jetvac");
   CHECK(NameKey("Ka-Boom") == "kaboom");

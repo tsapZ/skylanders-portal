@@ -36,9 +36,49 @@ REXCVAR_DECLARE(bool, run_soul_gems);
 REXCVAR_DECLARE(bool, run_level_random);
 REXCVAR_DECLARE(bool, run_level_pick);
 REXCVAR_DECLARE(bool, run_shop);
+REXCVAR_DECLARE(bool, run_nuzlocke);
+REXCVAR_DECLARE(int32_t, run_redraw);
 REXCVAR_DECLARE(int32_t, run_team_size);
 
 namespace skylanders::run {
+
+// Which run is on: a Nuzlocke run (run_nuzlocke, it goes first) or a Soul Gem run; Active: any of the two.
+bool Nuzlocke();
+bool Active();
+
+// The run's settings belong to the profile, for all six games (the owner, 2026-12-22): game_mode.txt next to its figures,
+// written by this menu and by Core of Light. FollowMode takes over what the file says when it changed since the last look
+// (at the start, when the menu opens, when a level ends); without the file each game's own settings file counts, as
+// before. StoreMode changes one setting and keeps it in the file; false when it only counts for this session. UI thread.
+void FollowMode();
+bool StoreMode(std::string_view name, const std::string& value);
+
+// The characters the portal menu can put on in this game (CharacterName): a Nuzlocke run brings only those, since
+// Imaginators' toys need a file of the player's own.
+void SetPlayable(const std::vector<std::string>& characters);
+
+// A Nuzlocke run shows only who is in it: true for the others, those that fell too.
+bool Hidden(const portal::SkylanderInfo& sky);
+
+// The packs `user` chooses the first Skylander from (dealt when there are none yet), empty when they have one or no
+// Nuzlocke run is on. OpenPack: who was in pack `index`, now in the run; "" when that isn't possible.
+std::vector<std::string> Packs(uint32_t user);
+std::string OpenPack(size_t index);
+// Three new packs, run_redraw times in a run.
+uint32_t RedrawsLeft();
+bool RedrawPacks();
+
+// The game says this Skylander is out of health: in a Nuzlocke run it is gone now. True when it was in the run; not in a
+// hub.
+bool Fell(const portal::SkylanderInfo& sky);
+
+// How the Nuzlocke run stands.
+struct Standing {
+  std::vector<std::string> alive, fallen;
+  size_t levels = 0;
+  bool lost = false;
+};
+Standing CurrentStanding();
 
 // This game's story levels as dev/where.h names them (from the game's own level table), set once
 // before the game runs: a first finish spreads the locked Skylanders over the ones not done yet.
