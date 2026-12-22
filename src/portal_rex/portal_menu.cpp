@@ -5464,7 +5464,17 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     dl->AddRectFilled({x, y}, {x + width, y + bar}, Rgba(8, 14, 36, 235), bar / 2);
     if (part > 0) dl->AddRectFilled({x, y}, {x + std::max(bar, width * part), y + bar}, kGold, bar / 2);
     y += bar + S(16);
-    if (stats.hat && HatKnown(stats.hat) && y + S(56) < b.y) DrawHat(dl, {x, y}, width, stats.hat, true);
+    if (stats.hat && HatKnown(stats.hat) && y + S(56) < b.y) {
+      DrawHat(dl, {x, y}, width, stats.hat, true);
+      y += S(64);
+    }
+    if (state_ != State::kDetails || backups_open_) return;
+    for (const std::string& fact : StatsLines(stats)) {
+      const float h = TextSize(BoldFont(), S(18), fact, width).y;
+      if (y + h > b.y) break;
+      Label(dl, BoldFont(), S(18), {x, y}, kDim, fact, width);
+      y += h + S(4);
+    }
   }
 
   void DrawNewLook(ImDrawList* dl, float W, float H, const Actions& actions) {
@@ -5524,10 +5534,15 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       }
     }
     const State overlay = state_ == State::kDetails ? previous_state_ : state_;
-    if (overlay == State::kChoosing) DrawChoices(dl, area0, area1);
-    if (overlay == State::kBuilding) DrawBuilder(dl, area0, area1);
+    if (state_ == State::kDetails) {
+      // The page of the figure alone.
+    } else if (overlay == State::kChoosing) {
+      DrawChoices(dl, area0, area1);
+    } else if (overlay == State::kBuilding) {
+      DrawBuilder(dl, area0, area1);
+    }
     // One window at a time: the backups in place of the details they belong to.
-    if (state_ == State::kDetails && !backups_open_) DrawDetails(dl, area0, area1);
+    if (state_ == State::kDetails && !backups_open_) DrawDetailsPage(dl, area0, area1);
     if (state_ == State::kDetails && backups_open_) DrawBackups(dl, area0, area1);
     if (state_ == State::kOptions) DrawOptions(dl, area0, area1);
 
@@ -6572,6 +6587,146 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           focus.owned ? Rgba(120, 220, 130) : Rgba(250, 205, 70), status);
     Label(dl, BoldFont(), S(17), {rx + S(8), box_top + S(42)}, kDim, focus.upgrade->description,
           b.x - S(48) - rx);
+  }
+
+  // The details in the new look: a page of its own beside the portal, which already has the picture, the name, the level
+  // and the gold. The upgrades large, in the game's order, and the chosen one's name, price and words under them.
+  void DrawDetailsPage(ImDrawList* dl, ImVec2 a, ImVec2 b) {
+    const auto figures = PreviewFigures();
+    detail_icons_.clear();
+    if (figures.empty()) return;
+    detail_half_ = std::min(detail_half_, figures.size() - 1);
+    const SkylanderInfo* sky = figures[detail_half_];
+    const OwnedFigure* owned = FileOf(sky);
+    const portal::FigureStats* stats = owned && owned->stats && !IsItem(sky) ? &*owned->stats : nullptr;
+    const float width = b.x - a.x;
+    float y = a.y;
+    // A swapper: which half.
+    if (figures.size() == 2) {
+      const std::vector<std::string> halves{T(Text::kTop), T(Text::kBottom)};
+      size_t first = 0;
+      const int t = DrawPlainTabs(dl, {a.x, y - S(10)}, b.x, S(27), halves, detail_half_, first, true);
+      if (t >= 0) detail_half_ = size_t(t), detail_focus_ = 0;
+      y += S(52);
+    }
+    const float foot = b.y - S(34);
+    if (owned && !owned->path.empty()) {
+      Label(dl, BoldFont(), S(17), {a.x, b.y - S(22)}, Rgba(130, 142, 185),
+            std::string(T(Text::kFile)) + ": " + PathUtf8(owned->path.filename()), width);
+    }
+    const auto paragraph = [&](float size, ImU32 colour, const std::string& text) {
+      Label(dl, BoldFont(), size, {a.x, y}, colour, text, width * 0.92f);
+      y += TextSize(BoldFont(), size, text, width * 0.92f).y + S(18);
+    };
+    if (KeepsNothing(sky)) {
+      paragraph(S(27), kWhite, T(IsAdventurePack(sky) ? Text::kAdventurePackInfo
+                                 : IsItem(sky)          ? Text::kItemInfo
+                                                        : Text::kSidekickInfo));
+      if (const auto seconds = IsItem(sky) ? ItemDurationFor(*sky) : std::nullopt) {
+        char text[64];
+        std::snprintf(text, sizeof(text), T(Text::kItemDuration), *seconds);
+        paragraph(S(27), kGold, text);
+      }
+      return;
+    }
+    // A trap: who it holds (TrapTeamRecomp #17), as large as the Skylander's upgrades.
+    if (owned && owned->trap) {
+      const float r = S(74);
+      const ImVec2 c{a.x + r + S(6), y + r + S(6)};
+      dl->AddCircleFilled(c, r + S(5), owned->trap->villain_id ? Rgba(120, 40, 160) : Rgba(255, 255, 255, 40), 64);
+      dl->AddCircleFilled(c, r, Rgba(16, 20, 52), 64);
+      if (owned->trap->villain_id) {
+        if (ImTextureID art = GameArtTexture("villain:" + std::to_string(owned->trap->villain_id))) {
+          dl->AddImageRounded(art, {c.x - r, c.y - r}, {c.x + r, c.y + r}, {0, 0}, {1, 1}, IM_COL32_WHITE, r);
+        }
+      }
+      char text[96];
+      std::snprintf(text, sizeof(text), T(Text::kTrapHolds), TrapVillainText(*owned->trap).c_str());
+      OutlinedLabel(dl, BoldFont(), S(30), {c.x + r + S(34), CapCentredY(c.y, S(30))}, kWhite,
+                    owned->trap->villain_id ? text : T(Text::kTrapEmpty), S(1.5f));
+      y += 2 * r + S(44);
+    }
+    if (!stats && !IsCompanion(sky)) paragraph(S(24), kDim, T(owned ? Text::kNoProgress : Text::kNewFigure));
+    const auto upgrades = UpgradesFor(*sky);
+    if (!upgrades) return;
+
+    // The rows: the starting attacks with the soul gem and the Wow Pow beside them, the basic upgrades, the two paths.
+    struct Group {
+      const FigureUpgradePath* path;
+      std::string title;
+      int index;  // a path's number, 0 for the others
+    };
+    std::vector<Group> row1, row2, row3;
+    int paths = 0;
+    for (const FigureUpgradePath& path : upgrades->paths) {
+      switch (path.kind) {
+        case FigureUpgradePath::Kind::kStart: row1.insert(row1.begin(), {&path, T(Text::kStartingAttacks), 0}); break;
+        case FigureUpgradePath::Kind::kBasic: row2.push_back({&path, path.name, 0}); break;
+        case FigureUpgradePath::Kind::kPath: row3.push_back({&path, path.name, ++paths}); break;
+        default: row1.push_back({&path, path.name, 0}); break;
+      }
+    }
+    const std::vector<Group>* const all[] = {&row1, &row2, &row3};
+    // As large as the widest row and the height allow; the words under them keep their room.
+    const float gap = S(18), between = S(56), words = S(178), head = S(40), price = S(30);
+    float rows = 0, icon = S(112);
+    for (const auto* row : all) {
+      if (row->empty()) continue;
+      ++rows;
+      size_t icons = 0;
+      for (const Group& group : *row) icons += group.path->upgrades.size();
+      const float fixed = gap * float(icons - std::min(icons, row->size())) + between * float(row->size() - 1);
+      icon = std::min(icon, (width - S(12) - fixed) / float(std::max<size_t>(1, icons)));
+    }
+    if (rows > 0) icon = std::min(icon, (foot - words - y) / rows - head - price - S(16));
+    icon = std::max(icon, S(48));
+    const int chosen = stats ? portal::UpgradePath(*stats) : 0;
+    for (const auto* row : all) {
+      if (row->empty()) continue;
+      float x = a.x + S(6);
+      for (const Group& group : *row) {
+        // The path not taken steps back.
+        const bool other = group.index && chosen && chosen != group.index;
+        const size_t count = group.path->upgrades.size();
+        const float span = float(count) * icon + float(count ? count - 1 : 0) * gap;
+        const float title = std::min(S(25), S(25) * (span + between * 0.7f) /
+                                                std::max(1.0f, TextSize(BoldFont(), S(25), group.title).x));
+        OutlinedLabel(dl, BoldFont(), title, {x, y}, other ? kDim : kGold, group.title, S(1.5f));
+        for (const FigureUpgrade& u : group.path->upgrades) {
+          const bool bought = stats ? UpgradeOwned(*stats, *group.path, std::max(0, group.index - 1), u) : u.bit < 0;
+          const ImVec2 at{x, y + head};
+          DrawUpgradeIcon(dl, at, icon, u, bought, detail_icons_.size() == detail_focus_);
+          if (!bought && u.cost) {
+            const std::string cost = std::to_string(u.cost);
+            const ImVec2 cs = TextSize(BoldFont(), S(18), cost);
+            const float r = S(8), px = at.x + (icon - 2 * r - S(4) - cs.x) / 2;
+            DrawGoldCoin(dl, {px + r, at.y + icon + S(6) + cs.y / 2}, r);
+            Label(dl, BoldFont(), S(18), {px + 2 * r + S(4), at.y + icon + S(6)}, kDim, cost);
+          }
+          detail_icons_.push_back({&u, bought, at, {at.x + icon, at.y + icon}});
+          x += icon + gap;
+        }
+        x += between - gap;
+      }
+      y += head + icon + price + S(16);
+    }
+    if (detail_icons_.empty()) return;
+    detail_focus_ = std::min(detail_focus_, detail_icons_.size() - 1);
+    const DetailIcon& focus = detail_icons_[detail_focus_];
+    y = std::max(y, foot - words) + S(10);
+    dl->AddLine({a.x + S(6), y}, {b.x, y}, Rgba(150, 190, 255, 60), S(2));
+    y += S(18);
+    OutlinedLabel(dl, BoldFont(), S(30), {a.x + S(6), y}, kWhite, focus.upgrade->name, S(1.5f));
+    char status[96];
+    if (focus.owned) {
+      std::snprintf(status, sizeof(status), "%s", focus.upgrade->bit < 0 ? "" : T(Text::kBought));
+    } else {
+      std::snprintf(status, sizeof(status), T(Text::kPrice), unsigned(focus.upgrade->cost));
+    }
+    const ImVec2 st = TextSize(BoldFont(), S(24), status);
+    Label(dl, BoldFont(), S(24), {b.x - st.x, y + S(4)}, focus.owned ? Rgba(120, 220, 130) : kGold, status);
+    y += S(46);
+    Label(dl, BoldFont(), S(23), {a.x + S(6), y}, Rgba(200, 210, 240), focus.upgrade->description, width - S(12));
   }
 
   // Details view: the cursor moves to the nearest icon in that direction.
