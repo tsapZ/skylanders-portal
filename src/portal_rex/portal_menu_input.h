@@ -40,6 +40,7 @@ REXCVAR_DECLARE(std::string, portal_item_off_buttons);
 REXCVAR_DECLARE(std::string, player_menu_buttons);
 REXCVAR_DECLARE(std::string, settings_menu_buttons);
 REXCVAR_DECLARE(std::string, portal_quick_swap_buttons);
+REXCVAR_DECLARE(std::string, portal_swap_wheel_buttons);
 
 namespace skylanders {
 
@@ -62,6 +63,7 @@ enum class ButtonAction {
   kPlayerMenu,  // player_menu_buttons
   kSettingsMenu,  // settings_menu_buttons
   kQuickSwap,     // portal_quick_swap_buttons
+  kSwapWheel,     // portal_swap_wheel_buttons: the wheel is open while they are held
   kGather,        // the game's own setting (SetButtonEntries): every player to the one who pressed it
   kCoopLobby,     // Back + LB while a co-op add-on is there: the launcher opens its lobby, the game sees nothing
 };
@@ -82,6 +84,10 @@ void SetOpenHandler(std::function<void(rex::input::DeviceId device, uint32_t use
 // device until all its buttons are released, so the closing press doesn't reach the game.
 void SetMenuOpen(bool open);
 bool MenuOpen();
+// The same for one player only (guest user index), while the others play on: a quick swap. MenuOpen() stays false.
+void SetUserHidden(uint32_t user, bool hidden);
+// Only this player's right stick is kept from the game: it points in the swap wheel while the player walks on.
+void SetRightStickHidden(uint32_t user, bool hidden);
 
 // The open menu (the portal or the player menu) can be asked to close like with its Back button,
 // so that the settings menu can come up instead. Set right after SetMenuOpen(true); SetMenuOpen

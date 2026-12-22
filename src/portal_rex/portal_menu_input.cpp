@@ -62,6 +62,10 @@ REXCVAR_DEFINE_STRING(portal_quick_swap_buttons, "back+x", "Portal",
                       "Controller buttons that put the Skylander played before back on the portal "
                       "without opening the menu; same format as portal_menu_open_buttons, empty "
                       "for none");
+// The wheel of eight Skylanders (SkylandersCoreOfLight #280): held, the right stick points, let go it swaps.
+REXCVAR_DEFINE_STRING(portal_swap_wheel_buttons, "", "Portal",
+                      "Controller buttons that open the swap wheel while they are held: point at a Skylander "
+                      "with the right stick and let go; same format as portal_menu_open_buttons, empty for none");
 // A controller button doing another button's job (F4 > Controller; SwapForceRecomp #71).
 REXCVAR_DEFINE_STRING(pad_layout, "xbox", "Input",
                       "xbox: buttons by position (the bottom one is A, as on an Xbox pad); nintendo: on Nintendo "
@@ -117,8 +121,8 @@ using rex::input::X_INPUT_STATE;
 using skylanders::menu_input::ButtonAction;
 using Clock = std::chrono::steady_clock;
 
-constexpr size_t kActionCount = 7;
-constexpr size_t kBuiltInActions = 5;  // the ones with a setting of their own here; the rest come from the game
+constexpr size_t kActionCount = 8;
+constexpr size_t kBuiltInActions = 6;  // the ones with a setting of their own here; the rest come from the game
 
 class MenuInputDriver;
 
@@ -171,6 +175,8 @@ std::atomic<uint16_t> g_new_skip_presses{0};
 // Buttons newly shown to the game per player (TakeUserPresses): none from a press made in a menu.
 std::array<std::atomic<uint16_t>, 4> g_user_presses{};
 std::atomic<bool> g_menu_open{false};
+std::atomic<uint32_t> g_hidden_users{0};  // SetUserHidden: bit n, guest user n
+std::atomic<uint32_t> g_stick_users{0};   // SetRightStickHidden, the same way
 // The controller that pressed a button last (a DeviceId), for the hints' button pictures.
 std::atomic<uint64_t> g_last_pad{0};
 bool g_player_one_pressed = false;  // a real pad of player 1 pressed something (guarded by g_mutex)
@@ -191,6 +197,13 @@ bool GuestMuted() {
 // SetGuestHomesLive: bit n, a guest playing as guest user n may reach the game.
 std::atomic<uint32_t> g_guest_homes_live{0xFu};
 uint32_t UserOfLocked(const DeviceRecord& record);
+// Hidden from the game for its player alone (SetUserHidden). Called with g_mutex held.
+bool UserHiddenLocked(const DeviceRecord& record) {
+  const uint32_t users = g_hidden_users.load(std::memory_order_relaxed);
+  if (!users) return false;
+  const uint32_t user = UserOfLocked(record);
+  return user < 32 && ((users >> user) & 1u);
+}
 // A guest device mute for the game now: outside play, or its player may not join yet (SetGuestHomesLive). By the
 // player it plays as now: the player menu may have moved it from its home (code review 2026-12-14).
 bool GuestMutedLocked(const DeviceRecord& record) {
@@ -296,7 +309,7 @@ std::mutex g_entries_mutex;
 std::array<std::function<std::string()>, kActionCount> g_entry_sources;
 
 // Every button entry: portal_menu_open_buttons, portal_item_off_buttons, player_menu_buttons,
-// settings_menu_buttons, portal_quick_swap_buttons, and the game's own (SetButtonEntries). Parsed
+// settings_menu_buttons, portal_quick_swap_buttons, portal_swap_wheel_buttons, and the game's own (SetButtonEntries). Parsed
 // again only when one of them changes, so the warnings come once per value.
 std::vector<OpenEntry> OpenEntries() {
   const std::string open = REXCVAR_GET(portal_menu_open_buttons);
@@ -304,11 +317,12 @@ std::vector<OpenEntry> OpenEntries() {
   const std::string players = REXCVAR_GET(player_menu_buttons);
   const std::string settings = REXCVAR_GET(settings_menu_buttons);
   const std::string quick_swap = REXCVAR_GET(portal_quick_swap_buttons);
+  const std::string wheel = REXCVAR_GET(portal_swap_wheel_buttons);
   std::lock_guard lock(g_entries_mutex);
   static std::optional<std::string> cached_value;
   static std::vector<OpenEntry> cached;
   std::array<std::string, kActionCount> own;
-  std::string value = open + "|" + item_off + "|" + players + "|" + settings + "|" + quick_swap;
+  std::string value = open + "|" + item_off + "|" + players + "|" + settings + "|" + quick_swap + "|" + wheel;
   for (size_t a = kBuiltInActions; a < kActionCount; ++a) {
     if (g_entry_sources[a]) own[a] = g_entry_sources[a]();
     value += "|" + own[a];
@@ -322,6 +336,7 @@ std::vector<OpenEntry> OpenEntries() {
   ParseEntries(players, ButtonAction::kPlayerMenu, entries);
   ParseEntries(settings, ButtonAction::kSettingsMenu, entries);
   ParseEntries(quick_swap, ButtonAction::kQuickSwap, entries);
+  ParseEntries(wheel, ButtonAction::kSwapWheel, entries);
   for (size_t a = kBuiltInActions; a < kActionCount; ++a) {
     ParseEntries(own[a], ButtonAction(a), entries);
   }
@@ -668,6 +683,11 @@ class MenuInputDriver final : public InputDriver {
     if (hide) {
       std::memset(&state.gamepad, 0, sizeof(state.gamepad));
     }
+    if (const uint32_t users = g_stick_users.load(std::memory_order_relaxed)) {
+      std::lock_guard lock(g_mutex);
+      const uint32_t user = UserOfLocked(g_devices[uint64_t(id)]);
+      if (user < 32 && ((users >> user) & 1u)) state.gamepad.thumb_rx = state.gamepad.thumb_ry = int16_t(0);
+    }
     {
       std::lock_guard lock(g_mutex);
       DeviceRecord& record = g_devices[uint64_t(id)];
@@ -726,7 +746,8 @@ class MenuInputDriver final : public InputDriver {
     bool muted = false;
     {
       std::lock_guard lock(g_mutex);
-      muted = GuestMutedLocked(g_devices[uint64_t(id)]);  // see GuestMuted, SetGuestHomesLive
+      const DeviceRecord& record = g_devices[uint64_t(id)];
+      muted = GuestMutedLocked(record) || UserHiddenLocked(record);  // see GuestMuted, SetGuestHomesLive
     }
     if (muted) {
       // Read and thrown away, so the pad's own key state follows the buttons: a button held while muted would
@@ -765,7 +786,9 @@ class MenuInputDriver final : public InputDriver {
       // A press made in a menu stays there. A short Enter that picks a figure is also the
       // keyboard's Start; kept back as a possible chord, it came back as a tap on release, just
       // after the menu closed, and opened the game's pause menu.
-      const bool menu_hides = g_menu_open.load() || record.hidden_until_release;
+      const bool user_hidden = UserHiddenLocked(record);
+      if (user_hidden && hide) *hide = true;
+      const bool menu_hides = g_menu_open.load() || user_hidden || record.hidden_until_release;
       if (menu_hides) {
         record.withheld = 0;
         record.replay = 0;
@@ -782,7 +805,7 @@ class MenuInputDriver final : public InputDriver {
         // (code review 2026-12-08).
         record.last_shown = menu_hides ? uint16_t(pad.buttons) : shown;  // pad.buttons is big-endian storage
       }
-      if (record.hidden_until_release && hide) {
+      if (record.hidden_until_release && hide && !user_hidden) {
         if (AnyButtonDown(pad)) {
           *hide = true;
         } else {
@@ -1025,6 +1048,29 @@ void SetMenuOpen(bool open) {
 }
 
 bool MenuOpen() { return g_menu_open.load(); }
+
+void SetRightStickHidden(uint32_t user, bool hidden) {
+  if (user >= 32) return;
+  if (hidden) {
+    g_stick_users.fetch_or(1u << user, std::memory_order_relaxed);
+  } else {
+    g_stick_users.fetch_and(~(1u << user), std::memory_order_relaxed);
+  }
+}
+
+void SetUserHidden(uint32_t user, bool hidden) {
+  if (user >= 32) return;
+  std::lock_guard lock(g_mutex);
+  if (hidden) {
+    g_hidden_users.fetch_or(1u << user, std::memory_order_relaxed);
+    return;
+  }
+  if (!((g_hidden_users.fetch_and(~(1u << user), std::memory_order_relaxed) >> user) & 1u)) return;
+  for (auto& [id, record] : g_devices) {
+    // What is still held stays hidden until let go, as after a menu.
+    if (UserOfLocked(record) == user) record.hidden_until_release = true;
+  }
+}
 
 void SetMenuCloser(std::function<void()> closer) {
   g_menu_closer = std::move(closer);

@@ -47,6 +47,7 @@
 #include "portal/hybrid/real_portal_bridge.h"
 #include "portal/menu_favourites.h"
 #include "portal/software/software_portal.h"
+#include "portal/swap_wheel.h"
 #include "portal/trap_villain.h"
 #include "dev/input_script.h"
 #include "dev/where.h"
@@ -3201,9 +3202,15 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         keyboard_(from_keyboard),
         auto_opened_(auto_opened) {
     g_german = menu_draw::GermanText();
-    menu_input::SetMenuOpen(true);
-    // The settings menu (F4, Back + RB) closes it like B: the lifted figure goes back.
-    menu_input::SetMenuCloser([this] { Cancel(); });
+    // A quick swap shows nothing, so the others play on: only this player's controllers are kept from the game.
+    own_input_only_ = !quick_paths.empty();
+    if (own_input_only_) {
+      menu_input::SetUserHidden(user_, true);
+    } else {
+      menu_input::SetMenuOpen(true);
+      // The settings menu (F4, Back + RB) closes it like B: the lifted figure goes back.
+      menu_input::SetMenuCloser([this] { Cancel(); });
+    }
     // The keyboard steers the menu of the player it plays as.
     const std::optional<DeviceId> keyboard = menu_input::KeyboardDevice();
     keyboard_controls_ = keyboard_ || (keyboard && menu_input::UserOf(*keyboard) == user_);
@@ -3283,7 +3290,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   }
 
   ~PortalMenuDialog() override {
-    if (state_ != State::kDone) menu_input::SetMenuOpen(false);
+    if (state_ != State::kDone) ReleaseInput();
     ResumeGame();
   }
 
@@ -4713,10 +4720,18 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     state_ = State::kWaiting;
   }
 
+  void ReleaseInput() {
+    if (own_input_only_) {
+      menu_input::SetUserHidden(user_, false);
+    } else {
+      menu_input::SetMenuOpen(false);
+    }
+  }
+
   void Finish() {
     ResumeGame();
     state_ = State::kDone;
-    menu_input::SetMenuOpen(false);
+    ReleaseInput();
     if (on_done_) on_done_();
   }
 
@@ -6115,6 +6130,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   bool keyboard_;
   bool auto_opened_;
   bool quick_ = false;  // a quick swap: never shown
+  bool own_input_only_ = false;  // and it holds back this player's controllers alone (SetUserHidden)
   std::optional<Element> companion_request_;  // the game asked for a companion when it opened
   bool stays_on_ = false;  // the player's Skylander wasn't lifted on open (a companion request, KeepSkylanderOn...)
   bool paused_game_ = false;  // the menu tapped Start on open (PauseGameWhileMenuOpen)
@@ -6301,6 +6317,243 @@ void QuickSwap(DeviceId device, uint32_t user) {
     return;
   }
   ShowToast(T(Text::kQuickSwapNone));
+}
+
+// The figures in these files, or none when a file is gone or the catalog doesn't know one of them.
+std::vector<const SkylanderInfo*> FiguresOfFiles(const std::vector<std::filesystem::path>& paths) {
+  std::vector<const SkylanderInfo*> figures;
+  for (const auto& path : paths) {
+    std::error_code ec;
+    if (!std::filesystem::exists(path, ec)) return {};
+    const std::optional<portal::FigureData> data = portal::LoadFigureFile(path);
+    const SkylanderInfo* sky = data ? SkyOfFile(*data, path) : nullptr;
+    if (!sky) return {};
+    figures.push_back(sky);
+  }
+  return figures;
+}
+
+// --- The swap wheel (SkylandersCoreOfLight #280) ------------------------------------------------
+
+// Where each player's Skylanders sit in the wheel, a line per place (portal/swap_wheel.h keeps them there).
+std::filesystem::path WheelFile(uint32_t user) {
+  return FiguresDir() / ("portal_menu_wheel_p" + std::to_string(user + 1) + ".txt");
+}
+
+// Open while the player holds portal_swap_wheel_buttons: eight Skylanders in a ring at the player's side of the
+// screen, the right stick points, and letting go puts that one on the portal in place of the player's own. The game
+// goes on, for this player too: only the right stick and the buttons held are kept from it. UI thread.
+class SwapWheelDialog final : public rex::ui::ImGuiDialog {
+ public:
+  SwapWheelDialog(rex::ui::ImGuiDrawer* drawer, DeviceId device, uint32_t user, std::function<void()> on_done)
+      : ImGuiDialog(drawer), device_(device), user_(user), on_done_(std::move(on_done)) {
+    Fill();
+    menu_input::SetRightStickHidden(user_, true);
+  }
+  ~SwapWheelDialog() override { menu_input::SetRightStickHidden(user_, false); }
+
+  bool empty() const {
+    return std::none_of(places_.begin(), places_.end(), [](const Place& p) { return !p.figures.empty(); });
+  }
+
+ protected:
+  void OnDraw(ImGuiIO& io) override {
+    if (done_) return;
+    if (waiting_) {  // chosen while another player's swap is on its way: right after it
+      if (!g_menu) {
+        Swap();
+      } else if (Clock::now() - let_go_ > std::chrono::seconds(5)) {
+        Close();
+      }
+      return;
+    }
+    const std::optional<rex::input::X_INPUT_GAMEPAD> pad = menu_input::ReadPad(device_);
+    // A menu that comes up (the game asks for a trap, the settings) takes the wheel away without a swap.
+    if (!pad || menu_input::MenuOpen()) return Close();
+    if (!menu_input::IsActionChord(menu_input::ButtonAction::kSwapWheel, pad->buttons)) {
+      let_go_ = Clock::now();
+      if (chosen_ && !places_[*chosen_].figures.empty() && !places_[*chosen_].on) {
+        waiting_ = true;
+        return;
+      }
+      return Close();
+    }
+    chosen_ = portal::PointAt(float(int16_t(pad->thumb_rx)) / 32767.0f, float(int16_t(pad->thumb_ry)) / 32767.0f, chosen_);
+    SetScale(io.DisplaySize.y / 1080.0f);
+    Draw(io);
+  }
+
+ private:
+  struct Place {
+    std::vector<std::filesystem::path> paths;
+    std::vector<const SkylanderInfo*> figures;  // none: a free place
+    bool pinned = false;
+    bool on = false;  // the player's Skylander now
+  };
+
+  static std::string KeyOf(const std::vector<std::filesystem::path>& paths) {
+    std::string key;
+    for (const auto& path : paths) {
+      std::error_code ec;
+      const std::filesystem::path rel = std::filesystem::relative(path, FiguresDir(), ec);
+      key += (key.empty() ? "" : "|") + PathUtf8(ec ? path : rel);
+    }
+    return key;
+  }
+
+  void Fill() {
+    std::vector<std::filesystem::path> on_portal;
+    if (portal::SoftwarePortal* software = GetSoftwarePortal()) {
+      for (int slot : PlayerSkylanderSlots(user_)) {
+        if (auto source = software->Source(slot)) on_portal.push_back(source->lexically_normal());
+      }
+    }
+    // As in QuickSwap: what is on now belongs to Recent, however it came on.
+    if (!on_portal.empty()) AddRecent(user_, on_portal);
+    std::map<std::string, Place> known;
+    auto keys = [&](const std::vector<std::vector<std::filesystem::path>>& entries, bool pinned) {
+      std::vector<std::string> out;
+      for (const auto& paths : entries) {
+        const std::string key = KeyOf(paths);
+        if (!known.contains(key)) {
+          Place place{paths, FiguresOfFiles(paths), pinned, false};
+          if (place.figures.empty()) continue;
+          // One file is enough: a swapper's half that is on can't go on a second time.
+          for (const auto& path : paths) {
+            place.on = place.on ||
+                       std::find(on_portal.begin(), on_portal.end(), path.lexically_normal()) != on_portal.end();
+          }
+          known.emplace(key, std::move(place));
+        }
+        out.push_back(key);
+      }
+      return out;
+    };
+    const std::vector<std::string> pinned = keys(LoadEntries(PinnedFile(user_)), true);
+    const std::vector<std::string> recent = keys(LoadRecentPaths(user_), false);
+    portal::WheelSlots before;
+    {
+      std::ifstream in(WheelFile(user_));
+      for (std::string& slot : before) {
+        if (!std::getline(in, slot)) break;
+      }
+    }
+    const portal::WheelSlots slots = portal::FillWheel(before, pinned, recent);
+    if (slots != before) {
+      std::ofstream out(WheelFile(user_), std::ios::trunc);
+      for (const std::string& slot : slots) out << slot << "\n";
+    }
+    for (int i = 0; i < portal::kWheelSlots; ++i) {
+      if (auto it = known.find(slots[i]); it != known.end()) places_[i] = it->second;
+    }
+  }
+
+  void Swap() {
+    const Place place = places_[*chosen_];
+    char text[160];
+    std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), ComboName(place.figures).c_str());
+    ShowToast(text);
+    REXLOG_INFO("Swap wheel: player {} takes place {} ({})", PlayerIndexOfUser(user_) + 1, *chosen_ + 1,
+                ComboName(place.figures));
+    OpenMenu(device_, user_, false, false, place.paths, place.figures);
+    Close();
+  }
+
+  void Close() {
+    done_ = true;
+    if (on_done_) on_done_();
+  }
+
+  void Draw(ImGuiIO& io) {
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const int first_vertex = dl->VtxBuffer.Size;
+    const uint32_t player = PlayerIndexOfUser(user_);
+    // Over the player's health bar: players 1 and 3 on the left, 2 and 4 on the right, 3 and 4 further in.
+    const float side = S(262) + (player >= 2 ? S(440) : 0.0f);
+    const ImVec2 c{player % 2 == 0 ? side : io.DisplaySize.x - side, S(392)};
+    const float ring = S(146), size = S(92), outer = ring + size * 0.68f, inner = ring - size * 0.72f;
+    dl->AddCircleFilled(c, outer, Rgba(10, 24, 62, 205), 64);
+    dl->AddCircle(c, outer, Rgba(95, 151, 214, 255), 64, S(5));
+    constexpr float kTurn = 6.2831853f / portal::kWheelSlots;
+    if (chosen_) {
+      const float middle = float(*chosen_) * kTurn - 1.5707963f;
+      dl->PathArcTo(c, outer - S(3), middle - kTurn / 2, middle + kTurn / 2, 12);
+      dl->PathArcTo(c, inner, middle + kTurn / 2, middle - kTurn / 2, 12);
+      dl->PathFillConvex(Rgba(255, 203, 61, 80));
+    }
+    for (int i = 0; i < portal::kWheelSlots; ++i) {
+      const Place& place = places_[i];
+      const bool chosen = chosen_ == i;
+      const float angle = float(i) * kTurn - 1.5707963f;
+      const ImVec2 p{c.x + std::cos(angle) * ring, c.y + std::sin(angle) * ring};
+      const float r = size * (chosen ? 0.56f : 0.46f);
+      if (place.figures.empty()) {
+        dl->AddCircle(p, r, Rgba(77, 121, 180, 110), 32, S(3));
+        continue;
+      }
+      const Element element = ElementOf(*place.figures.front());
+      dl->AddCircleFilled(p, r, ElementColor(element, 0.8f, 255), 32);
+      DrawFigurePicture(dl, {p.x - r, p.y - r}, {p.x + r, p.y + r}, place.figures.front(), r);
+      if (place.figures.size() > 1) {  // the swapper's bottom half, small at its foot
+        const float s = r * 0.42f;
+        const ImVec2 q{p.x + r * 0.62f, p.y + r * 0.62f};
+        DrawFigurePicture(dl, {q.x - s, q.y - s}, {q.x + s, q.y + s}, place.figures[1], s);
+        dl->AddCircle(q, s, Rgba(77, 121, 180, 255), 24, S(2));
+      }
+      if (place.on) dl->AddCircleFilled(p, r, Rgba(10, 24, 62, 140), 32);
+      dl->AddCircle(p, r + S(2), chosen ? kGold : Rgba(77, 121, 180, 255), 32, S(4));
+      if (place.pinned) {
+        const ImVec2 q{p.x + r * 0.72f, p.y - r * 0.72f};
+        dl->AddCircleFilled(q, S(12), kGold, 24);
+        dl->AddCircleFilled({q.x, q.y - S(3)}, S(4.5f), Rgba(22, 38, 74, 255), 16);
+        dl->AddLine({q.x, q.y}, {q.x, q.y + S(8)}, Rgba(22, 38, 74, 255), S(2));
+      }
+    }
+    if (chosen_ && !places_[*chosen_].figures.empty()) DrawName(dl, c, ComboName(places_[*chosen_].figures));
+    const float age = std::chrono::duration<float>(Clock::now() - opened_).count();
+    if (age < 0.1f) FadeVertices(dl, first_vertex, age / 0.1f);
+  }
+
+  // The name in the middle, a word per line when it is too long for one.
+  void DrawName(ImDrawList* dl, ImVec2 c, const std::string& name) {
+    std::vector<std::string> lines{name};
+    if (TextSize(BoldFont(), S(24), name).x > S(130)) {
+      lines.clear();
+      std::stringstream words(name);
+      std::string word;
+      while (words >> word) lines.push_back(word);
+    }
+    float y = c.y - float(lines.size()) * S(14);
+    for (const std::string& line : lines) {
+      Label(dl, BoldFont(), S(24), {c.x - TextSize(BoldFont(), S(24), line).x / 2, y}, kGold, line);
+      y += S(28);
+    }
+  }
+
+  DeviceId device_;
+  uint32_t user_;
+  std::function<void()> on_done_;
+  std::array<Place, portal::kWheelSlots> places_;
+  std::optional<int> chosen_;
+  Clock::time_point opened_ = Clock::now();
+  Clock::time_point let_go_{};
+  bool waiting_ = false;
+  bool done_ = false;
+};
+
+std::array<std::unique_ptr<SwapWheelDialog>, rex::input::kMaxGuestUsers> g_wheels;  // by guest user; UI thread only
+
+void OpenSwapWheel(DeviceId device, uint32_t user) {
+  if (!g_drawer || g_menu || menu_input::MenuOpen() || !GetSoftwarePortal() || CompanionRequest()) return;
+  if (user >= g_wheels.size() || g_wheels[user]) return;
+  g_wheels[user] = std::make_unique<SwapWheelDialog>(g_drawer, device, user, [user] {
+    // It finishes inside its own OnDraw; destroyed afterwards.
+    g_app_context->CallInUIThreadDeferred([user] { g_wheels[user].reset(); });
+  });
+  if (g_wheels[user]->empty()) {
+    g_wheels[user].reset();
+    ShowToast(T(Text::kQuickSwapNone));
+  }
 }
 
 std::unique_ptr<Toast> g_toast;  // UI thread only
@@ -7891,6 +8144,9 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
   });
   menu_input::SetButtonHandler(menu_input::ButtonAction::kQuickSwap, [](DeviceId device, uint32_t user) {
     if (g_app_context) g_app_context->CallInUIThread([device, user] { QuickSwap(device, user); });
+  });
+  menu_input::SetButtonHandler(menu_input::ButtonAction::kSwapWheel, [](DeviceId device, uint32_t user) {
+    if (g_app_context) g_app_context->CallInUIThread([device, user] { OpenSwapWheel(device, user); });
   });
   rex::ui::RegisterBind("bind_portal_quick_swap", "F2",
                         "Put the Skylander played before back on the portal, without the menu", [] {
