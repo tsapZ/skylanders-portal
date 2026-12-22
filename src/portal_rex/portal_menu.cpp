@@ -4758,6 +4758,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   void HandlePacks(const Actions& a) {
     if (!run_opened_.empty()) {
       if (a.accept || a.back) {
+        // On the card of the one who came out: one more A puts them on the portal.
+        if (const SkylanderInfo* sky = RunFigureOf(run_opened_); sky && library_.Locate(sky, tab_, element_, selected_)) {
+          kind_ = CurrentTab().kind;
+        }
         run_opened_.clear();
         state_ = State::kBrowsing;
       }
@@ -4782,6 +4786,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   void TakePack(size_t index) {
     run_opened_ = run::OpenPack(user_, index);
+    run_opened_at_ = Clock::now();
     run_packs_.clear();
     if (run_opened_.empty()) {  // the run file can't be written right now: the packs stay for the next time
       state_ = State::kBrowsing;
@@ -4790,38 +4795,52 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     RebuildLibrary();
   }
 
+  // As the launcher's page (Core of Light first_skylander_ui.cpp): a portal for each element, its symbol over it. The
+  // chosen one's Skylander comes up out of the light.
   void DrawPacks(ImDrawList* dl, ImVec2 area0, ImVec2 area1) {
     const bool opened = !run_opened_.empty();
-    const float card_w = S(230), card_h = S(320), step = S(270);
-    ImVec2 a, b;
-    DrawOverlayPanel(dl, area0, area1, {3 * step + S(72), S(520)}, a, b);
-    OutlinedLabel(dl, TitleFont(), S(34), {a.x + S(36), a.y + S(28)}, kGold, T(Text::kPacksTitle), S(2));
-    const float middle = (a.x + b.x) / 2;
+    const float right = ImGui::GetIO().DisplaySize.x - area0.x, middle = (area0.x + right) / 2;
+    const float base = area0.y + (area1.y - area0.y) * 0.66f;
+    const auto light_of = [](Element element) {
+      const ImVec4 col = ImGui::ColorConvertU32ToFloat4(ElementColor(element));
+      const auto pale = [](float v) { return 0.35f + 0.65f * v; };
+      return ImGui::ColorConvertFloat4ToU32({pale(col.x), pale(col.y), pale(col.z), 1});
+    };
+    const auto centred = [&](ImFont* font, float size, float x, float y, ImU32 col, const char* line) {
+      OutlinedLabel(dl, font, size, {x - TextSize(font, size, line).x / 2, y}, col, line, S(2));
+    };
+    centred(TitleFont(), S(44), middle, area0.y, kGold, T(Text::kPacksTitle));
+    const bool still = !menu_draw::Animated();
     if (opened) {
-      const ImVec2 c{middle, a.y + S(250)};
-      if (const SkylanderInfo* sky = RunFigureOf(run_opened_)) DrawFace(dl, c, S(130), sky, ElementOf(*sky), true);
-      const ImVec2 ns = TextSize(TitleFont(), S(36), run_opened_);
-      OutlinedLabel(dl, TitleFont(), S(36), {middle - ns.x / 2, c.y + S(152)}, kWhite, run_opened_.c_str(), S(2));
+      const SkylanderInfo* sky = RunFigureOf(run_opened_);
+      const Element element = sky ? ElementOf(*sky) : Element::kNone;
+      const float r = S(280), age = std::chrono::duration<float>(Clock::now() - run_opened_at_).count();
+      const float up = still ? 1.0f : 1.0f - std::pow(1.0f - std::clamp(age / 0.55f, 0.0f, 1.0f), 3.0f);
+      const ImVec2 c{middle, base};
+      DrawStonePortal(dl, c, r, light_of(element), false, element, still);
+      const float big = r * 0.62f * (0.3f + 0.7f * up);
+      if (sky) DrawFace(dl, {c.x, c.y + r * 0.05f - big * up}, big, sky, element, true);
+      DrawStonePortal(dl, c, r, light_of(element), true, element, still);
+      centred(TitleFont(), S(40), middle, c.y + r * menu_draw::kStonePortalBelow + S(10), kWhite, run_opened_.c_str());
       return;
     }
-    Label(dl, BoldFont(), S(20), {a.x + S(36), a.y + S(76)}, kDim, T(Text::kPacksInfo));
+    centred(BoldFont(), S(22), middle, area0.y + S(62), kDim, T(Text::kPacksInfo));
+    const float step = std::min(S(520), (right - area0.x) / float(run_packs_.size()));
     for (size_t i = 0; i < run_packs_.size(); ++i) {
       const float x = middle + (float(i) - float(run_packs_.size() - 1) / 2) * step;
-      const bool hovered = MouseSelects({x - card_w / 2, a.y + S(130)}, {x + card_w / 2, a.y + S(130) + card_h});
-      if (hovered) run_focus_ = i;
+      const ImVec2 p0{x - step / 2, area0.y + S(110)}, p1{x + step / 2, area1.y};
+      if (MouseSelects(p0, p1)) run_focus_ = i;
       const bool chosen = i == run_focus_;
-      const float y = a.y + S(chosen ? 122 : 134);
-      const ImVec2 p0{x - card_w / 2, y}, p1{x + card_w / 2, y + card_h};
+      const float r = step * (chosen ? 0.41f : 0.38f);
       const SkylanderInfo* sky = RunFigureOf(run_packs_[i]);
-      const Element element = sky ? ElementOf(*sky) : Element::kNone;
-      if (chosen) dl->AddRectFilled({p0.x - S(5), p0.y - S(5)}, {p1.x + S(5), p1.y + S(5)}, kGold, S(26));
-      dl->AddRectFilled(p0, p1, ElementColor(element, 0.75f), S(22));
-      // The strip to tear off, with its perforation.
-      dl->AddRectFilled(p0, {p1.x, p0.y + S(58)}, ElementColor(element, 1.05f), S(22), ImDrawFlags_RoundCornersTop);
-      for (float dash = p0.x + S(10); dash < p1.x - S(12); dash += S(18)) {
-        dl->AddLine({dash, p0.y + S(58)}, {dash + S(9), p0.y + S(58)}, Rgba(255, 255, 255, 170), S(3));
-      }
-      DrawElementBadge(dl, {x, y + S(180)}, S(72), element);
+      const Element element = sky ? ElementOf(*sky) : Element::kNone, lit = chosen ? element : Element::kNone;
+      const ImVec2 c{x, base};
+      DrawStonePortal(dl, c, r, light_of(element), false, lit, still);
+      const float sway = still ? 0.0f : std::sin(float(ImGui::GetTime()) * 1.4f + float(i) * 2) * S(6);
+      DrawElementBadge(dl, {c.x, c.y - r * 0.92f + sway}, r * 0.42f, element);
+      DrawStonePortal(dl, c, r, light_of(element), true, lit, still);
+      centred(BoldFont(), S(30), x, c.y + r * menu_draw::kStonePortalBelow + S(10), chosen ? kGold : kWhite,
+              std::string(ElementLabel(element)).c_str());
       if (ImGui::IsMouseHoveringRect(p0, p1) && ImGui::IsMouseClicked(0)) {
         TakePack(i);
         return;
@@ -6182,7 +6201,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
     ImVec2 area0{x0, S(158)};
     const ImVec2 area1{grid1, foot};
-    DrawHero(dl, {x1 - hero_w, S(130)}, {x1, foot});
+    if (state_ != State::kRun || !OnPackPage()) DrawHero(dl, {x1 - hero_w, S(130)}, {x1, foot});
     if (state_ == State::kBrowsing && HasKinds()) {
       DrawKinds(dl, {x0, S(146)}, grid1);
       area0.y += S(66);
@@ -7784,6 +7803,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   run::Choices run_choices_;
   std::vector<std::string> run_packs_;  // State::kRun: a Nuzlocke run's packs to open
   std::string run_opened_;              // who came out of the pack, until the player goes on
+  Clock::time_point run_opened_at_{};
   bool first_frame_ = true;
   bool waiting_for_release_ = true;
   std::optional<ImVec2> mouse_start_;
