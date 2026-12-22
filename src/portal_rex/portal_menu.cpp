@@ -9523,12 +9523,12 @@ void CompanionRequestEnded() {
 void AutoOpenPortalMenuForPlayerWithoutFigure() {
   if (!g_app_context) return;
   g_app_context->CallInUIThread([] {
-    portal::SoftwarePortal* software = GetSoftwarePortal();
-    if (!software) return;
+    if (!GetSoftwarePortal()) return;
+    // Past a player whose Skylander is on and has health left, also player 1's that was on from the start (no menu put
+    // it there, so it is in no list: the menu came up for player 1 when player 2 joined, 2026-12-23), and only to a
+    // player with a controller, who can have joined.
     uint32_t user = 0;
-    while (user + 1 < g_player_slots.size() &&
-           std::any_of(g_player_slots[user].begin(), g_player_slots[user].end(),
-                       [&](int slot) { return software->HasFigure(slot); })) {
+    while (user + 1 < g_player_slots.size() && PlayerHasFreshSkylander(user) && menu_input::DeviceForUser(user + 1)) {
       ++user;
     }
     AutoOpenPortalMenu(user);
