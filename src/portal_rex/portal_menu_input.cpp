@@ -437,6 +437,8 @@ std::optional<ButtonAction> ObserveLocked(DeviceRecord& record, const X_INPUT_GA
                          entry.action == ButtonAction::kItemOff || entry.action == ButtonAction::kCoopLobby)) {
       continue;
     }
+    // The swap wheel needs a stick the menu can read (ReadPad): on the keyboard the button stays the game's.
+    if (record.keyboard && entry.action == ButtonAction::kSwapWheel) continue;
     const bool down = (buttons & entry.buttons) == entry.buttons;
     if (!down) {
       continue;

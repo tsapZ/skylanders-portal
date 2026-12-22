@@ -38,7 +38,9 @@ struct MenuPage {
   float hints_right = 0;
   bool classic = false;
 };
-MenuPage DrawMenuPage(ImDrawList* dl, float width, float height, const char* title, float max_width);
+// `classic_height`: how much of the window the earlier look's panel takes.
+MenuPage DrawMenuPage(ImDrawList* dl, float width, float height, const char* title, float max_width,
+                      float classic_height = 0.86f);
 
 // Moves the row of buttons drawn from `page.hints` on (its first vertex, where the next button would start) to the
 // middle of the bar. For a page without a note at the right. Classic: they stay at the left.

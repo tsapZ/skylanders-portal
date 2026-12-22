@@ -1010,8 +1010,10 @@ bool DrawSymbolBadge(ImDrawList* dl, ImVec2 c, float r, Symbol symbol, int alpha
 
 // The element as a medallion: the game's own element symbol when there is one, else a gold
 // ring, a disc shaded in the element colour and a drawn symbol in white on top.
-void DrawElementBadge(ImDrawList* dl, ImVec2 c, float r, Element element, int alpha = 255) {
-  if (element == Element::kNone && DrawSymbolBadge(dl, c, r, Symbol::kMagicItem, alpha)) return;
+// `none`: the symbol without an element (SymbolOf).
+void DrawElementBadge(ImDrawList* dl, ImVec2 c, float r, Element element, int alpha = 255,
+                      Symbol none = Symbol::kMagicItem) {
+  if (element == Element::kNone && DrawSymbolBadge(dl, c, r, none, alpha)) return;
   if (ImTextureID art = ArtTexture(ElementKey(element))) {
     dl->AddCircleFilled({c.x, c.y + r * 0.08f}, r * 1.02f, IM_COL32(0, 0, 0, alpha / 3));
     dl->AddImage(art, {c.x - r * 1.08f, c.y - r * 1.08f}, {c.x + r * 1.08f, c.y + r * 1.08f},
@@ -2736,6 +2738,23 @@ std::vector<OtherFigure> OtherPlayersFigures(uint32_t user) {
     if (sky && !IsItem(sky) && !IsCompanion(sky) && owner != user) figures.push_back({owner, sky, slot});
   }
   return figures;
+}
+
+// The player who has one of these figures on already, if it isn't `user`: the same file, or the same Skylander (the menu
+// doesn't give a second player the same one either). A creation crystal is a kind, not a Skylander: only its file counts.
+std::optional<uint32_t> OtherPlayerWith(uint32_t user, const std::vector<std::filesystem::path>& paths,
+                                        const std::vector<const SkylanderInfo*>& figures) {
+  portal::SoftwarePortal* software = GetSoftwarePortal();
+  for (const OtherFigure& other : OtherPlayersFigures(user)) {
+    const auto source = software ? software->Source(other.slot) : std::nullopt;
+    for (const auto& path : paths) {
+      if (source && source->lexically_normal() == path.lexically_normal()) return other.owner;
+    }
+    for (const SkylanderInfo* sky : figures) {
+      if (sky && sky->id == other.sky->id && sky->category != "Creation Crystals") return other.owner;
+    }
+  }
+  return std::nullopt;
 }
 
 struct LiftedFigure {
@@ -4540,6 +4559,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   void HoldExtra(bool chosen) {
     held_extra_ = true;
     if (!chosen) return;
+    state_ = State::kBrowsing;  // chosen in the version list: that closes, else A there would put it on as a Skylander
     ShowToast(T(Text::kExtraWaits), 4.0f);
     OpenFirstTab();
   }
@@ -4571,7 +4591,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       REXLOG_INFO("Portal menu: player {} puts on {}", player_ + 1, item.name);
     }
     item_change_ = true;
-    if (GameWaitsForSkylander()) {
+    if (GameWaitsForSkylander() && (item_path_ || held_extra_)) {
       current_item_ = item_path_ ? &item : nullptr;
       HoldExtra(current_item_ != nullptr);
       return;
@@ -4618,7 +4638,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       REXLOG_INFO("Portal menu: player {} brings companion {}", player_ + 1, sidekick.name);
     }
     sidekick_change_ = true;
-    if (GameWaitsForSkylander()) {
+    if (GameWaitsForSkylander() && (sidekick_path_ || held_extra_)) {
       current_sidekick_ = sidekick_path_ ? &sidekick : nullptr;
       HoldExtra(current_sidekick_ != nullptr);
       return;
@@ -4654,6 +4674,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     REXLOG_INFO("Portal menu: player {} brings a trap holding {} ({})", player_ + 1, villain.name,
                 path == holding ? "theirs" : "new");
     sidekick_change_ = true;
+    if (GameWaitsForSkylander()) {
+      current_sidekick_ = &shape;
+      HoldExtra(true);
+      return;
+    }
     StartCancel();
   }
 
@@ -5134,6 +5159,15 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     dl->AddRectFilled({x, y}, {x + S(6), y + h * float(visible) / float(rows)}, Rgba(255, 255, 255, 90), S(3));
   }
 
+  // The symbol of a row without an element: its first one's (Trap Team's traps have a row of their own).
+  Symbol RowSymbol(const Tab& tab, size_t row) const {
+    if (row >= tab.rows.size() || tab.rows[row].empty()) return Symbol::kMagicItem;
+    const SkylanderInfo* sky = library_.characters()[tab.rows[row].front()].versions.front().sky;
+    if (sky->category == "Traps") return Symbol::kTrap;
+    if (sky->category == "Vehicles" || sky->category == "Vehicle Variants") return Symbol::kVehicle;
+    return IsCompanion(sky) ? Symbol::kSidekick : Symbol::kMagicItem;
+  }
+
   void DrawColumns(ImDrawList* dl, ImVec2 a, ImVec2 b) {
     const Tab& tab = CurrentTab();
     const size_t cols = tab.rows.size();
@@ -5158,7 +5192,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         dl->AddRectFilled({x - step * 0.47f, a.y}, {x + step * 0.47f, column_end}, ElementColor(element, 1.0f, 92), step * 0.47f);
       }
       const ImVec2 sign{x, a.y + S(48)};
-      DrawElementBadge(dl, sign, std::min(S(30), step * 0.27f), element, mine ? 255 : 205);
+      DrawElementBadge(dl, sign, std::min(S(30), step * 0.27f), element, mine ? 255 : 205, RowSymbol(tab, e));
       if (state_ == State::kBrowsing && ImGui::IsMouseClicked(0) &&
           ImGui::IsMouseHoveringRect({x - step / 2, a.y}, {x + step / 2, top})) {
         element_ = e;
@@ -5246,6 +5280,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                     {a.x + step * 0.5f - r, a.y + float(grid.Above() - scroll_row_) * row_h + S(12)}, kDim,
                     T(Text::kOpensLevels), S(1.5f));
     }
+    const size_t shown_tab = tab_, shown_row = element_;
     for (size_t i = grid.At(scroll_row_, 0); i < count && grid.Cell(i).first < scroll_row_ + visible; ++i) {
       const auto [row, col] = grid.Cell(i);
       const ImVec2 c{a.x + (float(col) + 0.5f) * step,
@@ -5254,7 +5289,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         selected_ = i;
         if (ImGui::IsMouseClicked(0)) {
           Activate();
-          if (state_ != State::kBrowsing) return;
+          // An item kept for the next Skylander goes back to the first tab: `count` is this one's.
+          if (state_ != State::kBrowsing || tab_ != shown_tab || element_ != shown_row) return;
         }
       }
       const bool chosen = i == selected_;
@@ -5507,9 +5543,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                (count + columns_ - 1) / columns_, state_ == State::kBrowsing);
 
     dl->PushClipRect({area0.x - S(8), area0.y - S(8)}, {grid1.x + S(8), grid1.y}, true);
-    for (size_t i = scroll_row_ * columns_; i < count && i < (scroll_row_ + rows_visible) * columns_;
-         ++i) {
-      const size_t row = i / columns_ - scroll_row_, col = i % columns_;
+    const size_t shown_tab = tab_, shown_row = element_, first_row = scroll_row_;
+    for (size_t i = first_row * columns_; i < count && i < (first_row + rows_visible) * columns_; ++i) {
+      const size_t row = i / columns_ - first_row, col = i % columns_;
       const ImVec2 a{area0.x + col * (card_w + gap), area0.y + row * (card_h + gap)};
       const ImVec2 b{a.x + card_w, a.y + card_h};
       if (state_ == State::kBrowsing) {
@@ -5517,6 +5553,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         if (ImGui::IsMouseHoveringRect(a, b) && ImGui::IsMouseClicked(0)) {
           selected_ = i;
           Activate();
+          // An item kept for the next Skylander goes back to the first tab: `count` is this one's.
+          if (tab_ != shown_tab || element_ != shown_row) break;
         }
       }
       if (tab.recent && i < extras_.size()) {
@@ -5583,7 +5621,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                         h / 2);
       if (active) dl->AddRect({x, a.y}, b, kGold, h / 2, 0, S(3));
       if (!tab.titled) {
-        DrawElementBadge(dl, {x + h / 2, a.y + h / 2}, S(23), element, active ? 255 : 215);
+        DrawElementBadge(dl, {x + h / 2, a.y + h / 2}, S(23), element, active ? 255 : 215, RowSymbol(tab, e));
       }
       if (with_label) {
         Label(dl, BoldFont(), S(21),
@@ -6918,7 +6956,7 @@ void QuickSwap(DeviceId device, uint32_t user) {
       }
       figures.push_back(sky);
     }
-    if (!usable) continue;
+    if (!usable || OtherPlayerWith(user, paths, figures)) continue;
     char text[160];
     std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), ComboName(figures).c_str());
     ShowToast(text);
@@ -7007,6 +7045,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     std::vector<const SkylanderInfo*> figures;  // none: a free place
     bool pinned = false;
     bool on = false;  // the player's Skylander now
+    bool taken = false;  // another player's
   };
 
   static std::string KeyOf(const std::vector<std::filesystem::path>& paths) {
@@ -7041,6 +7080,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
             place.on = place.on ||
                        std::find(on_portal.begin(), on_portal.end(), path.lexically_normal()) != on_portal.end();
           }
+          place.taken = OtherPlayerWith(user_, place.paths, place.figures).has_value();
           known.emplace(key, std::move(place));
         }
         out.push_back(key);
@@ -7069,6 +7109,12 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
   void Swap() {
     const Place place = places_[*chosen_];
     char text[160];
+    // Looked up again: the other player may have taken it while the wheel was open.
+    if (const auto other = OtherPlayerWith(user_, place.paths, place.figures)) {
+      std::snprintf(text, sizeof(text), T(Text::kTaken), PlayerIndexOfUser(*other) + 1);
+      ShowToast(text);
+      return Close();
+    }
     std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), ComboName(place.figures).c_str());
     ShowToast(text);
     REXLOG_INFO("Swap wheel: player {} takes place {} ({})", PlayerIndexOfUser(user_) + 1, *chosen_ + 1,
@@ -7166,7 +7212,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
         DrawFigurePicture(dl, {q.x - s, q.y - s}, {q.x + s, q.y + s}, place.figures[1], s);
         dl->AddCircle(q, s, Rgba(77, 121, 180, 255), 24, S(2));
       }
-      if (place.on) dl->AddCircleFilled(p, r, Rgba(10, 24, 62, 140), 32);
+      if (place.on || place.taken) dl->AddCircleFilled(p, r, Rgba(10, 24, 62, 140), 32);
       if (chosen) dl->AddCircle(p, r + S(2), kGold, 32, S(4));
       if (place.pinned) {
         const ImVec2 q{p.x + r * 0.72f, p.y - r * 0.72f};

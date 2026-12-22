@@ -42,13 +42,15 @@ int DrawPlainTabs(ImDrawList* dl, ImVec2 a, float right, float size, const std::
   return clicked;
 }
 
-MenuPage DrawMenuPage(ImDrawList* dl, float width, float height, const char* title, float max_width) {
+MenuPage DrawMenuPage(ImDrawList* dl, float width, float height, const char* title, float max_width,
+                      float classic_height) {
   MenuPage page;
   page.classic = !NewLook();
   if (page.classic) {
     dl->AddRectFilled({0, 0}, {width, height}, Rgba(6, 10, 30, 120));
     const float w = std::min(width * 0.88f, max_width);
-    const ImVec2 p0{(width - w) / 2, height * 0.07f}, p1{(width + w) / 2, height * 0.93f};
+    const ImVec2 p0{(width - w) / 2, height * (1 - classic_height) / 2};
+    const ImVec2 p1{(width + w) / 2, height * (1 + classic_height) / 2};
     DrawPanel(dl, p0, p1);
     OutlinedLabel(dl, TitleFont(), S(46), {p0.x + S(38), p0.y + S(20)}, kGold, title, S(2.5f));
     page.a = {p0.x + S(38), p0.y + S(100)};

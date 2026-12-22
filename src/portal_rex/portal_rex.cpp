@@ -432,6 +432,34 @@ void DropUsbPortal() {
   if (skylanders::portal::UsbPortal* usb = g_usb_portal.exchange(nullptr)) usb->CloseDevice();
 }
 
+// Goes up with every switch of the portal mode. The game's thread (UsbHotPlugPortal) and the hybrid mode's look for a
+// portal by themselves and may still do so when the mode changes: without this one of them opened the portal the switch
+// had just closed, and the new mode couldn't (or the game went on talking to it, past the new mode; review 2026-12-22).
+// So each opens one only while its own number is the current one, and holds the lock from that look until the portal is
+// published; SwitchPortalMode raises the number and closes what is there under the same lock.
+std::atomic<uint32_t> g_mode_generation{0};
+std::mutex g_open_mutex;
+
+// Takes `usb` off as the portal in use, unless another one is by now.
+void WithdrawUsbPortal(skylanders::portal::UsbPortal* usb) { g_usb_portal.compare_exchange_strong(usb, nullptr); }
+
+// How long to wait before looking for a portal again: a second, but twice as long each time when the last one failed
+// within ten seconds of its opening, up to half a minute. One that answers and fails in turns would else come and go
+// in the game every second or so, with new lines in the log each time.
+class RetryWait {
+ public:
+  void Opened() { opened_ = std::chrono::steady_clock::now(); }
+  void Failed() {
+    const bool soon = std::chrono::steady_clock::now() - opened_ < std::chrono::seconds(10);
+    wait_ = soon ? std::min(wait_ * 2, std::chrono::seconds(30)) : std::chrono::seconds(1);
+  }
+  std::chrono::seconds get() const { return wait_; }
+
+ private:
+  std::chrono::steady_clock::time_point opened_{};
+  std::chrono::seconds wait_{1};
+};
+
 // The USB side of a live switch: on top of the same announce dance TransitioningPortal does, this
 // one also owns hot-plug recovery. A device that was never found yet (portal_mode set to "usb"
 // before anything was plugged in) and a device that was working and got unplugged look the same
@@ -523,9 +551,12 @@ class UsbHotPlugPortal final : public skylanders::portal::PortalDevice {
 
  private:
   void TryConnect() {
+    std::lock_guard lock(g_open_mutex);
+    if (g_mode_generation.load() != generation_) return;  // another mode took over: the portal is its
     current_ = SetUpUsbPortal();
     g_usb_portal.store(current_);
     if (current_) {
+      retry_.Opened();
       phase_ = AnnouncePhase::kForceEmpty;
       added_reports_ = 0;
       // Plugged in (again) after the game set the portal up: a portal comes up switched off, and the
@@ -558,15 +589,18 @@ class UsbHotPlugPortal final : public skylanders::portal::PortalDevice {
     if (current_) {
       REXLOG_WARN("Portal: usb device appears to have been disconnected; will keep retrying");
       current_->CloseDevice();
+      WithdrawUsbPortal(current_);
       current_ = nullptr;
-      g_usb_portal.store(nullptr);
+      retry_.Failed();
     }
     const auto now = std::chrono::steady_clock::now();
-    if (now - last_attempt_ < std::chrono::seconds(1)) return;  // rate-limit hid_open attempts
+    if (now - last_attempt_ < retry_.get()) return;  // rate-limit hid_open attempts
     last_attempt_ = now;
     TryConnect();
   }
 
+  const uint32_t generation_ = g_mode_generation.load();  // made by SwitchPortalMode, after it raised the number
+  RetryWait retry_;
   skylanders::portal::UsbPortal* current_ = nullptr;  // never freed when replaced, see file comment
   AnnouncePhase phase_ = AnnouncePhase::kForceEmpty;
   int added_reports_ = 0;
@@ -586,7 +620,6 @@ class UsbHotPlugPortal final : public skylanders::portal::PortalDevice {
 // portal_mode "hybrid" (portal/hybrid/real_portal_bridge.h). The bridge, its thread and the USB
 // portal it drives live for the whole process like the portals; switching away stops the thread.
 std::atomic<skylanders::portal::RealPortalBridge*> g_bridge{nullptr};
-std::atomic<uint32_t> g_bridge_generation{0};
 std::mutex g_arrived_mutex;
 std::function<void(int)> g_arrived_handler;  // guarded by g_arrived_mutex
 
@@ -736,22 +769,28 @@ bool RouteHybridSpeakerFrame(std::span<const uint8_t> frame) {
 void BridgeThread(skylanders::portal::RealPortalBridge* bridge, uint32_t generation) {
   skylanders::portal::UsbPortal* usb = nullptr;
   Xbox360BridgeDevice* x360 = nullptr;  // never freed, like every portal
-  auto last_attempt = std::chrono::steady_clock::now() - std::chrono::seconds(10);
-  while (g_bridge_generation.load() == generation) {
+  auto last_attempt = std::chrono::steady_clock::now() - std::chrono::seconds(60);
+  RetryWait retry;
+  while (g_mode_generation.load() == generation) {
     if (usb && usb->SeemsDisconnected()) {
       REXLOG_WARN("Hybrid portal: the USB portal seems unplugged; looking for it again");
       usb->CloseDevice();
+      WithdrawUsbPortal(usb);
       usb = nullptr;  // never freed, like every portal
-      g_usb_portal.store(nullptr);
+      retry.Failed();
     }
     if (x360 && x360->SeemsDisconnected()) {
       REXLOG_WARN("Hybrid portal: the Xbox 360 portal seems unplugged; looking for it again");
       x360->CloseDevice();
       x360 = nullptr;
       g_hybrid_x360.store(nullptr);
+      retry.Failed();
     }
-    if (!usb && !x360 && std::chrono::steady_clock::now() - last_attempt >= std::chrono::seconds(1)) {
+    if (!usb && !x360 && std::chrono::steady_clock::now() - last_attempt >= retry.get()) {
       last_attempt = std::chrono::steady_clock::now();
+      std::lock_guard lock(g_open_mutex);
+      if (g_mode_generation.load() != generation) break;  // another mode took over: the portal is its
+      retry.Opened();
       usb = SetUpUsbPortal();
       g_usb_portal.store(usb);
       if (!usb) {
@@ -889,12 +928,16 @@ void SwitchPortalMode(std::string_view mode_text) {
                 mode_text);
     return;
   }
-  // Whatever comes next, a running bridge stops (its thread sees the new generation).
-  g_bridge_generation.fetch_add(1);
-  g_bridge.store(nullptr);
-  // Only the USB mode looks for one (UsbHotPlugPortal); given back, or the hybrid mode couldn't open it.
-  if (skylanders::portal::Xbox360Portal* x360 = g_xbox360.exchange(nullptr)) x360->Close();
-  DropUsbPortal();           // the next mode opens it anew
+  {
+    // Whatever comes next, a running bridge stops (its thread sees the new number), and no one opens a portal for the
+    // mode before any more.
+    std::lock_guard lock(g_open_mutex);
+    g_mode_generation.fetch_add(1);
+    g_bridge.store(nullptr);
+    // Only the USB mode looks for one (UsbHotPlugPortal); given back, or the hybrid mode couldn't open it.
+    if (skylanders::portal::Xbox360Portal* x360 = g_xbox360.exchange(nullptr)) x360->Close();
+    DropUsbPortal();  // the next mode opens it anew
+  }
   if (*mode == skylanders::portal::PortalMode::kNone) {
     g_portal.store(nullptr);
     g_software_portal.store(nullptr);
@@ -941,7 +984,7 @@ void SwitchPortalMode(std::string_view mode_text) {
     auto* bridge = new skylanders::portal::RealPortalBridge(software, std::move(options));
     g_bridge.store(bridge);
     g_portal.store(new HybridPortal(software, bridge));  // never freed, see this function's comment
-    std::thread(BridgeThread, bridge, g_bridge_generation.load()).detach();
+    std::thread(BridgeThread, bridge, g_mode_generation.load()).detach();
     REXLOG_INFO("Portal: hybrid (portal menu and real portal)");
     return;
   }

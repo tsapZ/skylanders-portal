@@ -1088,7 +1088,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     const float w = std::min(S(760), p1.x - p0.x - S(40)), h = S(300);
     const ImVec2 c{(p0.x + p1.x) / 2, (p0.y + p1.y) / 2};
     const ImVec2 a{c.x - w / 2, c.y - h / 2}, b{c.x + w / 2, c.y + h / 2};
-    DrawWindow(dl, a, b);
+    NewLook() ? DrawWindow(dl, a, b) : DrawPanel(dl, a, b);
     OutlinedLabel(dl, TitleFont(), S(36), {a.x + S(36), a.y + S(28)}, kGold, Tr(ask_en_, ask_de_),
                   S(2));
     const char* options[2] = {Tr("Yes", "Ja"), Tr("No", "Nein")};
@@ -1117,7 +1117,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     const float w = std::min(S(760), p1.x - p0.x - S(40)), h = S(420);
     const ImVec2 c{(p0.x + p1.x) / 2, (p0.y + p1.y) / 2};
     const ImVec2 a{c.x - w / 2, c.y - h / 2}, b{c.x + w / 2, c.y + h / 2};
-    DrawWindow(dl, a, b);
+    NewLook() ? DrawWindow(dl, a, b) : DrawPanel(dl, a, b);
     OutlinedLabel(dl, TitleFont(), S(36), {a.x + S(36), a.y + S(28)}, kGold,
                   Tr("Save changes?", "\xC3\x84nderungen speichern?"), S(2));
     Label(dl, BoldFont(), S(21), {a.x + S(36), a.y + S(88)}, kDim,

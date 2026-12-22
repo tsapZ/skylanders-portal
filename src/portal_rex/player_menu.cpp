@@ -181,7 +181,7 @@ class PlayerMenuDialog final : public rex::ui::ImGuiDialog {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const int first_vertex = dl->VtxBuffer.Size;
     const float W = io.DisplaySize.x, H = io.DisplaySize.y;
-    const MenuPage page = DrawMenuPage(dl, W, H, Tr("Players", "Spieler"), S(1500));
+    const MenuPage page = DrawMenuPage(dl, W, H, Tr("Players", "Spieler"), S(1500), 0.72f);
     Label(dl, BoldFont(), S(21), {page.a.x + S(2), page.a.y - S(16)}, kDim,
           Tr("Each controller picks its player with left / right.",
              "Jeder Controller w\xC3\xA4hlt mit links / rechts seinen Spieler."));
