@@ -33,6 +33,7 @@
 #include <rex/input/input.h>
 #include <rex/logging.h>
 #include <rex/system/frame_gate.h>
+#include <rex/ui/flags.h>
 #include <rex/ui/imgui_dialog.h>
 #include <rex/ui/imgui_drawer.h>
 #include <rex/ui/immediate_drawer.h>
@@ -7165,8 +7166,10 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     if (REXCVAR_GET(portal_swap_wheel_place) != "bar" && g_player_point) {
       if (const auto point = g_player_point(user_)) {
         const float edge = Outer() + S(12);
-        // The game's picture is 16:9 in the middle of the window.
-        const float w = std::min(io.DisplaySize.x, io.DisplaySize.y * 16.0f / 9.0f), h = w * 9.0f / 16.0f;
+        // The game's picture: 16:9 in the middle of the window, or all of it (the ultrawide view, no bars).
+        const bool bars = REXCVAR_GET(present_letterbox);
+        const float w = bars ? std::min(io.DisplaySize.x, io.DisplaySize.y * 16.0f / 9.0f) : io.DisplaySize.x;
+        const float h = bars ? w * 9.0f / 16.0f : io.DisplaySize.y;
         const ImVec2 p{(io.DisplaySize.x - w) / 2 + point->x * w, (io.DisplaySize.y - h) / 2 + point->y * h - Outer() - S(16)};
         return {std::clamp(p.x, edge, std::max(edge, io.DisplaySize.x - edge)),
                 std::clamp(p.y, edge, std::max(edge, io.DisplaySize.y - edge))};
@@ -7294,7 +7297,10 @@ class SwapRowOverlay final : public rex::ui::ImGuiDialog {
     for (uint32_t user = 0; user < rows_.size(); ++user) {
       Row& row = rows_[user];
       // Not over a menu, the big wheel, or while the game says the Skylander isn't in the picture (a film, a level loading).
-      const bool wanted = !menu && !row.places.empty() && !g_wheels[user] && (!g_player_point || g_player_point(user)) &&
+      // A player the game never told a place for (a second one, in some of the games) counts as there.
+      const bool in_view = g_player_point && g_player_point(user);
+      row.told = row.told || in_view;
+      const bool wanted = !menu && !row.places.empty() && !g_wheels[user] && (in_view || !row.told) &&
                           (when == "always" || now - row.changed < std::chrono::seconds(5));
       row.shown = std::clamp(row.shown + (wanted ? 1.0f : -1.0f) * io.DeltaTime / 0.25f, 0.0f, 1.0f);
       if (row.shown > 0) Draw(io, user, row);
@@ -7313,6 +7319,7 @@ class SwapRowOverlay final : public rex::ui::ImGuiDialog {
     std::vector<Place> places;
     Clock::time_point changed{};
     float shown = 0;
+    bool told = false;  // the game told where this player's Skylander is at least once
   };
 
   // Reads the lists again only when one of them, the setting or the player's figure changed.
