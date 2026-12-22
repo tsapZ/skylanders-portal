@@ -9902,6 +9902,7 @@ void WriteElementPictures(const std::filesystem::path& dir) {
     if (!fs::exists(file_of(std::string(symbol)), ec)) missing.emplace_back(symbol);
   }
   size_t written = 0;
+  int empty_rounds = 0;
   for (int round = 0; round < 6 && !missing.empty() && !g_picture_cache_stop; ++round) {
     using Found = std::vector<std::pair<std::string, std::shared_ptr<const FigureImage>>>;
     auto found = std::make_shared<std::promise<Found>>();
@@ -9922,9 +9923,10 @@ void WriteElementPictures(const std::filesystem::path& dir) {
     });
     if (result.wait_for(10s) != std::future_status::ready) continue;
     const Found images = result.get();
-    // Done once a round adds none while the game has given some (in this run or an earlier one):
-    // the rest it doesn't have.
-    if (images.empty() && missing.size() < std::size(kSymbols)) break;
+    // Done once three rounds in a row add none while the game has given some (in this run or an earlier one): the rest
+    // it doesn't have. Not after the first: Swap Force reads its Swappers' symbol only once it was asked for.
+    empty_rounds = images.empty() ? empty_rounds + 1 : 0;
+    if (empty_rounds >= 3 && missing.size() < std::size(kSymbols)) break;
     for (const auto& [symbol, image] : images) {
       if (image->width > 0 && image->height > 0 &&
           image->rgba.size() >= size_t(image->width) * image->height * 4 &&
