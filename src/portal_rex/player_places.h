@@ -23,8 +23,9 @@ void NotePlayerPlace(uint32_t player, float x, float y, float z);
 void NotePlayerAboard(uint32_t player);
 
 // The same as NotePlayerPlace for a game that names its objects after the figure ("467_Void" is Enigma,
-// portal/object_toy.h) and not after the player: the point is for the player who has that figure on; any other name is
-// left alone. Two players with the same Skylander share the last one told.
+// portal/object_toy.h) and not after the player: the point is for the player who has that figure on. Two players with the
+// same Skylander share the last one told. A name that doesn't start with a digit ("RockDragonLegendary" is Legendary Bash)
+// is only told for an object that is surely a Skylander: it is for the player whose figure has no place of its own.
 void NoteFigurePlace(std::string_view name, float x, float y, float z);
 
 // Has the menu ask here (SetPlayerScreenPoint). Once, after RegisterPortalMenu.

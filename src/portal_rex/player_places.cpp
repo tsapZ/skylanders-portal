@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <functional>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -28,8 +29,9 @@ constexpr auto kFresh = std::chrono::milliseconds(200);
 struct Spot {
   ScreenPoint point;
   Clock::time_point at{};
-  uint32_t toy = 0;  // g_figures only
+  uint32_t toy = 0;  // g_figures only; from kUnnamed on a Skylander whose name tells no toy
 };
+constexpr uint32_t kUnnamed = 0x80000000;
 
 std::mutex g_mutex;
 std::optional<portal::Matrix> g_camera;  // view x projection
@@ -57,7 +59,14 @@ std::optional<ScreenPoint> PlaceOf(uint32_t user) {
   for (const Spot& spot : g_figures) {
     if (now - spot.at <= kFresh && is_on(spot.toy)) return spot.point;
   }
-  return std::nullopt;
+  // The one Skylander that couldn't be told by its name; with two of them nobody knows whose is whose.
+  const Spot* unnamed = nullptr;
+  for (const Spot& spot : g_figures) {
+    if (toys.empty() || spot.toy < kUnnamed || now - spot.at > kFresh) continue;
+    if (unnamed) return std::nullopt;
+    unnamed = &spot;
+  }
+  return unnamed ? std::optional(unnamed->point) : std::nullopt;
 }
 
 }  // namespace
@@ -98,8 +107,8 @@ void NotePlayerAboard(uint32_t player) {
 
 void NoteFigurePlace(std::string_view name, float x, float y, float z) {
   const auto known = portal::ToyOfObjectName(name);
-  if (!known) return;
-  const uint32_t toy = *known;
+  if (!known && (name.empty() || (name[0] >= '0' && name[0] <= '9'))) return;  // Trap Team's villains
+  const uint32_t toy = known ? *known : kUnnamed | uint32_t(std::hash<std::string_view>{}(name));
   const auto now = Clock::now();
   std::lock_guard lock(g_mutex);
   const auto point = InPicture(now, x, y, z);
