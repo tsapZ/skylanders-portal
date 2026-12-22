@@ -241,6 +241,7 @@ enum class Text {
   kVariant,
   kTrapsTab,
   kVehiclesTab,
+  kSkylandersTab,
   kTerrain,
   kOverviewTitle,
   kOverviewHint,
@@ -398,6 +399,7 @@ constexpr const char* kEnglish[] = {
     "Version",
     "Traps",
     "Vehicles",
+    "Skylanders",
     "Terrain",
     "On the portal",
     "Take single figures off without the portal menu: your Skylander stays where it is.",
@@ -562,6 +564,7 @@ constexpr const char* kGerman[] = {
     "Variante",
     "Fallen",
     "Fahrzeuge",
+    "Skylander",
     "Gel\xC3\xA4nde",
     "Auf dem Portal",
     "Nimm einzelne Figuren runter, ohne das Portal-Men\xC3\xBC: Dein Skylander bleibt stehen.",
@@ -1020,8 +1023,12 @@ struct RecentEntry {
 };
 
 // A game tab has one row per element; the items tab one row per game.
+// What a game's tab shows (new look): LB / RB go through the kinds the game has, LT / RT through the games.
+enum class Kind { kSkylanders, kItems, kVehicles, kTraps };
+
 struct Tab {
   std::string title;
+  Kind kind = Kind::kSkylanders;  // the tabs of one game stand next to each other with the same title
   std::string game;  // game tabs: every character with a version from this game
   bool recent = false;
   bool favourites = false;  // the player's favourite characters, grouped like a game tab
@@ -1641,7 +1648,127 @@ class Library {
       item_tab.row_titles.emplace_back(GameShortName(game));
       item_tab.rows.push_back(std::move(row));
     }
-    if (!item_tab.rows.empty()) tabs_.push_back(std::move(item_tab));
+    if (menu_draw::NewLook()) {
+      AddKinds(shown, item_tab);
+    } else if (!item_tab.rows.empty()) {
+      tabs_.push_back(std::move(item_tab));
+    }
+  }
+
+  // New look (the owner's design, 2026-12-22): behind each game's Skylanders its magic items, vehicles and traps as tabs
+  // of the same title, and all of them behind "All". Vehicles and traps leave the Skylanders' columns and get their own,
+  // by their element.
+  void AddKinds(const std::vector<std::string>& shown, const Tab& items) {
+    const auto kind_of = [&](size_t i) {
+      const Character& character = characters_[i];
+      if (character.item) return Kind::kItems;
+      const std::string_view category = character.versions.front().sky->category;
+      if (category == "Traps") return Kind::kTraps;
+      return category == "Vehicles" || category == "Vehicle Variants" ? Kind::kVehicles : Kind::kSkylanders;
+    };
+    const auto columns = [&](Tab& tab, const std::vector<size_t>& chars) {
+      for (size_t i : chars) {
+        const Element element = ElementOf(*characters_[i].versions.front().sky);
+        auto e = std::find_if(tab.elements.begin(), tab.elements.end(),
+                              [&](Element other) { return ElementRank(other) >= ElementRank(element); });
+        const size_t at = size_t(e - tab.elements.begin());
+        if (e == tab.elements.end() || *e != element) {
+          tab.elements.insert(e, element);
+          tab.rows.insert(tab.rows.begin() + at, std::vector<size_t>{});
+        }
+        tab.rows[at].push_back(i);
+      }
+    };
+    std::vector<Tab> out;
+    const auto add_items = [&](const Tab& like, const std::vector<size_t>& rows) {
+      Tab tab;
+      tab.title = like.title;
+      tab.game = like.game;
+      tab.all = like.all;
+      tab.kind = Kind::kItems;
+      tab.items = tab.titled = true;
+      std::vector<size_t> chars, packs;
+      for (size_t row : rows) {
+        const std::vector<size_t>& from = items.rows[row];
+        const auto split = from.begin() + std::ptrdiff_t(items.packs_from[row]);
+        chars.insert(chars.end(), from.begin(), split);
+        packs.insert(packs.end(), split, from.end());
+      }
+      tab.packs_from.push_back(chars.size());
+      chars.insert(chars.end(), packs.begin(), packs.end());
+      if (chars.empty()) return;
+      tab.rows.push_back(std::move(chars));
+      tab.row_titles.emplace_back();
+      out.push_back(std::move(tab));
+    };
+    const auto item_rows = [&](std::string_view game) {
+      std::vector<size_t> rows;
+      for (size_t r = 0; r < items.rows.size(); ++r) {
+        if (game.empty() || items.row_titles[r] == GameShortName(game)) rows.push_back(r);
+      }
+      return rows;
+    };
+    // A game whose Skylanders aren't listed (only figures the player has) still has its magic items.
+    for (const std::string& game : shown) {
+      if (item_rows(game).empty() ||
+          std::any_of(tabs_.begin(), tabs_.end(), [&](const Tab& tab) { return tab.game == game; })) {
+        continue;
+      }
+      Tab tab;
+      tab.title = tab.game = game;
+      tabs_.push_back(std::move(tab));
+    }
+    for (Tab& tab : tabs_) {
+      if (tab.game.empty() && !tab.all) {
+        out.push_back(std::move(tab));
+        continue;
+      }
+      std::vector<size_t> vehicles, traps;
+      if (tab.all) {
+        for (size_t i = 0; i < characters_.size(); ++i) {
+          const Kind kind = kind_of(i);
+          if (kind == Kind::kVehicles) vehicles.push_back(i);
+          if (kind == Kind::kTraps) traps.push_back(i);
+        }
+      } else {
+        for (size_t e = 0; e < tab.rows.size();) {
+          std::vector<size_t> stay;
+          for (size_t i : tab.rows[e]) {
+            const Kind kind = kind_of(i);
+            (kind == Kind::kVehicles ? vehicles : kind == Kind::kTraps ? traps : stay).push_back(i);
+          }
+          tab.rows[e] = std::move(stay);
+          if (!tab.rows[e].empty()) {
+            ++e;
+            continue;
+          }
+          tab.rows.erase(tab.rows.begin() + std::ptrdiff_t(e));
+          tab.elements.erase(tab.elements.begin() + std::ptrdiff_t(e));
+        }
+      }
+      const Tab like = tab;
+      if (!tab.rows.empty() || tab.empty_text) out.push_back(std::move(tab));
+      add_items(like, item_rows(like.game));
+      for (const auto& [kind, chars] : {std::pair{Kind::kVehicles, &vehicles}, std::pair{Kind::kTraps, &traps}}) {
+        if (chars->empty()) continue;
+        Tab own;
+        own.title = like.title;
+        own.game = like.game;
+        own.all = like.all;
+        own.kind = kind;
+        columns(own, *chars);
+        out.push_back(std::move(own));
+      }
+    }
+    tabs_ = std::move(out);
+  }
+
+  // The tabs of the same title around `tab`: a game's kinds.
+  std::pair<size_t, size_t> KindsOf(size_t tab) const {
+    size_t from = tab, to = tab + 1;
+    while (from > 0 && tabs_[from - 1].title == tabs_[tab].title) --from;
+    while (to < tabs_.size() && tabs_[to].title == tabs_[tab].title) ++to;
+    return {from, to};
   }
 
   // Every Skylander of the game tabs in one tab before them (twiztedgh on Discord, 2026-12-21): a row per element, in it
@@ -3659,7 +3786,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // A card on a game tab, or on the Favourites or "All" tab, which have the same cards.
   bool OnGameCardTab() const {
     const Tab& tab = CurrentTab();
-    return tab.favourites || tab.all || (!tab.recent && !tab.items && !tab.game.empty());
+    return !tab.items && (tab.favourites || tab.all || (!tab.recent && !tab.game.empty()));
   }
 
   // The player who has this character on the portal, if it's another one.
@@ -3776,7 +3903,35 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   void SwitchTab(int delta) {
     const size_t count = library_.tabs().size();
     if (!count) return;
-    tab_ = (tab_ + count + delta) % count;
+    if (menu_draw::NewLook()) {
+      // Past the game's other kinds, to the same kind of the next game when it has one.
+      for (; delta; delta += delta > 0 ? -1 : 1) {
+        const auto [from, to] = library_.KindsOf(tab_);
+        tab_ = library_.KindsOf(delta > 0 ? to % count : (from + count - 1) % count).first;
+      }
+      if (CurrentTab().recent) kind_ = Kind::kSkylanders;
+      const auto [from, to] = library_.KindsOf(tab_);
+      for (size_t t = from; t < to; ++t) {
+        if (library_.tabs()[t].kind == kind_) tab_ = t;
+      }
+    } else {
+      tab_ = (tab_ + count + delta) % count;
+    }
+    ShowTab();
+  }
+
+  // LB / RB in the new look: the game's Skylanders, magic items, vehicles, traps.
+  bool HasKinds() const {
+    const auto [from, to] = library_.KindsOf(tab_);
+    return menu_draw::NewLook() && to - from > 1;
+  }
+  void SwitchKind(size_t to) {
+    tab_ = to;
+    kind_ = CurrentTab().kind;
+    ShowTab();
+  }
+
+  void ShowTab() {
     element_ = 0;
     selected_ = 0;
     scroll_row_ = 0;
@@ -3892,8 +4047,14 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     if (a.lt) SwitchTab(-1);
     if (a.rt) SwitchTab(+1);
-    if (a.lb) SwitchRow(-1);
-    if (a.rb) SwitchRow(+1);
+    if (HasKinds() && (a.lb || a.rb)) {
+      const auto [from, to] = library_.KindsOf(tab_);
+      const size_t kinds = to - from;
+      SwitchKind(from + (tab_ - from + (a.rb ? 1 : kinds - 1)) % kinds);
+    } else {
+      if (a.lb) SwitchRow(-1);
+      if (a.rb) SwitchRow(+1);
+    }
     const size_t count = ItemCount();
     if (!count) return;
     if (InColumns()) {
@@ -4256,6 +4417,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // After an option changed: the lists again, on the same tab if it is still there.
   void RebuildLibrary() {
     const std::string title = CurrentTab().title;
+    const Kind kind = CurrentTab().kind;
     library_.Build(user_);
     FindExtras();
     if (!guest_.empty()) library_.AddGuestTab(T(Text::kGuestFigures));
@@ -4264,7 +4426,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     tab_ = element_ = selected_ = scroll_row_ = 0;
     followed_row_ = SIZE_MAX;  // follow the choice again
     for (size_t t = 0; t < library_.tabs().size(); ++t) {
-      if (library_.tabs()[t].title == title) tab_ = t;
+      if (library_.tabs()[t].title != title) continue;
+      if (CurrentTab().title != title || library_.tabs()[t].kind == kind) tab_ = t;
     }
   }
 
@@ -5209,6 +5372,27 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     return WithFileNote(FigureName(*figures[0]), library_.SplitNote(figures[0]));
   }
 
+  // The game's kinds between the two buttons that go through them, a step smaller than the games above.
+  void DrawKinds(ImDrawList* dl, ImVec2 a, float right) {
+    const auto [from, to] = library_.KindsOf(tab_);
+    std::vector<std::string> titles;
+    for (size_t t = from; t < to; ++t) {
+      const Kind kind = library_.tabs()[t].kind;
+      titles.emplace_back(T(kind == Kind::kItems      ? Text::kItems
+                            : kind == Kind::kVehicles ? Text::kVehiclesTab
+                            : kind == Kind::kTraps    ? Text::kTrapsTab
+                                                      : Text::kSkylandersTab));
+    }
+    const ImU32 grey = Rgba(50, 74, 124);
+    const float size = S(25), glyph = HintWidth("LB", "", false, "1") - S(36) + S(26);
+    Hint(dl, {a.x, a.y + size * 0.85f - S(15)}, "LB", grey, "", false, "1");
+    float end = 0;
+    const int t = DrawPlainTabs(dl, {a.x + glyph, a.y}, right - glyph, size, titles, tab_ - from, kind_first_,
+                                state_ == State::kBrowsing, &end);
+    Hint(dl, {end + S(26), a.y + size * 0.85f - S(15)}, "RB", grey, "", false, "3");
+    if (t >= 0) SwitchKind(from + size_t(t));
+  }
+
   // The chosen one at the right: standing in the portal, its name, level, gold and hat under it.
   void DrawHero(ImDrawList* dl, ImVec2 a, ImVec2 b) {
     const std::vector<const SkylanderInfo*> figures = PreviewFigures();
@@ -5294,8 +5478,13 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
     // The tabs between the two buttons that turn them.
     std::vector<std::string> titles;
-    titles.reserve(library_.tabs().size());
-    for (const Tab& t : library_.tabs()) titles.push_back(t.title);
+    std::vector<size_t> first;  // each title's first tab: a game's kinds are one title here
+    size_t active = 0;
+    for (size_t t = 0; t < library_.tabs().size(); t = library_.KindsOf(t).second) {
+      if (t <= tab_) active = titles.size();
+      titles.push_back(library_.tabs()[t].title);
+      first.push_back(t);
+    }
     const ImU32 grey = Rgba(50, 74, 124);
     const float ty = S(68), size = S(29);
     const float glyph = HintWidth("LT", "", false, "Q") - S(36) + S(26);
@@ -5305,16 +5494,21 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const ImVec2 ps = TextSize(BoldFont(), S(25), player);
     const float tabs_end = x1 - ps.x - S(60) - glyph;
     float end = 0;
-    if (const int t = DrawPlainTabs(dl, {x0 + glyph, ty}, tabs_end, size, titles, tab_, tab_first_, state_ == State::kBrowsing, &end);
+    if (const int t = DrawPlainTabs(dl, {x0 + glyph, ty}, tabs_end, size, titles, active, tab_first_, state_ == State::kBrowsing, &end);
         t >= 0) {
-      SwitchTab(t - int(tab_));
+      SwitchTab(t - int(active));
     }
     Hint(dl, {end + S(26), ty + size * 0.85f - S(15)}, "RT", grey, "", false, "E");
     dl->AddCircleFilled({x1 - ps.x - S(18), ty + size * 0.85f}, S(8), PlayerColor(player_));
     OutlinedLabel(dl, BoldFont(), S(25), {x1 - ps.x, CapCentredY(ty + size * 0.85f, S(25))}, kWhite, player, S(1.5f));
 
-    const ImVec2 area0{x0, S(158)}, area1{grid1, foot};
+    ImVec2 area0{x0, S(158)};
+    const ImVec2 area1{grid1, foot};
     DrawHero(dl, {x1 - hero_w, S(130)}, {x1, foot});
+    if (state_ == State::kBrowsing && HasKinds()) {
+      DrawKinds(dl, {x0, S(146)}, grid1);
+      area0.y += S(66);
+    }
     const Tab& tab = CurrentTab();
     if (state_ == State::kBrowsing) {
       if (!ItemCount()) {
@@ -5342,7 +5536,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     std::vector<Button> buttons = FooterButtons();
     // The two buttons for the tabs stand beside them, the element is left and right.
     buttons.erase(std::remove_if(buttons.begin(), buttons.end(), [&](const Button& h) {
-                    return h.glyph == "LT / RT" || (h.glyph == "LB / RB" && InColumns() && state_ == State::kBrowsing);
+                    return h.glyph == "LT / RT" || (h.glyph == "LB / RB" && (InColumns() || HasKinds()) && state_ == State::kBrowsing);
                   }), buttons.end());
     float total = 0;
     for (const Button& h : buttons) total += HintWidth(h.glyph, h.label, h.round, h.key) + S(14);
@@ -6698,6 +6892,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   bool sidekick_change_ = false;
   std::optional<std::filesystem::path> sidekick_path_;
   size_t tab_ = 0;
+  Kind kind_ = Kind::kSkylanders;  // the one picked with LB / RB: the next game opens on it too
+  size_t kind_first_ = 0;
   size_t tab_first_ = 0;  // the first tab shown while the row scrolls (DrawTabRow)
   size_t element_ = 0;  // row of the current tab
   size_t selected_ = 0;
