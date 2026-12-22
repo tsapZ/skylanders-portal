@@ -202,6 +202,8 @@ enum class Text {
   kBringAlong,
   kXp,
   kStartingAttacks,
+  kBasicUpgrades,
+  kSoulGemUpgrade,
   kBought,
   kPrice,
   kNoUpgrades,
@@ -359,6 +361,8 @@ constexpr const char* kEnglish[] = {
     "Bring along",
     "XP",
     "Starting attacks",
+    "Upgrades",
+    "Soul Gem",
     "Bought",
     "Price: %u gold",
     "No upgrades bought yet",
@@ -523,6 +527,8 @@ constexpr const char* kGerman[] = {
     "Mitnehmen",
     "EP",
     "Grundangriffe",
+    "Verbesserungen",
+    "Seelenstein",
     "Gekauft",
     "Preis: %u Gold",
     "Noch keine Verbesserungen gekauft",
@@ -5461,7 +5467,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     y += S(44);
     const OwnedFigure* owned = FileOf(figures[0]);
-    if (item || !owned || !owned->stats) return;
+    if (item || !owned || !owned->stats || IsCompanion(figures[0])) return;  // no level on a trap or vehicle
     const portal::FigureStats& stats = *owned->stats;
     char text[64];
     std::snprintf(text, sizeof(text), "Level %u", unsigned(stats.level));
@@ -6619,8 +6625,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (figures.size() == 2) {
       const std::vector<std::string> halves{T(Text::kTop), T(Text::kBottom)};
       size_t first = 0;
-      const int t = DrawPlainTabs(dl, {a.x, y - S(10)}, b.x, S(27), halves, detail_half_, first, true);
+      float end = 0;
+      const int t = DrawPlainTabs(dl, {a.x, y - S(10)}, b.x, S(27), halves, detail_half_, first, true, &end);
       if (t >= 0) detail_half_ = size_t(t), detail_focus_ = 0;
+      if (!stats) {
+        Label(dl, BoldFont(), S(21), {end + S(40), y - S(4)}, kDim, T(owned ? Text::kNoProgress : Text::kNewFigure));
+      }
       y += S(52);
     }
     const float foot = b.y - S(34);
@@ -6660,7 +6670,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                     owned->trap->villain_id ? text : T(Text::kTrapEmpty), S(1.5f));
       y += 2 * r + S(44);
     }
-    if (!stats && !IsCompanion(sky)) paragraph(S(24), kDim, T(owned ? Text::kNoProgress : Text::kNewFigure));
+    if (!stats && !IsCompanion(sky) && figures.size() < 2) paragraph(S(24), kDim, T(owned ? Text::kNoProgress : Text::kNewFigure));
     const auto upgrades = UpgradesFor(*sky);
     if (!upgrades) return;
 
@@ -6675,7 +6685,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     for (const FigureUpgradePath& path : upgrades->paths) {
       switch (path.kind) {
         case FigureUpgradePath::Kind::kStart: row1.insert(row1.begin(), {&path, T(Text::kStartingAttacks), 0}); break;
-        case FigureUpgradePath::Kind::kBasic: row2.push_back({&path, path.name, 0}); break;
+        case FigureUpgradePath::Kind::kBasic:
+          row2.push_back({&path, path.name.empty() ? T(Text::kBasicUpgrades) : path.name, 0});
+          break;
+        case FigureUpgradePath::Kind::kSoulGem:
+          row1.push_back({&path, path.name.empty() ? T(Text::kSoulGemUpgrade) : path.name, 0});
+          break;
         case FigureUpgradePath::Kind::kPath: row3.push_back({&path, path.name, ++paths}); break;
         default: row1.push_back({&path, path.name, 0}); break;
       }
