@@ -3331,6 +3331,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       FindExtras();
       // A co-op guest's pad: its own figures too, and first (decision #64). Each guest's from their own block, found
       // by the player their pad plays as (more guests, SkylandersCoop plan step 5).
+      guest_held_.reset();
+      guest_held_index_ = -1;
       guest_slot_ = menu_input::IsDeviceGuest(device_)
                         ? NetworkPadSlotOfUser(menu_input::GuestHomeUser(device_))
                         : -1;
