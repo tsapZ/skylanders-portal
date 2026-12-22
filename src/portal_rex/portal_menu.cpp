@@ -7538,14 +7538,16 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     };
     std::vector<Group> row1, row2, row3;
     int paths = 0;
+    // Swap Force's English texts call these two "BasicUpgrades" and "SoulGem", written together: our own words then.
+    const auto named = [](const std::string& name) { return !name.empty() && name != "BasicUpgrades" && name != "SoulGem"; };
     for (const FigureUpgradePath& path : upgrades->paths) {
       switch (path.kind) {
         case FigureUpgradePath::Kind::kStart: row1.insert(row1.begin(), {&path, T(Text::kStartingAttacks), 0}); break;
         case FigureUpgradePath::Kind::kBasic:
-          row2.push_back({&path, path.name.empty() ? T(Text::kBasicUpgrades) : path.name, 0});
+          row2.push_back({&path, named(path.name) ? path.name : T(Text::kBasicUpgrades), 0});
           break;
         case FigureUpgradePath::Kind::kSoulGem:
-          row1.push_back({&path, path.name.empty() ? T(Text::kSoulGemUpgrade) : path.name, 0});
+          row1.push_back({&path, named(path.name) ? path.name : T(Text::kSoulGemUpgrade), 0});
           break;
         case FigureUpgradePath::Kind::kPath: row3.push_back({&path, path.name, ++paths}); break;
         default: row1.push_back({&path, path.name, 0}); break;
