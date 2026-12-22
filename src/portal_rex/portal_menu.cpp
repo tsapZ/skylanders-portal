@@ -5488,7 +5488,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       DrawHat(dl, {x, y}, width, stats.hat, true);
       y += S(64);
     }
-    if (state_ != State::kDetails || backups_open_) return;
+    if (state_ != State::kDetails || backups_open_ || !UpgradesFor(*figures[0])) return;  // else they stand on the page
     for (const std::string& fact : StatsLines(stats)) {
       const float h = TextSize(BoldFont(), S(18), fact, width).y;
       if (y + h > b.y) break;
@@ -6672,7 +6672,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     if (!stats && !IsCompanion(sky) && figures.size() < 2) paragraph(S(24), kDim, T(owned ? Text::kNoProgress : Text::kNewFigure));
     const auto upgrades = UpgradesFor(*sky);
-    if (!upgrades) return;
+    if (!upgrades) {
+      if (stats && !IsCompanion(sky)) {
+        for (const std::string& fact : StatsLines(*stats)) paragraph(S(27), kWhite, fact);
+      }
+      return;
+    }
 
     // The rows: the starting attacks with the soul gem and the Wow Pow beside them, the basic upgrades, the two paths.
     struct Group {
