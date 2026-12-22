@@ -68,12 +68,13 @@ void Etch(ImDrawList* dl, ImVec2 c, float r, float turn, portal::Element element
 
 }  // namespace
 
-void DrawStonePortal(ImDrawList* dl, ImVec2 c, float r, ImU32 light_colour, bool front, portal::Element element) {
+void DrawStonePortal(ImDrawList* dl, ImVec2 c, float r, ImU32 light_colour, bool front, portal::Element element,
+                     bool still) {
   constexpr int kStones = 22;
   const Rgb light{float(light_colour & 0xFF), float((light_colour >> 8) & 0xFF), float((light_colour >> 16) & 0xFF)};
   const Rgb dark{34, 42, 62}, mid{92, 106, 136}, bright{186, 200, 226}, white{255, 255, 255};
   const float u = r / 280.0f, wall = r * 0.30f, lip = r * 0.10f, inner = r * 0.76f;
-  const float t = float(ImGui::GetTime());
+  const float t = still ? 0.5f : float(ImGui::GetTime());
   auto at = [&](float radius, float a, float z) {
     return ImVec2{c.x + std::cos(a) * radius, c.y + std::sin(a) * radius * kFlat - z};
   };

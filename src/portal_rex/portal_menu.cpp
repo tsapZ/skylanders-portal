@@ -97,6 +97,9 @@ REXCVAR_DEFINE_BOOL(portal_menu_take_off, false, "Portal",
 REXCVAR_DEFINE_BOOL(portal_menu_classic, false, "Portal",
                     "The portal menu's earlier look: framed cards with names, one element at a time. Off: a column per element "
                     "and the chosen Skylander in a stone portal");
+REXCVAR_DEFINE_BOOL(portal_menu_animations, true, "Portal",
+                    "The moving light of the portal in the portal menu, and the Skylander growing in. Off: everything stands "
+                    "still");
 REXCVAR_DEFINE_STRING(portal_swap_row, "", "Portal",
                       "Three Skylanders to swap to, small above the health bar: empty (never), \"swap\" (a few seconds after "
                       "a swap) or \"always\"");
@@ -845,7 +848,7 @@ void DrawElementBadge(ImDrawList* dl, ImVec2 c, float r, Element element, int al
 // rise from it. `c` is the middle of the top, `w` the width. Returns the lowest point drawn.
 float DrawPortalOfPower(ImDrawList* dl, ImVec2 c, float w, ImU32 glow) {
   const float rx = w * 0.5f, ry = w * 0.15f, h = w * 0.12f;
-  const float t = float(ImGui::GetTime());
+  const float t = menu_draw::Animated() ? float(ImGui::GetTime()) : 0.5f;
   const int gr = int(glow & 0xFF), gg = int((glow >> 8) & 0xFF), gb = int((glow >> 16) & 0xFF);
   // The glow colour, lightened towards white by `k` (0 the colour, 1 white).
   auto tint = [&](float k, int alpha) {
@@ -3515,8 +3518,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       const float r = S(230);
       const ImVec2 c{W / 2, page.a.y + S(270)};
       const ImU32 light = Rgba(150, 190, 240);
-      DrawStonePortal(dl, c, r, light, false);
-      DrawStonePortal(dl, c, r, light, true);
+      DrawStonePortal(dl, c, r, light, false, Element::kNone, !menu_draw::Animated());
+      DrawStonePortal(dl, c, r, light, true, Element::kNone, !menu_draw::Animated());
       const float below = c.y + r * kStonePortalBelow + S(40);
       DrawMessage(dl, {page.a.x - S(60), below - S(60)}, {page.b.x + S(60), below + S(120)}, actions);
       float x = page.hints.x;
@@ -5403,14 +5406,17 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     ImVec4 col = ImGui::ColorConvertU32ToFloat4(item ? IM_COL32(120, 210, 255, 255) : ElementColor(element));
     const auto pale = [](float v) { return 0.35f + 0.65f * v; };
     const ImU32 light = ImGui::ColorConvertFloat4ToU32({pale(col.x), pale(col.y), pale(col.z), 1});
-    DrawStonePortal(dl, c, r, light, false);
+    DrawStonePortal(dl, c, r, light, false, Element::kNone, !menu_draw::Animated());
     if (!figures.empty()) {
       // A new one grows in, a tenth of a second.
       if (figures[0] != hero_) {
         hero_ = figures[0];
         hero_time_ = Clock::now();
       }
-      const float t = std::min(1.0f, std::chrono::duration<float>(Clock::now() - hero_time_).count() / 0.12f);
+      const float t =
+          menu_draw::Animated()
+              ? std::min(1.0f, std::chrono::duration<float>(Clock::now() - hero_time_).count() / 0.12f)
+              : 1.0f;
       const float big = r * 0.615f * (0.9f + 0.1f * t);
       const ImVec2 face{cx, c.y + r * 0.05f - big};
       for (int i = 5; i >= 1; --i) {
@@ -5424,7 +5430,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         DrawFace(dl, half, big * 0.5f, figures[1], ElementOf(*figures[1]), false);
       }
     }
-    DrawStonePortal(dl, c, r, light, true, item ? Element::kNone : element);
+    DrawStonePortal(dl, c, r, light, true, item ? Element::kNone : element, !menu_draw::Animated());
     if (figures.empty()) return;
 
     const float x = a.x + S(36), width = b.x - a.x - S(72);
@@ -8118,8 +8124,8 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
     const ImU32 light = chosen ? ElementColor(ElementOf(*chosen), 1.25f, 255) : Rgba(150, 190, 240);
     const float pr = S(270);
     const ImVec2 c{cx, page.b.y - pr * kStonePortalBelow - S(30)};
-    DrawStonePortal(dl, c, pr, light, false);
-    DrawStonePortal(dl, c, pr, light, true);
+    DrawStonePortal(dl, c, pr, light, false, Element::kNone, !menu_draw::Animated());
+    DrawStonePortal(dl, c, pr, light, true, Element::kNone, !menu_draw::Animated());
     if (entries_.empty()) {
       const char* none = T(Text::kOverviewEmpty);
       OutlinedLabel(dl, BoldFont(), S(28), {cx - TextSize(BoldFont(), S(28), none).x / 2, page.a.y + S(190)}, kWhite, none,
@@ -8387,6 +8393,7 @@ ImTextureID menu_draw::MenuFrameTexture(ImVec2& size) {
 }
 
 bool menu_draw::NewLook() { return !REXCVAR_GET(portal_menu_classic); }
+bool menu_draw::Animated() { return REXCVAR_GET(portal_menu_animations); }
 
 namespace {
 

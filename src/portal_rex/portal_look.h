@@ -28,6 +28,8 @@ inline constexpr ImU32 kBackdrop = IM_COL32(10, 17, 46, 240);
 
 // Off with portal_menu_classic (portal_menu.cpp), which keeps the framed panels in every menu.
 bool NewLook();
+// Off with portal_menu_animations = false: the portal's light stands still and pictures don't grow in.
+bool Animated();
 
 // A whole-screen page (the settings, achievements, players): the game's picture darkened, the title where the portal
 // menu has its tabs, the bar for the buttons. Classic: the framed panel with its gold title. `a`, `b`: the room for
