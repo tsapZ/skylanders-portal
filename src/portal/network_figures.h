@@ -57,6 +57,18 @@ struct NetworkFiguresBlock {
 };
 static_assert(sizeof(NetworkFiguresBlock) == 18472, "the add-on's layout");
 
+// The rest of a list longer than kGuestListMax, right behind the block (2026-12-22, Core of Light #283: a guest with
+// 427 figure files). The version stays 2: an older add-on's block is smaller and has no such part, an older game maps
+// only the block. `list_sequence` counts for it too; the indices go on (256, 257, ...).
+inline constexpr size_t kGuestListMore = 768;
+struct NetworkFiguresLongBlock {
+  NetworkFiguresBlock block;
+  uint32_t more_count;
+  uint32_t reserved;
+  NetworkFigureEntry more[kGuestListMore];
+};
+static_assert(sizeof(NetworkFiguresLongBlock) == 67632, "the add-on's layout");
+
 struct NetworkFigureRequest {
   uint32_t request = 0;
   bool present = false;
@@ -75,9 +87,10 @@ struct NetworkGuestFigure {
   std::string name;
 };
 
-// The guest's list as the add-on left it (at most kGuestListMax); nullopt while it writes it or when the block
-// isn't one of ours.
-std::optional<std::vector<NetworkGuestFigure>> ReadNetworkGuestList(NetworkFiguresBlock& block);
+// The guest's list as the add-on left it; nullopt while it writes it or when the block isn't one of ours. `whole`: the
+// same block when its longer part is there, else nullptr (then at most kGuestListMax).
+std::optional<std::vector<NetworkGuestFigure>> ReadNetworkGuestList(NetworkFiguresBlock& block,
+                                                                    NetworkFiguresLongBlock* whole = nullptr);
 
 // The guest's pick in the portal menu, for the add-on: the index, then the count up.
 void WriteNetworkGuestPick(NetworkFiguresBlock& block, int32_t index);
