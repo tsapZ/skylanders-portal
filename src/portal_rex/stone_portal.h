@@ -5,12 +5,16 @@
 
 #include <imgui.h>
 
+#include "portal/figure_info.h"
+
 namespace skylanders::menu_draw {
 
 // The Portal of Power as the top of a stone tower, `c` the middle of its opening, `r` its radius, `light` the colour it
 // shines in. Drawn in two parts, the figure's picture between them: first everything behind it (front = false), then the
-// near half of the rim, over its foot.
-void DrawStonePortal(ImDrawList* dl, ImVec2 c, float r, ImU32 light, bool front);
+// near half of the rim, over its foot. The near stones have the elements' symbols etched into them; the one of `element`
+// glows in the light.
+void DrawStonePortal(ImDrawList* dl, ImVec2 c, float r, ImU32 light, bool front,
+                     portal::Element element = portal::Element::kNone);
 // How far below `c` the portal reaches, in radii.
 inline constexpr float kStonePortalBelow = 0.62f;
 

@@ -1,5 +1,7 @@
 #include "portal_rex/stone_portal.h"
 
+#include "portal_rex/element_shape.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -46,9 +48,27 @@ void GradientQuad(ImDrawList* dl, const std::array<ImVec2, 4>& p, const std::arr
   for (int i = 0; i < 4; ++i) dl->PrimWriteVtx(p[i], uv, col[i]);
 }
 
+// A symbol cut into the wall's stone: its shadow, a light lower edge, narrower the more the stone turns away (`turn`, 1
+// facing us). `glow` above 0: lit from inside.
+void Etch(ImDrawList* dl, ImVec2 c, float r, float turn, portal::Element element, Rgb stone, Rgb light, float glow) {
+  const int first = dl->VtxBuffer.Size;
+  if (glow > 0) {
+    for (int i = 4; i >= 1; --i) dl->AddCircleFilled(c, r * (0.9f + 0.32f * float(i)), Colour(light, 0.10f * glow), 24);
+  }
+  const ImU32 cut = glow > 0 ? Colour(Mix(light, {255, 255, 255}, 0.35f), 0.55f + 0.40f * glow) : Colour({14, 20, 38}, 0.62f);
+  const ImU32 rest = glow > 0 ? Colour(Mix(stone, light, 0.35f)) : Colour(stone);
+  const ImVec2 edge{c.x + r * 0.05f, c.y + r * 0.11f};
+  DrawElementShape(dl, edge, r, element, IM_COL32(210, 224, 250, 60), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0));
+  DrawElementShape(dl, c, r, element, cut, rest, IM_COL32(0, 0, 0, 0));
+  for (int i = first; i < dl->VtxBuffer.Size; ++i) {
+    float& x = dl->VtxBuffer[i].pos.x;
+    x = c.x + (x - c.x) * turn;
+  }
+}
+
 }  // namespace
 
-void DrawStonePortal(ImDrawList* dl, ImVec2 c, float r, ImU32 light_colour, bool front) {
+void DrawStonePortal(ImDrawList* dl, ImVec2 c, float r, ImU32 light_colour, bool front, portal::Element element) {
   constexpr int kStones = 22;
   const Rgb light{float(light_colour & 0xFF), float((light_colour >> 8) & 0xFF), float((light_colour >> 16) & 0xFF)};
   const Rgb dark{34, 42, 62}, mid{92, 106, 136}, bright{186, 200, 226}, white{255, 255, 255};
@@ -83,6 +103,8 @@ void DrawStonePortal(ImDrawList* dl, ImVec2 c, float r, ImU32 light_colour, bool
     const float a0 = float(i) / kStones * kTurn + 0.012f, a1 = float(i + 1) / kStones * kTurn - 0.012f;
     const float am = (a0 + a1) / 2;
     const float tone = chance() * 0.16f, z = lip * (0.86f + chance() * 0.22f);
+    // The near stones have an element each, from the left: Magic to Kaos.
+    const int rune = front ? kStones / 2 - i : 0;
     if (std::sin(am) > -0.12f) {
       // The wall outside, two courses.
       const float side = std::max(0.0f, std::cos(am - kTurn * 0.40f));
@@ -92,6 +114,12 @@ void DrawStonePortal(ImDrawList* dl, ImVec2 c, float r, ImU32 light_colour, bool
         dl->AddQuadFilled(at(wide, a0, top), at(wide, a1, top), at(wide * 1.02f, a1, bottom), at(wide * 1.02f, a0, bottom),
                           Colour(Mix(dark, mid, 0.18f + 0.55f * side + tone - float(row) * 0.10f)));
         dl->AddLine(at(wide, a0, top - 2 * u), at(wide, a1, top - 2 * u), IM_COL32(200, 216, 244, 56), 2 * u);
+        if (row == 0 && rune >= int(portal::Element::kMagic) && rune <= int(portal::Element::kKaos)) {
+          const Rgb stone = Mix(dark, mid, 0.18f + 0.55f * side + tone);
+          const bool chosen = rune == int(element);
+          Etch(dl, at(wide * 1.01f, am, (top + bottom) / 2 - 1 * u), r * 0.062f, std::max(0.25f, std::sin(am)),
+               portal::Element(rune), stone, light, chosen ? 0.75f + 0.25f * std::sin(t * 1.6f) : 0.0f);
+        }
       }
     }
     if (std::sin(am) < 0.12f) {
