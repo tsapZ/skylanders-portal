@@ -18,6 +18,8 @@
 //   pad <buttons|-> <x> <y> <ms>
 //                            buttons (joined with '+', lt/rt for the triggers, '-' for none) and
 //                            the left stick together for that long: what --input_record writes
+//   also <command>           a tap, hold, stick, rstick or pad line that doesn't hold up the timeline: the next
+//                            line starts with it (also hold lb 3000; rstick 0 1 1000)
 //   log <text>               writes a log line, to find a point of the timeline in the log
 //   fps <seconds>            measures the guest frame rate over that time and logs it, with the
 //                            longest time between two frames and how many took over 50 ms

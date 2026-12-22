@@ -277,6 +277,13 @@ bool ParseScript(std::istream& in, std::vector<Event>& events, uint8_t* as_pad =
     std::istringstream words(line);
     std::string cmd;
     if (!(words >> cmd)) continue;
+    // also <tap|hold|stick|rstick|pad ...>: the next line starts together with this one.
+    const bool also = cmd == "also";
+    if (also && (!(words >> cmd) ||
+                 (cmd != "tap" && cmd != "hold" && cmd != "stick" && cmd != "rstick" && cmd != "pad"))) {
+      REXLOG_ERROR("Input script: cannot parse '{}'", line);
+      return false;
+    }
     Event e{};
     e.start = t;
     e.pad = pad;
@@ -446,7 +453,7 @@ bool ParseScript(std::istream& in, std::vector<Event>& events, uint8_t* as_pad =
       return false;
     }
     events.push_back(e);
-    t += e.duration;
+    if (!also) t += e.duration;
   }
   if (as_pad) *as_pad = pad;  // only for a batch that parsed: a dropped one leaves `as` where it was
   return true;
