@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <iterator>
+
+#include "portal/figure_file.h"
 
 namespace skylanders::portal {
 
