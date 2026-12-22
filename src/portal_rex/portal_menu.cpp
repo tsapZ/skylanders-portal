@@ -2013,6 +2013,13 @@ class Library {
     IndexOwned();
   }
 
+  // A figure without a file here: a co-op guest's.
+  static OwnedFigure FromData(const portal::FigureData& data) {
+    OwnedFigure figure;
+    Read(figure, data);
+    return figure;
+  }
+
  private:
   static void Read(OwnedFigure& figure, const portal::FigureData& data) {
     std::error_code ec;
@@ -3596,8 +3603,26 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   const Tab& CurrentTab() const { return library_.tabs()[tab_]; }
   // The stats of the owner's file of the figure (the one played last), for traits kept on it.
   const portal::FigureStats* OwnedStats(const SkylanderInfo* sky) const {
-    const OwnedFigure* owned = library_.Owned(sky);
+    const OwnedFigure* owned = FileOf(sky);
     return owned && owned->stats ? &*owned->stats : nullptr;
+  }
+  // What the figure holds that the menu shows as `sky`: the owner's file, or on a co-op guest's own tab the guest's
+  // figure, never the owner's of the same Skylander (Discord, 2026-12-22: a friend's figures showed the host's level
+  // and gold). nullptr when the guest's hasn't come. A guest's has no `path`: nothing here writes to it.
+  const OwnedFigure* FileOf(const SkylanderInfo* sky) const {
+    const GuestCard* card = SelectedGuest();
+    if (!card || !sky) return library_.Owned(sky);
+    if (card->sky != sky) return nullptr;
+    if (!guest_held_ || guest_held_index_ != card->figure.index || Clock::now() - guest_held_time_ > std::chrono::seconds(1)) {
+      guest_held_.reset();
+      guest_held_index_ = card->figure.index;
+      guest_held_time_ = Clock::now();
+      if (const auto data = NetworkGuestFigureData(guest_slot_, card->figure)) {
+        guest_held_ = Library::FromData(*data);
+        guest_held_->sky = card->sky;
+      }
+    }
+    return guest_held_ ? &*guest_held_ : nullptr;
   }
 
   // A creation crystal card in a Soul Gem run (Core of Light #71): locked only when every crystal on it is, each by
@@ -5407,7 +5432,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       y += S(4);
     }
 
-    const OwnedFigure* owned = library_.Owned(main);
+    const OwnedFigure* owned = FileOf(main);
     if (owned && !item && owned->stats) {
       const portal::FigureStats& stats = *owned->stats;
       const float width = b.x - a.x - S(44);
@@ -5634,7 +5659,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (figures.empty()) return;
     detail_half_ = std::min(detail_half_, figures.size() - 1);
     const SkylanderInfo* sky = figures[detail_half_];
-    const OwnedFigure* owned = library_.Owned(sky);
+    const OwnedFigure* owned = FileOf(sky);
     const portal::FigureStats* stats = owned && owned->stats && !IsItem(sky) ? &*owned->stats : nullptr;
     // Items and sidekicks keep nothing on the figure: a smaller panel with what they do. Traps
     // (their villain) and vehicles (their mods) do, and get the usual one.
@@ -5738,7 +5763,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
             left_w - S(20));
       y += S(80);
     }
-    if (owned) {
+    if (owned && !owned->path.empty()) {
       Label(dl, BoldFont(), S(15), {lx, b.y - S(36)}, Rgba(160, 170, 205),
             std::string(T(Text::kFile)) + ": " + PathUtf8(owned->path.filename()), left_w - S(10));
     }
@@ -5880,6 +5905,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // The figure file the details view shows, if it can have backups: nullptr for a figure without a
   // file, an item, a sidekick.
   const OwnedFigure* DetailFile() const {
+    if (SelectedGuest()) return nullptr;  // on the guest's PC; the owner's of the same Skylander is not meant
     const std::vector<const SkylanderInfo*> figures = PreviewFigures();
     if (figures.empty()) return nullptr;
     const SkylanderInfo* sky = figures[std::min(detail_half_, figures.size() - 1)];
@@ -6115,6 +6141,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   std::unordered_set<std::string> mine_on_, mine_real_;
   std::vector<GuestCard> guest_;       // the co-op guest's own figures (its pad opened the menu)
   int32_t guest_on_ = -1;              // the one of them on the portal (NetworkGuestFigureOn)
+  // What the highlighted one holds (FileOf), read again once a second: it comes after the list, and changes.
+  mutable std::optional<OwnedFigure> guest_held_;
+  mutable int32_t guest_held_index_ = -1;
+  mutable Clock::time_point guest_held_time_{};
   int guest_slot_ = -1;                // the co-op guest slot whose pad opened the menu (-1: not a guest's)
   std::optional<portal::NetworkGuestFigure> guest_pick_;  // picked: asked for at the end of the wait
   bool wants_back_ = false;  // WantBack: the message instead of the figures

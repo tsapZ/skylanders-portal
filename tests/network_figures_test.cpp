@@ -125,6 +125,22 @@ int main() {
   list = ReadNetworkGuestList(whole->block, whole.get());
   REQUIRE_OR_RETURN(list.has_value());
   CHECK(list->size() == kGuestListMax + kGuestListMore);
+  // What the figures hold: only once it is there, whole, and the listed figure's own.
+  auto held = std::make_unique<NetworkFiguresDataBlock>();
+  const NetworkGuestFigure wanted{257, 0x10, 0x0000, "Spyro"};
+  CHECK(!ReadNetworkGuestData(*held, wanted));
+  held->data[257][0x10] = 0x10;
+  held->data[257][0x100] = 0x5A;
+  held->has[257] = 1;
+  const auto got = ReadNetworkGuestData(*held, wanted);
+  REQUIRE_OR_RETURN(got.has_value());
+  CHECK((*got)[0x100] == 0x5A);
+  held->data_sequence = 1;
+  CHECK(!ReadNetworkGuestData(*held, wanted));
+  held->data_sequence = 2;
+  CHECK(!ReadNetworkGuestData(*held, {257, 0x11, 0x0000, "Another"}));
+  CHECK(!ReadNetworkGuestData(*held, {-1, 0x10, 0x0000, "Spyro"}));
+  CHECK(!ReadNetworkGuestData(*held, {1024, 0x10, 0x0000, "Spyro"}));
   // The pick: the index, then the count up.
   WriteNetworkGuestPick(*block, 1);
   CHECK(block->pick_sequence == 1 && block->pick_index == 1);

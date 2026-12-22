@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <iterator>
+
+#include "portal/figure_file.h"
 
 namespace skylanders::portal {
 
@@ -58,6 +61,18 @@ std::optional<std::vector<NetworkGuestFigure>> ReadNetworkGuestList(NetworkFigur
   std::atomic_thread_fence(std::memory_order_acquire);
   if (Load(block.list_sequence) != before) return std::nullopt;
   return list;
+}
+
+std::optional<FigureData> ReadNetworkGuestData(NetworkFiguresDataBlock& block, const NetworkGuestFigure& figure) {
+  if (figure.index < 0 || size_t(figure.index) >= std::size(block.has)) return std::nullopt;
+  const uint32_t before = Load(block.data_sequence);
+  if ((before & 1) || !std::atomic_ref<uint8_t>(block.has[figure.index]).load(std::memory_order_acquire)) return std::nullopt;
+  FigureData data;
+  std::memcpy(data.data(), block.data[figure.index], kFigureSize);
+  std::atomic_thread_fence(std::memory_order_acquire);
+  if (Load(block.data_sequence) != before) return std::nullopt;
+  if (ReadFigureId(data) != figure.id || ReadFigureVariant(data) != figure.variant) return std::nullopt;
+  return data;
 }
 
 void WriteNetworkGuestPick(NetworkFiguresBlock& block, int32_t index) {
