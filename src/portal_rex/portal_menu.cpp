@@ -3420,6 +3420,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   // The game shows its portal screen for this player: come up now if still waiting for it.
   void Reveal() {
+    if (leave_ && !leave_asked_) leave_asked_ = Clock::now();
     if (revealed_ || state_ == State::kWaiting || state_ == State::kDone) return;
     revealed_ = true;
     reveal_time_ = Clock::now();
@@ -3482,6 +3483,16 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     SetScale(io.DisplaySize.y / 1080.0f);
     TrackMouse(io);
     if (state_ == State::kWaiting) {
+      // Leaving with a Skylander that came off only now: the game first has to show its portal screen for this player
+      // (0.9 s in Spyro's Adventure), and its "leave the game" there needs a moment. Without that screen nothing is pressed.
+      if (leave_ && leave_lifted_) {
+        const auto now = Clock::now();
+        if (leave_asked_ ? now - *leave_asked_ < std::chrono::milliseconds(700)
+                         : now - lift_time_ < std::chrono::seconds(5)) {
+          return;
+        }
+        if (!leave_asked_) leave_ = false;
+      }
       // A quick swap waits longer: nobody picked anything, so the game has had no time yet to see
       // the figure gone.
       if (Clock::now() - lift_time_ >= std::chrono::milliseconds(quick_ ? 800 : 350)) {
@@ -4491,6 +4502,13 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     sidekick_path_.reset();
     leave_ = true;
     ResumeGame();  // before the leave: the game has to see the figure go and show its screen
+    // In a game that keeps the Skylander on while the menu is open it is still there: off now. Until 2026-12-22 it stayed
+    // on and nobody left (Spyro's Adventure, reported on Discord).
+    if (stays_on_ && lifted_.empty()) {
+      lifted_ = LiftPlayer(user_);
+      lift_time_ = Clock::now();
+      leave_lifted_ = true;
+    }
     state_ = State::kWaiting;
     REXLOG_INFO("Portal menu: player {} leaves the game", player_ + 1);
   }
@@ -7131,6 +7149,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   int frames_this_second_ = 0;  // the debug log's frames per second (OnDraw)
   Clock::time_point second_start_ = Clock::now();
   bool leave_ = false;
+  bool leave_lifted_ = false;                      // the Skylander came off with "Leave the game", not when the menu opened
+  std::optional<Clock::time_point> leave_asked_;  // the game's portal screen for this player since then
   size_t option_ = 0;
   bool new_run_ask_ = false;    // the options view asks before a new run
   int new_run_ask_choice_ = 1;  // 0 yes, 1 no
