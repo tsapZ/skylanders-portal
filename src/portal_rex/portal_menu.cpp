@@ -5791,10 +5791,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                                        : mine_on_.count(character.name) != 0);
     }
     // What is special about the toy, at the bottom left (the tick is at the right, the star at the top).
-    if (!character.item && !character.sidekick) {
+    const auto toy_mark = [&] {
+      if (character.item || character.sidekick) return;
       const portal::ToyKind kind = portal::ToyKindOf(*shown);
       DrawToyKindMark(dl, {c.x - r * 0.72f, c.y + r * 0.72f}, std::max(S(13), r * 0.31f), kind, 255, ToyKindTexture(kind));
-    }
+    };
+    toy_mark();
     if (!character.item && !character.sidekick && run::Fallen(*shown)) {
       dl->AddCircleFilled(c, r + S(1), Rgba(20, 14, 26, 105), 64);
       DrawFallenCross(dl, c, r * 0.8f);
@@ -5821,7 +5823,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         dl->AddImageRounded(art, {v.x - q, v.y - q}, {v.x + q, v.y + q}, {0, 0}, {1, 1}, IM_COL32_WHITE, q);
       }
     }
-    if (on) DrawTickMark(dl, c, r, real ? Rgba(50, 110, 210) : Rgba(60, 170, 80));
+    if (on) {
+      DrawTickMark(dl, c, r, real ? Rgba(50, 110, 210) : Rgba(60, 170, 80));
+      toy_mark();  // again: the ring went across it
+    }
     if (favourite) DrawFavouriteStar(dl, {c.x - r * 0.74f, c.y - r * 0.68f}, std::max(S(12), r * 0.27f));
     if (auto owner = TakenBy(character)) DrawHolder(dl, c, r, *owner);
   }
