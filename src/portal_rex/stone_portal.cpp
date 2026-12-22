@@ -66,11 +66,35 @@ void Etch(ImDrawList* dl, ImVec2 c, float r, float turn, portal::Element element
   }
 }
 
+constexpr int kStones = 22;
+constexpr int kRunes = int(portal::Element::kKaos);  // Magic to Kaos, twice around
+static_assert(kStones == 2 * kRunes);
+
+// The symbol on stone `i`, counted from the right: from the left Magic to Kaos on the near half, the same behind.
+int RuneOf(int i) { return kRunes - i % kRunes; }
+
+// How far the portal at `c` is turned: `element`'s stone comes to the front, the short way (the symbols repeat after half
+// a turn). kNone: it stays as it is. Kept in the window's storage by its place, so two portals don't share it.
+float Turned(ImVec2 c, portal::Element element, bool still) {
+  constexpr float kHalf = kTurn / 2;
+  const ImGuiID id = ImGui::GetID("stone portal") ^ (ImGuiID(int(c.x / 16)) * 7919u) ^ (ImGuiID(int(c.y / 16)) * 104729u);
+  ImGuiStorage* storage = ImGui::GetStateStorage();
+  const float now = storage->GetFloat(id, -1000.0f);
+  const bool fresh = now < -999.0f;
+  if (element == portal::Element::kNone) return fresh ? 0.0f : now;
+  const float front = kTurn / 4 - (float(kRunes - int(element)) + 0.5f) / kStones * kTurn;
+  float way = std::fmod(front - now, kHalf);
+  if (way > kHalf / 2) way -= kHalf;
+  if (way < -kHalf / 2) way += kHalf;
+  const float turned = fresh || still ? front : now + way * std::min(1.0f, ImGui::GetIO().DeltaTime * 7.0f);
+  storage->SetFloat(id, std::fmod(turned, kTurn));
+  return turned;
+}
+
 }  // namespace
 
 void DrawStonePortal(ImDrawList* dl, ImVec2 c, float r, ImU32 light_colour, bool front, portal::Element element,
                      bool still) {
-  constexpr int kStones = 22;
   const Rgb light{float(light_colour & 0xFF), float((light_colour >> 8) & 0xFF), float((light_colour >> 16) & 0xFF)};
   const Rgb dark{34, 42, 62}, mid{92, 106, 136}, bright{186, 200, 226}, white{255, 255, 255};
   const float u = r / 280.0f, wall = r * 0.30f, lip = r * 0.10f, inner = r * 0.76f;
@@ -78,6 +102,8 @@ void DrawStonePortal(ImDrawList* dl, ImVec2 c, float r, ImU32 light_colour, bool
   auto at = [&](float radius, float a, float z) {
     return ImVec2{c.x + std::cos(a) * radius, c.y + std::sin(a) * radius * kFlat - z};
   };
+  // Turned on once a frame, with the far half: both halves stand the same way.
+  const float turned = Turned(c, front ? portal::Element::kNone : element, still);
   if (!front) {
     // Its shadow on the ground, then the opening with the light in it.
     for (int i = 0; i < 9; ++i) {
@@ -96,16 +122,15 @@ void DrawStonePortal(ImDrawList* dl, ImVec2 c, float r, ImU32 light_colour, bool
   // The stones, the far ones first.
   std::array<int, kStones> order;
   for (int i = 0; i < kStones; ++i) order[i] = i;
-  auto depth = [](int i) { return std::sin((float(i) + 0.5f) / kStones * kTurn); };
+  auto depth = [&](int i) { return std::sin((float(i) + 0.5f) / kStones * kTurn + turned); };
   std::sort(order.begin(), order.end(), [&](int a, int b) { return depth(a) < depth(b); });
   for (const int i : order) {
     if ((depth(i) >= 0.02f) != front) continue;
     Chance chance(uint32_t(977 + i * 131));
-    const float a0 = float(i) / kStones * kTurn + 0.012f, a1 = float(i + 1) / kStones * kTurn - 0.012f;
+    const float a0 = turned + float(i) / kStones * kTurn + 0.012f, a1 = turned + float(i + 1) / kStones * kTurn - 0.012f;
     const float am = (a0 + a1) / 2;
     const float tone = chance() * 0.16f, z = lip * (0.86f + chance() * 0.22f);
-    // The near stones have an element each, from the left: Magic to Kaos.
-    const int rune = front ? kStones / 2 - i : 0;
+    const int rune = RuneOf(i);
     if (std::sin(am) > -0.12f) {
       // The wall outside, two courses.
       const float side = std::max(0.0f, std::cos(am - kTurn * 0.40f));
@@ -115,7 +140,7 @@ void DrawStonePortal(ImDrawList* dl, ImVec2 c, float r, ImU32 light_colour, bool
         dl->AddQuadFilled(at(wide, a0, top), at(wide, a1, top), at(wide * 1.02f, a1, bottom), at(wide * 1.02f, a0, bottom),
                           Colour(Mix(dark, mid, 0.18f + 0.55f * side + tone - float(row) * 0.10f)));
         dl->AddLine(at(wide, a0, top - 2 * u), at(wide, a1, top - 2 * u), IM_COL32(200, 216, 244, 56), 2 * u);
-        if (row == 0 && rune >= int(portal::Element::kMagic) && rune <= int(portal::Element::kKaos)) {
+        if (row == 0 && front) {
           const Rgb stone = Mix(dark, mid, 0.18f + 0.55f * side + tone);
           const bool chosen = rune == int(element);
           Etch(dl, at(wide * 1.01f, am, (top + bottom) / 2 - 1 * u), r * 0.062f, std::max(0.25f, std::sin(am)),

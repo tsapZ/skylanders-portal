@@ -522,12 +522,12 @@ constexpr const char* kEnglish[] = {
     "Every figure is there from the start",
     "Nuzlocke",
     "One Skylander at first, a new one per level; one that falls is gone (all six games)",
-    "Draw the packs again",
+    "Draw the elements again",
     "Never",
     "Your first Skylander",
-    "Three packs, one Skylander in each",
+    "Three elements, one Skylander in each",
     "Open",
-    "New packs (%u left)",
+    "New elements (%u left)",
     "Play",
     "%s fell and is out of the run.",
     "Fallen",
@@ -535,8 +535,8 @@ constexpr const char* kEnglish[] = {
     "In %s. Gone for this run.",
     "In %s, at level %u. Gone for this run.",
     "Everyone fell, the run is over. Options > Game mode > New run starts again.",
-    "Three new packs: everyone in the run is gone, in all six games",
-    "Your run is deleted, and all six games start again with three packs. This can't be undone.",
+    "Three new elements: everyone in the run is gone, in all six games",
+    "Your run is deleted, and all six games start again with three elements. This can't be undone.",
     "New run: choose your first Skylander.",
     "%u in the run, fallen: %s",
     "%u in the run, nobody fell",
@@ -734,12 +734,12 @@ constexpr const char* kGerman[] = {
     "Alle Figuren sind von Anfang an da",
     "Nuzlocke",
     "Am Anfang ein Skylander, pro Level ein neuer; wer f\xC3\xA4llt, ist weg (alle sechs Spiele)",
-    "Packs neu ziehen",
+    "Elemente neu ziehen",
     "Nie",
     "Dein erster Skylander",
-    "Drei Packs, in jedem steckt ein Skylander",
+    "Drei Elemente, in jedem steckt ein Skylander",
     "\xC3\x96" "ffnen",
-    "Neue Packs (noch %u)",
+    "Neue Elemente (noch %u)",
     "Spielen",
     "%s ist gefallen und nicht mehr im Durchlauf.",
     "Gefallen",
@@ -747,8 +747,8 @@ constexpr const char* kGerman[] = {
     "In %s. F\xC3\xBCr diesen Durchlauf weg.",
     "In %s, auf Level %u. F\xC3\xBCr diesen Durchlauf weg.",
     "Alle sind gefallen, der Durchlauf ist vorbei. Optionen > Spielmodus > Neuer Durchlauf f\xC3\xA4ngt neu an.",
-    "Drei neue Packs: Alle im Durchlauf sind weg, in allen sechs Spielen",
-    "Dein Durchlauf wird gel\xC3\xB6scht, und alle sechs Spiele fangen wieder mit drei Packs an. Das l\xC3\xA4sst "
+    "Drei neue Elemente: Alle im Durchlauf sind weg, in allen sechs Spielen",
+    "Dein Durchlauf wird gel\xC3\xB6scht, und alle sechs Spiele fangen wieder mit drei Elementen an. Das l\xC3\xA4sst "
     "sich nicht r\xC3\xBC" "ckg\xC3\xA4ngig machen.",
     "Neuer Durchlauf: Such dir deinen ersten Skylander aus.",
     "%u im Durchlauf, gefallen: %s",
@@ -6054,7 +6054,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     ImVec4 col = ImGui::ColorConvertU32ToFloat4(item ? IM_COL32(120, 210, 255, 255) : ElementColor(element));
     const auto pale = [](float v) { return 0.35f + 0.65f * v; };
     const ImU32 light = ImGui::ColorConvertFloat4ToU32({pale(col.x), pale(col.y), pale(col.z), 1});
-    DrawStonePortal(dl, c, r, light, false, Element::kNone, !menu_draw::Animated());
+    DrawStonePortal(dl, c, r, light, false, item ? Element::kNone : element, !menu_draw::Animated());
     if (!figures.empty()) {
       // A new one grows in, a tenth of a second.
       if (figures[0] != hero_) {
