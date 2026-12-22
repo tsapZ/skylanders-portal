@@ -167,6 +167,56 @@ int DrawPlainTabs(ImDrawList* dl, ImVec2 a, float right, float size, const std::
   return clicked;
 }
 
+MenuPage DrawMenuPage(ImDrawList* dl, float width, float height, const char* title, float max_width) {
+  MenuPage page;
+  page.classic = !NewLook();
+  if (page.classic) {
+    dl->AddRectFilled({0, 0}, {width, height}, Rgba(6, 10, 30, 120));
+    const float w = std::min(width * 0.88f, max_width);
+    const ImVec2 p0{(width - w) / 2, height * 0.07f}, p1{(width + w) / 2, height * 0.93f};
+    DrawPanel(dl, p0, p1);
+    OutlinedLabel(dl, TitleFont(), S(46), {p0.x + S(38), p0.y + S(20)}, kGold, title, S(2.5f));
+    page.a = {p0.x + S(38), p0.y + S(100)};
+    page.b = {p1.x - S(38), p1.y - S(86)};
+    page.hints = {p0.x + S(38), p1.y - S(54)};
+    page.hints_right = p1.x - S(38);
+    return page;
+  }
+  dl->AddRectFilled({0, 0}, {width, height}, Rgba(12, 20, 54, 205));
+  // The portal menu's margins, so the menus open in the same place.
+  const float w = std::min({width * 0.92f, S(1900), max_width});
+  const float x0 = (width - w) / 2, x1 = (width + w) / 2;
+  const float outer = std::max(width * 0.04f, (width - S(1900)) / 2);
+  OutlinedLabel(dl, TitleFont(), S(40), {x0, CapCentredY(S(68) + S(29) * 0.85f, S(40))}, kGold, title, S(2));
+  const ImVec2 bar0{outer - S(16), S(956)}, bar1{width - outer + S(16), S(1044)};
+  DrawMenuBar(dl, bar0, bar1);
+  page.a = {x0, S(158)};
+  page.b = {x1, S(934)};
+  page.hints = {std::max(x0, bar0.x + S(58)), (bar0.y + bar1.y) / 2 - S(17)};
+  page.hints_right = std::min(x1, bar1.x - S(58));
+  return page;
+}
+
+void DrawListRow(ImDrawList* dl, ImVec2 a, ImVec2 b, bool active) {
+  if (!NewLook()) {
+    dl->AddRectFilled(a, b, active ? Rgba(255, 255, 255, 52) : Rgba(255, 255, 255, 14), S(14));
+    if (active) dl->AddRect(a, b, kGold, S(14), 0, S(3));
+    return;
+  }
+  if (active) dl->AddRectFilled(a, b, Rgba(70, 112, 196, 150), std::min(S(26), (b.y - a.y) / 2));
+}
+
+void DrawWindow(ImDrawList* dl, ImVec2 a, ImVec2 b) {
+  if (!NewLook()) {
+    dl->AddRectFilled(a, b, Rgba(22, 30, 76, 250), S(20));
+    dl->AddRect(a, b, kGold, S(20), 0, S(3));
+    return;
+  }
+  // What it covers doesn't show through: its contents are mostly text.
+  dl->AddRectFilled(a, b, Rgba(16, 26, 66, 235), S(40));
+  DrawPanel(dl, a, b);
+}
+
 void DrawMenuBar(ImDrawList* dl, ImVec2 a, ImVec2 b) {
   ImVec2 size;
   const ImTextureID bar = MenuBarTexture(size);

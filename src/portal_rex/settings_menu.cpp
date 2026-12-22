@@ -44,6 +44,7 @@
 
 #include "portal_rex/input_pictures.h"
 #include "portal_rex/menu_draw.h"
+#include "portal_rex/portal_look.h"
 #include "portal_rex/portal_menu_input.h"
 #include "portal_rex/problem_note.h"
 #include "portal_rex/settings_file.h"
@@ -792,18 +793,23 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const int first_vertex = dl->VtxBuffer.Size;
     const float W = io.DisplaySize.x, H = io.DisplaySize.y;
-    dl->AddRectFilled({0, 0}, {W, H}, Rgba(6, 10, 30, 120));
-    const ImVec2 p0{W * 0.06f, H * 0.07f}, p1{W * 0.94f, H * 0.93f};
-    DrawPanel(dl, p0, p1);
-    OutlinedLabel(dl, TitleFont(), S(46), {p0.x + S(38), p0.y + S(20)}, kGold,
-                  Tr("SETTINGS", "EINSTELLUNGEN"), S(2.5f));
-    DrawTabs(dl, {p0.x + S(38), p0.y + S(100)}, p1.x - S(38));
-    const float list_right = p0.x + (p1.x - p0.x) * 0.60f;
-    DrawRows(dl, {p0.x + S(38), p0.y + S(168)}, {list_right, p1.y - S(86)});
-    DrawInfo(dl, {list_right + S(30), p0.y + S(168)}, {p1.x - S(38), p1.y - S(86)});
-    DrawFooter(dl, p0, p1);
-    if (confirm_) DrawConfirm(dl, p0, p1);
-    if (ask_) DrawAsk(dl, p0, p1);
+    // In the new look the tabs stand where the title is, the word for the menu at the right, as the portal menu's player.
+    const bool classic = !NewLook();
+    const char* title = Tr("Settings", "Einstellungen");
+    const MenuPage page = DrawMenuPage(dl, W, H, classic ? title : "", W);
+    float top = page.a.y;
+    if (classic) {
+      DrawTabs(dl, page.a, page.b.x);
+      top += S(68);
+    } else {
+      DrawWordTabs(dl, page, title);
+    }
+    const float list_right = page.a.x + (page.b.x - page.a.x) * 0.60f;
+    DrawRows(dl, {page.a.x, top}, {list_right, page.b.y});
+    DrawInfo(dl, {list_right + S(classic ? 30 : 46), top}, page.b);
+    DrawFooter(dl, page);
+    if (confirm_) DrawConfirm(dl, {0, 0}, {W, H});
+    if (ask_) DrawAsk(dl, {0, 0}, {W, H});
     FadeVertices(dl, first_vertex,
                  std::chrono::duration<float>(Clock::now() - open_time_).count() / 0.15f);
     ImGui::End();
@@ -1078,11 +1084,11 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
 
   // An action row's question: yes or no.
   void DrawAsk(ImDrawList* dl, ImVec2 p0, ImVec2 p1) {
-    dl->AddRectFilled(p0, p1, Rgba(4, 6, 20, 170), S(28));
+    dl->AddRectFilled(p0, p1, Rgba(4, 6, 20, 170));
     const float w = std::min(S(760), p1.x - p0.x - S(40)), h = S(300);
     const ImVec2 c{(p0.x + p1.x) / 2, (p0.y + p1.y) / 2};
     const ImVec2 a{c.x - w / 2, c.y - h / 2}, b{c.x + w / 2, c.y + h / 2};
-    DrawPanel(dl, a, b);
+    DrawWindow(dl, a, b);
     OutlinedLabel(dl, TitleFont(), S(36), {a.x + S(36), a.y + S(28)}, kGold, Tr(ask_en_, ask_de_),
                   S(2));
     const char* options[2] = {Tr("Yes", "Ja"), Tr("No", "Nein")};
@@ -1098,8 +1104,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         }
       }
       const bool active = i == ask_choice_;
-      dl->AddRectFilled(r0, r1, active ? Rgba(255, 255, 255, 52) : Rgba(255, 255, 255, 14), S(14));
-      if (active) dl->AddRect(r0, r1, kGold, S(14), 0, S(3));
+      DrawListRow(dl, r0, r1, active);
       Label(dl, BoldFont(), S(23), {r0.x + S(22), r0.y + S(15)}, active ? kGold : kWhite,
             options[i]);
       y += S(72);
@@ -1108,11 +1113,11 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
 
   // Unsaved changes when leaving: save, don't save, or back to the menu.
   void DrawConfirm(ImDrawList* dl, ImVec2 p0, ImVec2 p1) {
-    dl->AddRectFilled(p0, p1, Rgba(4, 6, 20, 170), S(28));
+    dl->AddRectFilled(p0, p1, Rgba(4, 6, 20, 170));
     const float w = std::min(S(760), p1.x - p0.x - S(40)), h = S(420);
     const ImVec2 c{(p0.x + p1.x) / 2, (p0.y + p1.y) / 2};
     const ImVec2 a{c.x - w / 2, c.y - h / 2}, b{c.x + w / 2, c.y + h / 2};
-    DrawPanel(dl, a, b);
+    DrawWindow(dl, a, b);
     OutlinedLabel(dl, TitleFont(), S(36), {a.x + S(36), a.y + S(28)}, kGold,
                   Tr("Save changes?", "\xC3\x84nderungen speichern?"), S(2));
     Label(dl, BoldFont(), S(21), {a.x + S(36), a.y + S(88)}, kDim,
@@ -1133,8 +1138,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         }
       }
       const bool active = i == confirm_choice_;
-      dl->AddRectFilled(r0, r1, active ? Rgba(255, 255, 255, 52) : Rgba(255, 255, 255, 14), S(14));
-      if (active) dl->AddRect(r0, r1, kGold, S(14), 0, S(3));
+      DrawListRow(dl, r0, r1, active);
       Label(dl, BoldFont(), S(23), {r0.x + S(22), r0.y + S(15)}, active ? kGold : kWhite,
             options[i]);
       y += S(72);
@@ -1154,7 +1158,30 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     }
   }
 
+  // The new look: plain words between the two buttons that turn them.
+  void DrawWordTabs(ImDrawList* dl, const MenuPage& page, const char* title) {
+    std::vector<std::string> titles;
+    titles.reserve(g_state.pages.size());
+    for (const auto& p : g_state.pages) titles.emplace_back(Tr(p.en, p.de));
+    const float ty = S(68), size = S(29), mid = ty + size * 0.85f;
+    const ImU32 grey = Rgba(50, 74, 124);
+    const float glyph = HintWidth("LB", "", false, "Q") - S(10);
+    const ImVec2 ts = TextSize(BoldFont(), S(25), title);
+    Hint(dl, {page.a.x, mid - S(15)}, "LB", grey, "", false, "Q");
+    float end = 0;
+    if (const int t = DrawPlainTabs(dl, {page.a.x + glyph, ty}, page.b.x - ts.x - S(60) - glyph, size, titles, page_,
+                                    page_first_, !confirm_ && !ask_, &end);
+        t >= 0) {
+      page_ = size_t(t);
+      row_ = scroll_ = 0;
+      followed_row_ = SIZE_MAX;  // follow the choice again
+    }
+    Hint(dl, {end + S(26), mid - S(15)}, "RB", grey, "", false, "E");
+    OutlinedLabel(dl, BoldFont(), S(25), {page.b.x - ts.x, CapCentredY(mid, S(25))}, kWhite, title, S(1.5f));
+  }
+
   void DrawRows(ImDrawList* dl, ImVec2 a, ImVec2 b) {
+    const bool classic = !NewLook();
     const SettingsPage* page = Page();
     if (!page) return;
     const float row_h = S(64), gap = S(8);
@@ -1173,17 +1200,21 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       const ImU32 greyed = Rgba(255, 255, 255, 90);
       // The row as a tile (the owner 2026-11-18 with the stone frame: the tiles and arrows a little nicer, not too
       // much): lighter at the top with a fine highlight line; the chosen one in a soft gold glow under its gold rim.
-      GradientRect(dl, r0, r1, active ? Rgba(255, 255, 255, 64) : Rgba(255, 255, 255, 22),
-                   active ? Rgba(255, 255, 255, 30) : Rgba(255, 255, 255, 8), S(14), 0);
-      dl->AddLine({r0.x + S(14), r0.y + S(1.5f)}, {r1.x - S(14), r0.y + S(1.5f)},
-                  Rgba(255, 255, 255, active ? 70 : 26), S(1));
-      if (active) {
-        for (int g = 3; g >= 1; --g) {
-          const float o = S(2) * float(g);
-          dl->AddRect({r0.x - o, r0.y - o}, {r1.x + o, r1.y + o}, ((enabled ? kGold : greyed) & 0x00FFFFFFu) | (14u << 24),
-                      S(14) + o, 0, S(2));
+      if (classic) {
+        GradientRect(dl, r0, r1, active ? Rgba(255, 255, 255, 64) : Rgba(255, 255, 255, 22),
+                     active ? Rgba(255, 255, 255, 30) : Rgba(255, 255, 255, 8), S(14), 0);
+        dl->AddLine({r0.x + S(14), r0.y + S(1.5f)}, {r1.x - S(14), r0.y + S(1.5f)},
+                    Rgba(255, 255, 255, active ? 70 : 26), S(1));
+        if (active) {
+          for (int g = 3; g >= 1; --g) {
+            const float o = S(2) * float(g);
+            dl->AddRect({r0.x - o, r0.y - o}, {r1.x + o, r1.y + o}, ((enabled ? kGold : greyed) & 0x00FFFFFFu) | (14u << 24),
+                        S(14) + o, 0, S(2));
+          }
+          dl->AddRect(r0, r1, enabled ? kGold : greyed, S(14), 0, S(3));
         }
-        dl->AddRect(r0, r1, enabled ? kGold : greyed, S(14), 0, S(3));
+      } else {
+        DrawListRow(dl, r0, r1, active);
       }
       const std::string& label = Tr(s.en, s.de);
       Label(dl, BoldFont(), S(23), {r0.x + S(22), r0.y + S(17)}, enabled ? kWhite : greyed, label);
@@ -1214,9 +1245,12 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       const float box_w = S(270);
       const ImVec2 v0{r1.x - S(18) - box_w, r0.y + S(12)}, v1{r1.x - S(18), r1.y - S(12)};
       // The value's box: deep blue, lighter at the top, with a fine blue rim (the stone frame's colour).
-      GradientRect(dl, v0, v1, active ? Rgba(30, 44, 104, 240) : Rgba(22, 30, 76, 170),
-                   active ? Rgba(10, 14, 40, 240) : Rgba(10, 14, 40, 150), S(20), 0);
-      dl->AddRect(v0, v1, active ? Rgba(130, 165, 240, 120) : Rgba(130, 165, 240, 45), S(20), 0, S(1.5f));
+      // The new look has the value plain on the row, its arrows on the chosen row and under the mouse.
+      if (classic) {
+        GradientRect(dl, v0, v1, active ? Rgba(30, 44, 104, 240) : Rgba(22, 30, 76, 170),
+                     active ? Rgba(10, 14, 40, 240) : Rgba(10, 14, 40, 150), S(20), 0);
+        dl->AddRect(v0, v1, active ? Rgba(130, 165, 240, 120) : Rgba(130, 165, 240, 45), S(20), 0, S(1.5f));
+      }
       // A short list shows where its value sits: a dot per choice under the value.
       const bool dots = !s.key_bind && index >= 0 && options.size() >= 2 && options.size() <= 7;
       const float lift = dots ? S(4) : 0.0f;
@@ -1244,7 +1278,8 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       const ImU32 arrow = active ? kGold : Rgba(255, 255, 255, 110);
       const float br = S(13);
       const float mid = (v0.y + v1.y) / 2;
-      for (int side = 0; side < 2; ++side) {
+      const bool arrows = classic || active || ImGui::IsMouseHoveringRect(v0, v1);
+      for (int side = 0; arrows && side < 2; ++side) {
         const float dir = side == 0 ? -1.0f : 1.0f;
         const ImVec2 c{side == 0 ? v0.x + S(21) : v1.x - S(21), mid};
         const bool hover = ImGui::IsMouseHoveringRect({c.x - br, c.y - br}, {c.x + br, c.y + br});
@@ -1277,8 +1312,10 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
 
   void DrawInfo(ImDrawList* dl, ImVec2 a, ImVec2 b) {
     const Setting* s = Selected();
-    GradientRect(dl, a, b, Rgba(40, 52, 120, 235), Rgba(20, 26, 66, 235), S(20));
-    dl->AddRect(a, b, Rgba(255, 255, 255, 40), S(20), 0, S(1.5f));
+    if (!NewLook()) {
+      GradientRect(dl, a, b, Rgba(40, 52, 120, 235), Rgba(20, 26, 66, 235), S(20));
+      dl->AddRect(a, b, Rgba(255, 255, 255, 40), S(20), 0, S(1.5f));
+    }
     if (!s) return;
     const float wrap = b.x - a.x - S(48);
     float y = a.y + S(24);
@@ -1500,9 +1537,9 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     }
   }
 
-  void DrawFooter(ImDrawList* dl, ImVec2 p0, ImVec2 p1) {
-    float x = p0.x + S(38);
-    const float y = p1.y - S(54);
+  void DrawFooter(ImDrawList* dl, const MenuPage& page) {
+    float x = page.hints.x;
+    const float y = page.hints.y;
     if (confirm_ || ask_) {
       x += Hint(dl, {x, y}, "A", kAcceptGreen, Tr("Choose", "Ausw\xC3\xA4hlen"), true, "Enter");
       Hint(dl, {x, y}, "B", kBackRed, Tr("Back", "Zur\xC3\xBC" "ck"), true, "Esc");
@@ -1514,7 +1551,8 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     } else if (!s || !IsOverview(*s)) {
       x += Hint(dl, {x, y}, "< / >", kHintGrey, Tr("Change", "\xC3\x84ndern"), false);
     }
-    x += Hint(dl, {x, y}, "LB / RB", kHintGrey, Tr("Page", "Seite"), false, "Q / E");
+    // The new look has them beside the tabs.
+    if (page.classic) x += Hint(dl, {x, y}, "LB / RB", kHintGrey, Tr("Page", "Seite"), false, "Q / E");
     x += Hint(dl, {x, y}, "Y", kYellow, Tr("Save", "Speichern"), true, "Y");
     x += Hint(dl, {x, y}, "B", kBackRed, Tr("Close", "Schlie\xC3\x9F" "en"), true, "Esc");
     bool pending = false;
@@ -1532,20 +1570,20 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     }
     if (status) {
       const ImVec2 ts = TextSize(BoldFont(), S(19), status);
-      Label(dl, BoldFont(), S(19), {std::max(x, p1.x - S(38) - ts.x), y + S(4)}, status_col,
+      Label(dl, BoldFont(), S(19), {std::max(x, page.hints_right - ts.x), y + S(4)}, status_col,
             status);
     } else if (g_state.trimmed && !pending) {
       const char* note = Tr("Graphics and start-up settings are in Core of Light, before the game starts",
                             "Grafik- und Starteinstellungen findest du in Core of Light, vor dem Start");
       const ImVec2 ts = TextSize(BoldFont(), S(19), note);
-      Label(dl, BoldFont(), S(19), {std::max(x, p1.x - S(38) - ts.x), y + S(4)}, kHintGrey,
+      Label(dl, BoldFont(), S(19), {std::max(x, page.hints_right - ts.x), y + S(4)}, kHintGrey,
             note);
     } else if (pending) {
       const char* note = Tr("Changes marked with a dot apply at the next start",
                             "Mit Punkt markierte \xC3\x84nderungen gelten ab dem n\xC3\xA4"
                             "chsten Start");
       const ImVec2 ts = TextSize(BoldFont(), S(19), note);
-      Label(dl, BoldFont(), S(19), {std::max(x, p1.x - S(38) - ts.x), y + S(4)}, kGold, note);
+      Label(dl, BoldFont(), S(19), {std::max(x, page.hints_right - ts.x), y + S(4)}, kGold, note);
     }
   }
 

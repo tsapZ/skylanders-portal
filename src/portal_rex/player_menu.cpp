@@ -25,6 +25,7 @@
 
 #include "portal/player_columns.h"
 #include "portal_rex/menu_draw.h"
+#include "portal_rex/portal_look.h"
 #include "portal_rex/portal_menu_input.h"
 
 namespace skylanders {
@@ -180,18 +181,13 @@ class PlayerMenuDialog final : public rex::ui::ImGuiDialog {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const int first_vertex = dl->VtxBuffer.Size;
     const float W = io.DisplaySize.x, H = io.DisplaySize.y;
-    dl->AddRectFilled({0, 0}, {W, H}, Rgba(6, 10, 30, 120));
-    const float pw = std::min(W * 0.84f, S(1500));
-    const ImVec2 p0{(W - pw) / 2, H * 0.14f}, p1{(W + pw) / 2, H * 0.86f};
-    DrawPanel(dl, p0, p1);
-    OutlinedLabel(dl, TitleFont(), S(46), {p0.x + S(38), p0.y + S(20)}, kGold,
-                  Tr("PLAYERS", "SPIELER"), S(2.5f));
-    Label(dl, BoldFont(), S(21), {p0.x + S(40), p0.y + S(84)}, kDim,
+    const MenuPage page = DrawMenuPage(dl, W, H, Tr("Players", "Spieler"), S(1500));
+    Label(dl, BoldFont(), S(21), {page.a.x + S(2), page.a.y - S(16)}, kDim,
           Tr("Each controller picks its player with left / right.",
              "Jeder Controller w\xC3\xA4hlt mit links / rechts seinen Spieler."));
-    DrawColumns(dl, {p0.x + S(38), p0.y + S(130)}, {p1.x - S(38), p1.y - S(86)}, devices);
-    float x = p0.x + S(38);
-    const float y = p1.y - S(54);
+    DrawColumns(dl, {page.a.x, page.a.y + S(30)}, {page.b.x, std::min(page.b.y, page.a.y + S(660))}, devices);
+    float x = page.hints.x;
+    const float y = page.hints.y;
     x += Hint(dl, {x, y}, "< / >", kHintGrey, Tr("Change player", "Spieler wechseln"), false);
     x += Hint(dl, {x, y}, "Y", kYellow, Tr("Connection order", "Verbindungsreihenfolge"), true, "R");
     Hint(dl, {x, y}, "A", kAcceptGreen, Tr("Done", "Fertig"), true, "Enter");

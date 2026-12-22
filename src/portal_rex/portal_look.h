@@ -27,6 +27,28 @@ int DrawPlainTabs(ImDrawList* dl, ImVec2 a, float right, float size, const std::
 // The bar at the bottom that holds the buttons: morpheus284's options bar from Core of Light (assets/README.md), its ends
 // kept in shape. A plain dark bar when the picture couldn't be made.
 void DrawMenuBar(ImDrawList* dl, ImVec2 a, ImVec2 b);
+// Off with portal_menu_classic (portal_menu.cpp), which keeps the framed panels in every menu.
+bool NewLook();
+
+// A whole-screen page (the settings, achievements, players): the game's picture darkened, the title where the portal
+// menu has its tabs, the bar for the buttons. Classic: the framed panel with its gold title. `a`, `b`: the room for
+// the page's contents. The buttons go to `hints`; the space up to `hints_right` is free for a note.
+struct MenuPage {
+  ImVec2 a, b;
+  ImVec2 hints;
+  float hints_right = 0;
+  bool classic = false;
+};
+MenuPage DrawMenuPage(ImDrawList* dl, float width, float height, const char* title, float max_width);
+
+// A line of a list or a question's answer: the chosen one on a soft blue band, the others plain. Classic: a tile
+// each, the chosen one with a gold rim.
+void DrawListRow(ImDrawList* dl, ImVec2 a, ImVec2 b, bool active);
+
+// The window that opens over a page (versions, details, options, questions): the stone frame, not see-through.
+// Classic: the blue box with the gold rim.
+void DrawWindow(ImDrawList* dl, ImVec2 a, ImVec2 b);
+
 // Its picture and size in pixels; lives in portal_menu.cpp, which owns the textures.
 ImTextureID MenuBarTexture(ImVec2& size);
 

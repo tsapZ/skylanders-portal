@@ -30,6 +30,7 @@
 
 #include "portal/soul_gem_view.h"
 #include "portal_rex/menu_draw.h"
+#include "portal_rex/portal_look.h"
 #include "portal_rex/portal_menu_input.h"
 #include "portal_rex/soul_gems.h"
 #include "portal_rex/title_icon.h"
@@ -327,12 +328,8 @@ class AchievementsMenu final : public rex::ui::ImGuiDialog {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const int first_vertex = dl->VtxBuffer.Size;
     const float W = io.DisplaySize.x, H = io.DisplaySize.y;
-    dl->AddRectFilled({0, 0}, {W, H}, Rgba(6, 10, 30, 120));
-    const float pw = std::min(W * 0.84f, S(1400));
-    const ImVec2 p0{(W - pw) / 2, H * 0.08f}, p1{(W + pw) / 2, H * 0.92f};
-    DrawPanel(dl, p0, p1);
-    OutlinedLabel(dl, TitleFont(), S(46), {p0.x + S(38), p0.y + S(20)}, kGold,
-                  show_gems_ ? Tr("SOUL GEMS", "SEELENSTEINE") : Tr("ACHIEVEMENTS", "ERFOLGE"), S(2.5f));
+    const char* title = show_gems_ ? Tr("Soul Gems", "Seelensteine") : Tr("Achievements", "Erfolge");
+    const MenuPage page = DrawMenuPage(dl, W, H, title, S(1500));
     // The totals at the top right.
     char summary[160];
     if (show_gems_) {
@@ -347,16 +344,17 @@ class AchievementsMenu final : public rex::ui::ImGuiDialog {
                     Unlocked(), rows_.size(), score, total);
     }
     const ImVec2 ss = TextSize(BoldFont(), S(24), summary);
-    Label(dl, BoldFont(), S(24), {p1.x - S(38) - ss.x, p0.y + S(34)}, kWhite, summary);
+    OutlinedLabel(dl, BoldFont(), S(24), {page.b.x - ss.x, page.a.y - S(66)}, kWhite, summary, S(1.5f));
 
-    const ImVec2 l0{p0.x + S(38), p0.y + S(100)}, l1{p1.x - S(38), p1.y - S(86)};
+    const ImVec2 l0 = page.a, l1 = page.b;
+    page_classic_ = page.classic;
     if (show_gems_) {
       DrawGems(dl, l0, l1);
     } else {
       DrawList(dl, l0, l1);
     }
-    float x = p0.x + S(38);
-    const float y = p1.y - S(54);
+    float x = page.hints.x;
+    const float y = page.hints.y;
     if (!show_gems_ || gem_max_scroll_ > 0) {
       x += Hint(dl, {x, y}, Tr("Up / Down", "Hoch / Runter"), kHintGrey, Tr("Scroll", "Bl\xC3\xA4ttern"), false);
     }
@@ -550,10 +548,14 @@ class AchievementsMenu final : public rex::ui::ImGuiDialog {
       const float y = a.y + float(i - scroll_) * (row_h + gap);
       const ImVec2 r0{a.x, y}, r1{b.x - S(14), y + row_h};
       const bool focused = i == focus_;
-      GradientRect(dl, r0, r1, r.unlocked ? Rgba(52, 66, 128, 235) : Rgba(30, 34, 62, 225),
-                   r.unlocked ? Rgba(34, 44, 94, 235) : Rgba(22, 24, 46, 225), S(16));
-      dl->AddRect(r0, r1, focused ? kGold : Rgba(255, 255, 255, 30), S(16), 0,
-                  focused ? S(3) : S(1.5f));
+      if (page_classic_) {
+        GradientRect(dl, r0, r1, r.unlocked ? Rgba(52, 66, 128, 235) : Rgba(30, 34, 62, 225),
+                     r.unlocked ? Rgba(34, 44, 94, 235) : Rgba(22, 24, 46, 225), S(16));
+        dl->AddRect(r0, r1, focused ? kGold : Rgba(255, 255, 255, 30), S(16), 0,
+                    focused ? S(3) : S(1.5f));
+      } else {
+        DrawListRow(dl, r0, r1, focused);
+      }
       // The icon, greyed while locked.
       const float is = row_h - S(20);
       const ImVec2 i0{r0.x + S(10), r0.y + S(10)}, i1{i0.x + is, i0.y + is};
@@ -598,6 +600,7 @@ class AchievementsMenu final : public rex::ui::ImGuiDialog {
   int focus_ = 0, scroll_ = 0, visible_ = 1;
   std::optional<portal::SoulGemView> gems_;  // the Soul Gem page; none in a game without the cache
   bool show_gems_ = false;
+  bool page_classic_ = false;
   size_t gem_slot_ = 0;
   int gem_scroll_ = 0, gem_max_scroll_ = 0;
   bool done_ = false;

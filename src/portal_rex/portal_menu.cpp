@@ -4369,8 +4369,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           return;
         }
       }
-      dl->AddRectFilled(r0, r1, active ? Rgba(255, 255, 255, 52) : Rgba(255, 255, 255, 14), S(14));
-      if (active) dl->AddRect(r0, r1, kGold, S(14), 0, S(3));
+      DrawListRow(dl, r0, r1, active);
       std::string label;
       std::optional<bool> on;
       // A one-line row's text, a two-line row's title (its second line only in a roomy row).
@@ -4943,8 +4942,6 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // One column per element over the game's picture, the chosen Skylander large in a stone portal at the right, words
   // instead of boxes. portal_menu_classic keeps the look with the framed cards. The message without a portal and what
   // opens over the cards (versions, halves, details, options) are the same in both.
-  static bool NewLook() { return !REXCVAR_GET(portal_menu_classic); }
-
   // The tabs grouped by element: a column each. Recent, a guest's figures and the rows with names (magic items by game,
   // vehicles by terrain) are a plain field of pictures.
   bool InColumns() const {
@@ -5979,8 +5976,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       dl->AddRectFilled({area0.x - S(12), area0.y - S(12)}, {area1.x + S(12), area1.y + S(12)},
                         Rgba(6, 10, 30, 160), S(18));
     }
-    dl->AddRectFilled(a, b, Rgba(22, 30, 76, 250), S(20));
-    dl->AddRect(a, b, kGold, S(20), 0, S(3));
+    DrawWindow(dl, a, b);
   }
 
   void DrawChoices(ImDrawList* dl, ImVec2 area0, ImVec2 area1) {
@@ -6009,8 +6005,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           return;
         }
       }
-      dl->AddRectFilled(r0, r1, active ? Rgba(255, 255, 255, 52) : Rgba(255, 255, 255, 14), S(14));
-      if (active) dl->AddRect(r0, r1, kGold, S(14), 0, S(3));
+      DrawListRow(dl, r0, r1, active);
       const float ph = row_h - S(12);
       DrawFigurePicture(dl, {r0.x + S(8), r0.y + S(6)}, {r0.x + S(8) + ph, r0.y + S(6) + ph},
                         choice.figures[0], S(8));
@@ -6560,8 +6555,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           return;
         }
       }
-      dl->AddRectFilled(r0, r1, active ? Rgba(255, 255, 255, 52) : Rgba(255, 255, 255, 14), S(14));
-      if (active) dl->AddRect(r0, r1, kGold, S(14), 0, S(3));
+      DrawListRow(dl, r0, r1, active);
       DrawBackupLine(dl, r0, r1, backups_[i]);
     }
     if (backup_ask_) DrawRestoreAsk(dl, area0, area1);
@@ -6594,8 +6588,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       if (MouseSelects(r0, r1)) choice = i;
       if (ImGui::IsMouseHoveringRect(r0, r1) && ImGui::IsMouseClicked(0)) return i;
       const bool active = i == choice;
-      dl->AddRectFilled(r0, r1, active ? Rgba(255, 255, 255, 52) : Rgba(255, 255, 255, 14), S(14));
-      if (active) dl->AddRect(r0, r1, kGold, S(14), 0, S(3));
+      DrawListRow(dl, r0, r1, active);
       Label(dl, BoldFont(), S(23), {r0.x + S(22), CapCentredY((r0.y + r1.y) / 2, S(23))},
             active ? kGold : kWhite, options[i]);
       y += S(66);
@@ -7517,8 +7510,7 @@ class PortalCheckDialog final : public rex::ui::ImGuiDialog {
         break;
       }
       const PortalEntry& e = entries_[i];
-      dl->AddRectFilled(r0, r1, active ? Rgba(255, 255, 255, 52) : Rgba(255, 255, 255, 14), S(14));
-      if (active) dl->AddRect(r0, r1, kGold, S(14), 0, S(3));
+      DrawListRow(dl, r0, r1, active);
       const float pic = row_h - S(16);
       DrawFigurePicture(dl, {r0.x + S(10), r0.y + S(8)}, {r0.x + S(10) + pic, r0.y + S(8) + pic},
                         e.figures.empty() ? nullptr : e.figures[0], S(10));
@@ -7928,6 +7920,8 @@ ImTextureID menu_draw::MenuFrameTexture(ImVec2& size) {
   size = g_menu_frame_size;
   return reinterpret_cast<ImTextureID>(g_menu_frame.get());
 }
+
+bool menu_draw::NewLook() { return !REXCVAR_GET(portal_menu_classic); }
 
 ImTextureID menu_draw::MenuBarTexture(ImVec2& size) {
   size = {};
