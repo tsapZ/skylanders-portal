@@ -670,6 +670,7 @@ std::string_view ElementLabel(Element element) {
 // "Falle", "Mini-Skylander", read 2026-10-21); names the German games keep in English (Eon's
 // Elite, LightCore, Trap Master, SuperChargers) stay as they are.
 std::string BadgeLabel(const std::string& badge) {
+  if (badge == "Items") return T(Text::kItems);
   if (g_german) {
     if (badge.rfind("Series ", 0) == 0) return "Serie " + badge.substr(7);
     if (badge == "Variant") return "Variante";
@@ -3764,6 +3765,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (const RecentEntry* entry = SelectedRecent()) return entry->figures;
     if (const GuestCard* card = SelectedGuest()) return {card->sky};
     if (const Character* character = SelectedCharacter()) {
+      if (const SkylanderInfo* on = ItemOnPortal(*character)) return {on};
       const Version& v = ShownVersion(*character);
       return v.bottom ? std::vector<const SkylanderInfo*>{v.sky, v.bottom}
                       : std::vector<const SkylanderInfo*>{v.sky};
@@ -5196,6 +5198,17 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     DrawScrollThumb(dl, a.x + float(columns_) * step + S(6), a.y, b.y, rows, visible);
   }
 
+  // The name under the portal. A card of several chests has its kind's; one picked in the list or standing on the portal
+  // its own, from its file (#290).
+  std::string HeroName(const std::vector<const SkylanderInfo*>& figures) const {
+    if (!IsItem(figures[0])) return ComboName(figures);
+    const Character* character = state_ == State::kBrowsing ? SelectedCharacter() : nullptr;
+    if (character && character->item && character->versions.size() > 1 && !ItemOnPortal(*character)) {
+      return portal::ChestCardName(FigureName(*figures[0]));
+    }
+    return WithFileNote(FigureName(*figures[0]), library_.SplitNote(figures[0]));
+  }
+
   // The chosen one at the right: standing in the portal, its name, level, gold and hat under it.
   void DrawHero(ImDrawList* dl, ImVec2 a, ImVec2 b) {
     const std::vector<const SkylanderInfo*> figures = PreviewFigures();
@@ -5232,7 +5245,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
     const float x = a.x + S(36), width = b.x - a.x - S(72);
     float y = c.y + r * kStonePortalBelow + S(26);
-    const std::string name = ComboName(figures);
+    const std::string name = HeroName(figures);
     const float sign = S(32), nx = x + 2 * sign + S(18), room = x + width - nx;
     float size = S(56);
     size = std::max(S(30), std::min(size, size * room / std::max(1.0f, TextSize(TitleFont(), size, name).x)));
