@@ -6,6 +6,7 @@
 #include <iterator>
 #include <string_view>
 #include <system_error>
+#include <unordered_map>
 
 namespace skylanders {
 namespace fs = std::filesystem;
@@ -16,6 +17,11 @@ namespace {
 constexpr size_t kMaxLogs = 4;
 constexpr size_t kMaxNotes = 3;
 constexpr std::uintmax_t kMaxLogBytes = 512 * 1024;
+// So much of a log is read before its repeated lines are collapsed.
+constexpr std::uintmax_t kMaxLogRead = 4 * 1024 * 1024;
+// The sessions before the newest: their start (PC, version, settings) and their end.
+constexpr size_t kOlderLogStart = 32 * 1024;
+constexpr size_t kOlderLogEnd = 96 * 1024;
 
 enum class FileKind { kToml, kLog, kNote };
 
@@ -112,6 +118,131 @@ std::string ReadTail(const fs::path& path, std::uintmax_t max_bytes) {
   return text;
 }
 
+bool OneOf(char c, std::string_view set) { return set.find(c) != std::string_view::npos; }
+
+// A path in the player's own folder, whose name Private() has put a word in place of. What follows stays ("OneDrive" in it
+// explains a lost save), but not a figure's name.
+bool HomeStart(std::string_view text) { return text.starts_with("%USERPROFILE%") || text.starts_with("$HOME/"); }
+
+// Where an absolute path starts at `pos`: "C:\..." or "C:/..." (a drive letter on its own, so neither "game:\" nor
+// "https://"), or a Linux drive's folder.
+bool PathStart(std::string_view text, size_t pos) {
+  if (pos > 0 && (WordByte(text[pos - 1]) || OneOf(text[pos - 1], "/\\:"))) return false;
+  const std::string_view rest = text.substr(pos);
+  if (rest.size() > 3 && LowerAscii(rest[0]) >= 'a' && LowerAscii(rest[0]) <= 'z' && rest[1] == ':' &&
+      OneOf(rest[2], "/\\")) {
+    return true;
+  }
+  for (std::string_view folder : {"/run/media/", "/media/", "/mnt/", "/home/"}) {
+    if (rest.starts_with(folder)) return true;
+  }
+  return false;
+}
+
+// Folders say who somebody is and how their PC is laid out, and no report needs them: only a path's last part stays, and of
+// a figure's file only its type (a creation crystal is named after its player).
+std::string WithoutFolders(const std::string& text) {
+  std::string out;
+  out.reserve(text.size());
+  size_t pos = 0;
+  while (pos < text.size()) {
+    const bool home = HomeStart(std::string_view(text).substr(pos));
+    if (!home && !PathStart(text, pos)) {
+      out += text[pos++];
+      continue;
+    }
+    size_t end = pos + 1;
+    while (end < text.size() && !OneOf(text[end], "\"'<>|*?\r\n\t") && !PathStart(text, end)) ++end;
+    const std::string_view path = std::string_view(text).substr(pos, end - pos);
+    const size_t cut = path.find_last_of("/\\");
+    if (cut == std::string_view::npos) {
+      out += path;
+      pos = end;
+      continue;
+    }
+    size_t from = cut;
+    while (from > 0 && OneOf(path[from - 1], "/\\")) --from;  // "\\" in a settings file stays "\\"
+    std::string_view last = path.substr(cut + 1);
+    if (!home) out += "<path>";
+    out += home ? path.substr(0, cut + 1) : path.substr(from, cut + 1 - from);
+    for (std::string_view type : {".dump", ".bin", ".sky", ".nfc"}) {
+      const size_t dot = last.find(type);
+      if (dot == std::string_view::npos) continue;
+      out += "<figure>";
+      last = last.substr(dot);
+      break;
+    }
+    out += last;
+    pos = end;
+  }
+  return out;
+}
+
+// Lines the games write hundreds of times and that say the same each time. Only these are collapsed: a place, a frame rate or a
+// wait is worth reading every time.
+constexpr std::string_view kRepeats[] = {
+    "saved changes back to slot", "Creating graphics pipeline state", "Content: ", "[NtCreateFile] FAILED",
+    "XGIUserWriteAchievements",   "the game fades a light",           "Too few processor cores"};
+
+// The first three of such a line stay, and the last one with the number of all.
+std::string WithoutRepeats(const std::string& text) {
+  const auto key_of = [](std::string_view line) {
+    std::string key;
+    for (std::string_view repeat : kRepeats) {
+      const size_t at = line.find(repeat);
+      if (at == std::string_view::npos) continue;
+      for (char c : line.substr(at)) {
+        if (!(c >= '0' && c <= '9')) key += c;
+      }
+      break;
+    }
+    return key;
+  };
+  std::vector<std::pair<std::string_view, std::string>> lines;
+  std::unordered_map<std::string, size_t> all;
+  for (size_t pos = 0; pos < text.size();) {
+    const size_t end = std::min(text.find('\n', pos), text.size());
+    const std::string_view line = std::string_view(text).substr(pos, end - pos);
+    lines.emplace_back(line, key_of(line));
+    if (!lines.back().second.empty()) ++all[lines.back().second];
+    pos = end + 1;
+  }
+  std::unordered_map<std::string, size_t> seen;
+  std::string out;
+  out.reserve(text.size());
+  for (const auto& [line, key] : lines) {
+    const size_t count = key.empty() ? 0 : all[key];
+    const size_t n = key.empty() ? 0 : ++seen[key];
+    if (count > 4 && n > 3 && n < count) continue;
+    out += line;
+    if (count > 4 && n == count) {
+      if (!out.empty() && out.back() == '\r') out.pop_back();
+      out += " (" + std::to_string(count) + " of these in all)";
+    }
+    out += '\n';
+  }
+  return out;
+}
+
+// A log as it goes into the report: the newest one long, the ones before it with their start and end.
+std::string LogText(const fs::path& path, bool newest) {
+  std::string text = WithoutRepeats(ReadTail(path, kMaxLogRead));
+  if (newest) {
+    if (text.size() > kMaxLogBytes) text.erase(0, text.size() - size_t(kMaxLogBytes));
+  } else if (text.size() > kOlderLogStart + kOlderLogEnd) {
+    text = text.substr(0, kOlderLogStart) + "\n[... left out ...]\n" + text.substr(text.size() - kOlderLogEnd);
+  }
+  return text;
+}
+
+// The launcher asks each game for its list of settings now and then; that start writes a log of three lines, and four of those
+// pushed the real sessions out of the report (61 % of the log places in the reports up to 2026-12-22).
+bool SettingsProbe(const fs::path& path) {
+  std::error_code ec;
+  const std::uintmax_t size = fs::file_size(path, ec);
+  return !ec && size < 16 * 1024 && ReadFile(path).find("Settings schema written") != std::string::npos;
+}
+
 // The logs folder in the working folder and in the game's folder, unless they are the same one.
 std::vector<fs::path> LogFolders(const fs::path& work_dir, const fs::path& exe_dir) {
   std::vector<fs::path> folders{work_dir / "logs"};
@@ -164,15 +295,177 @@ void KeepNewest(std::vector<DatedFile>& files, size_t max) {
   if (files.size() > max) files.resize(max);
 }
 
+// The start of a file (the PC and the settings) and its end, for the summary.
+std::string ReadEnds(const fs::path& path) {
+  constexpr std::uintmax_t kStart = 64 * 1024;
+  std::error_code ec;
+  if (const std::uintmax_t size = fs::file_size(path, ec); ec || size <= kStart + kMaxLogRead) return ReadFile(path);
+  std::string start(size_t(kStart), '\0');
+  std::ifstream in(path, std::ios::binary);
+  in.read(start.data(), std::streamsize(start.size()));
+  start.resize(size_t(in.gcount()));
+  return start + "\n" + ReadTail(path, kMaxLogRead);
+}
+
+// A log line's text without "[time] [level] [part] [thread] ".
+std::string_view LineText(std::string_view line) {
+  for (int i = 0; i < 4 && !line.empty() && line.front() == '['; ++i) {
+    const size_t end = line.find("] ");
+    if (end == std::string_view::npos) break;
+    line.remove_prefix(end + 2);
+  }
+  while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.remove_suffix(1);
+  return line;
+}
+
+std::string_view LineAt(std::string_view text, size_t pos) {
+  const size_t before = text.rfind('\n', pos);
+  const size_t begin = before == std::string_view::npos ? 0 : before + 1;
+  return text.substr(begin, std::min(text.find('\n', pos), text.size()) - begin);
+}
+
+// The text of the first or the last line holding `what`; empty without one.
+std::string FirstWith(std::string_view text, std::string_view what) {
+  const size_t pos = text.find(what);
+  return pos == std::string_view::npos ? std::string() : std::string(LineText(LineAt(text, pos)));
+}
+std::string LastWith(std::string_view text, std::string_view what) {
+  const size_t pos = text.rfind(what);
+  return pos == std::string_view::npos ? std::string() : std::string(LineText(LineAt(text, pos)));
+}
+std::string After(const std::string& line, std::string_view what) {
+  const size_t pos = line.find(what);
+  return pos == std::string::npos ? std::string() : line.substr(pos + what.size());
+}
+
+// "0.11.0-beta.9" from "Skylanders: Giants 0.11.0-beta.9 (build ...)".
+std::string VersionOf(std::string_view log) {
+  std::string line = FirstWith(log, "Skylanders: ");
+  const size_t end = line.find(" (build ");
+  if (end == std::string::npos) return {};
+  line.resize(end);
+  const size_t space = line.rfind(' ');
+  return space == std::string::npos ? std::string() : line.substr(space + 1);
+}
+
+// A crash as its exception and the two game functions it happened in, without their offsets: the same in every report of
+// the same crash and the same build. Empty without a crash.
+std::string CrashSignature(std::string_view log) {
+  const std::string line = LastWith(log, "Crash: ");
+  std::string crash = LastWith(log, "Crash: exception ");
+  std::string code;
+  if (!crash.empty()) {
+    code = After(crash, "Crash: exception ").substr(0, 8);
+  } else if (crash = LastWith(log, "Crash: abort "); !crash.empty()) {
+    code = "abort";
+  } else {
+    return line.empty() ? std::string() : "crash";
+  }
+  std::string signature = "crash|" + code;
+  size_t pos = 0;
+  for (int i = 0; i < 2 && (pos = crash.find("sub_", pos)) != std::string::npos; ++i, pos += 12) {
+    signature += "|" + crash.substr(pos, 12);
+  }
+  return signature;
+}
+
+std::string HowItEnded(std::string_view log) {
+  if (const std::string crash = CrashSignature(log); !crash.empty()) return crash;
+  if (log.find("Session: closed") != std::string_view::npos) return "closed normally";
+  return "stopped without closing (a hang, a crash without a trace, or ended from outside)";
+}
+
+// "a=1 (0), b=2 (1)" as its parts, for what changed between two sessions.
+std::vector<std::string> Parts(const std::string& list) {
+  std::vector<std::string> parts;
+  for (size_t pos = 0; pos < list.size();) {
+    const size_t end = std::min(list.find(", ", pos), list.size());
+    parts.push_back(list.substr(pos, end - pos));
+    pos = end + 2;
+  }
+  return parts;
+}
+
+// The sound device's name can hold its owner's ("Tim's AirPods"): only that there is one matters.
+std::string WithoutDeviceNames(std::string text) {
+  constexpr std::string_view kEndpoint = "audio endpoint '";
+  for (size_t pos = 0; (pos = text.find(kEndpoint, pos)) != std::string::npos;) {
+    pos += kEndpoint.size();
+    const size_t line = std::min(text.find('\n', pos), text.size());
+    const size_t end = text.find("': ", pos);
+    if (end == std::string::npos || end > line) continue;
+    text.replace(pos, end - pos, "<name>");
+  }
+  return text;
+}
+
 void AddPart(std::string& report, const std::string& name, const std::string& text,
              const std::vector<std::pair<std::string, std::string>>& private_words) {
   report += "===== " + name + " =====\n";
-  const std::string private_text = Private(text, private_words);
+  const std::string private_text = WithoutDeviceNames(WithoutFolders(Private(text, private_words)));
   report += private_text;
   if (!private_text.empty() && private_text.back() != '\n') report += '\n';
 }
 
 }  // namespace
+
+std::string SessionSummary(const std::string& program, const std::vector<std::string>& logs, const std::string& note) {
+  if (logs.empty()) return {};
+  const std::string& log = logs.front();
+  std::string out;
+  const auto add = [&out](const char* name, const std::string& value) {
+    if (!value.empty()) out += std::string(name) + ": " + value + "\n";
+  };
+  add("Version", After(FirstWith(log, "Skylanders: "), "Skylanders: "));
+  const std::string version = VersionOf(log);
+  for (size_t i = 1; i < logs.size(); ++i) {
+    if (const std::string before = VersionOf(logs[i]); !before.empty() && before != version) {
+      add("Version before", before);
+      break;
+    }
+  }
+  std::string card = After(FirstWith(log, "DXGI adapter: "), "DXGI adapter: ");
+  if (card.empty()) card = FirstWith(log, "Vulkan device '");
+  add("Graphics card", card);
+  add("Render path", After(LastWith(log, " render target cache: "), " render target cache: "));
+  add("Screens", After(LastWith(log, "Screens: "), "Screens: "));
+  // "Where: <level> at x y z", or "Where (problem note): ..." when a note or a crash asked for it.
+  const size_t place = log.rfind("] Where (") + 1 > log.rfind("] Where: ") + 1 ? log.rfind("] Where (") : log.rfind("] Where: ");
+  const std::string where = place == std::string::npos ? std::string() : std::string(LineText(LineAt(log, place)));
+  add("Where", After(where, ": "));
+  add("Speed", LastWith(log, " FPS over "));
+  add("Slow frames", LastWith(log, ": 1 % low "));
+  const std::string kChanged = "Settings that differ from the defaults: ";
+  const std::string changed = After(FirstWith(log, kChanged), kChanged);
+  add("Settings that differ (default)", changed);
+  if (logs.size() > 1 && logs[1].find(kChanged) != std::string::npos && !changed.empty()) {
+    const std::vector<std::string> now = Parts(changed);
+    const std::vector<std::string> then = Parts(After(FirstWith(logs[1], kChanged), kChanged));
+    std::string text;
+    for (const std::string& part : now) {
+      if (std::find(then.begin(), then.end(), part) == then.end()) text += (text.empty() ? "now " : ", now ") + part;
+    }
+    for (const std::string& part : then) {
+      if (std::find(now.begin(), now.end(), part) == now.end()) text += (text.empty() ? "was " : ", was ") + part;
+    }
+    add("Changed since the session before", text.empty() ? "nothing" : text);
+  }
+  add("Crash in this session", CrashSignature(log));
+  if (logs.size() > 1) add("The session before", HowItEnded(logs[1]));
+
+  // The signature: a crash by where it was, anything else by what the player chose and the level.
+  std::string signature = CrashSignature(log);
+  if (signature.empty()) {
+    const std::string kind = After(FirstWith(note, "Kind: "), "Kind: ");
+    std::string level = After(where, ": ");
+    level = level.substr(0, std::min(level.find(' '), level.size()));
+    signature = (kind.empty() ? "no note" : kind.substr(0, std::min(kind.find(" ("), kind.size()))) + "|" + level;
+  }
+  add("Signature", program + "|" + signature);
+  return out;
+}
+
+std::string ReadSessionLog(const fs::path& log) { return ReadEnds(log); }
 
 std::string BuildGameReport(const fs::path& work_dir, const fs::path& exe_dir,
                             const std::string& program,
@@ -182,26 +475,35 @@ std::string BuildGameReport(const fs::path& work_dir, const fs::path& exe_dir,
           "Game: " + program + "\nMade by the game's Report a problem (without Core of Light)",
           private_words);
 
+  // The summary, what the player noted, then the session it is about, then the rest.
+  const std::vector<fs::path> log_folders = LogFolders(work_dir, exe_dir);
+  std::vector<DatedFile> notes = FindFiles(log_folders, FileKind::kNote);
+  KeepNewest(notes, kMaxNotes);
+  std::vector<DatedFile> logs = FindFiles(log_folders, FileKind::kLog);
+  std::erase_if(logs, [](const DatedFile& file) { return SettingsProbe(file.path); });
+  KeepNewest(logs, kMaxLogs);
+  std::vector<std::string> sessions;
+  for (const DatedFile& file : logs) sessions.push_back(ReadEnds(file.path));
+  if (const std::string summary =
+          SessionSummary(program, sessions, notes.empty() ? std::string() : ReadFile(notes.front().path));
+      !summary.empty()) {
+    AddPart(report, "summary", summary, private_words);
+  }
+  sessions.clear();
+  for (const DatedFile& file : notes) {
+    AddPart(report, program + "/notes/" + Utf8(file.path.filename()), ReadFile(file.path),
+            private_words);
+  }
+
+  for (size_t i = 0; i < logs.size(); ++i) {
+    AddPart(report, program + "/logs/" + Utf8(logs[i].path.filename()), LogText(logs[i].path, i == 0), private_words);
+  }
+
   // The game's settings file sits next to the executable.
   std::vector<DatedFile> settings = FindFiles({exe_dir}, FileKind::kToml);
   SortByName(settings);
   for (const DatedFile& file : settings) {
     AddPart(report, program + "/" + Utf8(file.path.filename()), ReadFile(file.path), private_words);
-  }
-
-  const std::vector<fs::path> log_folders = LogFolders(work_dir, exe_dir);
-  std::vector<DatedFile> logs = FindFiles(log_folders, FileKind::kLog);
-  KeepNewest(logs, kMaxLogs);
-  for (const DatedFile& file : logs) {
-    AddPart(report, program + "/logs/" + Utf8(file.path.filename()),
-            ReadTail(file.path, kMaxLogBytes), private_words);
-  }
-
-  std::vector<DatedFile> notes = FindFiles(log_folders, FileKind::kNote);
-  KeepNewest(notes, kMaxNotes);
-  for (const DatedFile& file : notes) {
-    AddPart(report, program + "/notes/" + Utf8(file.path.filename()), ReadFile(file.path),
-            private_words);
   }
   return report;
 }

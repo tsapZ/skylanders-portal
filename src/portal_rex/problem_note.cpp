@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <span>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -60,6 +61,19 @@ constexpr Kind kKinds[] = {
     {"Saves", "Spielstand"},
     {"Something else", "Etwas anderes"},
 };
+// The two questions after the kind, one press each; the first answer is the one for "I don't know".
+constexpr Kind kSince[] = {
+    {"Not sure", "Wei\xC3\x9F nicht"},
+    {"Just now", "Gerade eben"},
+    {"Since the level began", "Seit das Level angefangen hat"},
+    {"Since an update", "Seit einem Update"},
+    {"Always", "Schon immer"},
+};
+constexpr Kind kAgain[] = {
+    {"Not tried", "Nicht probiert"},
+    {"Yes, it is back every time", "Ja, es kommt jedes Mal wieder"},
+    {"No, it was gone", "Nein, dann war es weg"},
+};
 
 // The program's own name ("swapforcerecompiled"), which says the game.
 std::string ProgramName() {
@@ -92,10 +106,29 @@ std::string SettingsText() {
   return text;
 }
 
+// Every setting that isn't at its default, "name=value (default), ...": the difference to a fresh start is what explains a
+// problem only one player has. Never a folder, a file or a text of the player's own (those hold a slash, a space or an @).
+std::string ChangedSettingsText() {
+  const auto tame = [](const std::string& value) {
+    return value.size() <= 40 && value.find_first_of("/\\@ \"'\r\n") == std::string::npos;
+  };
+  std::string text;
+  for (const std::string& name : rex::cvar::ListModifiedFlags()) {
+    const rex::cvar::FlagEntry* info = rex::cvar::GetFlagInfo(name);
+    if (!info || info->type == rex::cvar::FlagType::Command || name == "settings_version") continue;
+    const std::string default_value = info->default_value;  // copied: the pointer lasts until the registry changes
+    const std::string value = rex::cvar::GetFlagByName(name);
+    text += (text.empty() ? "" : ", ") + name + "=" + (tame(value) ? value : "<own>") + " (" +
+            (tame(default_value) ? default_value : "<own>") + ")";
+  }
+  return text.empty() ? "none" : text;
+}
+
 // What a note holds: taken on the UI thread when it is made (TakeNote), saved by SaveNote.
 struct Note {
   std::string kind;   // kKinds' English name, or the quick note's
   std::string words;  // typed by the player, may be empty
+  std::string since, again;  // kSince' and kAgain's English text; empty in a quick note
   std::string portal, place, settings, screens, helpers;
   std::tm when{};
   long long ran = 0;  // seconds since the program started
@@ -164,7 +197,10 @@ std::string SaveNote(Note note) {
         << "Game: " << ProgramName() << "\n"
         << "When: " << when << " (running for " << running << ")\n"
         << "Kind: " << note.kind << "\n"
-        << "Note: " << note.words << "\n"
+        << "Note: " << note.words << "\n";
+    if (!note.since.empty()) out << "Since when: " << note.since << "\n";
+    if (!note.again.empty()) out << "Again after a restart: " << note.again << "\n";
+    out
         << "On the portal: " << (note.portal.empty() ? "nothing" : note.portal) << "\n";
     // Where the player was when the note was made (games that report it, dev/where.h).
     if (!note.place.empty()) out << "Where: " << note.place << "\n";
@@ -241,7 +277,7 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
       : ImGuiDialog(drawer), on_done_(std::move(on_done)) {
     // The picture first, before anything of the dialog could be in it (the guest output has no
     // menus anyway); the place, the portal and the settings of this moment with it (TakeNote).
-    note_ = TakeNote(kKinds[0].en);
+    note_ = TakeNote({});
     menu_input::SetMenuOpen(true);
     menu_input::SetMenuCloser([this] { Close(); });
     REXLOG_INFO("Problem note: opened ({})", note_.has_picture ? "picture kept" : "no picture");
@@ -273,55 +309,87 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
     dl->AddRectFilled({0, 0}, {W, H}, Rgba(6, 10, 30, 140));
     const float pw = std::min(W * 0.8f, S(980));
     const float row_h = S(56);
+    // The same height for all three lists, so the panel doesn't jump.
     const float ph = S(250) + float(std::size(kKinds)) * (row_h + S(8));
+    const std::span<const Kind> rows = Rows();
     const ImVec2 p0{(W - pw) / 2, (H - ph) / 2}, p1{(W + pw) / 2, (H + ph) / 2};
     DrawPanel(dl, p0, p1);
     OutlinedLabel(dl, TitleFont(), S(40), {p0.x + S(36), p0.y + S(22)}, kGold,
                   Tr("REPORT A PROBLEM", "PROBLEM MELDEN"), S(2.0f));
     Label(dl, BoldFont(), S(20), {p0.x + S(38), p0.y + S(80)}, kDim,
-          note_.has_picture ? Tr("The picture of this moment is kept. What's wrong?",
+          step_ == 1 ? Tr("Since when?", "Seit wann?")
+          : step_ == 2 ? Tr("Does it come back after you restart the game?", "Kommt es nach einem Neustart des Spiels wieder?")
+          : note_.has_picture ? Tr("The picture of this moment is kept. What's wrong?",
                             "Das Bild von gerade eben wird gespeichert. Was passt nicht?")
                        : Tr("What's wrong?", "Was passt nicht?"),
           pw - S(76));
-    // A few words with the keyboard (Enter saves too).
-    ImGui::SetCursorScreenPos({p0.x + S(38), p0.y + S(118)});
-    ImGui::PushItemWidth(pw - S(76));
-    if (first_frame_) {
-      ImGui::SetKeyboardFocusHere();
-      first_frame_ = false;
+    // A few words with the keyboard, with the first list (Enter goes on too).
+    bool enter = false;
+    if (step_ == 0) {
+      ImGui::SetCursorScreenPos({p0.x + S(38), p0.y + S(118)});
+      ImGui::PushItemWidth(pw - S(76));
+      if (first_frame_) {
+        ImGui::SetKeyboardFocusHere();
+        first_frame_ = false;
+      }
+      enter = ImGui::InputTextWithHint("##note", Tr("A few words (keyboard, optional)",
+                                                     "Kurz beschreiben (Tastatur, freiwillig)"),
+                                       words_, sizeof(words_), ImGuiInputTextFlags_EnterReturnsTrue);
+      ImGui::PopItemWidth();
+      // Words without a kind: "Something else", the words say it.
+      if (enter && chosen_[0] < 0) chosen_[0] = int(std::size(kKinds)) - 1;
+    } else {
+      enter = ImGui::IsKeyPressed(ImGuiKey_Enter, false);
     }
-    const bool enter = ImGui::InputTextWithHint("##note", Tr("A few words (keyboard, optional)",
-                                                              "Kurz beschreiben (Tastatur, freiwillig)"),
-                                                words_, sizeof(words_), ImGuiInputTextFlags_EnterReturnsTrue);
-    ImGui::PopItemWidth();
-    float y = p0.y + S(176);
-    for (int i = 0; i < int(std::size(kKinds)); ++i) {
+    float y = p0.y + S(step_ == 0 ? 176 : 130);
+    for (int i = 0; i < int(rows.size()); ++i) {
       const ImVec2 r0{p0.x + S(36), y}, r1{p1.x - S(36), y + row_h};
       const bool hovered = ImGui::IsMouseHoveringRect(r0, r1);
-      if (hovered && (io.MouseDelta.x != 0 || io.MouseDelta.y != 0)) kind_ = i;
-      const bool chosen = i == kind_;
+      if (hovered && (io.MouseDelta.x != 0 || io.MouseDelta.y != 0)) chosen_[step_] = i;
+      const bool chosen = i == chosen_[step_];
       DrawListRow(dl, r0, r1, chosen);
       Label(dl, BoldFont(), S(24), {r0.x + S(20), CapCentredY((r0.y + r1.y) / 2, S(24))}, kWhite,
-            Tr(kKinds[i].en, kKinds[i].de));
+            Tr(rows[i].en, rows[i].de));
       if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-        kind_ = i;
-        save_ = true;
+        chosen_[step_] = i;
+        next_ = true;
       }
       y += row_h + S(8);
     }
     float x = p0.x + S(38);
     const float hy = p1.y - S(48);
-    x += Hint(dl, {x, hy}, "A", kAcceptGreen, Tr("Save", "Speichern"), true);
-    Hint(dl, {x, hy}, "B", kBackRed, Tr("Cancel", "Abbrechen"), true, "Esc");
+    x += Hint(dl, {x, hy}, "A", kAcceptGreen, step_ == 2 ? Tr("Save", "Speichern") : Tr("Next", "Weiter"), true);
+    Hint(dl, {x, hy}, "B", kBackRed, step_ == 0 ? Tr("Cancel", "Abbrechen") : Tr("Back", "Zur\xC3\xBC" "ck"), true, "Esc");
     ImGui::End();
-    if (ImGui::IsKeyPressed(ImGuiKey_UpArrow, true)) kind_ = std::max(0, kind_ - 1);
-    if (ImGui::IsKeyPressed(ImGuiKey_DownArrow, true)) kind_ = std::min(int(std::size(kKinds)) - 1, kind_ + 1);
-    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) Close();
-    if (enter) save_ = true;
-    if (save_ && !done_) Save();
+    if (ImGui::IsKeyPressed(ImGuiKey_UpArrow, true)) Move(-1);
+    if (ImGui::IsKeyPressed(ImGuiKey_DownArrow, true)) Move(+1);
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) Back();
+    if (enter) next_ = true;
+    if (next_ && !done_) Next();
   }
 
  private:
+  std::span<const Kind> Rows() const {
+    if (step_ == 1) return kSince;
+    if (step_ == 2) return kAgain;
+    return kKinds;
+  }
+
+  void Move(int by) { chosen_[step_] = std::clamp(chosen_[step_] + by, 0, int(Rows().size()) - 1); }
+
+  void Back() {
+    if (step_ == 0) Close();
+    else --step_;
+  }
+
+  // A, a click or Enter: the next list, after the last one the note. Nothing before a kind is chosen.
+  void Next() {
+    next_ = false;
+    if (chosen_[step_] < 0) return;
+    if (step_ == 2) Save();
+    else ++step_;
+  }
+
   void HandlePads() {
     Pad::Edges e;
     for (const menu_input::ConnectedDevice& device : menu_input::ConnectedDevices()) {
@@ -334,21 +402,24 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
       e.accept |= r.accept;
       e.back |= r.back;
     }
-    if (e.up) kind_ = std::max(0, kind_ - 1);
-    if (e.down) kind_ = std::min(int(std::size(kKinds)) - 1, kind_ + 1);
-    if (e.back) Close();
-    if (e.accept) save_ = true;
+    if (e.up) Move(-1);
+    if (e.down) Move(+1);
+    if (e.back) Back();
+    if (e.accept) next_ = true;
   }
 
   void Save() {
-    save_ = false;
-    note_.kind = kKinds[kind_].en;
+    const char* kind = kKinds[chosen_[0]].en;
+    note_.kind = kind;
     note_.words = words_;
+    note_.since = kSince[chosen_[1]].en;
+    note_.again = kAgain[chosen_[2]].en;
     const std::string place = note_.place;
+    const bool picture = note_.has_picture;
     const std::string name = SaveNote(std::move(note_));
     std::string report_error;
     const std::filesystem::path report = WriteGameProblemReport(ProgramName(), report_error);
-    REXLOG_WARN("Problem noted by the player: {}{}{} ({}.txt)", kKinds[kind_].en, words_[0] ? ": " : "",
+    REXLOG_WARN("Problem noted by the player: {}{}{} ({}.txt)", kind, words_[0] ? ": " : "",
                 words_, name);
     if (!place.empty()) REXLOG_INFO("Where (problem note): {}", place);
     if (report.empty()) {
@@ -365,8 +436,11 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
                          "Notiert. Der Bericht liegt im Ordner ~/Documents: ") +
 #endif
                       Utf8Path(report.filename()) +
-                      Tr(". Attach it to a new issue.",
-                         ". H\xC3\xA4ng ihn an ein neues Issue an."));
+                      (picture ? std::string(Tr(". Attach it to a new issue, with the picture from the game's logs folder: ",
+                                                ". H\xC3\xA4ng ihn an ein neues Issue an, mit dem Bild aus dem Ordner logs des "
+                                                "Spiels: ")) + name + ".png"
+                               : std::string(Tr(". Attach it to a new issue.",
+                                                ". H\xC3\xA4ng ihn an ein neues Issue an."))));
     }
     Close();
   }
@@ -374,8 +448,9 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
   std::function<void()> on_done_;
   bool done_ = false;
   bool first_frame_ = true;
-  bool save_ = false;
-  int kind_ = 0;
+  bool next_ = false;
+  int step_ = 0;                // the kind, since when, again after a restart
+  int chosen_[3] = {-1, 0, 0};  // the row of each list; no kind at first
   char words_[200] = {};
   Note note_;
   std::unordered_map<uint64_t, Pad> pads_;
@@ -392,6 +467,7 @@ void RegisterProblemNote(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppConte
   g_app_context = app_context;
   // For a report without a note; the helpers load into the game later, so they are in the notes only.
   if (const std::string screens = ScreensText(); !screens.empty()) REXLOG_INFO("Screens: {}", screens);
+  REXLOG_INFO("Settings that differ from the defaults: {}", ChangedSettingsText());
   // F12: the quick note. F12 is free in the games (the SDK has F3, F4, F7 and the backtick; the
   // menus F2, F4, F5, F6, F8, F9); F10 is a Windows menu key and Print a Windows screenshot key.
   // Under a debugger Windows takes F12 for itself (a break), so there the key does nothing.
@@ -434,6 +510,11 @@ void OpenProblemNote() {
   });
 }
 
-void ShutdownProblemNote() { g_dialog.reset(); }
+void ShutdownProblemNote() {
+  g_dialog.reset();
+  // A log without this line is a session that crashed, hung or was ended from outside.
+  if (g_drawer) REXLOG_INFO("Session: closed");
+  g_drawer = nullptr;
+}
 
 }  // namespace skylanders
