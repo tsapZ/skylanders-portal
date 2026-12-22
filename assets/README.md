@@ -11,6 +11,9 @@ Changed for the menus: only the card's rim and its shadow are kept (the inside m
 is the top edge mirrored (the card's bottom carries an emblem). It is built into the games (CMakeLists.txt makes the
 bytes `portal_menu.cpp` includes) and drawn as a 9-slice around each panel (`menu_draw.cpp`, DrawPanel).
 
+`menu_bar.png` is his `option_bar.png` from the launcher, unchanged: the bar at the bottom of the portal menu that
+holds the buttons (`portal_look.cpp`, DrawMenuBar).
+
 ## The PlayStation button prompts, by Laytonator2
 
 `prompts_playstation/` holds the PlayStation buttons the games' prompts show with the PlayStation setting (cross,

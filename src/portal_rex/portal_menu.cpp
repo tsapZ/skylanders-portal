@@ -55,6 +55,7 @@
 #include "portal_rex/achievements_ui.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/player_menu.h"
+#include "portal_rex/portal_look.h"
 #include "portal/network_pad_block.h"
 #include "portal_rex/network_figures.h"
 #include "portal_rex/network_pad.h"
@@ -87,6 +88,9 @@ REXCVAR_DEFINE_BOOL(portal_menu_take_off, false, "Portal",
                     "Opening the portal menu during play takes the player's Skylander off the portal, and the game "
                     "shows its own portal screen; B puts it back. Off: the Skylander stays on and the game pauses. Not "
                     "for Giants: it writes the gold to the toy only at area changes, so the gold collected since is lost");
+REXCVAR_DEFINE_BOOL(portal_menu_classic, false, "Portal",
+                    "The portal menu's earlier look: framed cards with names, one element at a time. Off: a column per element "
+                    "and the chosen Skylander in a stone portal");
 REXCVAR_DEFINE_STRING(portal_menu_leave_button, "b", "Portal",
                       "The button of the game's portal screen that lets a second player leave "
                       "(\"b\" in Giants and Swap Force, \"rs\" in Spyro's Adventure); the menu's "
@@ -158,6 +162,7 @@ enum class Text {
   kLeaveInfo,
   kShowGames,
   kOwnedOnly,
+  kClassicLook,
   kOn,
   kOff,
   kToggle,
@@ -311,6 +316,7 @@ constexpr const char* kEnglish[] = {
     "Player %u takes their Skylander off and leaves the game",
     "Show games",
     "Only my figures",
+    "Classic look",
     "On",
     "Off",
     "Toggle",
@@ -470,6 +476,7 @@ constexpr const char* kGerman[] = {
     "Spieler %u nimmt seinen Skylander runter und verl\xC3\xA4sst das Spiel",
     "Spiele anzeigen",
     "Nur eigene Figuren",
+    "Klassische Ansicht",
     "An",
     "Aus",
     "Umschalten",
@@ -2151,6 +2158,13 @@ ImVec2 g_menu_frame_size{};
 const uint8_t kMenuFramePng[] = {
 #include "menu_frame_png.inc"
 };
+// The same for assets/menu_bar.png, the bar behind the new look's buttons (MenuBarTexture).
+std::unique_ptr<rex::ui::ImmediateTexture> g_menu_bar;
+bool g_menu_bar_tried = false;
+ImVec2 g_menu_bar_size{};
+const uint8_t kMenuBarPng[] = {
+#include "menu_bar_png.inc"
+};
 
 // A picture not made yet costs a decode and an upload, on the UI thread. The menu's first open asks
 // for dozens at once (a page of figures with their element and stat pictures), and making them all
@@ -3454,18 +3468,22 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const int first_vertex = dl->VtxBuffer.Size;
     const float W = io.DisplaySize.x, H = io.DisplaySize.y;
-    // The game stays visible, dimmed, around and slightly through the panel.
-    dl->AddRectFilled({0, 0}, {W, H}, Rgba(6, 10, 30, 120));
-    const ImVec2 p0{W * 0.06f, H * 0.07f}, p1{W * 0.94f, H * 0.93f};
-    DrawPanel(dl, p0, p1);
-    DrawHeader(dl, p0, p1);
-    if (state_ == State::kMessage) {
-      DrawMessage(dl, p0, p1, actions);
+    if (NewLook() && state_ != State::kMessage) {
+      DrawNewLook(dl, W, H, actions);
     } else {
-      HandleInput(actions);
-      DrawBody(dl, p0, p1);
+      // The game stays visible, dimmed, around and slightly through the panel.
+      dl->AddRectFilled({0, 0}, {W, H}, Rgba(6, 10, 30, 120));
+      const ImVec2 p0{W * 0.06f, H * 0.07f}, p1{W * 0.94f, H * 0.93f};
+      DrawPanel(dl, p0, p1);
+      DrawHeader(dl, p0, p1);
+      if (state_ == State::kMessage) {
+        DrawMessage(dl, p0, p1, actions);
+      } else {
+        HandleInput(actions);
+        DrawBody(dl, p0, p1);
+      }
+      DrawFooter(dl, p0, p1);
     }
-    DrawFooter(dl, p0, p1);
     // Fades in over 0.2 s.
     FadeVertices(dl, first_vertex,
                  std::chrono::duration<float>(Clock::now() - reveal_time_).count() / 0.2f);
@@ -3922,6 +3940,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (a.rb) SwitchRow(+1);
     const size_t count = ItemCount();
     if (!count) return;
+    if (InColumns()) {
+      ColumnMove(int(a.right) - int(a.left), int(a.down) - int(a.up));
+      if (a.accept) Activate();
+      return;
+    }
     const size_t cols = std::max<size_t>(1, columns_);
     if (a.left && selected_ > 0) --selected_;
     if (a.right && selected_ + 1 < count) ++selected_;
@@ -4147,7 +4170,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // --- options ---
 
   struct OptionRow {
-    enum class Kind { kLeave, kGame, kOwnedOnly, kSoulGemRun, kTeamSize, kNewRun } kind;
+    enum class Kind { kLeave, kGame, kOwnedOnly, kClassic, kSoulGemRun, kTeamSize, kNewRun } kind;
     std::string game;
   };
 
@@ -4158,6 +4181,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (user_ > 0) rows.push_back({OptionRow::Kind::kLeave, {}});
     for (const std::string& game : AllowedGames()) rows.push_back({OptionRow::Kind::kGame, game});
     rows.push_back({OptionRow::Kind::kOwnedOnly, {}});
+    rows.push_back({OptionRow::Kind::kClassic, {}});
     // The run's rules (run_rules.h), a new run only while a Soul Gem run is on. The Soul Gem run's
     // row was left out from 2026-11-13 until the find came from the pickup itself (the slot saves,
     // or Giants' pickup script, not the preview movie a No skips) and the levels freed Skylanders in
@@ -4222,6 +4246,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         SetOption("portal_menu_owned_only", REXCVAR_GET(portal_menu_owned_only) ? "false" : "true");
         REXLOG_INFO("Portal menu: option: only the owned figures {}", REXCVAR_GET(portal_menu_owned_only) ? "on" : "off");
         break;
+      case OptionRow::Kind::kClassic:
+        SetOption("portal_menu_classic", REXCVAR_GET(portal_menu_classic) ? "false" : "true");
+        REXLOG_INFO("Portal menu: option: classic look {}", REXCVAR_GET(portal_menu_classic) ? "on" : "off");
+        return;  // the lists stay as they are
       case OptionRow::Kind::kSoulGemRun:
         SetOption("run_soul_gems", REXCVAR_GET(run_soul_gems) ? "false" : "true");
         REXLOG_INFO("Portal menu: Soul Gem run {} ({} found)", REXCVAR_GET(run_soul_gems) ? "on" : "off",
@@ -4338,6 +4366,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         case OptionRow::Kind::kOwnedOnly:
           label = T(Text::kOwnedOnly);
           on = REXCVAR_GET(portal_menu_owned_only);
+          break;
+        case OptionRow::Kind::kClassic:
+          label = T(Text::kClassicLook);
+          on = REXCVAR_GET(portal_menu_classic);
           break;
         case OptionRow::Kind::kSoulGemRun: {
           Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, T(Text::kSoulGemRun));
@@ -4774,46 +4806,55 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // The details view of a swapper: LB / RB switches between its top and bottom half (HandleInput). Said in the
   // footer since CoL #201: a player looked for the bottom half's upgrade paths, and only the small Top / Bottom
   // chips over the panel hinted that there was another page. Nothing for a figure with one half.
-  float DetailHalfHint(ImDrawList* dl, ImVec2 at, ImU32 grey) {
-    if (PreviewFigures().size() < 2) return 0;
-    return Hint(dl, at, "LB / RB", grey, T(Text::kHalf), false, "1 / 3");
-  }
+  struct Button {
+    std::string glyph;
+    ImU32 colour;
+    std::string label;
+    bool round;
+    std::string key;
+  };
 
-  void DrawFooter(ImDrawList* dl, ImVec2 p0, ImVec2 p1) {
-    float x = p0.x + S(38);
-    const float y = p1.y - S(54);
+  // What the buttons do right now, for the bar at the bottom; Options, if there, is the last one.
+  std::vector<Button> FooterButtons() const {
+    std::vector<Button> out;
     const ImU32 grey = Rgba(78, 86, 120);
+    auto add = [&](std::string_view glyph, ImU32 colour, std::string_view label, bool round, std::string_view key) {
+      out.push_back({std::string(glyph), colour, std::string(label), round, std::string(key)});
+    };
+    auto add_half = [&] {
+      if (PreviewFigures().size() >= 2) add("LB / RB", grey, T(Text::kHalf), false, "1 / 3");
+    };
     // Without the emulated portal the menu only shows a message and has no library to look at
     // (it crashed here when B closed that message with the real USB portal active).
     if (state_ == State::kMessage && wants_back_) {
-      x += Hint(dl, {x, y}, "A", Rgba(76, 175, 80), T(Text::kPutBack), true, "Enter");
-      Hint(dl, {x, y}, "B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
-      return;
+      add("A", Rgba(76, 175, 80), T(Text::kPutBack), true, "Enter");
+      add("B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
+      return out;
     }
     // The details view: Y opens the figure file's backups; in their list A restores one (asks
     // first).
     if (state_ == State::kDetails && software_) {
       if (backups_open_ && backup_ask_) {
-        x += Hint(dl, {x, y}, "A", Rgba(76, 175, 80), T(Text::kChoose), true, "Enter");
+        add("A", Rgba(76, 175, 80), T(Text::kChoose), true, "Enter");
       } else if (backups_open_ && !backups_.empty()) {
-        x += Hint(dl, {x, y}, "A", Rgba(76, 175, 80), T(Text::kRestore), true, "Enter");
+        add("A", Rgba(76, 175, 80), T(Text::kRestore), true, "Enter");
       }
-      x += Hint(dl, {x, y}, "B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
-      if (!backups_open_) x += DetailHalfHint(dl, {x, y}, grey);
+      add("B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
+      if (!backups_open_) add_half();
       if (!backups_open_ && DetailFile()) {
-        Hint(dl, {x, y}, "Y", Rgba(230, 180, 40), T(Text::kBackups), true, "P");
+        add("Y", Rgba(230, 180, 40), T(Text::kBackups), true, "P");
       }
-      return;
+      return out;
     }
     if (state_ == State::kMessage || state_ == State::kDetails || !software_) {
-      x += Hint(dl, {x, y}, "B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
-      if (state_ == State::kDetails) DetailHalfHint(dl, {x, y}, grey);
-      return;
+      add("B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
+      if (state_ == State::kDetails) add_half();
+      return out;
     }
     if (state_ == State::kOptions) {
-      x += Hint(dl, {x, y}, "A", Rgba(76, 175, 80), T(new_run_ask_ ? Text::kChoose : Text::kToggle), true, "Enter");
-      Hint(dl, {x, y}, "B", Rgba(232, 73, 43), T(Text::kClose), true, "Esc");
-      return;
+      add("A", Rgba(76, 175, 80), T(new_run_ask_ ? Text::kChoose : Text::kToggle), true, "Enter");
+      add("B", Rgba(232, 73, 43), T(Text::kClose), true, "Esc");
+      return out;
     }
     const Character* character = SelectedCharacter();
     const bool item = state_ == State::kBrowsing && character && character->item;
@@ -4825,40 +4866,451 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                                            ? T(Text::kTakeOff)
                                            : T(Text::kBringAlong))
                                     : T(Text::kPlace);
-    x += Hint(dl, {x, y}, "A", Rgba(76, 175, 80), accept, true, "Enter");
-    x += Hint(dl, {x, y}, "B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
-    x += Hint(dl, {x, y}, "X", Rgba(46, 134, 222), T(Text::kDetails), true, "L");
+    add("A", Rgba(76, 175, 80), accept, true, "Enter");
+    add("B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
+    add("X", Rgba(46, 134, 222), T(Text::kDetails), true, "L");
     if (state_ == State::kBuilding) {
-      x += Hint(dl, {x, y}, "LB / RB", grey, T(Text::kHalf), false, "1 / 3");
+      add("LB / RB", grey, T(Text::kHalf), false, "1 / 3");
       if (const BuildTile* tile = BuildTileAt(build_focus_); tile && tile->versions.size() > 1) {
-        Hint(dl, {x, y}, "Y", Rgba(230, 180, 40), T(Text::kVariant), true, "P");
+        add("Y", Rgba(230, 180, 40), T(Text::kVariant), true, "P");
       }
     } else if (state_ == State::kBrowsing) {
-      x += Hint(dl, {x, y}, "LT / RT", grey, T(Text::kCategory), false, "Q / E");
+      add("LT / RT", grey, T(Text::kCategory), false, "Q / E");
       if (!CurrentTab().recent && !CurrentTab().guest) {
-        x += Hint(dl, {x, y}, "LB / RB", grey, CurrentTab().items ? T(Text::kGame) : CurrentTab().titled ? T(Text::kTerrain) : T(Text::kElement), false,
+        add("LB / RB", grey, CurrentTab().items ? T(Text::kGame) : CurrentTab().titled ? T(Text::kTerrain) : T(Text::kElement), false,
                   "1 / 3");
       } else if (SelectedRecentSwapper()) {
-        x += Hint(dl, {x, y}, "LB / RB", grey, T(Text::kChangeHalves), false, "1 / 3");
+        add("LB / RB", grey, T(Text::kChangeHalves), false, "1 / 3");
       }
       if (const RecentEntry* entry = SelectedRecent()) {
-        x += Hint(dl, {x, y}, "R3", grey, T(entry->pinned ? Text::kUnpinRecent : Text::kPinRecent), false, "F");
-        x += Hint(dl, {x, y}, "L3", grey, T(Text::kRemoveRecent), false, "Del");
+        add("R3", grey, T(entry->pinned ? Text::kUnpinRecent : Text::kPinRecent), false, "F");
+        add("L3", grey, T(Text::kRemoveRecent), false, "Del");
       }
       if (const Character* character = SelectedCharacter(); character && OnGameCardTab()) {
-        x += Hint(dl, {x, y}, "R3", grey,
+        add("R3", grey,
                   T(library_.IsFavourite(character->FavouriteKey()) ? Text::kUnfavourite : Text::kFavourite),
                   false, "F");
       }
       if (current_item_) {
-        x += Hint(dl, {x, y}, "Y", Rgba(230, 180, 40), T(Text::kTakeOffItem), true, "P");
+        add("Y", Rgba(230, 180, 40), T(Text::kTakeOffItem), true, "P");
       }
       // Options last, at the right edge when there is room.
       const std::string options = user_ > 0
                                       ? std::string(T(Text::kOptions)) + " / " + T(Text::kLeave)
                                       : std::string(T(Text::kOptions));
-      const float w = HintWidth("Start", options, false, "O");
-      Hint(dl, {std::max(x, p1.x - S(38) - w + S(28)), y}, "Start", grey, options, false, "O");
+      add("Start", grey, options, false, "O");
+    }
+    return out;
+  }
+
+  void DrawFooter(ImDrawList* dl, ImVec2 p0, ImVec2 p1) {
+    float x = p0.x + S(38);
+    const float y = p1.y - S(54);
+    for (const Button& h : FooterButtons()) {
+      // Options at the right edge when there is room.
+      if (h.glyph == "Start") x = std::max(x, p1.x - S(38) - HintWidth(h.glyph, h.label, h.round, h.key) + S(28));
+      x += Hint(dl, {x, y}, h.glyph, h.colour, h.label, h.round, h.key);
+    }
+  }
+
+  // --- the new look (the owner's choice, 2026-12-22) ---
+
+  // One column per element over the game's picture, the chosen Skylander large in a stone portal at the right, words
+  // instead of boxes. portal_menu_classic keeps the look with the framed cards. The message without a portal and what
+  // opens over the cards (versions, halves, details, options) are the same in both.
+  static bool NewLook() { return !REXCVAR_GET(portal_menu_classic); }
+
+  // The tabs grouped by element: a column each. Recent, a guest's figures and the rows with names (magic items by game,
+  // vehicles by terrain) are a plain field of pictures.
+  bool InColumns() const {
+    const Tab& tab = CurrentTab();
+    return NewLook() && !tab.recent && !tab.guest && !tab.titled && !tab.items && tab.rows.size() > 1;
+  }
+
+  void ColumnMove(int across, int down) {
+    const Tab& tab = CurrentTab();
+    if (tab.rows.empty()) return;
+    if (across) {
+      element_ = (element_ + tab.rows.size() + size_t(across + int(tab.rows.size()))) % tab.rows.size();
+    }
+    const size_t count = tab.rows[element_].size();
+    if (selected_ >= count) selected_ = count ? count - 1 : 0;  // a shorter column: its last one
+    if (down < 0 && selected_ > 0) --selected_;
+    if (down > 0 && selected_ + 1 < count) ++selected_;
+  }
+
+  // A figure's round picture. What the framed cards say with words is a mark here: a ring and a tick for the one on the
+  // portal (blue from a real portal), a star for a favourite, the holder's colour, the cross and the padlock.
+  void DrawFace(ImDrawList* dl, ImVec2 c, float r, const SkylanderInfo* sky, Element element, bool chosen) {
+    if (chosen) {
+      dl->AddCircleFilled(c, r + S(13), Rgba(255, 203, 61, 46), 64);
+      dl->AddCircleFilled(c, r + S(6), kGold, 64);
+    }
+    dl->AddCircleFilled(c, r, ElementColor(element, 0.42f), 64);
+    DrawFigurePicture(dl, {c.x - r, c.y - r}, {c.x + r, c.y + r}, sky, r);
+  }
+
+  void DrawTickMark(ImDrawList* dl, ImVec2 face, float r, ImU32 col) {
+    dl->AddCircle(face, r + S(3), col, 64, S(4));
+    const ImVec2 c{face.x + r * 0.72f, face.y + r * 0.72f};
+    const float q = std::max(S(12), r * 0.26f);
+    dl->AddCircleFilled(c, q + S(2), Rgba(12, 18, 44));
+    dl->AddCircleFilled(c, q, col);
+    const ImVec2 tick[] = {{c.x - q * 0.45f, c.y}, {c.x - q * 0.1f, c.y + q * 0.38f}, {c.x + q * 0.5f, c.y - q * 0.36f}};
+    dl->AddPolyline(tick, 3, kWhite, 0, std::max(1.5f, q * 0.24f));
+  }
+
+  void DrawPadlock(ImDrawList* dl, ImVec2 c, float w) {
+    const float h = w * 0.78f, r = w * 0.33f;
+    dl->PathArcTo({c.x, c.y - h / 2}, r, 3.14159f, 2 * 3.14159f, 16);
+    dl->PathStroke(kGold, 0, w * 0.15f);
+    dl->AddRectFilled({c.x - w / 2, c.y - h / 2}, {c.x + w / 2, c.y + h / 2}, kGold, w * 0.13f);
+    dl->AddCircleFilled({c.x, c.y - h * 0.08f}, w * 0.11f, kInk);
+    dl->AddRectFilled({c.x - w * 0.045f, c.y - h * 0.08f}, {c.x + w * 0.045f, c.y + h * 0.25f}, kInk);
+  }
+
+  void DrawFaceMarks(ImDrawList* dl, ImVec2 c, float r, const Character& character, bool favourite) {
+    const SkylanderInfo* shown = ShownVersion(character).sky;
+    bool on = false, real = false;
+    if (character.item) {
+      on = current_item_ == character.versions.front().sky;
+    } else {
+      real = !character.sidekick && mine_real_.count(character.name) != 0;
+      on = real || (character.sidekick ? current_sidekick_ && current_sidekick_->id == shown->id
+                                       : mine_on_.count(character.name) != 0);
+    }
+    if (!character.item && !character.sidekick && (run::Locked(*shown) || CrystalCardLocked(character))) {
+      dl->AddCircleFilled(c, r + S(1), Rgba(8, 10, 24, 185), 64);
+      DrawPadlock(dl, {c.x, c.y + r * 0.12f}, r * 0.62f);
+      return;
+    }
+    if (!character.item && IsTired(shown)) {
+      dl->AddCircleFilled(c, r + S(1), Rgba(30, 6, 10, 140), 64);
+      const float q = r * 0.48f;
+      dl->AddLine({c.x - q, c.y - q}, {c.x + q, c.y + q}, Rgba(230, 50, 50, 235), S(6));
+      dl->AddLine({c.x + q, c.y - q}, {c.x - q, c.y + q}, Rgba(230, 50, 50, 235), S(6));
+    }
+    // The villain a trap holds.
+    if (const OwnedFigure* owned = character.sidekick ? library_.Owned(shown) : nullptr;
+        owned && owned->trap && owned->trap->villain_id != 0) {
+      if (ImTextureID art = GameArtTexture("villain:" + std::to_string(owned->trap->villain_id))) {
+        const float q = r * 0.5f;
+        const ImVec2 v{c.x + r * 0.6f, c.y - r * 0.5f};
+        dl->AddCircleFilled(v, q + S(3), Rgba(120, 40, 160), 48);
+        dl->AddImageRounded(art, {v.x - q, v.y - q}, {v.x + q, v.y + q}, {0, 0}, {1, 1}, IM_COL32_WHITE, q);
+      }
+    }
+    if (on) DrawTickMark(dl, c, r, real ? Rgba(50, 110, 210) : Rgba(60, 170, 80));
+    if (favourite) DrawFavouriteStar(dl, {c.x - r * 0.74f, c.y - r * 0.68f}, std::max(S(12), r * 0.27f));
+    if (auto owner = TakenBy(character)) DrawHolder(dl, c, r, *owner);
+  }
+
+  // Another player's: dimmed, that player's colour and number.
+  void DrawHolder(ImDrawList* dl, ImVec2 c, float r, uint32_t owner) {
+    dl->AddCircleFilled(c, r + S(1), Rgba(8, 10, 26, 150), 64);
+    dl->AddCircle(c, r + S(3), PlayerColor(owner), 64, S(4));
+    char text[48];
+    std::snprintf(text, sizeof(text), T(Text::kTaken), owner + 1);
+    const float size = std::min(S(19), S(19) * 1.7f * r / std::max(1.0f, TextSize(BoldFont(), S(19), text).x));
+    const ImVec2 ts = TextSize(BoldFont(), size, text);
+    OutlinedLabel(dl, BoldFont(), size, {c.x - ts.x / 2, c.y - ts.y / 2}, kWhite, text, S(1.5f));
+  }
+
+  // A picture the mouse can point at and click; the chosen one afterwards.
+  bool FaceMouse(ImVec2 c, float r, bool chosen) {
+    if (state_ != State::kBrowsing) return chosen;
+    const ImVec2 a{c.x - r, c.y - r}, b{c.x + r, c.y + r};
+    return MouseSelects(a, b) || (ImGui::IsMouseHoveringRect(a, b) && ImGui::IsMouseClicked(0)) || chosen;
+  }
+
+  void DrawScrollThumb(ImDrawList* dl, float x, float top, float bottom, size_t rows, size_t visible) {
+    if (rows <= visible) return;
+    const float h = bottom - top, y = top + h * float(scroll_row_) / float(rows);
+    dl->AddRectFilled({x, y}, {x + S(6), y + h * float(visible) / float(rows)}, Rgba(255, 255, 255, 90), S(3));
+  }
+
+  void DrawColumns(ImDrawList* dl, ImVec2 a, ImVec2 b) {
+    const Tab& tab = CurrentTab();
+    const size_t cols = tab.rows.size();
+    const float step = std::min(S(136), (b.x - a.x) / float(cols));
+    const float r = step * 0.40f, head = S(102), row_h = 2 * r + S(48);
+    const float top = a.y + head;
+    size_t longest = 1;
+    for (const auto& row : tab.rows) longest = std::max(longest, row.size());
+    const size_t visible = std::max<size_t>(1, size_t((b.y - top + S(24)) / row_h));
+    columns_ = 1;
+    if (selected_ != followed_card_) {
+      followed_card_ = selected_;
+      followed_row_ = SIZE_MAX;
+    }
+    ScrollList(scroll_row_, followed_row_, wheel_, selected_, visible, longest, state_ == State::kBrowsing);
+    const float column_end = std::min(b.y, top + float(std::min(visible, longest)) * row_h - S(12));
+    for (size_t e = 0; e < cols; ++e) {
+      const float x = a.x + (float(e) + 0.5f) * step;
+      const Element element = tab.elements[e];
+      const bool mine = e == element_;
+      if (mine) {
+        dl->AddRectFilled({x - step * 0.47f, a.y}, {x + step * 0.47f, column_end}, ElementColor(element, 1.0f, 92), step * 0.47f);
+      }
+      const ImVec2 sign{x, a.y + S(48)};
+      DrawElementBadge(dl, sign, std::min(S(30), step * 0.27f), element, mine ? 255 : 205);
+      if (state_ == State::kBrowsing && ImGui::IsMouseClicked(0) &&
+          ImGui::IsMouseHoveringRect({x - step / 2, a.y}, {x + step / 2, top})) {
+        element_ = e;
+        ColumnMove(0, 0);
+      }
+      const auto& row = tab.rows[e];
+      for (size_t i = scroll_row_; i < row.size() && i < scroll_row_ + visible; ++i) {
+        const ImVec2 c{x, top + (float(i - scroll_row_) + 0.5f) * row_h - S(12)};
+        if (FaceMouse(c, r, false)) {
+          element_ = e;
+          selected_ = i;
+          if (ImGui::IsMouseClicked(0)) {
+            Activate();
+            if (state_ != State::kBrowsing) return;
+          }
+        }
+        const bool chosen = e == element_ && i == std::min(selected_, row.size() - 1);
+        const Character& character = library_.characters()[row[i]];
+        const SkylanderInfo* sky = ShownVersion(character).sky;
+        const float rr = chosen ? r * 1.14f : r;
+        DrawFace(dl, c, rr, sky, character.element != Element::kNone ? character.element : ElementOf(*sky), chosen);
+        DrawFaceMarks(dl, c, rr, character, library_.IsFavourite(character.FavouriteKey()));
+      }
+    }
+    DrawScrollThumb(dl, a.x + float(cols) * step + S(8), top, column_end, longest, visible);
+  }
+
+  // Recent, a guest's own figures, the rows with names: pictures with their names under them.
+  void DrawField(ImDrawList* dl, ImVec2 a, ImVec2 b) {
+    const Tab& tab = CurrentTab();
+    if (tab.titled || (!tab.recent && !tab.guest)) {
+      std::vector<std::string> titles;
+      for (size_t e = 0; e < tab.rows.size(); ++e) {
+        titles.push_back(tab.titled ? tab.row_titles[e] : std::string(ElementLabel(tab.elements[e])));
+      }
+      if (titles.size() > 1) {
+        const int t = DrawPlainTabs(dl, a, b.x, S(25), titles, element_, row_first_, state_ == State::kBrowsing);
+        if (t >= 0) {
+          element_ = size_t(t);
+          selected_ = scroll_row_ = 0;
+          followed_row_ = SIZE_MAX;
+        }
+        a.y += S(62);
+      }
+    }
+    const size_t count = ItemCount();
+    const float step = std::min(S(158), (b.x - a.x) / 4), r = step * 0.35f, row_h = 2 * r + S(78);
+    columns_ = std::max<size_t>(1, size_t((b.x - a.x) / step));
+    const size_t visible = std::max<size_t>(1, size_t((b.y - a.y + S(16)) / row_h));
+    const size_t rows = (count + columns_ - 1) / columns_;
+    if (selected_ != followed_card_) {
+      followed_card_ = selected_;
+      followed_row_ = SIZE_MAX;
+    }
+    ScrollList(scroll_row_, followed_row_, wheel_, selected_ / columns_, visible, rows, state_ == State::kBrowsing);
+    for (size_t i = scroll_row_ * columns_; i < count && i < (scroll_row_ + visible) * columns_; ++i) {
+      const ImVec2 c{a.x + (float(i % columns_) + 0.5f) * step,
+                     a.y + float(i / columns_ - scroll_row_) * row_h + r + S(14)};
+      if (FaceMouse(c, r, false)) {
+        selected_ = i;
+        if (ImGui::IsMouseClicked(0)) {
+          Activate();
+          if (state_ != State::kBrowsing) return;
+        }
+      }
+      const bool chosen = i == selected_;
+      std::string name;
+      if (tab.recent && i >= extras_.size()) {
+        const RecentEntry& entry = library_.recent()[i - extras_.size()];
+        DrawFace(dl, c, r, entry.figures[0], ElementOf(*entry.figures[0]), chosen);
+        if (entry.figures.size() == 2 && portal::SwapperPartner(*entry.figures[0]) != entry.figures[1]) {
+          const ImVec2 half{c.x + r * 0.62f, c.y + r * 0.62f};
+          dl->AddCircleFilled(half, r * 0.46f + S(3), Rgba(12, 18, 44), 48);
+          DrawFace(dl, half, r * 0.46f, entry.figures[1], ElementOf(*entry.figures[1]), false);
+        }
+        if (entry.pinned) {
+          const ImVec2 p{c.x - r * 0.72f, c.y - r * 0.72f};
+          const float q = S(11);
+          dl->AddQuadFilled({p.x, p.y - q}, {p.x + q, p.y}, {p.x, p.y + q}, {p.x - q, p.y}, kGold);
+          dl->AddQuad({p.x, p.y - q}, {p.x + q, p.y}, {p.x, p.y + q}, {p.x - q, p.y}, kInk, S(2));
+        }
+        if (auto owner = TakenBy(entry)) DrawHolder(dl, c, r, *owner);
+        name = ComboName(entry.figures);
+      } else if (tab.guest) {
+        const GuestCard& card = guest_[i];
+        DrawFace(dl, c, r, card.sky, ElementOf(*card.sky), chosen);
+        if (card.figure.index == guest_on_) DrawTickMark(dl, c, r, Rgba(60, 170, 80));
+        name = card.file.empty() ? FigureName(*card.sky) : card.file;
+      } else {
+        const Character& character =
+            library_.characters()[tab.recent ? extras_[i] : tab.rows[element_][i]];
+        const SkylanderInfo* sky = ShownVersion(character).sky;
+        DrawFace(dl, c, r, sky, character.element != Element::kNone ? character.element : ElementOf(*sky), chosen);
+        DrawFaceMarks(dl, c, r, character, !tab.recent && !tab.items && library_.IsFavourite(character.FavouriteKey()));
+        name = character.item ? WithFileNote(FigureName(*sky), library_.SplitNote(sky)) : character.Shown();
+      }
+      // Two lines at most, each in the middle.
+      const float size = S(18), wrap = step - S(8);
+      float y = c.y + r + S(11);
+      size_t from = 0;
+      for (int line = 0; line < 2 && from < name.size(); ++line) {
+        size_t to = name.size();
+        while (TextSize(BoldFont(), size, std::string_view(name).substr(from, to - from)).x > wrap) {
+          const size_t space = name.rfind(' ', to - 1);
+          if (space == std::string::npos || space <= from) break;
+          to = space;
+        }
+        const std::string_view part = std::string_view(name).substr(from, to - from);
+        const ImVec2 ts = TextSize(BoldFont(), size, part);
+        const float fit = std::min(size, size * wrap / std::max(1.0f, ts.x));
+        OutlinedLabel(dl, BoldFont(), fit, {c.x - ts.x * fit / size / 2, y}, chosen ? kGold : kWhite, part, S(1));
+        y += S(22);
+        from = to < name.size() ? to + 1 : name.size();
+      }
+    }
+    DrawScrollThumb(dl, a.x + float(columns_) * step + S(6), a.y, b.y, rows, visible);
+  }
+
+  // The chosen one at the right: standing in the portal, its name, level, gold and hat under it.
+  void DrawHero(ImDrawList* dl, ImVec2 a, ImVec2 b) {
+    const std::vector<const SkylanderInfo*> figures = PreviewFigures();
+    const float cx = (a.x + b.x) / 2, r = std::min(S(280), (b.x - a.x) * 0.48f);
+    const ImVec2 c{cx, a.y + r * 1.32f};
+    const Element element = figures.empty() ? Element::kNone : ElementOf(*figures[0]);
+    const bool item = !figures.empty() && IsItem(figures[0]);
+    ImVec4 col = ImGui::ColorConvertU32ToFloat4(item ? IM_COL32(120, 210, 255, 255) : ElementColor(element));
+    const auto pale = [](float v) { return 0.35f + 0.65f * v; };
+    const ImU32 light = ImGui::ColorConvertFloat4ToU32({pale(col.x), pale(col.y), pale(col.z), 1});
+    DrawStonePortal(dl, c, r, light, false);
+    if (!figures.empty()) {
+      // A new one grows in, a tenth of a second.
+      if (figures[0] != hero_) {
+        hero_ = figures[0];
+        hero_time_ = Clock::now();
+      }
+      const float t = std::min(1.0f, std::chrono::duration<float>(Clock::now() - hero_time_).count() / 0.12f);
+      const float big = r * 0.615f * (0.9f + 0.1f * t);
+      const ImVec2 face{cx, c.y + r * 0.05f - big};
+      for (int i = 5; i >= 1; --i) {
+        const ImVec4 l = ImGui::ColorConvertU32ToFloat4(light);
+        dl->AddCircleFilled(face, big + S(6) * float(i), ImGui::ColorConvertFloat4ToU32({l.x, l.y, l.z, 0.05f}), 64);
+      }
+      DrawFace(dl, face, big, figures[0], element, false);
+      if (figures.size() == 2 && portal::SwapperPartner(*figures[0]) != figures[1]) {
+        const ImVec2 half{face.x + big * 0.86f, face.y + big * 0.5f};
+        dl->AddCircleFilled(half, big * 0.5f + S(4), Rgba(12, 18, 44), 64);
+        DrawFace(dl, half, big * 0.5f, figures[1], ElementOf(*figures[1]), false);
+      }
+    }
+    DrawStonePortal(dl, c, r, light, true);
+    if (figures.empty()) return;
+
+    const float x = a.x + S(36), width = b.x - a.x - S(72);
+    float y = c.y + r * kStonePortalBelow + S(26);
+    const std::string name = ComboName(figures);
+    const float sign = S(32), nx = x + 2 * sign + S(18), room = x + width - nx;
+    float size = S(56);
+    size = std::max(S(30), std::min(size, size * room / std::max(1.0f, TextSize(TitleFont(), size, name).x)));
+    DrawElementBadge(dl, {x + sign, y + S(30)}, sign, element);
+    OutlinedLabel(dl, TitleFont(), size, {nx, y + S(30) - size * 0.6f}, kWhite, name, S(2));
+    y += S(68);
+    std::string line = item ? T(Text::kItems) : BadgeLabel(portal::VersionBadge(*figures[0]));
+    if (line != figures[0]->game) line += (line.empty() ? "" : ", ") + std::string(figures[0]->game);
+    float lx = nx;
+    Label(dl, BoldFont(), S(22), {lx, y}, kDim, line);
+    if (auto trait = TraitOf(figures.back(), OwnedStats(figures.back()))) {
+      lx += TextSize(BoldFont(), S(22), line).x + S(30);
+      DrawTraitSymbol(dl, {lx, y + S(14)}, S(14), *trait);
+      Label(dl, BoldFont(), S(22), {lx + S(22), y}, kDim, trait->name);
+    }
+    y += S(44);
+    const OwnedFigure* owned = library_.Owned(figures[0]);
+    if (item || !owned || !owned->stats) return;
+    const portal::FigureStats& stats = *owned->stats;
+    char text[64];
+    std::snprintf(text, sizeof(text), "Level %u", unsigned(stats.level));
+    Label(dl, BoldFont(), S(27), {x, y}, kGold, text);
+    const std::string gold = std::to_string(stats.gold);
+    const float gw = TextSize(BoldFont(), S(27), gold).x;
+    Label(dl, BoldFont(), S(27), {x + width - gw, y}, kWhite, gold);
+    DrawGoldCoin(dl, {x + width - gw - S(20), y + S(17)}, S(12));
+    y += S(42);
+    const float bar = S(13);
+    const float part = stats.next_xp > stats.level_xp
+                           ? std::clamp(float(stats.xp - stats.level_xp) / float(stats.next_xp - stats.level_xp), 0.0f, 1.0f)
+                           : 1.0f;
+    dl->AddRectFilled({x, y}, {x + width, y + bar}, Rgba(8, 14, 36, 235), bar / 2);
+    if (part > 0) dl->AddRectFilled({x, y}, {x + std::max(bar, width * part), y + bar}, kGold, bar / 2);
+    y += bar + S(16);
+    if (stats.hat && HatKnown(stats.hat) && y + S(56) < b.y) DrawHat(dl, {x, y}, width, stats.hat, true);
+  }
+
+  void DrawNewLook(ImDrawList* dl, float W, float H, const Actions& actions) {
+    dl->AddRectFilled({0, 0}, {W, H}, Rgba(12, 20, 54, 205));
+    const float margin = std::max(W * 0.04f, (W - S(1900)) / 2);
+    const float x0 = margin, x1 = W - margin;
+    const float hero_w = std::min(S(580), (x1 - x0) * 0.33f);
+    const float grid1 = x1 - hero_w - S(46), foot = S(934);
+    HandleInput(actions);
+    if (state_ == State::kDone || state_ == State::kWaiting) return;
+
+    // The tabs between the two buttons that turn them.
+    std::vector<std::string> titles;
+    titles.reserve(library_.tabs().size());
+    for (const Tab& t : library_.tabs()) titles.push_back(t.title);
+    const ImU32 grey = Rgba(50, 74, 124);
+    const float ty = S(68), size = S(29);
+    const float glyph = HintWidth("LT", "", false, "Q") - S(36) + S(26);
+    Hint(dl, {x0, ty + size * 0.85f - S(15)}, "LT", grey, "", false, "Q");
+    char player[32];
+    std::snprintf(player, sizeof(player), T(Text::kPlayer), player_ + 1);
+    const ImVec2 ps = TextSize(BoldFont(), S(25), player);
+    const float tabs_end = x1 - ps.x - S(60) - glyph;
+    float end = 0;
+    if (const int t = DrawPlainTabs(dl, {x0 + glyph, ty}, tabs_end, size, titles, tab_, tab_first_, state_ == State::kBrowsing, &end);
+        t >= 0) {
+      SwitchTab(t - int(tab_));
+    }
+    Hint(dl, {end + S(26), ty + size * 0.85f - S(15)}, "RT", grey, "", false, "E");
+    dl->AddCircleFilled({x1 - ps.x - S(18), ty + size * 0.85f}, S(8), PlayerColor(player_));
+    OutlinedLabel(dl, BoldFont(), S(25), {x1 - ps.x, CapCentredY(ty + size * 0.85f, S(25))}, kWhite, player, S(1.5f));
+
+    const ImVec2 area0{x0, S(158)}, area1{grid1, foot};
+    DrawHero(dl, {x1 - hero_w, S(130)}, {x1, foot});
+    const Tab& tab = CurrentTab();
+    if (state_ == State::kBrowsing) {
+      if (!ItemCount()) {
+        const char* text = tab.empty_text                                              ? T(*tab.empty_text)
+                           : REXCVAR_GET(portal_menu_owned_only) && !tab.recent ? T(Text::kNothingOwned)
+                                                                                : T(Text::kNothingRecent);
+        OutlinedLabel(dl, BoldFont(), S(28), {area0.x, area0.y + S(20)}, kWhite, text, S(1.5f));
+        columns_ = 1;
+      } else if (InColumns()) {
+        DrawColumns(dl, area0, area1);
+      } else {
+        DrawField(dl, area0, area1);
+      }
+    }
+    const State overlay = state_ == State::kDetails ? previous_state_ : state_;
+    if (overlay == State::kChoosing) DrawChoices(dl, area0, area1);
+    if (overlay == State::kBuilding) DrawBuilder(dl, area0, area1);
+    if (state_ == State::kDetails) DrawDetails(dl, area0, area1);
+    if (state_ == State::kDetails && backups_open_) DrawBackups(dl, area0, area1);
+    if (state_ == State::kOptions) DrawOptions(dl, area0, area1);
+
+    const ImVec2 bar0{x0 - S(16), S(956)}, bar1{x1 + S(16), S(1044)};
+    DrawMenuBar(dl, bar0, bar1);
+    std::vector<Button> buttons = FooterButtons();
+    // The two buttons for the tabs stand beside them, the element is left and right.
+    buttons.erase(std::remove_if(buttons.begin(), buttons.end(), [&](const Button& h) {
+                    return h.glyph == "LT / RT" || (h.glyph == "LB / RB" && InColumns() && state_ == State::kBrowsing);
+                  }), buttons.end());
+    float total = 0;
+    for (const Button& h : buttons) total += HintWidth(h.glyph, h.label, h.round, h.key) + S(14);
+    float x = std::max(bar0.x + S(60), (bar0.x + bar1.x - total + S(42)) / 2);
+    for (const Button& h : buttons) {
+      x += Hint(dl, {x, (bar0.y + bar1.y) / 2 - S(17)}, h.glyph, h.colour, h.label, h.round, h.key) + S(14);
     }
   }
 
@@ -5497,8 +5949,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const ImVec2 c{(area0.x + area1.x) / 2, (area0.y + area1.y) / 2};
     a = {c.x - size.x / 2, c.y - size.y / 2};
     b = {c.x + size.x / 2, c.y + size.y / 2};
-    dl->AddRectFilled({area0.x - S(12), area0.y - S(12)}, {area1.x + S(12), area1.y + S(12)},
-                      Rgba(6, 10, 30, 160), S(18));
+    // Over the framed cards; the new look doesn't draw its pictures while something is open.
+    if (!NewLook()) {
+      dl->AddRectFilled({area0.x - S(12), area0.y - S(12)}, {area1.x + S(12), area1.y + S(12)},
+                        Rgba(6, 10, 30, 160), S(18));
+    }
     dl->AddRectFilled(a, b, Rgba(22, 30, 76, 250), S(20));
     dl->AddRect(a, b, kGold, S(20), 0, S(3));
   }
@@ -6206,6 +6661,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   size_t followed_row_ = SIZE_MAX;  // ScrollList's, for the cards
   size_t followed_card_ = SIZE_MAX;
   size_t columns_ = 1;
+  size_t row_first_ = 0;                  // the new look's named rows: the first one shown
+  const SkylanderInfo* hero_ = nullptr;   // the figure in its portal, and since when
+  Clock::time_point hero_time_{};
   std::vector<Choice> choices_;
   size_t choice_ = 0;
   size_t choice_scroll_ = 0;
@@ -7342,6 +7800,25 @@ ImTextureID menu_draw::MenuFrameTexture(ImVec2& size) {
   return reinterpret_cast<ImTextureID>(g_menu_frame.get());
 }
 
+ImTextureID menu_draw::MenuBarTexture(ImVec2& size) {
+  size = {};
+  if (!g_immediate_drawer) return ImTextureID{};
+  if (!g_menu_bar && !g_menu_bar_tried) {
+    g_menu_bar_tried = true;
+    int w = 0, h = 0;
+    std::vector<uint8_t> rgba;
+    if (DecodePng(kMenuBarPng, sizeof(kMenuBarPng), w, h, rgba)) {
+      g_menu_bar = g_immediate_drawer->CreateTexture(uint32_t(w), uint32_t(h), rex::ui::ImmediateTextureFilter::kLinear,
+                                                     false, rgba.data());
+      g_menu_bar_size = {float(w), float(h)};
+    }
+    if (!g_menu_bar) REXLOG_WARN("Menus: the button bar's picture couldn't be made; a plain bar instead");
+  }
+  if (!g_menu_bar) return ImTextureID{};
+  size = g_menu_bar_size;
+  return reinterpret_cast<ImTextureID>(g_menu_bar.get());
+}
+
 namespace {
 
 // Whether the player has a Skylander on the emulated portal that isn't out of health (the same
@@ -7698,6 +8175,8 @@ void ShutdownPortalMenu() {
   g_art_textures.clear();
   g_menu_frame.reset();
   g_menu_frame_tried = false;
+  g_menu_bar.reset();
+  g_menu_bar_tried = false;
   g_immediate_drawer = nullptr;
 }
 
@@ -8195,6 +8674,7 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
   // review 2026-11-18), as the figure pictures were before their budget.
   ImVec2 frame_size;
   menu_draw::MenuFrameTexture(frame_size);
+  menu_draw::MenuBarTexture(frame_size);
   RegisterDevOverlay(drawer);  // the dev_overlay line (off by default)
   menu_input::SetOpenHandler([](DeviceId device, uint32_t user) {
     if (!g_app_context) return;

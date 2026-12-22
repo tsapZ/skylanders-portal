@@ -201,6 +201,7 @@ if(TARGET rex::runtime)
         src/portal_rex/network_pad.cpp
         src/portal_rex/network_figures.cpp
         src/portal_rex/menu_draw.cpp
+        src/portal_rex/portal_look.cpp
         src/portal_rex/achievements_ui.cpp
         src/portal_rex/discord_presence.cpp
         src/portal_rex/input_pictures.cpp
@@ -238,15 +239,18 @@ if(TARGET rex::runtime)
     )
     target_include_directories(skylanders_portal_rex PUBLIC src)
     target_include_directories(skylanders_portal_rex PRIVATE "${REXSDK_DIR}/thirdparty/imgui")
-    # The in-game menus' stone frame (morpheus284's art from Core of Light, CC BY 4.0; assets/README.md) built into
-    # the program as bytes (menu_frame_png.inc, included by portal_menu.cpp); rewritten only when the picture changes.
-    set(SKYLANDERS_FRAME_PNG "${CMAKE_CURRENT_SOURCE_DIR}/assets/menu_frame.png")
-    file(READ "${SKYLANDERS_FRAME_PNG}" _skylanders_frame_hex HEX)
-    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _skylanders_frame_bytes "${_skylanders_frame_hex}")
-    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/menu_frame_png.inc.new" "${_skylanders_frame_bytes}\n")
-    configure_file("${CMAKE_CURRENT_BINARY_DIR}/generated/menu_frame_png.inc.new"
-                   "${CMAKE_CURRENT_BINARY_DIR}/generated/menu_frame_png.inc" COPYONLY)
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${SKYLANDERS_FRAME_PNG}")
+    # The in-game menus' stone frame and the portal menu's button bar (morpheus284's art from Core of Light, CC BY 4.0;
+    # assets/README.md) built into the program as bytes (menu_frame_png.inc, menu_bar_png.inc, included by
+    # portal_menu.cpp); rewritten only when the picture changes.
+    foreach(_name menu_frame menu_bar)
+        set(_png "${CMAKE_CURRENT_SOURCE_DIR}/assets/${_name}.png")
+        file(READ "${_png}" _hex HEX)
+        string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _bytes "${_hex}")
+        file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/${_name}_png.inc.new" "${_bytes}\n")
+        configure_file("${CMAKE_CURRENT_BINARY_DIR}/generated/${_name}_png.inc.new"
+                       "${CMAKE_CURRENT_BINARY_DIR}/generated/${_name}_png.inc" COPYONLY)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_png}")
+    endforeach()
     # The PlayStation button prompts by Laytonator2 (Core of Light #112, CC BY 4.0; assets/README.md), built in the
     # same way: one array per picture, named after its file (prompt_art_png.inc, included by button_prompts.cpp).
     set(_skylanders_art "")
