@@ -1118,6 +1118,12 @@ struct OwnedFigure {
   std::filesystem::file_time_type mtime{};
 };
 
+// Whether a game ever kept something on it.
+bool EverPlayed(const OwnedFigure& figure) {
+  const auto& s = figure.stats;
+  return s && (s->play_seconds || s->xp || s->gold || s->last_played);
+}
+
 // Who a trap holds, as its card and the portal overview show it (TrapTeamRecomp #17: two players
 // lost track of which trap held which villain): the villain's name, or "Empty".
 std::string TrapVillainText(const portal::TrapContents& trap) {
@@ -1460,6 +1466,9 @@ std::optional<FigureTrait> TraitOf(const SkylanderInfo* sky, const portal::Figur
 // (FigureIn). The copies are made on the UI thread; the file map is read from any thread.
 std::deque<SkylanderInfo> g_split_entries;
 std::map<std::pair<uint32_t, uint32_t>, const SkylanderInfo*> g_split_by_uid;
+// The Imaginators' own names by their crystal's entry (Library::IndexOwned), for the screen only: a player's words, so the
+// log and the problem reports keep the catalog's name (FigureName, ComboName). UI thread.
+std::unordered_map<const SkylanderInfo*, std::string> g_imaginator_names;
 std::set<const SkylanderInfo*> g_split_set;
 std::mutex g_file_skies_mutex;
 std::unordered_map<std::string, const SkylanderInfo*> g_file_skies;
@@ -2233,6 +2242,14 @@ class Library {
       }
       auto it = owned_.find(Key(*figure.sky));
       if (it == owned_.end() || figure.mtime > it->second.mtime) owned_[Key(*figure.sky)] = figure;
+    }
+    g_imaginator_names.clear();
+    for (const OwnedFigure& figure : storage_) {
+      if (!figure.sky || figure.sky->category != "Creation Crystals") continue;
+      const OwnedFigure* owned = Owned(figure.sky);
+      if (owned && owned->stats && !owned->stats->nickname.empty()) {
+        g_imaginator_names[figure.sky] = owned->stats->nickname;
+      }
     }
   }
 
@@ -3392,6 +3409,16 @@ std::string ComboName(const std::vector<const SkylanderInfo*>& figures) {
   return FigureName(*figures[0]);
 }
 
+// The same for the screen: a creation crystal goes by its Imaginator's own name, as on its card (under the portal stood the
+// catalog's "Fire Knight 0", auraoflucario991 on Discord, 2026-12-22). Not for the log (g_imaginator_names).
+std::string ShownName(const SkylanderInfo& sky) {
+  const auto it = g_imaginator_names.find(&sky);
+  return it == g_imaginator_names.end() ? FigureName(sky) : it->second;
+}
+std::string ShownComboName(const std::vector<const SkylanderInfo*>& figures) {
+  return figures.size() == 1 ? ShownName(*figures[0]) : ComboName(figures);
+}
+
 // A small rounded label; returns its width.
 float Pill(ImDrawList* dl, ImVec2 pos, std::string_view text, ImU32 bg, ImU32 fg,
            float size = 14) {
@@ -3563,12 +3590,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     for (const LiftedFigure& figure : lifted_) {
       if (figure.sky) figures.push_back(figure.sky);
     }
-    wanted_name_ = figures.empty() ? std::string() : ComboName(figures);
+    wanted_name_ = figures.empty() ? std::string() : ShownComboName(figures);
     wants_back_ = true;
     Reveal();
     state_ = State::kMessage;
     REXLOG_INFO("Portal menu: the game wants {} back from player {}",
-                wanted_name_.empty() ? std::string("the Skylander") : wanted_name_, player_ + 1);
+                figures.empty() ? std::string("the Skylander") : ComboName(figures), player_ + 1);
   }
 
  protected:
@@ -4001,7 +4028,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         if (!game.empty() && (v.sky->game == game) != (pass == 0)) continue;
         if (game.empty() && pass == 1) continue;
         // Crystals and chests of one kind (SplitToys) by their file's name.
-        choices.push_back({WithFileNote(FigureName(*v.sky), library_.SplitNote(v.sky)),
+        choices.push_back({WithFileNote(ShownName(*v.sky), library_.SplitNote(v.sky)),
                            portal::VersionBadge(*v.sky), {v.sky}});
       }
     }
@@ -4038,7 +4065,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   // The version a character's card stands for in the current tab: its version from the tab's game
   // played last, else the tab's first version from that game (Series 2 Drobot in Giants). Outside
-  // a game tab, the version played last, else the first.
+  // a game tab, the version played last, else the first. A file never played counts by its place, not its date: with a
+  // folder of new figures the last one copied stood on the card, Dark Spyro for Spyro (auraoflucario991, 2026-12-22).
   const Version& ShownVersion(const Character& character) const {
     const std::string& game = CurrentTab().game;
     const Version* first = nullptr;
@@ -4049,7 +4077,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       if (!first) first = &v;
       for (const SkylanderInfo* sky : {v.sky, v.bottom}) {
         const OwnedFigure* owned = library_.Owned(sky);
-        if (owned && (!best_owned || owned->mtime > best_owned->mtime)) {
+        if (owned && (!best_owned || (EverPlayed(*owned) && (!EverPlayed(*best_owned) || owned->mtime > best_owned->mtime)))) {
           best_owned = owned;
           best = &v;
         }
@@ -4313,7 +4341,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // Locked in a Soul Gem run: the message at once, not after the list of its versions.
     if (std::string why; ShownVersion(*character).sky && run::LockedMessage(*ShownVersion(*character).sky, g_german, why)) {
       ShowToast(why, 3.5f);
-      REXLOG_INFO("Portal menu: player {}: {} is locked in this run", player_ + 1, character->Shown());
+      REXLOG_INFO("Portal menu: player {}: {} is locked in this run", player_ + 1,
+                  FigureName(*ShownVersion(*character).sky));
       return;
     }
     // A creation crystal's lock is checked by the file that goes on (ConfirmFiles), not here: a card with several
@@ -5296,7 +5325,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       }
       if (run::KeepsTiredOut() && run::InPlay() && IsTired(sky)) {
         char line[256];
-        std::snprintf(line, sizeof(line), T(Text::kTiredStays), FigureName(*sky).c_str());
+        std::snprintf(line, sizeof(line), T(Text::kTiredStays), ShownName(*sky).c_str());
         ShowToast(line, 3.5f);
         REXLOG_INFO("Portal menu: player {}: {} not placed (out of health in this level)", player_ + 1, sky->name);
         return;
@@ -5879,7 +5908,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           dl->AddQuad({p.x, p.y - q}, {p.x + q, p.y}, {p.x, p.y + q}, {p.x - q, p.y}, kInk, S(2));
         }
         if (auto owner = TakenBy(entry)) DrawHolder(dl, c, r, *owner);
-        name = ComboName(entry.figures);
+        name = ShownComboName(entry.figures);
       } else if (tab.guest) {
         const GuestCard& card = guest_[i];
         DrawFace(dl, c, r, card.sky, ElementOf(*card.sky), chosen);
@@ -5918,7 +5947,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // The name under the portal. A card of several chests has its kind's; one picked in the list or standing on the portal
   // its own, from its file (#290).
   std::string HeroName(const std::vector<const SkylanderInfo*>& figures) const {
-    if (!IsItem(figures[0])) return ComboName(figures);
+    if (!IsItem(figures[0])) return ShownComboName(figures);
     const Character* character = state_ == State::kBrowsing ? SelectedCharacter() : nullptr;
     if (character && character->item && character->versions.size() > 1 && !ItemOnPortal(*character)) {
       return portal::ChestCardName(FigureName(*figures[0]));
@@ -6524,7 +6553,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                       bool selected) {
     const Element element = ElementOf(*entry.figures[0]);
     const auto [p0, p1] =
-        DrawTile(dl, a, b, element, selected, entry.figures[0], ComboName(entry.figures));
+        DrawTile(dl, a, b, element, selected, entry.figures[0], ShownComboName(entry.figures));
     // A swapper combination: the bottom's character small in the corner.
     if (entry.figures.size() == 2 && portal::SwapperPartner(*entry.figures[0]) != entry.figures[1]) {
       const float s = (p1.x - p0.x) * 0.42f;
@@ -6716,7 +6745,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     y = portal_bottom + S(14);
 
     const float wrap = b.x - a.x - S(44);
-    const std::string name = ComboName(figures);
+    const std::string name = ShownComboName(figures);
     OutlinedLabel(dl, TitleFont(), S(38), {a.x + S(22), y}, kWhite, name, S(2));
     y += TextSize(TitleFont(), S(38), name, wrap).y + S(8);
     // Badges.
@@ -7072,7 +7101,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // Header: picture, name, version / element / game, the halves.
     const Element element = ElementOf(*sky);
     DrawFigurePicture(dl, {a.x + S(26), a.y + S(22)}, {a.x + S(110), a.y + S(106)}, sky, S(14));
-    OutlinedLabel(dl, TitleFont(), S(34), {a.x + S(126), a.y + S(26)}, kWhite, FigureName(*sky),
+    OutlinedLabel(dl, TitleFont(), S(34), {a.x + S(126), a.y + S(26)}, kWhite, ShownName(*sky),
                   S(2));
     std::string line = IsAdventurePack(sky) ? AdventurePackName()
                        : IsItem(sky)          ? std::string(T(Text::kItems))
@@ -7520,7 +7549,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   void ShowOnPortalToast() {
     char text[256];
     std::snprintf(text, sizeof(text), T(Text::kRestoreOnPortal),
-                  backups_sky_ ? FigureName(*backups_sky_).c_str() : "?");
+                  backups_sky_ ? ShownName(*backups_sky_).c_str() : "?");
     ShowToast(text);
   }
 
@@ -7590,7 +7619,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     Label(dl, BoldFont(), S(28), {a.x + S(28), a.y + S(22)}, kGold, T(Text::kBackups));
     // The figure's name at the right of the title.
     if (backups_sky_) {
-      const std::string name = FigureName(*backups_sky_);
+      const std::string name = ShownName(*backups_sky_);
       const ImVec2 ns = TextSize(BoldFont(), S(20), name);
       Label(dl, BoldFont(), S(20), {b.x - S(28) - ns.x, a.y + S(29)}, kDim, name);
     }
@@ -7873,7 +7902,7 @@ void QuickSwap(DeviceId device, uint32_t user) {
     // Somebody who isn't in the Nuzlocke run, or fell in it: the one before.
     if (std::any_of(figures.begin(), figures.end(), [](const SkylanderInfo* sky) { return run::Nuzlocke() && run::Locked(*sky); })) continue;
     char text[160];
-    std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), ComboName(figures).c_str());
+    std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), ShownComboName(figures).c_str());
     ShowToast(text);
     OpenMenu(device, user, false, false, paths, figures);
     return;
@@ -8030,7 +8059,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
       ShowToast(text);
       return Close();
     }
-    std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), ComboName(place.figures).c_str());
+    std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), ShownComboName(place.figures).c_str());
     ShowToast(text);
     REXLOG_INFO("Swap wheel: player {} takes place {} ({})", PlayerIndexOfUser(user_) + 1, *chosen_ + 1,
                 ComboName(place.figures));
@@ -8151,7 +8180,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     if (chosen_ && !places_[*chosen_].figures.empty()) {
       const Element element = ElementOf(*places_[*chosen_].figures.front());
       DrawElementIcon(dl, {c.x, c.y - S(34)}, S(17), element, ElementColor(element, 1.0f, 255), true);
-      DrawName(dl, {c.x, c.y + S(16)}, ComboName(places_[*chosen_].figures));
+      DrawName(dl, {c.x, c.y + S(16)}, ShownComboName(places_[*chosen_].figures));
     }
     const float age = std::chrono::duration<float>(Clock::now() - opened_).count();
     if (age < 0.1f) FadeVertices(dl, first_vertex, age / 0.1f);
