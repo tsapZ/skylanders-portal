@@ -9409,7 +9409,8 @@ void PlayerSkylanderTired(uint32_t user) {
   if (!g_app_context || user >= rex::input::kMaxGuestUsers) return;
   g_app_context->CallInUIThread([user] {
     FollowTiredLevel();  // the mark is this level's
-    for (int slot : g_player_slots[user]) {
+    // Also one that was on from the start: no menu put it there, so it is in no player's list.
+    for (int slot : PlayerSkylanderSlots(user)) {
       const SkylanderInfo* sky = FigureIn(slot);
       if (!sky) continue;
       const uint32_t key = Key(*sky);
@@ -9451,7 +9452,7 @@ void KeepImaginatorPicture(uint32_t user, int width, int height, std::vector<uin
   g_app_context->CallInUIThread([user, width, height, rgba = std::move(rgba)]() mutable {
     portal::SoftwarePortal* software = GetSoftwarePortal();
     if (!software) return;
-    for (int slot : g_player_slots[user]) {
+    for (int slot : PlayerSkylanderSlots(user)) {
       const SkylanderInfo* sky = FigureIn(slot);
       if (!sky || sky->category != "Creation Crystals") continue;
       const auto data = software->Figure(slot);
