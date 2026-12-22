@@ -102,6 +102,9 @@ REXCVAR_DEFINE_BOOL(portal_menu_classic, false, "Portal",
 REXCVAR_DEFINE_BOOL(portal_menu_animations, true, "Portal",
                     "The moving light of the portal in the portal menu, and the Skylander growing in. Off: everything stands "
                     "still");
+REXCVAR_DEFINE_BOOL(portal_menu_card_last_played, false, "Portal",
+                    "A Skylander with several versions stands in the portal menu as the one played last. Off: as the normal "
+                    "one (Spyro, not Dark Spyro), if you have it");
 REXCVAR_DEFINE_STRING(portal_swap_row, "", "Portal",
                       "Three Skylanders to swap to, small above the health bar: empty (never), \"swap\" (a few seconds after "
                       "a swap) or \"always\"");
@@ -4063,17 +4066,21 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     return here ? current_item_ : nullptr;
   }
 
-  // The version a character's card stands for in the current tab: its version from the tab's game
-  // played last, else the tab's first version from that game (Series 2 Drobot in Giants). Outside
-  // a game tab, the version played last, else the first. A file never played counts by its place, not its date: with a
+  // The version a character's card stands for in the current tab, among the versions of the tab's game: the first one
+  // the player has, which is the normal one (the catalog's order; checked for every card, 2026-12-22), else the first
+  // (Series 2 Drobot in Giants). With portal_menu_card_last_played, and always for magic items, companions and
+  // creation crystals (no normal one among them), the one played last. A file never played counts by its place, not its date: with a
   // folder of new figures the last one copied stood on the card, Dark Spyro for Spyro (auraoflucario991, 2026-12-22).
   const Version& ShownVersion(const Character& character) const {
     const std::string& game = CurrentTab().game;
     const Version* first = nullptr;
     const Version* best = nullptr;
     const OwnedFigure* best_owned = nullptr;
+    const bool last_played = REXCVAR_GET(portal_menu_card_last_played) || character.item || character.sidekick ||
+                             character.versions.front().sky->category == "Creation Crystals";
     for (const Version& v : character.versions) {
       if (!game.empty() && v.sky->game != game) continue;
+      if (!last_played && best) break;
       if (!first) first = &v;
       for (const SkylanderInfo* sky : {v.sky, v.bottom}) {
         const OwnedFigure* owned = library_.Owned(sky);
@@ -8394,6 +8401,19 @@ std::vector<PortalEntry> PortalEntries() {
   return entries;
 }
 
+// What an entry is called on the screen, a crystal by its Imaginator's own name; for the log the catalog's name (the
+// player's own names stay out of reports).
+std::string EntryName(const PortalEntry& e, bool for_log = false) {
+  std::vector<const SkylanderInfo*> known;
+  for (const SkylanderInfo* sky : e.figures) {
+    if (sky) known.push_back(sky);
+  }
+  std::string name = known.empty() ? std::string("?") : for_log ? ComboName(known) : ShownComboName(known);
+  // A trap with who it holds (TrapTeamRecomp #17).
+  if (e.trap) name += ": " + TrapVillainText(*e.trap);
+  return name;
+}
+
 // Opens when the game shows its portal error and stays until the player continues or closes it:
 // everything on the portal, what there is too much of marked, A marks a figure to take off,
 // Continue takes the marked ones off.
@@ -8412,7 +8432,7 @@ class PortalCheckDialog final : public rex::ui::ImGuiDialog {
       }
     }
     std::string list;
-    for (const PortalEntry& e : entries_) list += (list.empty() ? "" : ", ") + NameOf(e);
+    for (const PortalEntry& e : entries_) list += (list.empty() ? "" : ", ") + EntryName(e, true);
     REXLOG_INFO("Portal check: the game reports a problem with the figures (reason {}); on the "
                 "portal: {}",
                 reason_, list);
@@ -8467,17 +8487,6 @@ class PortalCheckDialog final : public rex::ui::ImGuiDialog {
       case PortalEntry::Kind::kSidekick: return Count(PortalEntry::Kind::kSidekick) > 1;
       default: return !e.player || reason_ == kReasonTooManyCharacters;
     }
-  }
-
-  static std::string NameOf(const PortalEntry& e) {
-    std::vector<const SkylanderInfo*> known;
-    for (const SkylanderInfo* sky : e.figures) {
-      if (sky) known.push_back(sky);
-    }
-    std::string name = known.empty() ? std::string("?") : ComboName(known);
-    // A trap with who it holds (TrapTeamRecomp #17).
-    if (e.trap) name += ": " + TrapVillainText(*e.trap);
-    return name;
   }
 
   std::string KindOf(const PortalEntry& e) const {
@@ -8561,7 +8570,7 @@ class PortalCheckDialog final : public rex::ui::ImGuiDialog {
           slots.erase(std::remove(slots.begin(), slots.end(), slot), slots.end());
         }
       }
-      REXLOG_INFO("Portal check: took off {}", NameOf(e));
+      REXLOG_INFO("Portal check: took off {}", EntryName(e, true));
     }
     Close();
   }
@@ -8652,7 +8661,7 @@ class PortalCheckDialog final : public rex::ui::ImGuiDialog {
       DrawFigurePicture(dl, {r0.x + S(10), r0.y + S(8)}, {r0.x + S(10) + pic, r0.y + S(8) + pic},
                         e.figures.empty() ? nullptr : e.figures[0], S(10));
       const float tx = r0.x + S(24) + pic;
-      Label(dl, BoldFont(), S(24), {tx, r0.y + S(12)}, kWhite, NameOf(e));
+      Label(dl, BoldFont(), S(24), {tx, r0.y + S(12)}, kWhite, EntryName(e));
       Label(dl, BoldFont(), S(18), {tx, r0.y + S(46)}, kDim, KindOf(e));
       float px = r1.x - S(16);
       const char* state = e.remove ? T(Text::kCheckOff) : T(Text::kCheckStays);
@@ -8743,17 +8752,6 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
   }
 
  private:
-  static std::string NameOf(const PortalEntry& e) {
-    std::vector<const SkylanderInfo*> known;
-    for (const SkylanderInfo* sky : e.figures) {
-      if (sky) known.push_back(sky);
-    }
-    std::string name = known.empty() ? std::string("?") : ComboName(known);
-    // A trap with who it holds (TrapTeamRecomp #17).
-    if (e.trap) name += ": " + TrapVillainText(*e.trap);
-    return name;
-  }
-
   // What a card is: whose Skylander, a trap / vehicle / sidekick, a magic item or adventure pack.
   static std::string KindOf(const PortalEntry& e) {
     char text[64];
@@ -8821,8 +8819,8 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
         slots.erase(std::remove(slots.begin(), slots.end(), slot), slots.end());
       }
     }
-    const std::string name = NameOf(e);
-    REXLOG_INFO("Portal overview: took off {}", name);
+    const std::string name = EntryName(e);
+    REXLOG_INFO("Portal overview: took off {}", EntryName(e, true));
     char text[160];
     std::snprintf(text, sizeof(text), T(Text::kOverviewTook), name.c_str());
     ShowToast(text);
@@ -8880,7 +8878,7 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
         const float tw = TextSize(BoldFont(), size, text).x, fit = std::min(size, size * (step - S(12)) / std::max(1.0f, tw));
         OutlinedLabel(dl, BoldFont(), fit, {f.x - tw * fit / size / 2, at}, colour, text, S(1.5f));
       };
-      line(NameOf(e), S(24), f.y + r + S(18), active ? kGold : kWhite);
+      line(EntryName(e), S(24), f.y + r + S(18), active ? kGold : kWhite);
       line(KindOf(e), S(18), f.y + r + S(50), kDim);
     }
     float x = page.hints.x;
@@ -8945,7 +8943,7 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
       const float pic = std::min(card_w - S(28), S(150));
       DrawFigurePicture(dl, {(c0.x + c1.x - pic) / 2, c0.y + S(16)}, {(c0.x + c1.x + pic) / 2, c0.y + S(16) + pic}, sky,
                         S(12));
-      const std::string name = NameOf(e);
+      const std::string name = EntryName(e);
       Label(dl, BoldFont(), S(20), {c0.x + S(12), c0.y + S(28) + pic}, kWhite, name, card_w - S(24));
       Label(dl, BoldFont(), S(16), {c0.x + S(12), c1.y - S(30)}, kDim, KindOf(e), card_w - S(24));
       x += card_w + gap;
