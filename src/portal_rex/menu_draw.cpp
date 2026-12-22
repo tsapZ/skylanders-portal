@@ -383,10 +383,12 @@ void DrawPanel(ImDrawList* dl, ImVec2 p0, ImVec2 p1) {
   // Slightly see-through, with a magic glow from the top.
   dl->AddRectFilled(p0, p1, Rgba(16, 22, 60, 205), r);
   const ImVec2 glow{(p0.x + p1.x) / 2, p0.y + S(40)};
-  for (int i = 6; i >= 1; --i) {
-    const float g = float(i) / 6.0f;
+  // Many faint steps: with six the rings showed.
+  constexpr int kGlowSteps = 30;
+  for (int i = kGlowSteps; i >= 1; --i) {
+    const float g = float(i) / kGlowSteps;
     dl->AddEllipseFilled(glow, {(p1.x - p0.x) * 0.45f * g, S(220) * g},
-                         IM_COL32(90, 70, 200, int(16 * (1.0f - g) + 4)));
+                         IM_COL32(90, 70, 200, 2), 0, 64);
   }
   if (!framed) {
     dl->AddRect(p0, p1, kGold, r, 0, S(4));

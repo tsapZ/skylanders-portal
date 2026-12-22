@@ -3627,12 +3627,15 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   }
 
   // Recent opens first, on its first Skylander (the item and sidekick cards before it are there
-  // to take off, not to be picked by a quick A); with nothing in it, the lifted figure's character.
+  // to take off, not to be picked by a quick A); with nothing in it, the lifted figure's character. In the new look it takes
+  // a few figures to open first: one or two on a page made for columns look like an empty menu.
   void OpenFirstTab() {
     tab_ = element_ = selected_ = scroll_row_ = 0;
     followed_row_ = SIZE_MAX;  // follow the choice again
     if (!library_.recent().empty()) selected_ = extras_.size();
-    if (library_.recent().empty() && extras_.empty() && library_.tabs().size() > 1) {
+    const bool few = library_.recent().empty() || (menu_draw::NewLook() && library_.recent().size() < 3);
+    if (few && extras_.empty() && library_.tabs().size() > 1) {
+      selected_ = 0;
       tab_ = 1;
       // The favourites and "All" come right after Recent: with nothing to open there, a game tab.
       while (tab_ + 1 < library_.tabs().size() && (library_.tabs()[tab_].favourites || library_.tabs()[tab_].all)) ++tab_;

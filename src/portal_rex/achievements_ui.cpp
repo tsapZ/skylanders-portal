@@ -344,7 +344,8 @@ class AchievementsMenu final : public rex::ui::ImGuiDialog {
                     Unlocked(), rows_.size(), score, total);
     }
     const ImVec2 ss = TextSize(BoldFont(), S(24), summary);
-    OutlinedLabel(dl, BoldFont(), S(24), {page.b.x - ss.x, page.a.y - S(66)}, kWhite, summary, S(1.5f));
+    OutlinedLabel(dl, BoldFont(), S(24), {page.b.x - ss.x, NewLook() ? CapCentredY(S(68) + S(29) * 0.85f, S(24)) : page.a.y - S(66)},
+                  kWhite, summary, S(1.5f));
 
     const ImVec2 l0 = page.a, l1 = page.b;
     page_classic_ = page.classic;
