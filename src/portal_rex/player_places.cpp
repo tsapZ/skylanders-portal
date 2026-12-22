@@ -6,10 +6,12 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <rex/cvar.h>
 
 #include "portal/screen_place.h"
+#include "portal_rex/player_menu.h"
 #include "portal_rex/portal_menu.h"
 
 REXCVAR_DECLARE(std::string, portal_swap_wheel_buttons);
@@ -25,12 +27,34 @@ constexpr auto kFresh = std::chrono::milliseconds(200);
 struct Spot {
   ScreenPoint point;
   Clock::time_point at{};
+  uint32_t toy = 0;  // g_figures only
 };
 
 std::mutex g_mutex;
 std::optional<portal::Matrix> g_camera;  // view x projection
 Clock::time_point g_camera_at{};
-Spot g_spots[4];
+Spot g_players[4];
+Spot g_figures[8];  // four players, a swap in between: the oldest makes room
+
+// g_mutex held.
+std::optional<ScreenPoint> InPicture(Clock::time_point now, float x, float y, float z) {
+  if (!g_camera || now - g_camera_at > kFresh) return std::nullopt;
+  const auto at = portal::OnScreen(*g_camera, x, y, z);
+  if (!at) return std::nullopt;
+  return ScreenPoint{(*at)[0], (*at)[1]};
+}
+
+std::optional<ScreenPoint> PlaceOf(uint32_t user) {
+  const uint32_t player = PlayerIndexOfUser(user);
+  const std::vector<uint16_t> toys = ToysOfPlayer(user);
+  std::lock_guard lock(g_mutex);
+  const auto now = Clock::now();
+  if (player < std::size(g_players) && now - g_players[player].at <= kFresh) return g_players[player].point;
+  for (const Spot& spot : g_figures) {
+    if (now - spot.at <= kFresh && std::find(toys.begin(), toys.end(), spot.toy) != toys.end()) return spot.point;
+  }
+  return std::nullopt;
+}
 
 }  // namespace
 
@@ -55,21 +79,31 @@ void NoteGameCamera(const float* view, const float* projection) {
   g_camera_at = Clock::now();
 }
 
-void NotePlayerPlace(uint32_t user, float x, float y, float z) {
-  if (user >= std::size(g_spots)) return;
+void NotePlayerPlace(uint32_t player, float x, float y, float z) {
+  if (player >= std::size(g_players)) return;
   const auto now = Clock::now();
   std::lock_guard lock(g_mutex);
-  if (!g_camera || now - g_camera_at > kFresh) return;
-  if (const auto at = portal::OnScreen(*g_camera, x, y, z)) g_spots[user] = {{(*at)[0], (*at)[1]}, now};
+  if (const auto point = InPicture(now, x, y, z)) g_players[player] = {*point, now};
+}
+
+void NoteFigurePlace(uint32_t toy, float x, float y, float z) {
+  const auto now = Clock::now();
+  std::lock_guard lock(g_mutex);
+  const auto point = InPicture(now, x, y, z);
+  if (!point) return;
+  Spot* place = &g_figures[0];
+  for (Spot& spot : g_figures) {
+    if (spot.toy == toy) {
+      place = &spot;
+      break;
+    }
+    if (spot.at < place->at) place = &spot;
+  }
+  *place = {*point, now, toy};
 }
 
 void UsePlayerPlaces() {
-  SetPlayerScreenPoint([](uint32_t user) -> std::optional<ScreenPoint> {
-    if (user >= std::size(g_spots)) return std::nullopt;
-    std::lock_guard lock(g_mutex);
-    if (Clock::now() - g_spots[user].at > kFresh) return std::nullopt;
-    return g_spots[user].point;
-  });
+  SetPlayerScreenPoint(&PlaceOf);
 }
 
 }  // namespace skylanders

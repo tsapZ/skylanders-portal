@@ -322,5 +322,8 @@ struct ScreenPoint {
   float x = 0, y = 0;
 };
 void SetPlayerScreenPoint(std::function<std::optional<ScreenPoint>(uint32_t user)> where);
+// The figure numbers (467 Enigma) of the Skylander a player has on the software portal, both halves of a swapped one.
+// UI thread only.
+std::vector<uint16_t> ToysOfPlayer(uint32_t user);
 
 }  // namespace skylanders

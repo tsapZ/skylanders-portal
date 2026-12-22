@@ -9121,6 +9121,14 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
                         });
 }
 
+std::vector<uint16_t> ToysOfPlayer(uint32_t user) {
+  std::vector<uint16_t> toys;
+  for (int slot : PlayerSkylanderSlots(user)) {
+    if (const SkylanderInfo* sky = FigureIn(slot)) toys.push_back(sky->id);
+  }
+  return toys;
+}
+
 void SetPlayerScreenPoint(std::function<std::optional<ScreenPoint>(uint32_t user)> where) {
   g_player_point = std::move(where);
 }
