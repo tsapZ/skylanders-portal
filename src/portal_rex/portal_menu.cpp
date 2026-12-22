@@ -1771,8 +1771,8 @@ class Library {
         columns(own, kinds[size_t(kind)]);
         out.push_back(std::move(own));
       };
-      add_kind(Kind::kCrystals);
       if (!like.favourites) add_items(like, item_rows(like.game));  // a magic item can't be a favourite
+      add_kind(Kind::kCrystals);
       add_kind(Kind::kVehicles);
       add_kind(Kind::kTraps);
     }
