@@ -3614,7 +3614,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (!card || !sky) return library_.Owned(sky);
     if (card->sky != sky) return nullptr;
     if (!guest_held_ || guest_held_index_ != card->figure.index || Clock::now() - guest_held_time_ > std::chrono::seconds(1)) {
-      guest_held_.reset();
+      if (guest_held_index_ != card->figure.index) guest_held_.reset();  // else the last one, should a read fall into a write
       guest_held_index_ = card->figure.index;
       guest_held_time_ = Clock::now();
       if (const auto data = NetworkGuestFigureData(guest_slot_, card->figure)) {
