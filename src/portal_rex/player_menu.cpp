@@ -408,6 +408,19 @@ void AddSwapWheelSettings(SettingsPage& page) {
        "erscheint es an der Lebensleiste.",
        {{"skylander", "Above the Skylander", "\xC3\x9C" "ber dem Skylander"},
         {"bar", "Health bar", "Lebensleiste"}}});
+  page.settings.push_back(
+      {"portal_swap_row", "Small preview", "Kleine Vorschau",
+       "Three Skylanders you can swap to, small above your health bar.",
+       "Drei Skylander zum Wechseln, klein \xC3\xBC" "ber deiner Lebensleiste.",
+       {{"", "Off", "Aus"},
+        {"swap", "A few seconds after a swap", "Kurz nach einem Wechsel"},
+        {"always", "Always", "Immer"}}});
+  page.settings.push_back(
+      {"portal_swap_row_from", "The three in the preview", "Die drei in der Vorschau",
+       "The ones you played last, or the ones you pinned yourself: R3 under Recent in the portal menu.",
+       "Die zuletzt gespielten oder die, die du selbst angepinnt hast: R3 unter Zuletzt im Portal-Men\xC3\xBC.",
+       {{"recent", "Played last", "Zuletzt gespielt"},
+        {"pinned", "My pins", "Meine angepinnten"}}});
 }
 
 }  // namespace skylanders

@@ -91,6 +91,12 @@ REXCVAR_DEFINE_BOOL(portal_menu_take_off, false, "Portal",
 REXCVAR_DEFINE_BOOL(portal_menu_classic, false, "Portal",
                     "The portal menu's earlier look: framed cards with names, one element at a time. Off: a column per element "
                     "and the chosen Skylander in a stone portal");
+REXCVAR_DEFINE_STRING(portal_swap_row, "", "Portal",
+                      "Three Skylanders to swap to, small above the health bar: empty (never), \"swap\" (a few seconds after "
+                      "a swap) or \"always\"");
+REXCVAR_DEFINE_STRING(portal_swap_row_from, "recent", "Portal",
+                      "Which ones portal_swap_row shows: \"recent\" (the last played) or \"pinned\" (the player's pins, R3 "
+                      "under Recent in the portal menu)");
 REXCVAR_DEFINE_STRING(portal_menu_leave_button, "b", "Portal",
                       "The button of the game's portal screen that lets a second player leave "
                       "(\"b\" in Giants and Swap Force, \"rs\" in Spyro's Adventure); the menu's "
@@ -7080,6 +7086,110 @@ void OpenSwapWheel(DeviceId device, uint32_t user) {
   }
 }
 
+// The three Skylanders a swap would most likely take, small above the player's health bar (the owner, 2026-12-22: a small
+// wheel that grows into the big one while its button is held). Only shows; off by default. UI thread.
+class SwapRowOverlay final : public rex::ui::ImGuiDialog {
+ public:
+  explicit SwapRowOverlay(rex::ui::ImGuiDrawer* drawer) : ImGuiDialog(drawer) {}
+
+ protected:
+  void OnDraw(ImGuiIO& io) override {
+    const std::string when = REXCVAR_GET(portal_swap_row);
+    if (when.empty() || !GetSoftwarePortal()) return;
+    SetScale(io.DisplaySize.y / 1080.0f);
+    const auto now = Clock::now();
+    if (now - looked_ > std::chrono::milliseconds(500)) {
+      looked_ = now;
+      for (uint32_t user = 0; user < rows_.size(); ++user) Look(user, now);
+    }
+    const bool menu = menu_input::MenuOpen();
+    for (uint32_t user = 0; user < rows_.size(); ++user) {
+      Row& row = rows_[user];
+      // Not over a menu, the big wheel, or while the game says the Skylander isn't in the picture (a film, a level loading).
+      const bool wanted = !menu && !row.places.empty() && !g_wheels[user] && (!g_player_point || g_player_point(user)) &&
+                          (when == "always" || now - row.changed < std::chrono::seconds(5));
+      row.shown = std::clamp(row.shown + (wanted ? 1.0f : -1.0f) * io.DeltaTime / 0.25f, 0.0f, 1.0f);
+      if (row.shown > 0) Draw(io, user, row);
+    }
+  }
+
+ private:
+  struct Place {
+    const SkylanderInfo* top = nullptr;
+    const SkylanderInfo* bottom = nullptr;
+    bool on = false;
+  };
+  struct Row {
+    std::vector<std::filesystem::path> on_portal;
+    std::string seen;  // the lists' times and the setting, when it was made
+    std::vector<Place> places;
+    Clock::time_point changed{};
+    float shown = 0;
+  };
+
+  // Reads the lists again only when one of them, the setting or the player's figure changed.
+  void Look(uint32_t user, Clock::time_point now) {
+    Row& row = rows_[user];
+    std::vector<std::filesystem::path> on_portal;
+    for (int slot : PlayerSkylanderSlots(user)) {
+      if (auto source = GetSoftwarePortal()->Source(slot)) on_portal.push_back(source->lexically_normal());
+    }
+    const bool pins = REXCVAR_GET(portal_swap_row_from) == "pinned";
+    std::string seen = pins ? "p" : "r";
+    for (const std::filesystem::path& file : {PinnedFile(user), RecentFile(user)}) {
+      std::error_code ec;
+      const auto time = std::filesystem::last_write_time(file, ec);
+      seen += ec ? "-" : std::to_string(time.time_since_epoch().count());
+    }
+    if (on_portal == row.on_portal && seen == row.seen) return;
+    if (!on_portal.empty() && on_portal != row.on_portal) row.changed = now;
+    row.on_portal = on_portal;
+    row.seen = seen;
+    row.places.clear();
+    if (on_portal.empty()) return;
+    for (const auto& paths : pins ? LoadEntries(PinnedFile(user)) : LoadRecentPaths(user)) {
+      const bool on = std::any_of(paths.begin(), paths.end(), [&](const std::filesystem::path& path) {
+        return std::find(on_portal.begin(), on_portal.end(), path.lexically_normal()) != on_portal.end();
+      });
+      if (on && !pins) continue;  // the last played: the ones before this one
+      const std::vector<const SkylanderInfo*> figures = FiguresOfFiles(paths);
+      if (figures.empty()) continue;
+      row.places.push_back({figures.front(), figures.size() > 1 ? figures[1] : nullptr, on});
+      if (row.places.size() == 3) break;
+    }
+  }
+
+  static void Draw(ImGuiIO& io, uint32_t user, const Row& row) {
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const int first_vertex = dl->VtxBuffer.Size;
+    const uint32_t player = PlayerIndexOfUser(user);
+    const float r = S(27), step = S(66), side = S(262) + (player >= 2 ? S(400) : 0.0f);
+    const float middle = player % 2 == 0 ? side : io.DisplaySize.x - side, y = S(742);
+    float x = middle - step * float(row.places.size() - 1) / 2;
+    for (const Place& place : row.places) {
+      const Element element = ElementOf(*place.top);
+      dl->AddCircleFilled({x, y + S(2)}, r + S(5), Rgba(8, 14, 36, 110), 32);
+      dl->AddCircleFilled({x, y}, r + S(3), Rgba(214, 206, 186), 32);
+      dl->AddCircleFilled({x, y}, r, ElementColor(element, 0.8f, 255), 32);
+      DrawFigurePicture(dl, {x - r, y - r}, {x + r, y + r}, place.top, r);
+      if (place.bottom && portal::SwapperPartner(*place.top) != place.bottom) {
+        const float s = r * 0.45f;
+        const ImVec2 q{x + r * 0.62f, y + r * 0.62f};
+        dl->AddCircleFilled(q, s + S(2), Rgba(214, 206, 186), 24);
+        DrawFigurePicture(dl, {q.x - s, q.y - s}, {q.x + s, q.y + s}, place.bottom, s);
+      }
+      if (place.on) dl->AddCircleFilled({x, y}, r + S(3), Rgba(10, 24, 62, 150), 32);
+      x += step;
+    }
+    FadeVertices(dl, first_vertex, row.shown);
+  }
+
+  std::array<Row, rex::input::kMaxGuestUsers> rows_;
+  Clock::time_point looked_{};
+};
+
+std::unique_ptr<SwapRowOverlay> g_swap_row;  // UI thread only
+
 std::unique_ptr<Toast> g_toast;  // UI thread only
 
 // --- Portal check -------------------------------------------------------------------------------
@@ -8176,6 +8286,7 @@ void ShutdownPortalMenu() {
   g_menu_frame.reset();
   g_menu_frame_tried = false;
   g_menu_bar.reset();
+  g_swap_row.reset();
   g_menu_bar_tried = false;
   g_immediate_drawer = nullptr;
 }
@@ -8675,6 +8786,7 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
   ImVec2 frame_size;
   menu_draw::MenuFrameTexture(frame_size);
   menu_draw::MenuBarTexture(frame_size);
+  g_swap_row = std::make_unique<SwapRowOverlay>(drawer);
   RegisterDevOverlay(drawer);  // the dev_overlay line (off by default)
   menu_input::SetOpenHandler([](DeviceId device, uint32_t user) {
     if (!g_app_context) return;
