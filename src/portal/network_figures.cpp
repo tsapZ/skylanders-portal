@@ -33,16 +33,19 @@ std::optional<NetworkFigureRequest> ReadNetworkFigureRequest(NetworkFiguresBlock
   return request;
 }
 
-std::optional<std::vector<NetworkGuestFigure>> ReadNetworkGuestList(NetworkFiguresBlock& block) {
+std::optional<std::vector<NetworkGuestFigure>> ReadNetworkGuestList(NetworkFiguresBlock& block,
+                                                                    NetworkFiguresLongBlock* whole) {
   const uint32_t before = Load(block.list_sequence);
   if (before & 1) return std::nullopt;
   if (Load(block.magic) != kNetworkFiguresMagic || Load(block.version) != kNetworkFiguresVersion) return std::nullopt;
   const uint32_t count = std::min<uint32_t>(Load(block.list_count), kGuestListMax);
+  const uint32_t more =
+      whole && count == kGuestListMax ? std::min<uint32_t>(Load(whole->more_count), kGuestListMore) : 0;
   std::vector<NetworkGuestFigure> list;
-  list.reserve(count);
-  for (uint32_t i = 0; i < count; ++i) {
+  list.reserve(count + more);
+  for (uint32_t i = 0; i < count + more; ++i) {
     NetworkFigureEntry entry;
-    std::memcpy(&entry, &block.list[i], sizeof entry);
+    std::memcpy(&entry, i < count ? &block.list[i] : &whole->more[i - count], sizeof entry);
     NetworkGuestFigure figure;
     figure.index = static_cast<int32_t>(i);
     figure.id = entry.id;

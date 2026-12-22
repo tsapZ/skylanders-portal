@@ -110,6 +110,21 @@ int main() {
   REQUIRE_OR_RETURN(list.has_value());
   CHECK(list->size() == kGuestListMax);
   block->list_count = 2;
+  // The longer part: read on from 256, its count cut to the field, and only behind a full first part.
+  auto whole = std::make_unique<NetworkFiguresLongBlock>();
+  std::memcpy(&whole->block, block.get(), sizeof *block);
+  whole->more[1] = {0x10, 0x0000, "Spyro"};
+  whole->more_count = 2;
+  list = ReadNetworkGuestList(whole->block, whole.get());
+  REQUIRE_OR_RETURN(list.has_value() && list->size() == 2);
+  whole->block.list_count = kGuestListMax;
+  list = ReadNetworkGuestList(whole->block, whole.get());
+  REQUIRE_OR_RETURN(list.has_value() && list->size() == kGuestListMax + 2);
+  CHECK(list->back().index == 257 && list->back().id == 0x10 && list->back().name == "Spyro");
+  whole->more_count = 100000;
+  list = ReadNetworkGuestList(whole->block, whole.get());
+  REQUIRE_OR_RETURN(list.has_value());
+  CHECK(list->size() == kGuestListMax + kGuestListMore);
   // The pick: the index, then the count up.
   WriteNetworkGuestPick(*block, 1);
   CHECK(block->pick_sequence == 1 && block->pick_index == 1);

@@ -64,6 +64,7 @@ FigureKey KeyOf(const portal::FigureData& data) {
 struct State {
   std::mutex mutex;
   portal::NetworkFiguresBlock* block = nullptr;  // set once by the thread
+  portal::NetworkFiguresLongBlock* whole = nullptr;  // the same, when it has the longer list's part
   std::optional<portal::FigureData> guest;       // the guest's figure while it is on, as written last
   // The menu's pick (PickNetworkFigure): for whom the figure that comes next goes on, and where.
   std::optional<uint32_t> pick_user;
@@ -89,15 +90,24 @@ State& GetState(int guest) {
   return states[guest];
 }
 
-portal::NetworkFiguresBlock* OpenBlock(int guest) {
+// Guest `guest`'s block, or nullptr. `whole`: the same when the add-on made it with the longer list's part.
+portal::NetworkFiguresBlock* OpenBlock(int guest, portal::NetworkFiguresLongBlock*& whole) {
   HANDLE mapping = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, kBlockNames[guest]);
   if (!mapping) return nullptr;
   auto* view = static_cast<portal::NetworkFiguresBlock*>(
-      MapViewOfFile(mapping, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(portal::NetworkFiguresBlock)));
+      MapViewOfFile(mapping, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, 0));  // all of it, its size says which
+  MEMORY_BASIC_INFORMATION info{};
+  if (view && (!VirtualQuery(view, &info, sizeof info) || info.RegionSize < sizeof(portal::NetworkFiguresBlock))) {
+    UnmapViewOfFile(view);
+    view = nullptr;
+  }
   if (!view) {
     CloseHandle(mapping);
     return nullptr;
   }
+  whole = info.RegionSize >= sizeof(portal::NetworkFiguresLongBlock)
+              ? reinterpret_cast<portal::NetworkFiguresLongBlock*>(view)
+              : nullptr;
   // The mapping stays open for the whole process (the view keeps the block alive for the add-on's
   // next run too; it opens the same named block again).
   return view;
@@ -266,11 +276,13 @@ void Poll(int guest, int poll, portal::NetworkFiguresBlock*& block) {
   State& state = GetState(guest);
   if (!block) {
     if (poll % kOpenEveryPolls != 0) return;
-    block = OpenBlock(guest);
+    portal::NetworkFiguresLongBlock* whole = nullptr;
+    block = OpenBlock(guest, whole);
     if (!block) return;
     {
       std::lock_guard lock(state.mutex);
       state.block = block;
+      state.whole = whole;
     }
     if (guest == 0) {
       REXLOG_INFO("Co-op: the add-on's figure block is there");
@@ -339,13 +351,15 @@ std::vector<portal::NetworkGuestFigure> NetworkGuestFigures(int guest) {
   if (guest < 0 || guest >= kNetworkPadSlots) return {};
   State& state = GetState(guest);
   portal::NetworkFiguresBlock* block;
+  portal::NetworkFiguresLongBlock* whole;
   {
     std::lock_guard lock(state.mutex);
     block = state.block;
+    whole = state.whole;
   }
   // A list being written is read again a moment later.
   for (int tries = 0; block && tries < 5; ++tries) {
-    if (auto list = portal::ReadNetworkGuestList(*block)) return std::move(*list);
+    if (auto list = portal::ReadNetworkGuestList(*block, whole)) return std::move(*list);
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
   }
 #else
