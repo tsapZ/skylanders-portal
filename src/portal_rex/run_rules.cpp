@@ -377,6 +377,13 @@ bool Fallen(const portal::SkylanderInfo& figure) {
   return !fallen.empty() && logic::ListHas(fallen, portal::CharacterName(sky));
 }
 
+logic::Grave GraveOf(const portal::SkylanderInfo& figure) {
+  if (!Nuzlocke()) return {};
+  const portal::SkylanderInfo& sky = RunFigure(figure);
+  std::lock_guard lock(g_mutex);
+  return logic::GraveOf(State(), portal::CharacterName(sky));
+}
+
 bool Hidden(const portal::SkylanderInfo& sky) { return Nuzlocke() && Locked(sky) && !Fallen(sky); }
 
 std::vector<std::string> Packs(uint32_t user) {
@@ -411,12 +418,12 @@ bool RedrawPacks() {
   }, "three new packs", {});
 }
 
-bool Fell(const portal::SkylanderInfo& figure) {
+bool Fell(const portal::SkylanderInfo& figure, std::string_view place, uint32_t level) {
   if (!Nuzlocke() || !InPlay()) return false;
   const portal::SkylanderInfo& sky = RunFigure(figure);
   if (KeyOf(sky).empty()) return false;
   const std::string_view name = portal::CharacterName(sky);
-  return Change([&](logic::RunState& state) { return logic::Fall(state, name); }, "fell and is out of the run", name);
+  return Change([&](logic::RunState& state) { return logic::Fall(state, name, place, level); }, "fell and is out of the run", name);
 }
 
 Standing CurrentStanding() {

@@ -151,6 +151,7 @@ RunState ParseRunState(std::string_view text) {
     if (line.starts_with("offer=")) state.offer = std::string(line.substr(6));
     if (line.starts_with("shop=")) state.shop = std::string(line.substr(5));
     if (line.starts_with("fallen=")) state.fallen = std::string(line.substr(7));
+    if (line.starts_with("graves=")) state.graves = std::string(line.substr(7));
     if (line.starts_with("packs=")) state.packs = std::string(line.substr(6));
     if (line.starts_with("starters=")) state.starters = std::min<uint32_t>(Number(line.substr(9)), 99);
     if (line.starts_with("redrawn=")) state.redrawn = std::min<uint32_t>(Number(line.substr(8)), 99);
@@ -166,6 +167,7 @@ std::string FormatRunState(const RunState& state) {
   if (!state.offer.empty()) out += "offer=" + state.offer + "\n";
   if (!state.shop.empty()) out += "shop=" + state.shop + "\n";
   if (!state.fallen.empty()) out += "fallen=" + state.fallen + "\n";
+  if (!state.graves.empty()) out += "graves=" + state.graves + "\n";
   if (!state.packs.empty()) out += "packs=" + state.packs + "\n";
   if (state.starters) out += "starters=" + std::to_string(state.starters) + "\n";
   if (state.redrawn) out += "redrawn=" + std::to_string(state.redrawn) + "\n";
@@ -407,14 +409,30 @@ std::string OpenPack(RunState& state, size_t index) {
   return packs[index];
 }
 
-bool Fall(RunState& state, std::string_view name) {
+bool Fall(RunState& state, std::string_view name, std::string_view place, uint32_t level) {
   if (!state.nuzlocke || !ListHas(state.open, name)) return false;
   for (const std::string& item : SplitList(state.open)) {
     // The list's own spelling, whatever the caller's.
-    if (NameKey(item) == NameKey(name)) state.fallen = ListAdd(state.fallen, item);
+    if (NameKey(item) != NameKey(name)) continue;
+    state.fallen = ListAdd(state.fallen, item);
+    if (place.empty() && !level) continue;
+    std::string grave = item + "|";
+    for (const char c : place) grave += c == ';' || c == '|' || c == '\n' || c == '\r' ? ' ' : c;  // the list's own signs
+    state.graves += (state.graves.empty() ? "" : ";") + grave + "|" + std::to_string(level);
   }
   state.open = Without(state.open, name);
   return true;
+}
+
+Grave GraveOf(const RunState& state, std::string_view name) {
+  Grave out;
+  for (const std::string& item : SplitList(state.graves)) {
+    const size_t first = item.find('|'), last = item.rfind('|');
+    if (first == std::string::npos || last == first || NameKey(item.substr(0, first)) != NameKey(name)) continue;
+    out.place = item.substr(first + 1, last - first - 1);
+    out.level = Number(std::string_view(item).substr(last + 1));
+  }
+  return out;
 }
 
 bool RunLost(const RunState& state) {

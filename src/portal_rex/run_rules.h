@@ -31,6 +31,7 @@
 
 #include "portal/figure_catalog.h"
 #include "portal/figure_stats.h"
+#include "portal/run_logic.h"
 
 REXCVAR_DECLARE(bool, run_soul_gems);
 REXCVAR_DECLARE(bool, run_level_random);
@@ -61,6 +62,8 @@ void SetPlayable(const std::vector<std::string>& characters);
 // keeps its place in the menu, crossed out, and can't be put on (Locked).
 bool Hidden(const portal::SkylanderInfo& sky);
 bool Fallen(const portal::SkylanderInfo& sky);
+// Where a fallen one fell, for its page in the menu.
+portal::run::Grave GraveOf(const portal::SkylanderInfo& sky);
 
 // The packs `user` chooses the first Skylander from (dealt when there are none yet), empty when they have one or no
 // Nuzlocke run is on. OpenPack: who was in pack `index`, now in the run; "" when that isn't possible.
@@ -72,7 +75,8 @@ bool RedrawPacks();
 
 // The game says this Skylander is out of health: in a Nuzlocke run it is gone now. True when it was in the run; not in a
 // hub.
-bool Fell(const portal::SkylanderInfo& sky);
+// `place`: the level's name, `level`: the Skylander's own (0: not known).
+bool Fell(const portal::SkylanderInfo& sky, std::string_view place, uint32_t level);
 
 // How the Nuzlocke run stands.
 struct Standing {

@@ -64,11 +64,13 @@ void TestNuzlocke() {
 
   // Fallen: gone, never offered or dealt again, also after the file was read back.
   CHECK(!Fall(s, "Nobody"));
-  CHECK(Fall(s, NameKey(first)));
+  CHECK(Fall(s, NameKey(first), "Shattered; Island|", 6));
   CHECK(!ListHas(s.open, first) && s.fallen == first && !RunLost(s));
   CHECK(!Fall(s, first));
   RunState back = ParseRunState(FormatRunState(s));
   CHECK(back.fallen == s.fallen && back.starters == 1 && back.redrawn == 1);
+  CHECK(GraveOf(back, first).place == "Shattered  Island " && GraveOf(back, first).level == 6);
+  CHECK(GraveOf(back, "Nobody").place.empty() && !GraveOf(back, "Nobody").level);
   back.nuzlocke = true;
   for (int i = 0; i < 400; ++i) {
     back.done.clear();
@@ -77,6 +79,7 @@ void TestNuzlocke() {
   }
   CHECK(!ListHas(back.open, first));
   CHECK(Fall(s, freed[0]) && RunLost(s));
+  CHECK(GraveOf(s, freed[0]).place.empty() && GraveOf(s, first).level == 6);
   s.picks = 1;
   CHECK(!RunLost(s));  // a choice still waits
 

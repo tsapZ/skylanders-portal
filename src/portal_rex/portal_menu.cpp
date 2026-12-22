@@ -54,6 +54,7 @@
 #include "dev/input_script.h"
 #include "dev/where.h"
 #include "portal_rex/dev_overlay.h"
+#include "portal_rex/discord_presence.h"
 #include "portal_rex/achievements_ui.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/player_menu.h"
@@ -325,6 +326,8 @@ enum class Text {
   kFell,
   kFallen,
   kFallenInfo,
+  kFallenIn,
+  kFallenInAt,
   kRunLost,
   kNewNuzlockeInfo,
   kNewNuzlockeAsk,
@@ -525,6 +528,8 @@ constexpr const char* kEnglish[] = {
     "%s fell and is out of the run.",
     "Fallen",
     "Gone until you start a new run.",
+    "In %s. Gone for this run.",
+    "In %s, at level %u. Gone for this run.",
     "Everyone fell, the run is over. Options > Game mode > New run starts again.",
     "Three new packs: everyone in the run is gone, in all six games",
     "Your run is deleted, and all six games start again with three packs. This can't be undone.",
@@ -735,6 +740,8 @@ constexpr const char* kGerman[] = {
     "%s ist gefallen und nicht mehr im Durchlauf.",
     "Gefallen",
     "Weg, bis du einen neuen Durchlauf startest.",
+    "In %s. F\xC3\xBCr diesen Durchlauf weg.",
+    "In %s, auf Level %u. F\xC3\xBCr diesen Durchlauf weg.",
     "Alle sind gefallen, der Durchlauf ist vorbei. Optionen > Spielmodus > Neuer Durchlauf f\xC3\xA4ngt neu an.",
     "Drei neue Packs: Alle im Durchlauf sind weg, in allen sechs Spielen",
     "Dein Durchlauf wird gel\xC3\xB6scht, und alle sechs Spiele fangen wieder mit drei Packs an. Das l\xC3\xA4sst "
@@ -6001,7 +6008,13 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     y += S(44);
     if (run::Fallen(*figures[0])) {
       Label(dl, BoldFont(), S(30), {x, y}, Rgba(244, 96, 88), T(Text::kFallen));
-      Label(dl, BoldFont(), S(22), {x, y + S(42)}, kDim, T(Text::kFallenInfo), width);
+      const auto grave = run::GraveOf(*figures[0]);
+      char where[256];
+      std::snprintf(where, sizeof(where), "%s", T(Text::kFallenInfo));
+      if (!grave.place.empty()) {
+        std::snprintf(where, sizeof(where), T(grave.level ? Text::kFallenInAt : Text::kFallenIn), grave.place.c_str(), grave.level);
+      }
+      Label(dl, BoldFont(), S(22), {x, y + S(42)}, kDim, where, width);
       return;
     }
     // A swapper's details show one half at a time, each with its own level, gold and hat.
@@ -9221,7 +9234,14 @@ void PlayerSkylanderTired(uint32_t user) {
       if (g_tired.insert(key).second) {
         REXLOG_INFO("Portal menu: {} is out of health for this level (marked)", FigureName(*sky));
       }
-      if (run::Fell(*sky)) {
+      // Its level from the figure as it stands on the portal now.
+      uint32_t level = 0;
+      if (portal::SoftwarePortal* software = GetSoftwarePortal()) {
+        if (const auto data = software->Figure(slot)) {
+          if (const auto stats = portal::ParseFigureStats(*data)) level = stats->level;
+        }
+      }
+      if (run::Fell(*sky, CurrentLevelName(), level)) {
         char line[256];
         std::snprintf(line, sizeof(line), T(Text::kFell), std::string(portal::CharacterName(*sky)).c_str());
         const bool lost = run::CurrentStanding().lost;

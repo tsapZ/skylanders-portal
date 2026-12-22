@@ -30,6 +30,8 @@ void StartDiscordPresence(std::string_view game);
 // provider the status shows no level. Called on the status thread.
 using DiscordLevelNameProvider = std::function<std::string(const std::string& level)>;
 void SetDiscordLevelNames(DiscordLevelNameProvider provider);
+// The level being played by that name ("": none, or the game gave no names), for other pages too. Any thread.
+std::string CurrentLevelName();
 
 // The F4 > Spiel row for discord_presence (on / off, takes effect at once). Every game's game
 // page has it.

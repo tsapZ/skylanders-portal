@@ -505,6 +505,8 @@ void StartDiscordPresence(std::string_view game) {
   }
 }
 
+std::string CurrentLevelName() { return LevelText(); }
+
 void SetDiscordLevelNames(DiscordLevelNameProvider provider) {
   std::lock_guard lock(g_names_mutex);
   g_level_names = std::move(provider);

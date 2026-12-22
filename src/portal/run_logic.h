@@ -75,6 +75,7 @@ struct RunState {
   std::string shop;    // what the shop has until the next level is finished for the first time
   // A Nuzlocke run only (Core of Light #263), kept in a file of its own, so a Soul Gem run going on stays as it is:
   std::string fallen;     // the Skylanders that fell: gone until a new run
+  std::string graves;     // where they fell: a ';' list of "<name>|<level's name>|<the Skylander's level>"
   std::string packs;      // the packs to choose a first Skylander from, one in each
   uint32_t starters = 0;  // first Skylanders taken from packs: one per player
   uint32_t redrawn = 0;   // how often the packs were drawn again
@@ -148,7 +149,14 @@ bool RedrawPacks(RunState& state, std::string_view game, uint32_t allowed, const
 // Opens pack `index`: the Skylander in it joins, the others go. Its name, "" when there is no such pack.
 std::string OpenPack(RunState& state, size_t index);
 // `name` fell: out of the run. False when it wasn't in it (one that fell before, another player's).
-bool Fall(RunState& state, std::string_view name);
+// `place`: the level's name as the player reads it ("": not known), `level`: the Skylander's own (0: not known).
+bool Fall(RunState& state, std::string_view name, std::string_view place = {}, uint32_t level = 0);
+// Where `name` fell; empty for one that didn't, or from a run file without it.
+struct Grave {
+  std::string place;
+  uint32_t level = 0;
+};
+Grave GraveOf(const RunState& state, std::string_view name);
 // Whether the run is over: somebody fell, nobody is left and no choice waits.
 bool RunLost(const RunState& state);
 
