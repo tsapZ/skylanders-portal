@@ -28,6 +28,7 @@
 
 #include "dev/where.h"
 #include "portal_rex/menu_draw.h"
+#include "portal_rex/portal_look.h"
 #include "portal_rex/pc_facts.h"
 #include "portal_rex/png_file.h"
 #include "portal_rex/portal_menu.h"
@@ -299,8 +300,7 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
       const bool hovered = ImGui::IsMouseHoveringRect(r0, r1);
       if (hovered && (io.MouseDelta.x != 0 || io.MouseDelta.y != 0)) kind_ = i;
       const bool chosen = i == kind_;
-      dl->AddRectFilled(r0, r1, chosen ? Rgba(60, 70, 140, 240) : Rgba(24, 30, 70, 220), S(14));
-      if (chosen) dl->AddRect(r0, r1, kGold, S(14), 0, S(3));
+      DrawListRow(dl, r0, r1, chosen);
       Label(dl, BoldFont(), S(24), {r0.x + S(20), CapCentredY((r0.y + r1.y) / 2, S(24))}, kWhite,
             Tr(kKinds[i].en, kKinds[i].de));
       if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {

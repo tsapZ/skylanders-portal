@@ -169,6 +169,7 @@ enum class Text {
   kShowGames,
   kOwnedOnly,
   kClassicLook,
+  kOpensLevels,
   kOn,
   kOff,
   kToggle,
@@ -323,6 +324,7 @@ constexpr const char* kEnglish[] = {
     "Show games",
     "Only my figures",
     "Classic look",
+    "Open a level",
     "On",
     "Off",
     "Toggle",
@@ -483,6 +485,7 @@ constexpr const char* kGerman[] = {
     "Spiele anzeigen",
     "Nur eigene Figuren",
     "Klassische Ansicht",
+    "\xC3\x96" "ffnen ein Level",
     "An",
     "Aus",
     "Umschalten",
@@ -1210,6 +1213,7 @@ struct Tab {
   std::vector<Element> elements;         // game tabs: the element of each row
   std::vector<std::string> row_titles;   // items tab: the game of each row
   std::vector<std::vector<size_t>> rows;  // character indices per row
+  std::vector<size_t> packs_from;  // items tab: where a row's adventure packs begin, its size without any
   std::optional<Text> empty_text;         // kept while empty, with this line instead of cards
 };
 
@@ -1798,6 +1802,12 @@ class Library {
         if (characters_[i].debut_game == game) row.push_back(i);
       }
       if (row.empty()) continue;
+      // The adventure packs behind the magic items: they are there for the level they open (the owner, 2026-12-22).
+      const auto packs = std::stable_partition(row.begin(), row.end(), [&](size_t i) {
+        const uint32_t id = characters_[i].versions.front().sky->id;
+        return id < 300 || id >= 400;  // IsAdventurePack, further down
+      });
+      item_tab.packs_from.push_back(size_t(packs - row.begin()));
       item_tab.row_titles.emplace_back(GameShortName(game));
       item_tab.rows.push_back(std::move(row));
     }
@@ -3495,6 +3505,16 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const float W = io.DisplaySize.x, H = io.DisplaySize.y;
     if (NewLook() && state_ != State::kMessage) {
       DrawNewLook(dl, W, H, actions);
+    } else if (NewLook()) {
+      const MenuPage page = DrawMenuPage(dl, W, H, T(Text::kTitle), S(1400));
+      const float r = S(230);
+      const ImVec2 c{W / 2, page.a.y + S(270)};
+      const ImU32 light = Rgba(150, 190, 240);
+      DrawStonePortal(dl, c, r, light, false);
+      DrawStonePortal(dl, c, r, light, true);
+      const float below = c.y + r * kStonePortalBelow + S(40);
+      DrawMessage(dl, {page.a.x - S(60), below - S(60)}, {page.b.x + S(60), below + S(120)}, actions);
+      DrawFooter(dl, {page.hints.x - S(38), 0}, {page.hints_right + S(38), page.hints.y + S(54)});
     } else {
       // The game stays visible, dimmed, around and slightly through the panel.
       dl->AddRectFilled({0, 0}, {W, H}, Rgba(6, 10, 30, 120));
@@ -3970,17 +3990,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       if (a.accept) Activate();
       return;
     }
-    const size_t cols = std::max<size_t>(1, columns_);
     if (a.left && selected_ > 0) --selected_;
     if (a.right && selected_ + 1 < count) ++selected_;
-    if (a.up && selected_ >= cols) selected_ -= cols;
-    if (a.down) {
-      if (selected_ + cols < count) {
-        selected_ += cols;
-      } else if (selected_ / cols < (count - 1) / cols) {
-        selected_ = count - 1;
-      }
-    }
+    const FieldGrid grid = Grid();
+    const auto [row, col] = grid.Cell(std::min(selected_, count - 1));
+    if (a.up && row > 0) selected_ = grid.At(row - 1, col);
+    if (a.down && row + 1 < grid.Rows()) selected_ = grid.At(row + 1, col);
     if (a.accept) Activate();
   }
 
@@ -5103,6 +5118,28 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     DrawScrollThumb(dl, a.x + float(cols) * step + S(8), top, column_end, longest, visible);
   }
 
+  // Pictures in rows of `cols`; those from `split` on begin a row of their own (the items tab's adventure packs, in the
+  // new look, which has a line of text over them). Moving down into a shorter row takes its last one.
+  struct FieldGrid {
+    size_t count, cols, split;
+    size_t Above() const { return (split + cols - 1) / cols; }
+    size_t Rows() const { return Above() + (count - split + cols - 1) / cols; }
+    std::pair<size_t, size_t> Cell(size_t i) const {
+      return i < split ? std::pair{i / cols, i % cols} : std::pair{Above() + (i - split) / cols, (i - split) % cols};
+    }
+    size_t At(size_t row, size_t col) const {
+      return row < Above() ? std::min(row * cols + col, split - 1)
+                           : std::min(split + (row - Above()) * cols + col, count - 1);
+    }
+  };
+  FieldGrid Grid() const {
+    const size_t count = ItemCount();
+    const Tab& tab = CurrentTab();
+    size_t split = count;
+    if (NewLook() && tab.items && element_ < tab.packs_from.size()) split = std::min(count, tab.packs_from[element_]);
+    return {count, std::max<size_t>(1, columns_), split};
+  }
+
   // Recent, a guest's own figures, the rows with names: pictures with their names under them.
   void DrawField(ImDrawList* dl, ImVec2 a, ImVec2 b) {
     const Tab& tab = CurrentTab();
@@ -5124,16 +5161,27 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const size_t count = ItemCount();
     const float step = std::min(S(158), (b.x - a.x) / 4), r = step * 0.35f, row_h = 2 * r + S(78);
     columns_ = std::max<size_t>(1, size_t((b.x - a.x) / step));
-    const size_t visible = std::max<size_t>(1, size_t((b.y - a.y + S(16)) / row_h));
-    const size_t rows = (count + columns_ - 1) / columns_;
+    const FieldGrid grid = Grid();
+    const size_t rows = grid.Rows();
+    // The line over the adventure packs takes room of its own.
+    const bool packs = grid.split < count;
+    const float heading = packs ? S(50) : 0.0f;
+    const size_t visible = std::max<size_t>(1, size_t((b.y - a.y + S(16) - heading) / row_h));
     if (selected_ != followed_card_) {
       followed_card_ = selected_;
       followed_row_ = SIZE_MAX;
     }
-    ScrollList(scroll_row_, followed_row_, wheel_, selected_ / columns_, visible, rows, state_ == State::kBrowsing);
-    for (size_t i = scroll_row_ * columns_; i < count && i < (scroll_row_ + visible) * columns_; ++i) {
-      const ImVec2 c{a.x + (float(i % columns_) + 0.5f) * step,
-                     a.y + float(i / columns_ - scroll_row_) * row_h + r + S(14)};
+    ScrollList(scroll_row_, followed_row_, wheel_, grid.Cell(std::min(selected_, count - 1)).first, visible, rows,
+               state_ == State::kBrowsing);
+    if (packs && grid.Above() >= scroll_row_ && grid.Above() < scroll_row_ + visible) {
+      OutlinedLabel(dl, BoldFont(), S(24),
+                    {a.x + step * 0.5f - r, a.y + float(grid.Above() - scroll_row_) * row_h + S(12)}, kDim,
+                    T(Text::kOpensLevels), S(1.5f));
+    }
+    for (size_t i = grid.At(scroll_row_, 0); i < count && grid.Cell(i).first < scroll_row_ + visible; ++i) {
+      const auto [row, col] = grid.Cell(i);
+      const ImVec2 c{a.x + (float(col) + 0.5f) * step,
+                     a.y + float(row - scroll_row_) * row_h + (i >= grid.split ? heading : 0.0f) + r + S(14)};
       if (FaceMouse(c, r, false)) {
         selected_ = i;
         if (ImGui::IsMouseClicked(0)) {
@@ -6719,11 +6767,17 @@ class Toast final : public rex::ui::ImGuiDialog {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const int first = dl->VtxBuffer.Size;
     const ImVec2 ts = TextSize(BoldFont(), S(26), text_);
-    const ImVec2 a{(io.DisplaySize.x - ts.x) / 2 - S(30), S(60)};
-    const ImVec2 b{a.x + ts.x + S(60), a.y + ts.y + S(24)};
-    dl->AddRectFilled(a, b, Rgba(16, 22, 60, 230), S(22));
-    dl->AddRect(a, b, kGold, S(22), 0, S(3));
-    Label(dl, BoldFont(), S(26), {a.x + S(30), a.y + S(12)}, kWhite, text_);
+    const bool stone = NewLook();
+    const float pad = S(stone ? 52 : 30);
+    const ImVec2 a{(io.DisplaySize.x - ts.x) / 2 - pad, S(60)};
+    const ImVec2 b{a.x + ts.x + 2 * pad, a.y + ts.y + S(stone ? 32 : 24)};
+    if (stone) {
+      DrawMenuBar(dl, a, b);
+    } else {
+      dl->AddRectFilled(a, b, Rgba(16, 22, 60, 230), S(22));
+      dl->AddRect(a, b, kGold, S(22), 0, S(3));
+    }
+    Label(dl, BoldFont(), S(26), {a.x + pad, (a.y + b.y - ts.y) / 2}, kWhite, text_);
     // Fades in over 0.15 s and out over the last 0.4 s of its own time (it was always 2.4 s).
     FadeVertices(dl, first, std::min(t / 0.15f, (seconds_ - t) / 0.4f));
   }
