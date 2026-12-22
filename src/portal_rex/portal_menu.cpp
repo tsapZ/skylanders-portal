@@ -6674,6 +6674,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const char* info = T(Text::kRestoreInfo);
     const float info_h = TextSize(BoldFont(), S(20), info, tw).y;
     ImVec2 a, b;
+    // The list behind it goes dark: the question is what counts now.
+    if (NewLook()) dl->AddRectFilled({0, 0}, ImGui::GetIO().DisplaySize, Rgba(5, 9, 26, 165));
     DrawOverlayPanel(dl, area0, area1, {w, S(316) + info_h}, a, b);
     OutlinedLabel(dl, TitleFont(), S(32), {a.x + S(36), a.y + S(26)}, kGold, T(Text::kRestoreAsk), S(2));
     const ImVec2 l0{a.x + S(36), a.y + S(80)}, l1{b.x - S(36), a.y + S(132)};
