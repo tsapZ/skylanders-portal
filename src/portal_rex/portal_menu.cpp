@@ -995,9 +995,22 @@ std::string ElementKey(Element element) {
   }
 }
 
+// One of the menus' own symbols (assets/README.md), in the order they have in the picture; below, with their texture.
+enum class Symbol { kMagicItem, kLevel, kTrap, kVehicle, kSidekick, kRandomGem };
+bool DrawSymbol(ImDrawList* dl, ImVec2 c, float r, Symbol symbol, ImU32 col);
+
+// The symbol as a medallion that goes with the game's element symbols: white on a dark disc. False without the picture.
+bool DrawSymbolBadge(ImDrawList* dl, ImVec2 c, float r, Symbol symbol, int alpha = 255) {
+  dl->AddCircleFilled({c.x, c.y + r * 0.08f}, r * 1.04f, IM_COL32(0, 0, 0, alpha / 3));
+  dl->AddCircleFilled(c, r, IM_COL32(24, 34, 70, alpha));
+  dl->AddCircle(c, r * 0.96f, IM_COL32(120, 170, 235, alpha * 2 / 3), 0, r * 0.07f);
+  return DrawSymbol(dl, c, r * 0.66f, symbol, IM_COL32(255, 255, 255, alpha));
+}
+
 // The element as a medallion: the game's own element symbol when there is one, else a gold
 // ring, a disc shaded in the element colour and a drawn symbol in white on top.
 void DrawElementBadge(ImDrawList* dl, ImVec2 c, float r, Element element, int alpha = 255) {
+  if (element == Element::kNone && DrawSymbolBadge(dl, c, r, Symbol::kMagicItem, alpha)) return;
   if (ImTextureID art = ArtTexture(ElementKey(element))) {
     dl->AddCircleFilled({c.x, c.y + r * 0.08f}, r * 1.02f, IM_COL32(0, 0, 0, alpha / 3));
     dl->AddImage(art, {c.x - r * 1.08f, c.y - r * 1.08f}, {c.x + r * 1.08f, c.y + r * 1.08f},
@@ -2200,6 +2213,12 @@ ImVec2 g_menu_bar_size{};
 const uint8_t kMenuBarPng[] = {
 #include "menu_bar_png.inc"
 };
+// And for assets/menu_symbols.png (DrawSymbol).
+std::unique_ptr<rex::ui::ImmediateTexture> g_menu_symbols;
+bool g_menu_symbols_tried = false;
+const uint8_t kMenuSymbolsPng[] = {
+#include "menu_symbols_png.inc"
+};
 
 // A picture not made yet costs a decode and an upload, on the UI thread. The menu's first open asks
 // for dozens at once (a page of figures with their element and stat pictures), and making them all
@@ -2576,6 +2595,12 @@ bool IsItem(const SkylanderInfo* sky) { return sky && sky->category == "Items"; 
 // Adventure packs are the items 300-399 (Spyro's Adventure's location pieces on).
 bool IsAdventurePack(const SkylanderInfo* sky) {
   return IsItem(sky) && sky->id >= 300 && sky->id < 400;
+}
+
+// The element's medallion, an item's symbol.
+void DrawFigureBadge(ImDrawList* dl, ImVec2 c, float r, const SkylanderInfo& sky, Element element) {
+  if (IsAdventurePack(&sky) && DrawSymbolBadge(dl, c, r, Symbol::kLevel)) return;
+  DrawElementBadge(dl, c, r, element);
 }
 
 // The figure's trait, if the game names one: from its file's stats when there is one
@@ -5282,7 +5307,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const float sign = S(32), nx = x + 2 * sign + S(18), room = x + width - nx;
     float size = S(56);
     size = std::max(S(30), std::min(size, size * room / std::max(1.0f, TextSize(TitleFont(), size, name).x)));
-    DrawElementBadge(dl, {x + sign, y + S(30)}, sign, element);
+    DrawFigureBadge(dl, {x + sign, y + S(30)}, sign, *figures[0], element);
     OutlinedLabel(dl, TitleFont(), size, {nx, y + S(30) - size * 0.6f}, kWhite, name, S(2));
     y += S(68);
     std::string line = item ? T(Text::kItems) : BadgeLabel(portal::VersionBadge(*figures[0]));
@@ -6227,7 +6252,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                                               : BadgeLabel(portal::VersionBadge(*sky)) + "   " +
                                            std::string(ElementLabel(element));
     line += "   " + std::string(sky->game);
-    DrawElementBadge(dl, {a.x + S(140), a.y + S(88)}, S(14), element);
+    DrawFigureBadge(dl, {a.x + S(140), a.y + S(88)}, S(14), *sky, element);
     Label(dl, BoldFont(), S(19), {a.x + S(162), a.y + S(77)}, kDim, line);
     // The trait (a swapper's from its bottom half) after the line, with its symbol.
     const SkylanderInfo* trait_sky = figures.empty() ? sky : figures.back();
@@ -8033,6 +8058,33 @@ ImTextureID menu_draw::MenuFrameTexture(ImVec2& size) {
 
 bool menu_draw::NewLook() { return !REXCVAR_GET(portal_menu_classic); }
 
+namespace {
+
+bool DrawSymbol(ImDrawList* dl, ImVec2 c, float r, Symbol symbol, ImU32 col) {
+  constexpr int kLarge = 128, kSmall = 48, kCount = 6;
+  if (!g_immediate_drawer) return false;
+  if (!g_menu_symbols && !g_menu_symbols_tried) {
+    g_menu_symbols_tried = true;
+    int w = 0, h = 0;
+    std::vector<uint8_t> rgba;
+    if (DecodePng(kMenuSymbolsPng, sizeof(kMenuSymbolsPng), w, h, rgba) && w == kLarge * kCount && h == kLarge + kSmall) {
+      g_menu_symbols = g_immediate_drawer->CreateTexture(uint32_t(w), uint32_t(h),
+                                                         rex::ui::ImmediateTextureFilter::kLinear, false, rgba.data());
+    }
+    if (!g_menu_symbols) REXLOG_WARN("Menus: the symbols' picture couldn't be made; drawn ones instead");
+  }
+  if (!g_menu_symbols) return false;
+  // The small row up to its own size and a bit, so a small symbol isn't shrunk to a third and flickers.
+  const bool small = 2 * r <= float(kSmall) * 1.25f;
+  const float cell = float(small ? kSmall : kLarge), top = small ? float(kLarge) : 0.0f;
+  const float w = float(kLarge * kCount), h = float(kLarge + kSmall), i = float(int(symbol));
+  dl->AddImage(reinterpret_cast<ImTextureID>(g_menu_symbols.get()), {c.x - r, c.y - r}, {c.x + r, c.y + r},
+               {i * cell / w, top / h}, {(i + 1) * cell / w, (top + cell) / h}, col);
+  return true;
+}
+
+}  // namespace
+
 ImTextureID menu_draw::MenuBarTexture(ImVec2& size) {
   size = {};
   if (!g_immediate_drawer) return ImTextureID{};
@@ -8409,6 +8461,8 @@ void ShutdownPortalMenu() {
   g_menu_frame.reset();
   g_menu_frame_tried = false;
   g_menu_bar.reset();
+  g_menu_symbols.reset();
+  g_menu_symbols_tried = false;
   g_swap_row.reset();
   g_menu_bar_tried = false;
   g_immediate_drawer = nullptr;

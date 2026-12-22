@@ -14,6 +14,12 @@ bytes `portal_menu.cpp` includes) and drawn as a 9-slice around each panel (`men
 `menu_bar.png` is his `option_bar.png` from the launcher, unchanged: the bar at the bottom of the portal menu that
 holds the buttons (`portal_look.cpp`, DrawMenuBar).
 
+## The menus' symbols
+
+`menu_symbols.png` holds six symbols made for these menus with an image generator (ChatGPT, 2026-12-22) and cut out by
+hand: a magic item, a level, a trap, a vehicle, a sidekick, a random Soul Gem. White with an alpha channel, 128 pixels
+each in the upper row and 48 in the lower one (`portal_menu.cpp`, DrawSymbol). Nothing in them comes from a game.
+
 ## The PlayStation button prompts, by Laytonator2
 
 `prompts_playstation/` holds the PlayStation buttons the games' prompts show with the PlayStation setting (cross,

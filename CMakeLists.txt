@@ -240,9 +240,9 @@ if(TARGET rex::runtime)
     target_include_directories(skylanders_portal_rex PUBLIC src)
     target_include_directories(skylanders_portal_rex PRIVATE "${REXSDK_DIR}/thirdparty/imgui")
     # The in-game menus' stone frame and the portal menu's button bar (morpheus284's art from Core of Light, CC BY 4.0;
-    # assets/README.md) built into the program as bytes (menu_frame_png.inc, menu_bar_png.inc, included by
+    # assets/README.md) and the menus' own symbols, built into the program as bytes (menu_frame_png.inc and so on, included by
     # portal_menu.cpp); rewritten only when the picture changes.
-    foreach(_name menu_frame menu_bar)
+    foreach(_name menu_frame menu_bar menu_symbols)
         set(_png "${CMAKE_CURRENT_SOURCE_DIR}/assets/${_name}.png")
         file(READ "${_png}" _hex HEX)
         string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _bytes "${_hex}")
