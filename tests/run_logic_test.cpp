@@ -231,6 +231,10 @@ int main() {
   CHECK(IsHubLevel("Overland_Map"));
   CHECK(IsHubLevel(""));
   CHECK(!IsHubLevel("Level_027"));
+  CHECK(IsVersusLevel("PvP_Level_001"));
+  CHECK(IsVersusLevel("PvP_Level_200_Two_Towers"));
+  CHECK(!IsVersusLevel("Level_027"));
+  CHECK(!IsVersusLevel(""));
   CHECK(!IsHubLevel("Level_210_TheVillage"));
   CHECK(!IsHubLevel("ww1"));
   CHECK(!IsHubLevel("Nat1"));

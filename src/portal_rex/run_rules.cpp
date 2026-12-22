@@ -419,7 +419,7 @@ bool RedrawPacks() {
 }
 
 bool Fell(const portal::SkylanderInfo& figure, std::string_view place, uint32_t level) {
-  if (!Nuzlocke() || !InPlay()) return false;
+  if (!Nuzlocke() || !InPlay() || logic::IsVersusLevel(dev::CurrentLevel())) return false;
   const portal::SkylanderInfo& sky = RunFigure(figure);
   if (KeyOf(sky).empty()) return false;
   const std::string_view name = portal::CharacterName(sky);

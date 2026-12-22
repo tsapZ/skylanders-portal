@@ -44,6 +44,8 @@ bool IsHubLevel(std::string_view level) {
          key == "academy" || key.find("overland") != std::string::npos;
 }
 
+bool IsVersusLevel(std::string_view level) { return NameKey(level).starts_with("pvp"); }
+
 std::vector<std::string_view> StartersOf(std::string_view game) {
   std::vector<std::string_view> out;
   for (const Starters& s : kStarters) {

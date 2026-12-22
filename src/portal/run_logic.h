@@ -24,6 +24,10 @@ std::string NameKey(std::string_view name);
 // (Trap Team), Academy (SuperChargers), Hub_2016 and Overland_Map (Imaginators).
 bool IsHubLevel(std::string_view level);
 
+// Whether it is an arena where players fight each other: PvP_Level_001 and on (Spyro's Adventure, Giants). Swap Force
+// and the later games have a state of their own for a defeat there (PvPDead), which isn't told as a fall at all.
+bool IsVersusLevel(std::string_view level);
+
 // Whether `character` belongs to `game`'s starter pack (the Skylanders the game came with), by name
 // in any spelling: "Spyro's Adventure" Spyro, Gill Grunt, Trigger Happy. An empty `game` (not known)
 // takes every game's starters.

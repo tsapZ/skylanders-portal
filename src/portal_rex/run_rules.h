@@ -74,7 +74,7 @@ uint32_t RedrawsLeft();
 bool RedrawPacks();
 
 // The game says this Skylander is out of health: in a Nuzlocke run it is gone now. True when it was in the run; not in a
-// hub.
+// hub, and not in Battle Mode against another player.
 // `place`: the level's name, `level`: the Skylander's own (0: not known).
 bool Fell(const portal::SkylanderInfo& sky, std::string_view place, uint32_t level);
 
