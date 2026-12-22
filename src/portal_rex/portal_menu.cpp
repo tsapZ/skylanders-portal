@@ -1366,19 +1366,29 @@ void SetOption(std::string_view name, const std::string& value) {
 // Each player's recent list, kept across sessions, one line per placement with the figure files
 // relative to portal_figures_dir ("Swap Force/Blast Zone Top.dump|Swap Force/Fire Kraken
 // Bottom.dump" for a swapper). A file appears in one entry only: placing a half in a new
-// combination removes its old combination, as with a real figure.
-std::filesystem::path RecentFile(uint32_t user) {
-  return FiguresDir() / ("portal_menu_recent_p" + std::to_string(user + 1) + ".txt");
+// combination removes its old combination, as with a real figure. Each game has its own list since 2026-12-22 (a player's
+// wish: the Skylanders used in Trap Team aren't the ones used in Giants): "portal_menu_recent_p1_Trap Team.txt".
+std::filesystem::path ListFile(const char* kind, uint32_t user) {
+  const std::string game = RunningGame();
+  return FiguresDir() / (std::string(kind) + std::to_string(user + 1) + (game.empty() ? "" : "_" + game) + ".txt");
 }
+std::filesystem::path RecentFile(uint32_t user) { return ListFile("portal_menu_recent_p", user); }
+// Where to read a list from: its own file, or the one all games shared before while the game hasn't written its own yet.
+std::filesystem::path ReadListFrom(const char* kind, uint32_t user) {
+  const std::filesystem::path own = ListFile(kind, user);
+  std::error_code ec;
+  if (std::filesystem::exists(own, ec)) return own;
+  return FiguresDir() / (std::string(kind) + std::to_string(user + 1) + ".txt");
+}
+std::filesystem::path ReadRecentFrom(uint32_t user) { return ReadListFrom("portal_menu_recent_p", user); }
 
 // The Recent tab keeps this many entries per player, newest first.
 constexpr size_t kMaxRecent = 12;
 
 // Entries pinned to the top of the Recent tab (R3), one line per entry as in the recent list. A file of its own: the recent list goes on as
 // it is, and the quick swap reads that one (SkylandersCoreOfLight #51).
-std::filesystem::path PinnedFile(uint32_t user) {
-  return FiguresDir() / ("portal_menu_pinned_p" + std::to_string(user + 1) + ".txt");
-}
+std::filesystem::path PinnedFile(uint32_t user) { return ListFile("portal_menu_pinned_p", user); }
+std::filesystem::path ReadPinnedFrom(uint32_t user) { return ReadListFrom("portal_menu_pinned_p", user); }
 
 // The characters a player marked as favourites (R3 / F on a game tab's card), one character name
 // per line. A file of its own, read and written like the pinned entries' one.
@@ -1403,7 +1413,7 @@ std::vector<std::vector<std::filesystem::path>> LoadEntries(const std::filesyste
 }
 
 std::vector<std::vector<std::filesystem::path>> LoadRecentPaths(uint32_t user) {
-  auto recent = LoadEntries(RecentFile(user));
+  auto recent = LoadEntries(ReadRecentFrom(user));
   if (recent.size() > kMaxRecent) recent.resize(kMaxRecent);  // older files kept 16
   return recent;
 }
@@ -1436,7 +1446,7 @@ void AddRecent(uint32_t user, const std::vector<std::filesystem::path>& paths) {
 
 // R3 in the Recent tab: on top of the tab, or back to where the recent list has it.
 void TogglePinned(uint32_t user, const std::vector<std::filesystem::path>& paths) {
-  auto pinned = LoadEntries(PinnedFile(user));
+  auto pinned = LoadEntries(ReadPinnedFrom(user));
   const auto it = std::find(pinned.begin(), pinned.end(), paths);
   if (it != pinned.end()) {
     pinned.erase(it);
@@ -1455,10 +1465,12 @@ void ToggleFavourite(uint32_t user, std::string_view name) {
 
 // L3 in the Recent tab: out of the tab, pinned or not. The figure's file stays.
 void ForgetRecent(uint32_t user, const std::vector<std::filesystem::path>& paths) {
-  for (const auto& file : {RecentFile(user), PinnedFile(user)}) {
-    auto entries = LoadEntries(file);
+  const std::pair<std::filesystem::path, std::filesystem::path> lists[] = {{ReadRecentFrom(user), RecentFile(user)},
+                                                                           {ReadPinnedFrom(user), PinnedFile(user)}};
+  for (const auto& [from, to] : lists) {
+    auto entries = LoadEntries(from);
     entries.erase(std::remove(entries.begin(), entries.end(), paths), entries.end());
-    SaveEntries(file, entries);
+    SaveEntries(to, entries);
   }
 }
 
@@ -1707,7 +1719,7 @@ class Library {
       tabs_.insert(tabs_.begin() + 1, std::move(sorted));
     }
 
-    const auto pinned = LoadEntries(PinnedFile(user));
+    const auto pinned = LoadEntries(ReadPinnedFrom(user));
     auto add_recent = [&](const std::vector<std::filesystem::path>& paths, bool is_pinned) {
       RecentEntry entry;
       entry.pinned = is_pinned;
@@ -8117,7 +8129,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
       }
       return out;
     };
-    const std::vector<std::string> pinned = keys(LoadEntries(PinnedFile(user_)), true);
+    const std::vector<std::string> pinned = keys(LoadEntries(ReadPinnedFrom(user_)), true);
     const std::vector<std::string> recent = keys(LoadRecentPaths(user_), false);
     portal::WheelSlots before;
     {
@@ -8370,7 +8382,7 @@ class SwapRowOverlay final : public rex::ui::ImGuiDialog {
     }
     const bool pins = REXCVAR_GET(portal_swap_row_from) == "pinned";
     std::string seen = pins ? "p" : "r";
-    for (const std::filesystem::path& file : {PinnedFile(user), RecentFile(user)}) {
+    for (const std::filesystem::path& file : {ReadPinnedFrom(user), ReadRecentFrom(user)}) {
       std::error_code ec;
       const auto time = std::filesystem::last_write_time(file, ec);
       seen += ec ? "-" : std::to_string(time.time_since_epoch().count());
@@ -8382,7 +8394,7 @@ class SwapRowOverlay final : public rex::ui::ImGuiDialog {
     row.seen = seen;
     row.places.clear();
     if (on_portal.empty()) return;
-    for (const auto& paths : pins ? LoadEntries(PinnedFile(user)) : LoadRecentPaths(user)) {
+    for (const auto& paths : pins ? LoadEntries(ReadPinnedFrom(user)) : LoadRecentPaths(user)) {
       const bool on = std::any_of(paths.begin(), paths.end(), [&](const std::filesystem::path& path) {
         return std::find(on_portal.begin(), on_portal.end(), path.lexically_normal()) != on_portal.end();
       });
