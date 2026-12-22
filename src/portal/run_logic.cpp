@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <charconv>
 #include <iterator>
 #include <utility>
 
@@ -124,6 +125,17 @@ size_t RewardCount(size_t left, size_t levels_left) {
   return (left + levels_left - 1) / levels_left;
 }
 
+namespace {
+
+// A line's number; 0 for anything else (the file can be edited by hand).
+uint32_t Number(std::string_view text) {
+  uint32_t value = 0;
+  const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+  return error == std::errc() && end == text.data() + text.size() ? value : 0;
+}
+
+}  // namespace
+
 RunState ParseRunState(std::string_view text) {
   RunState state;
   size_t start = 0;
@@ -134,13 +146,22 @@ RunState ParseRunState(std::string_view text) {
     if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
     if (line.starts_with("open=")) state.open = std::string(line.substr(5));
     if (line.starts_with("done=")) state.done = std::string(line.substr(5));
+    if (line.starts_with("coins=")) state.coins = std::min(Number(line.substr(6)), kMaxCoins);
+    if (line.starts_with("picks=")) state.picks = std::min<uint32_t>(Number(line.substr(6)), 99);
+    if (line.starts_with("offer=")) state.offer = std::string(line.substr(6));
+    if (line.starts_with("shop=")) state.shop = std::string(line.substr(5));
     start = end + 1;
   }
   return state;
 }
 
 std::string FormatRunState(const RunState& state) {
-  return "open=" + state.open + "\ndone=" + state.done + "\n";
+  std::string out = "open=" + state.open + "\ndone=" + state.done + "\n";
+  if (state.coins) out += "coins=" + std::to_string(state.coins) + "\n";
+  if (state.picks) out += "picks=" + std::to_string(state.picks) + "\n";
+  if (!state.offer.empty()) out += "offer=" + state.offer + "\n";
+  if (!state.shop.empty()) out += "shop=" + state.shop + "\n";
+  return out;
 }
 
 std::string LevelKey(std::string_view game, std::string_view level) {
@@ -289,6 +310,106 @@ std::vector<std::string> RewardCandidates(std::string_view game) {
     }
   }
   return out;
+}
+
+std::string Deal(const std::vector<std::string>& candidates, std::string_view open, std::string_view keep, size_t count,
+                 const Random& random) {
+  std::string out;
+  size_t dealt = 0;
+  for (const std::string& name : SplitList(keep)) {
+    const bool known = std::any_of(candidates.begin(), candidates.end(),
+                                   [&](const std::string& c) { return NameKey(c) == NameKey(name); });
+    if (dealt >= count || !known || ListHas(open, name) || ListHas(out, name)) continue;
+    out = ListAdd(out, name);
+    ++dealt;
+  }
+  while (dealt < count) {
+    // PickReward leaves out what is free; the ones dealt already count as free here.
+    std::string taken(open);
+    for (const std::string& name : SplitList(out)) taken = ListAdd(taken, name);
+    const std::string name = PickReward(candidates, taken, random());
+    if (name.empty()) break;
+    out = ListAdd(out, name);
+    ++dealt;
+  }
+  return out;
+}
+
+void RefreshOffer(RunState& state, std::string_view game, const Random& random) {
+  if (state.picks == 0) {
+    state.offer.clear();
+    return;
+  }
+  state.offer = Deal(RewardCandidates(game), state.open, state.offer, kOfferSize, random);
+  if (state.offer.empty()) state.picks = 0;
+}
+
+std::vector<std::string> FinishLevel(RunState& state, std::string_view game, std::string_view level,
+                                     const std::vector<std::string>& story, const RunRules& rules, const Random& random) {
+  std::vector<std::string> freed;
+  if (game.empty() || !FirstFinish(game, level, state.done)) return freed;
+  // The ones still locked, spread over the story levels not done yet (this one counted).
+  const std::vector<std::string> candidates = RewardCandidates(game);
+  size_t left = 0;
+  for (const std::string& name : candidates) left += ListHas(state.open, name) ? 0 : 1;
+  size_t levels_left = 0;
+  for (const std::string& name : story) {
+    if (IsHubLevel(name)) continue;  // never finished
+    levels_left += ListHas(state.done, LevelKey(game, name)) ? 0 : 1;
+  }
+  const size_t count =
+      story.empty() ? std::min<size_t>(left, 1) : RewardCount(left, std::max<size_t>(levels_left, 1));
+  // Choices not made yet stay open and count among the Skylanders still to come.
+  const size_t choices = !rules.pick ? 0 : rules.random ? std::min<size_t>(count, 1) : count;
+  for (size_t i = choices; rules.random && i < count; ++i) {
+    const std::string name = PickReward(candidates, state.open, random());
+    if (name.empty()) break;
+    state.open = ListAdd(state.open, name);
+    freed.push_back(name);
+  }
+  state.done = ListAdd(state.done, LevelKey(game, level));
+  state.open = WithStarters(state.open, game);  // this game's starters stay free later (WithStarters)
+  state.picks = uint32_t(std::min<size_t>(state.picks + choices, 99));
+  RefreshOffer(state, game, random);
+  if (rules.shop) {
+    state.coins = std::min(state.coins + kCoinsLevel, kMaxCoins);
+    state.shop = Deal(candidates, state.open, {}, kShopSize, random);
+  }
+  return freed;
+}
+
+bool TakeOffer(RunState& state, std::string_view game, std::string_view name, const Random& random) {
+  // One that came free in the meantime (a Soul Gem) must not use the choice up; RefreshOffer replaces it.
+  if (state.picks == 0 || !ListHas(state.offer, name) || ListHas(state.open, name)) return false;
+  for (const std::string& offered : SplitList(state.offer)) {
+    // The list's own spelling, whatever the caller's.
+    if (NameKey(offered) == NameKey(name)) state.open = ListAdd(state.open, offered);
+  }
+  --state.picks;
+  state.offer.clear();
+  RefreshOffer(state, game, random);
+  return true;
+}
+
+bool DeclineOffer(RunState& state, std::string_view game, const Random& random) {
+  if (state.picks == 0) return false;
+  --state.picks;
+  state.coins = std::min(state.coins + kCoinsDeclined, kMaxCoins);
+  state.offer.clear();
+  RefreshOffer(state, game, random);
+  return true;
+}
+
+bool Buy(RunState& state, std::string_view name) {
+  if (!ListHas(state.shop, name) || state.coins < kShopPrice || ListHas(state.open, name)) return false;
+  std::string stock;
+  for (const std::string& item : SplitList(state.shop)) {
+    if (NameKey(item) == NameKey(name)) state.open = ListAdd(state.open, item);
+    else stock = ListAdd(stock, item);
+  }
+  state.shop = std::move(stock);
+  state.coins -= kShopPrice;
+  return true;
 }
 
 void Teams::Follow(std::string_view level) {

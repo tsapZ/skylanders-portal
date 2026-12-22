@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -62,15 +63,62 @@ size_t RewardCount(size_t left, size_t levels_left);
 
 // The run's state, one for all six games (the Skylanders freed in one game stay free in the next:
 // darkmattereli-hue on #71), kept as text: "open=<names>" and "done=<game>/<level> ..." lines,
-// each a ';' list; other lines are left out.
+// each a ';' list, and since #284 "coins=", "picks=", "offer=" and "shop=", written only when they hold something, so
+// the file of a run without them stays as an older version wrote it. Other lines are left out.
 struct RunState {
   std::string open;  // the Skylanders freed so far: Soul Gems found and level rewards
   std::string done;  // the levels finished so far, "<game>/<level>"
+  uint32_t coins = 0;  // the run's own coins, nothing to do with a figure's gold
+  uint32_t picks = 0;  // choices the player still has to make, the one of `offer` counted
+  std::string offer;   // the Skylanders to choose from now; kept, so leaving the game doesn't deal new ones
+  std::string shop;    // what the shop has until the next level is finished for the first time
 };
 RunState ParseRunState(std::string_view text);
 std::string FormatRunState(const RunState& state);
 // The key a finished level has in RunState::done.
 std::string LevelKey(std::string_view game, std::string_view level);
+
+// How a level brings Skylanders (Core of Light #284, the owner 2026-12-22: both ways, each its own switch).
+struct RunRules {
+  bool random = true;  // RewardCount Skylanders, picked at random (the run as it was before)
+  bool pick = false;   // the player chooses one of three; with `random` too, one is chosen and the rest come at random,
+                       // without it every one of the level's Skylanders is a choice
+  bool shop = false;   // coins for a level finished for the first time, and something to buy with them
+};
+// The coins. Turning a choice down twice is one buy in the shop ("nicht zu viel", the owner).
+inline constexpr uint32_t kCoinsDeclined = 50;
+inline constexpr uint32_t kCoinsLevel = 25;  // only with the shop: without it nothing would take them
+inline constexpr uint32_t kShopPrice = 100;
+inline constexpr size_t kOfferSize = 3;
+inline constexpr size_t kShopSize = 3;
+inline constexpr uint32_t kMaxCoins = 9999;
+
+using Random = std::function<uint32_t()>;  // any number; the game draws, the tests fix it
+
+// Up to `count` different Skylanders of `candidates` that neither `open` nor `keep` has, `keep` first: a ';' list. Names
+// of `keep` that are free by now or aren't in `candidates` (another game is running) are replaced.
+std::string Deal(const std::vector<std::string>& candidates, std::string_view open, std::string_view keep, size_t count,
+                 const Random& random);
+
+// Finishing `level` of `game` in this run: the Skylanders it frees at once. Changes `state`: they are in `open`, the
+// level in `done`, the choices in `picks` and `offer`, the coins, a new stock in the shop. Nothing happens for a hub or a
+// level finished before. `story`: the game's story levels (empty: not known, then a level brings one Skylander).
+std::vector<std::string> FinishLevel(RunState& state, std::string_view game, std::string_view level,
+                                     const std::vector<std::string>& story, const RunRules& rules, const Random& random);
+
+// The offer fit for `game` (Deal): after a game was changed or an offered Skylander was bought. No Skylander left to
+// offer: the choices end.
+void RefreshOffer(RunState& state, std::string_view game, const Random& random);
+
+// The player takes `name` of the offer: it is free, and the next choice is dealt if there is one. False when the offer
+// doesn't have it.
+bool TakeOffer(RunState& state, std::string_view game, std::string_view name, const Random& random);
+// The player takes nobody: coins instead. False without an offer.
+bool DeclineOffer(RunState& state, std::string_view game, const Random& random);
+
+// Buys `name` from the shop. False when it isn't in the stock or the coins don't reach. Its place stays empty until the
+// next level, so a full purse can't empty the list in one go.
+bool Buy(RunState& state, std::string_view name);
 
 // Soul Gems by game, from the discs' level archives (2026-11-13): each game has one for each
 // Skylander it brought (Giants its 16, Trap Team its 36 with the starters, Swap Force its swappers

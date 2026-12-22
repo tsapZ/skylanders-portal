@@ -11,7 +11,9 @@
 //   free in the next. Traps, vehicles and items aren't locked, nor the sidekicks where they are
 //   companions (before Trap Team); from Trap Team on the Minis are (2026-12-02). A Soul Gem found
 //   in a hub doesn't count (the gems are in levels; a hub could show a Soul Gem's movie for other
-//   reasons).
+//   reasons). How a finished level brings its Skylanders (Core of Light #284, the owner 2026-12-22):
+//   run_level_random, on, at random; run_level_pick, off, the player chooses one of three or takes
+//   coins instead; run_shop, off, coins per level and a small shop whose stock changes with a level.
 // - Team size (run_team_size, 0 = off, 1 to 6): in a level, each player puts on at most that many
 //   different Skylanders (a placement is one member, a swapper's two halves too); the teams start
 //   empty when the level changes (dev/where.h), and the hubs don't count.
@@ -31,6 +33,9 @@
 #include "portal/figure_stats.h"
 
 REXCVAR_DECLARE(bool, run_soul_gems);
+REXCVAR_DECLARE(bool, run_level_random);
+REXCVAR_DECLARE(bool, run_level_pick);
+REXCVAR_DECLARE(bool, run_shop);
 REXCVAR_DECLARE(int32_t, run_team_size);
 
 namespace skylanders::run {
@@ -92,6 +97,20 @@ bool SoulGemFound(std::string_view skylander, bool from_save = false);
 // picked at random; empty for a hub, a level finished before, or when none is left. Writes the run
 // file.
 std::vector<std::string> LevelFinished(std::string_view level);
+
+// What the run holds for the player now, for the menu: the choice after a level, the coins, the shop.
+struct Choices {
+  std::vector<std::string> offer;  // choose one of these, or take the coins; empty: nothing to choose
+  uint32_t waiting = 0;            // choices to make, this one counted
+  uint32_t coins = 0;
+  std::vector<std::string> shop;   // empty with the shop off
+};
+Choices CurrentChoices();
+// The player's answers; false when it isn't possible (not offered, too few coins, the run file can't
+// be read right now). They write the run file.
+bool TakeOffer(std::string_view skylander);
+bool DeclineOffer();
+bool Buy(std::string_view skylander);
 
 // Starts the run over, for all six games: only the starters. Writes the run file.
 void NewRun();

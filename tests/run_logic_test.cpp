@@ -1,6 +1,8 @@
 // run_logic: the plain rules of a run (Core of Light #71 / #52) without the menu or ReXGlue.
 
+#include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "portal/figure_catalog.h"
@@ -11,7 +13,130 @@
 using namespace skylanders::portal;  // the catalog (the figures the run locks)
 using namespace skylanders::portal::run;
 
+namespace {
+
+// 0, 1, 2, ...: a different Skylander each time, the same in every test run.
+Random Counting() {
+  auto next = std::make_shared<uint32_t>(0);
+  return [next] { return (*next)++; };
+}
+
+size_t Locked(std::string_view game, std::string_view open) {
+  size_t left = 0;
+  for (const std::string& name : RewardCandidates(game)) left += ListHas(open, name) ? 0 : 1;
+  return left;
+}
+
+// Core of Light #284: choosing after a level, coins, the shop.
+void TestChoices() {
+  const std::string_view game = "Giants";
+  std::vector<std::string> story;
+  for (int i = 1; i <= 16; ++i) story.push_back("Level_" + std::to_string(200 + i));
+  const size_t all = Locked(game, "");
+  const size_t per_level = RewardCount(all, story.size());
+  CHECK(per_level >= 2);  // both ways differ only then
+
+  {
+    // The run as it was: all at random, no choice, no coins, and a file an older version reads.
+    RunState s;
+    const auto freed = FinishLevel(s, game, "Level_201", story, {}, Counting());
+    CHECK(freed.size() == per_level);
+    CHECK(s.picks == 0 && s.offer.empty() && s.coins == 0 && s.shop.empty());
+    CHECK(FormatRunState(s) == "open=" + s.open + "\ndone=Giants/Level_201\n");
+    CHECK(FinishLevel(s, game, "Level_201", story, {}, Counting()).empty());  // played again
+    CHECK(FinishLevel(s, game, "Level_Hub_2_Stage_4", story, {}, Counting()).empty());
+  }
+  {
+    // Both ways on: one is chosen, the rest come at random.
+    RunState s;
+    const auto freed = FinishLevel(s, game, "Level_201", story, {true, true, false}, Counting());
+    CHECK(freed.size() == per_level - 1);
+    CHECK(s.picks == 1);
+    const auto offer = SplitList(s.offer);
+    CHECK(offer.size() == kOfferSize);
+    for (const std::string& name : offer) CHECK(!ListHas(s.open, name));
+    CHECK(!TakeOffer(s, game, "Tree Rex", Counting()));  // a starter, not offered
+    RunState found = s;
+    found.open = ListAdd(found.open, offer[1]);  // came free some other way before the choice
+    CHECK(!TakeOffer(found, game, offer[1], Counting()) && found.picks == 1);
+    CHECK(TakeOffer(s, game, NameKey(offer[1]), Counting()));
+    CHECK(ListHas(s.open, offer[1]) && !ListHas(s.open, offer[0]));
+    CHECK(s.picks == 0 && s.offer.empty());
+    CHECK(!TakeOffer(s, game, offer[0], Counting()) && !DeclineOffer(s, game, Counting()));
+  }
+  {
+    // Only choosing: every Skylander of the level is a choice, and saying no twice pays for one in the shop.
+    RunState s;
+    CHECK(FinishLevel(s, game, "Level_201", story, {false, true, false}, Counting()).empty());
+    CHECK(s.picks == per_level);
+    CHECK(DeclineOffer(s, game, Counting()));
+    CHECK(s.coins == kCoinsDeclined && s.picks == per_level - 1);
+    CHECK(SplitList(s.offer).size() == kOfferSize);
+    CHECK(DeclineOffer(s, game, Counting()));
+    CHECK(s.coins == kShopPrice);
+  }
+  {
+    // Neither: the level counts, nobody comes.
+    RunState s;
+    CHECK(FinishLevel(s, game, "Level_201", story, {false, false, false}, Counting()).empty());
+    CHECK(s.picks == 0 && ListHas(s.done, "Giants/Level_201"));
+  }
+  {
+    // The shop: stock per level, one buy per price, the place stays empty.
+    RunState s;
+    const RunRules rules{false, false, true};
+    FinishLevel(s, game, "Level_201", story, rules, Counting());
+    CHECK(s.coins == kCoinsLevel);
+    const auto stock = SplitList(s.shop);
+    CHECK(stock.size() == kShopSize);
+    CHECK(!Buy(s, stock[0]));  // too few coins
+    CHECK(s.coins == kCoinsLevel && !ListHas(s.open, stock[0]));
+    s.coins = kShopPrice + 5;
+    CHECK(!Buy(s, "Tree Rex"));
+    CHECK(Buy(s, stock[0]));
+    CHECK(s.coins == 5 && ListHas(s.open, stock[0]) && SplitList(s.shop).size() == kShopSize - 1);
+    FinishLevel(s, game, "Level_202", story, rules, Counting());
+    CHECK(SplitList(s.shop).size() == kShopSize && !ListHas(s.shop, stock[0]));
+  }
+  {
+    // Kept in the file, and a file edited by hand can't break it.
+    RunState s;
+    FinishLevel(s, game, "Level_201", story, {true, true, true}, Counting());
+    const RunState back = ParseRunState(FormatRunState(s));
+    CHECK(back.open == s.open && back.offer == s.offer && back.shop == s.shop);
+    CHECK(back.coins == s.coins && back.picks == s.picks);
+    const RunState odd = ParseRunState("coins=-5\npicks=many\nopen=Bash\n");
+    CHECK(odd.coins == 0 && odd.picks == 0 && odd.open == "Bash");
+    CHECK(ParseRunState("coins=4000000000\n").coins == kMaxCoins);
+  }
+  {
+    // Another game is running: names it doesn't know are replaced, the others stay.
+    RunState s;
+    s.picks = 1;
+    s.offer = "Ambush;Bash;Zap";  // Ambush is a Sensei
+    RefreshOffer(s, "Spyro's Adventure", Counting());
+    CHECK(!ListHas(s.offer, "Ambush") && ListHas(s.offer, "Bash") && ListHas(s.offer, "Zap"));
+    // Everyone free: nothing is left to choose.
+    for (const std::string& name : RewardCandidates("Spyro's Adventure")) s.open = ListAdd(s.open, name);
+    RefreshOffer(s, "Spyro's Adventure", Counting());
+    CHECK(s.picks == 0 && s.offer.empty());
+  }
+  {
+    // Choosing through the whole story frees everyone, as the random way does.
+    RunState s;
+    const Random random = Counting();
+    for (const std::string& level : story) {
+      FinishLevel(s, game, level, story, {false, true, false}, random);
+      while (s.picks > 0) CHECK(TakeOffer(s, game, SplitList(s.offer).front(), random));
+    }
+    CHECK(Locked(game, s.open) == 0);
+  }
+}
+
+}  // namespace
+
 int main() {
+  TestChoices();
   // Names compare by their letters and digits only.
   CHECK(NameKey("Jet-Vac") == "jetvac");
   CHECK(NameKey("Ka-Boom") == "kaboom");

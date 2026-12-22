@@ -23,6 +23,15 @@ REXCVAR_DEFINE_BOOL(run_soul_gems, false, "Portal",
                     "Soul Gem run: the portal menu puts on only the starters and the Skylanders freed in this run "
                     "(Soul Gems found, levels finished), one run for all six games (soul_gem_run.txt in the "
                     "figures folder)");
+REXCVAR_DEFINE_BOOL(run_level_random, true, "Portal",
+                    "Soul Gem run: a level finished for the first time frees Skylanders picked at random. Off, and "
+                    "run_level_pick off too, only Soul Gems and the shop bring new ones");
+REXCVAR_DEFINE_BOOL(run_level_pick, false, "Portal",
+                    "Soul Gem run: after a level finished for the first time the player chooses one of three Skylanders, "
+                    "or takes coins instead. With run_level_random on the level's other Skylanders come at random");
+REXCVAR_DEFINE_BOOL(run_shop, false, "Portal",
+                    "Soul Gem run: levels give coins, and the shop sells Skylanders for them; its stock changes with "
+                    "every level finished for the first time");
 REXCVAR_DEFINE_INT32(run_team_size, 0, "Portal",
                      "In a level, each player puts on at most this many different Skylanders through "
                      "the portal menu (0: no limit; the hubs don't count)")
@@ -139,6 +148,30 @@ void Write(const logic::RunState& state) {
   if (ec) REXLOG_WARN("Run: could not keep the run file ({})", ec.message());
   g_file.time = std::filesystem::last_write_time(g_file.path, ec);
   g_file.checked = Clock::now();
+}
+
+// The rules' random numbers.
+logic::Random Draw() {
+  return [] {
+    static std::random_device device;  // g_mutex held by every caller
+    return uint32_t(device());
+  };
+}
+
+// One answer of the player's to the run file (takes g_mutex): false, and nothing written, when `change` refuses it.
+template <typename F>
+bool Change(F&& change, std::string_view what, std::string_view skylander) {
+  if (!REXCVAR_GET(run_soul_gems)) return false;
+  std::lock_guard lock(g_mutex);
+  logic::RunState state = State();
+  if (!g_file.readable) {
+    REXLOG_WARN("Run: not saved, the run file can't be read right now");
+    return false;
+  }
+  if (!change(state)) return false;
+  Write(state);
+  REXLOG_INFO("Run: {}{}{}, {} coins, {} to choose", skylander, skylander.empty() ? "" : " ", what, state.coins, state.picks);
+  return true;
 }
 
 // The cards ask for every figure in every frame: each figure's character key once (empty for one
@@ -371,29 +404,49 @@ std::vector<std::string> LevelFinished(std::string_view level) {
     return freed;
   }
   if (game.empty() || !logic::FirstFinish(game, level, state.done)) return freed;
-  // The ones still locked, spread over the story levels not done yet (this one counted).
-  const std::vector<std::string> candidates = logic::RewardCandidates(game);
-  size_t left = 0;
-  for (const std::string& name : candidates) left += logic::ListHas(state.open, name) ? 0 : 1;
-  size_t levels_left = 0;
-  for (const std::string& story : g_story) {
-    if (logic::IsHubLevel(story)) continue;  // never finished
-    levels_left += logic::ListHas(state.done, logic::LevelKey(game, story)) ? 0 : 1;
-  }
-  const size_t count = g_story.empty() ? std::min<size_t>(left, 1) : logic::RewardCount(left, std::max<size_t>(levels_left, 1));
-  std::random_device random;
-  for (size_t i = 0; i < count; ++i) {
-    const std::string name = logic::PickReward(candidates, state.open, random());
-    if (name.empty()) break;
-    state.open = logic::ListAdd(state.open, name);
-    freed.push_back(name);
-  }
-  state.done = logic::ListAdd(state.done, logic::LevelKey(game, level));
-  state.open = logic::WithStarters(state.open, game);  // this game's starters stay free later (WithStarters)
+  const logic::RunRules rules{REXCVAR_GET(run_level_random), REXCVAR_GET(run_level_pick), REXCVAR_GET(run_shop)};
+  freed = logic::FinishLevel(state, game, level, g_story, rules, Draw());
   Write(state);
-  REXLOG_INFO("Run: {} finished for the first time: {} freed ({} still locked, {} story levels to go)", level,
-              freed.size(), left - freed.size(), levels_left > 0 ? levels_left - 1 : 0);
+  REXLOG_INFO("Run: {} finished for the first time: {} freed, {} to choose, {} coins", level, freed.size(), state.picks,
+              state.coins);
   return freed;
+}
+
+Choices CurrentChoices() {
+  Choices out;
+  if (!REXCVAR_GET(run_soul_gems)) return out;
+  const std::string game = ThisGame();
+  std::lock_guard lock(g_mutex);
+  logic::RunState state = State();
+  // The offer was dealt in another game, or a Skylander of it came free some other way: made to fit, and kept, so it is
+  // the same the next time.
+  if (state.picks > 0 && !game.empty() && g_file.readable) {
+    const std::string before = state.offer;
+    logic::RefreshOffer(state, game, Draw());
+    if (state.offer != before) Write(state);
+  }
+  out.offer = logic::SplitList(state.offer);
+  out.waiting = state.picks;
+  out.coins = state.coins;
+  if (REXCVAR_GET(run_shop)) out.shop = logic::SplitList(state.shop);
+  return out;
+}
+
+bool TakeOffer(std::string_view skylander) {
+  const std::string game = ThisGame();
+  return Change([&](logic::RunState& state) { return logic::TakeOffer(state, game, skylander, Draw()); },
+                "chosen after a level", skylander);
+}
+
+bool DeclineOffer() {
+  const std::string game = ThisGame();
+  return Change([&](logic::RunState& state) { return logic::DeclineOffer(state, game, Draw()); }, "coins instead of a Skylander",
+                {});
+}
+
+bool Buy(std::string_view skylander) {
+  if (!REXCVAR_GET(run_shop)) return false;
+  return Change([&](logic::RunState& state) { return logic::Buy(state, skylander); }, "bought in the shop", skylander);
 }
 
 void NewRun() {

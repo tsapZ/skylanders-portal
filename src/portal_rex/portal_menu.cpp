@@ -61,6 +61,7 @@
 #include "portal_rex/portal_look.h"
 #include "portal/network_pad_block.h"
 #include "portal/picture_shape.h"
+#include "portal/run_logic.h"
 #include "portal_rex/network_figures.h"
 #include "portal_rex/network_pad.h"
 #include "portal_rex/portal_menu_input.h"
@@ -178,7 +179,7 @@ enum class Text {
   kShowGames,
   kOwnedOnly,
   kClassicLook,
-  kOpensLevels,
+  kAdventurePacks,
   kOn,
   kOff,
   kToggle,
@@ -296,6 +297,20 @@ enum class Text {
   kVillainNewTrap,
   kChooseTrap,
   kGuestFigures,
+  kGameMode,
+  kGameModeInfo,
+  kRunRandom,
+  kRunPick,
+  kRunShop,
+  kRunShopOpen,
+  kRunOffer,
+  kRunNobody,
+  kRunCoins,
+  kRunJoined,
+  kRunTooFew,
+  kRunShopEmpty,
+  kRunChooseSoon,
+  kSidekicksTab,
   kCount,
 };
 
@@ -337,7 +352,7 @@ constexpr const char* kEnglish[] = {
     "Show games",
     "Only my figures",
     "Classic menus",
-    "Open a level",
+    "Adventure Packs",
     "On",
     "Off",
     "Toggle",
@@ -462,6 +477,20 @@ constexpr const char* kEnglish[] = {
     "Villain in a new trap",
     "Which trap?",
     "Your figures",
+    "Game mode",
+    "Soul Gem run, team size",
+    "Random Skylander after a level",
+    "Pick one of three after a level",
+    "Coins and a shop",
+    "Shop",
+    "Who joins your run?",
+    "Nobody",
+    "%u coins",
+    "%s joins your run.",
+    "Not enough coins.",
+    "Sold out until the next new level.",
+    "Level finished: choose a Skylander in the portal menu.",
+    "Sidekicks",
 };
 constexpr const char* kGerman[] = {
     "MAGISCHES PORTAL",
@@ -502,7 +531,7 @@ constexpr const char* kGerman[] = {
     "Spiele anzeigen",
     "Nur eigene Figuren",
     "Klassische Men\xC3\xBCs",
-    "\xC3\x96" "ffnen ein Level",
+    "Abenteuer-Pakete",
     "An",
     "Aus",
     "Umschalten",
@@ -638,6 +667,20 @@ constexpr const char* kGerman[] = {
     "B\xC3\xB6sewicht in neuer Falle",
     "Welche Falle?",
     "Deine Figuren",
+    "Spielmodus",
+    "Seelenstein-Durchlauf, Teamgr\xC3\xB6\xC3\x9F" "e",
+    "Zuf\xC3\xA4lliger Skylander nach einem Level",
+    "Nach einem Level einen aus drei w\xC3\xA4hlen",
+    "M\xC3\xBCnzen und ein Shop",
+    "Shop",
+    "Wer kommt in deinen Durchlauf?",
+    "Niemand",
+    "%u M\xC3\xBCnzen",
+    "%s ist jetzt dabei.",
+    "Zu wenig M\xC3\xBCnzen.",
+    "Ausverkauft bis zum n\xC3\xA4" "chsten neuen Level.",
+    "Level geschafft: Such dir im Portal-Men\xC3\xBC einen Skylander aus.",
+    "Mini-Skylander",
 };
 static_assert(std::size(kEnglish) == size_t(Text::kCount));
 static_assert(std::size(kGerman) == size_t(Text::kCount));
@@ -1053,7 +1096,7 @@ struct RecentEntry {
 
 // A game tab has one row per element; the items tab one row per game.
 // What a game's tab shows (new look): LB / RB go through the kinds the game has, LT / RT through the games.
-enum class Kind { kSkylanders, kCrystals, kItems, kVehicles, kTraps };
+enum class Kind { kSkylanders, kCrystals, kItems, kVehicles, kTraps, kSidekicks };
 
 struct Tab {
   std::string title;
@@ -1069,6 +1112,7 @@ struct Tab {
   std::vector<std::string> row_titles;   // items tab: the game of each row
   std::vector<std::vector<size_t>> rows;  // character indices per row
   std::vector<size_t> packs_from;  // items tab: where a row's adventure packs begin, its size without any
+  size_t sidekicks = 0;            // items tab of the new look, with its one row: so many sidekicks come first
   std::optional<Text> empty_text;         // kept while empty, with this line instead of cards
 };
 
@@ -1696,6 +1740,8 @@ class Library {
       // By their ids too: the unreleased crystals ("Corrupted Air Acorn 1") lay among the Skylanders.
       const uint16_t id = character.versions.front().sky->id;
       if (category == "Creation Crystals" || (id >= 680 && id <= 699)) return Kind::kCrystals;
+      // Only where they tag along; from Trap Team on they are Minis to play as (GameCompanionKind).
+      if (character.sidekick && GameCompanionKind() == CompanionKind::kSidekick) return Kind::kSidekicks;
       return category == "Vehicles" || category == "Vehicle Variants" ? Kind::kVehicles : Kind::kSkylanders;
     };
     const auto columns = [&](Tab& tab, const std::vector<size_t>& chars) {
@@ -1712,14 +1758,15 @@ class Library {
       }
     };
     std::vector<Tab> out;
-    const auto add_items = [&](const Tab& like, const std::vector<size_t>& rows) {
+    const auto add_items = [&](const Tab& like, const std::vector<size_t>& rows, const std::vector<size_t>& sidekicks) {
       Tab tab;
       tab.title = like.title;
       tab.game = like.game;
       tab.all = like.all;
       tab.kind = Kind::kItems;
       tab.items = tab.titled = true;
-      std::vector<size_t> chars, packs;
+      std::vector<size_t> chars = sidekicks, packs;
+      tab.sidekicks = sidekicks.size();
       for (size_t row : rows) {
         const std::vector<size_t>& from = items.rows[row];
         const auto split = from.begin() + std::ptrdiff_t(items.packs_from[row]);
@@ -1755,7 +1802,7 @@ class Library {
         out.push_back(std::move(tab));
         continue;
       }
-      std::array<std::vector<size_t>, 5> kinds;  // by Kind, without the Skylanders and the magic items
+      std::array<std::vector<size_t>, 6> kinds;  // by Kind, without the Skylanders and the magic items
       for (size_t e = 0; e < tab.rows.size();) {
         std::vector<size_t> stay;
         for (size_t i : tab.rows[e]) {
@@ -1798,7 +1845,9 @@ class Library {
         columns(own, kinds[size_t(kind)]);
         out.push_back(std::move(own));
       };
-      if (!like.favourites) add_items(like, item_rows(like.game));  // a magic item can't be a favourite
+      // A magic item can't be a favourite, a sidekick can.
+      if (like.favourites) add_kind(Kind::kSidekicks);
+      else add_items(like, item_rows(like.game), kinds[size_t(Kind::kSidekicks)]);
       add_kind(Kind::kCrystals);
       add_kind(Kind::kVehicles);
       add_kind(Kind::kTraps);
@@ -3548,6 +3597,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       actions = {};
     }
     if (!software_) state_ = State::kMessage;
+    if (!run_offer_shown_) {
+      run_offer_shown_ = true;
+      if (state_ == State::kBrowsing && !companion_request_ && OpenRunPage(false)) actions = {};
+    }
 
     ImGui::SetNextWindowPos({0, 0});
     ImGui::SetNextWindowSize(io.DisplaySize);
@@ -3604,6 +3657,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     kBuilding,
     kDetails,
     kOptions,
+    kRun,  // a Soul Gem run's choice after a level, or its shop
     kMessage,
     kWaiting,
     kDone
@@ -4028,6 +4082,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       HandleOptions(a);
       return;
     }
+    if (state_ == State::kRun) {
+      HandleRun(a);
+      return;
+    }
     // A villain's line in a trap's list has no details of its own: they would be those of the shape's file played last
     // (review).
     const bool villain_line = state_ == State::kChoosing && choice_ < choices_.size() && choices_[choice_].villain;
@@ -4354,25 +4412,36 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // --- options ---
 
   struct OptionRow {
-    enum class Kind { kLeave, kGame, kOwnedOnly, kClassic, kSoulGemRun, kTeamSize, kNewRun } kind;
+    enum class Kind {
+      kLeave, kGame, kOwnedOnly, kClassic, kGameMode,  // the first page
+      kSoulGemRun, kRunRandom, kRunPick, kRunShop, kShop, kTeamSize, kNewRun  // the page "Game mode"
+    } kind;
     std::string game;
   };
 
   std::vector<OptionRow> OptionRows() const {
     std::vector<OptionRow> rows;
+    // The run's rules (run_rules.h), a page of their own since the run has more than one switch (Core of Light #284);
+    // what belongs to a run only while one is on.
+    if (game_mode_page_) {
+      rows.push_back({OptionRow::Kind::kSoulGemRun, {}});
+      if (REXCVAR_GET(run_soul_gems)) {
+        rows.push_back({OptionRow::Kind::kRunRandom, {}});
+        rows.push_back({OptionRow::Kind::kRunPick, {}});
+        rows.push_back({OptionRow::Kind::kRunShop, {}});
+        if (REXCVAR_GET(run_shop)) rows.push_back({OptionRow::Kind::kShop, {}});
+      }
+      rows.push_back({OptionRow::Kind::kTeamSize, {}});
+      if (REXCVAR_GET(run_soul_gems)) rows.push_back({OptionRow::Kind::kNewRun, {}});
+      return rows;
+    }
     // Leaving only means something for a second player: player 1 alone would just be asked for a
     // Skylander again.
     if (user_ > 0) rows.push_back({OptionRow::Kind::kLeave, {}});
     for (const std::string& game : AllowedGames()) rows.push_back({OptionRow::Kind::kGame, game});
     rows.push_back({OptionRow::Kind::kOwnedOnly, {}});
     rows.push_back({OptionRow::Kind::kClassic, {}});
-    // The run's rules (run_rules.h), a new run only while a Soul Gem run is on. The Soul Gem run's
-    // row was left out from 2026-11-13 until the find came from the pickup itself (the slot saves,
-    // or Giants' pickup script, not the preview movie a No skips) and the levels freed Skylanders in
-    // a random order (the owner's conditions); both hold since the Subspace bundle (2026-11-29).
-    rows.push_back({OptionRow::Kind::kSoulGemRun, {}});
-    rows.push_back({OptionRow::Kind::kTeamSize, {}});
-    if (REXCVAR_GET(run_soul_gems)) rows.push_back({OptionRow::Kind::kNewRun, {}});
+    rows.push_back({OptionRow::Kind::kGameMode, {}});
     return rows;
   }
 
@@ -4382,6 +4451,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   void OpenOptions() {
     option_ = 0;
+    game_mode_page_ = false;
     new_run_ask_ = false;
     state_ = State::kOptions;
   }
@@ -4397,6 +4467,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       return;
     }
     const std::vector<OptionRow> rows = OptionRows();
+    if (a.back && game_mode_page_) {
+      // Back to the row it came from, the last one.
+      game_mode_page_ = false;
+      option_ = OptionRows().size() - 1;
+      return;
+    }
     if (a.back || a.options) {
       state_ = State::kBrowsing;
       return;
@@ -4434,6 +4510,25 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         SetOption("portal_menu_classic", REXCVAR_GET(portal_menu_classic) ? "false" : "true");
         REXLOG_INFO("Portal menu: option: classic look {}", REXCVAR_GET(portal_menu_classic) ? "on" : "off");
         break;  // each look has its own tabs: made anew below
+      case OptionRow::Kind::kGameMode:
+        game_mode_page_ = true;
+        option_ = 0;
+        return;
+      case OptionRow::Kind::kRunRandom:
+        SetOption("run_level_random", REXCVAR_GET(run_level_random) ? "false" : "true");
+        REXLOG_INFO("Portal menu: run: random Skylander after a level {}", REXCVAR_GET(run_level_random) ? "on" : "off");
+        return;
+      case OptionRow::Kind::kRunPick:
+        SetOption("run_level_pick", REXCVAR_GET(run_level_pick) ? "false" : "true");
+        REXLOG_INFO("Portal menu: run: one of three after a level {}", REXCVAR_GET(run_level_pick) ? "on" : "off");
+        return;
+      case OptionRow::Kind::kRunShop:
+        SetOption("run_shop", REXCVAR_GET(run_shop) ? "false" : "true");
+        REXLOG_INFO("Portal menu: run: shop {}", REXCVAR_GET(run_shop) ? "on" : "off");
+        return;
+      case OptionRow::Kind::kShop:
+        OpenRunPage(true);
+        return;
       case OptionRow::Kind::kSoulGemRun:
         SetOption("run_soul_gems", REXCVAR_GET(run_soul_gems) ? "false" : "true");
         REXLOG_INFO("Portal menu: Soul Gem run {} ({} found)", REXCVAR_GET(run_soul_gems) ? "on" : "off",
@@ -4451,6 +4546,118 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         return;
     }
     RebuildLibrary();
+  }
+
+  // --- a Soul Gem run's choice after a level, and its shop (Core of Light #284) ---
+
+  // One page for both: up to three Skylanders in a row; the choice has "Nobody" for coins as its last place. False, and
+  // nothing opened, for a choice when none waits.
+  bool OpenRunPage(bool shop) {
+    run_choices_ = run::CurrentChoices();
+    if (!shop && run_choices_.offer.empty()) return false;
+    run_shop_page_ = shop;
+    run_focus_ = 0;
+    state_ = State::kRun;
+    REXLOG_INFO("Portal menu: run: {} ({} coins)", shop ? "the shop" : "a choice after a level", run_choices_.coins);
+    return true;
+  }
+
+  const std::vector<std::string>& RunNames() const { return run_shop_page_ ? run_choices_.shop : run_choices_.offer; }
+  size_t RunPlaces() const { return RunNames().size() + (run_shop_page_ ? 0 : 1); }
+
+  void HandleRun(const Actions& a) {
+    const size_t places = RunPlaces();
+    if (a.back) {
+      // The choice stays for the next time the menu opens.
+      state_ = run_shop_page_ ? State::kOptions : State::kBrowsing;
+      return;
+    }
+    if (places == 0) return;
+    if (a.left) run_focus_ = (run_focus_ + places - 1) % places;
+    if (a.right) run_focus_ = (run_focus_ + 1) % places;
+    if (a.accept) ChooseRunPlace(std::min(run_focus_, places - 1));
+  }
+
+  void ChooseRunPlace(size_t place) {
+    const std::string name = place < RunNames().size() ? RunNames()[place] : std::string();
+    char line[256];
+    if (run_shop_page_) {
+      if (!run::Buy(name)) {
+        ShowToast(T(Text::kRunTooFew), 3.0f);
+        return;
+      }
+    } else if (name.empty() ? !run::DeclineOffer() : !run::TakeOffer(name)) {
+      state_ = State::kBrowsing;  // the run file can't be written right now: the choice stays for the next time
+      return;
+    }
+    run_choices_ = run::CurrentChoices();
+    if (name.empty()) std::snprintf(line, sizeof(line), T(Text::kRunCoins), unsigned(run_choices_.coins));
+    else std::snprintf(line, sizeof(line), T(Text::kRunJoined), name.c_str());
+    ShowToast(line, 3.5f);
+    run_focus_ = 0;
+    // The next choice when the level brought more than one.
+    if (!run_shop_page_ && run_choices_.offer.empty()) state_ = State::kBrowsing;
+  }
+
+  // The plainest figure of a run's character, for its picture (the names are CharacterName's).
+  static const SkylanderInfo* RunFigureOf(const std::string& name) {
+    for (const SkylanderInfo& sky : portal::AllSkylanders()) {
+      if (portal::CharacterName(sky) == name && portal::run::IsRunCharacter(sky)) return &sky;
+    }
+    return nullptr;
+  }
+
+  void DrawRun(ImDrawList* dl, ImVec2 area0, ImVec2 area1) {
+    const std::vector<std::string>& names = RunNames();
+    const size_t places = RunPlaces();
+    const float step = S(230), r = S(84);
+    ImVec2 a, b;
+    DrawOverlayPanel(dl, area0, area1, {std::max<size_t>(places, 3) * step + S(72), S(420)}, a, b);
+    OutlinedLabel(dl, TitleFont(), S(34), {a.x + S(36), a.y + S(28)}, kGold,
+                  T(run_shop_page_ ? Text::kRunShopOpen : Text::kRunOffer), S(2));
+    char coins[64];
+    std::snprintf(coins, sizeof(coins), T(Text::kRunCoins), unsigned(run_choices_.coins));
+    const ImVec2 cs = TextSize(BoldFont(), S(24), coins);
+    Label(dl, BoldFont(), S(24), {b.x - S(36) - cs.x, a.y + S(36)}, kWhite, coins);
+    DrawGoldCoin(dl, {b.x - S(54) - cs.x, a.y + S(36) + cs.y / 2}, S(12));
+    if (places == 0) {
+      Label(dl, BoldFont(), S(24), {a.x + S(36), a.y + S(130)}, kDim, T(Text::kRunShopEmpty));
+      return;
+    }
+    const float x0 = (a.x + b.x) / 2 - float(places - 1) * step / 2;
+    for (size_t i = 0; i < places; ++i) {
+      const ImVec2 c{x0 + float(i) * step, a.y + S(206)};
+      const ImVec2 hit0{c.x - step / 2, c.y - r}, hit1{c.x + step / 2, c.y + r + S(90)};
+      if (MouseSelects(hit0, hit1)) run_focus_ = i;
+      const bool chosen = i == run_focus_;
+      const bool nobody = i >= names.size();
+      if (nobody) {
+        if (chosen) dl->AddCircleFilled(c, r + S(6), kGold, 64);
+        dl->AddCircleFilled(c, r, Rgba(20, 34, 84), 64);
+        DrawGoldCoin(dl, c, r * 0.5f);
+      } else if (const SkylanderInfo* sky = RunFigureOf(names[i])) {
+        DrawFace(dl, c, r, sky, ElementOf(*sky), chosen);
+      }
+      const std::string name = nobody ? T(Text::kRunNobody) : names[i];
+      float size = S(24);
+      if (const float w = TextSize(BoldFont(), size, name).x; w > step - S(16)) size *= (step - S(16)) / w;
+      const ImVec2 ns = TextSize(BoldFont(), size, name);
+      Label(dl, BoldFont(), size, {c.x - ns.x / 2, c.y + r + S(22)}, chosen ? kGold : kWhite, name);
+      // The price, or what "Nobody" gives.
+      if (nobody || run_shop_page_) {
+        const uint32_t worth = nobody ? portal::run::kCoinsDeclined : portal::run::kShopPrice;
+        const std::string text = (nobody ? "+" : "") + std::to_string(worth);
+        const ImVec2 ts = TextSize(BoldFont(), S(21), text);
+        const bool enough = nobody || run_choices_.coins >= worth;
+        const float y = c.y + r + S(56);
+        DrawGoldCoin(dl, {c.x - ts.x / 2 - S(6), y + ts.y / 2}, S(10));
+        Label(dl, BoldFont(), S(21), {c.x - ts.x / 2 + S(10), y}, enough ? kWhite : kDim, text);
+      }
+      if (ImGui::IsMouseHoveringRect(hit0, hit1) && ImGui::IsMouseClicked(0)) {
+        ChooseRunPlace(i);
+        return;  // the names may be others now
+      }
+    }
   }
 
   // The answer to "Start a new run?": 0 yes, 1 no.
@@ -4521,7 +4728,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const bool roomy = row_h >= S(58);
     ImVec2 a, b;
     DrawOverlayPanel(dl, area0, area1, {S(660), S(96) + rows.size() * (row_h + S(8))}, a, b);
-    Label(dl, BoldFont(), S(28), {a.x + S(28), a.y + S(22)}, kGold, T(Text::kOptions));
+    Label(dl, BoldFont(), S(28), {a.x + S(28), a.y + S(22)}, kGold,
+          T(game_mode_page_ ? Text::kGameMode : Text::kOptions));
     for (size_t i = 0; i < rows.size(); ++i) {
       const OptionRow& row = rows[i];
       const ImVec2 r0{a.x + S(24), a.y + S(78) + i * (row_h + S(8))};
@@ -4563,6 +4771,25 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           label = T(Text::kClassicLook);
           on = REXCVAR_GET(portal_menu_classic);
           break;
+        case OptionRow::Kind::kGameMode:
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kGold, T(Text::kGameMode));
+          if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, T(Text::kGameModeInfo));
+          continue;
+        case OptionRow::Kind::kRunRandom:
+          label = T(Text::kRunRandom);
+          on = REXCVAR_GET(run_level_random);
+          break;
+        case OptionRow::Kind::kRunPick:
+          label = T(Text::kRunPick);
+          on = REXCVAR_GET(run_level_pick);
+          break;
+        case OptionRow::Kind::kRunShop:
+          label = T(Text::kRunShop);
+          on = REXCVAR_GET(run_shop);
+          break;
+        case OptionRow::Kind::kShop:
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), mid}, kGold, T(Text::kRunShopOpen));
+          continue;
         case OptionRow::Kind::kSoulGemRun: {
           Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, T(Text::kSoulGemRun));
           if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, T(Text::kSoulGemRunInfo));
@@ -5058,6 +5285,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       add("B", Rgba(232, 73, 43), T(Text::kClose), true, "Esc");
       return out;
     }
+    if (state_ == State::kRun) {
+      if (RunPlaces() > 0) add("A", Rgba(76, 175, 80), T(Text::kChoose), true, "Enter");
+      add("B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
+      return out;
+    }
     const Character* character = SelectedCharacter();
     const bool item = state_ == State::kBrowsing && character && character->item;
     const bool sidekick = state_ == State::kBrowsing && character && character->sidekick;
@@ -5300,26 +5532,41 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     DrawScrollThumb(dl, a.x + float(cols) * step + S(8), top, column_end, longest, visible);
   }
 
-  // Pictures in rows of `cols`; those from `split` on begin a row of their own (the items tab's adventure packs, in the
-  // new look, which has a line of text over them). Moving down into a shorter row takes its last one.
+  // Pictures in rows of `cols`, in up to three sections that each begin a row of their own (the items tab in the new look:
+  // sidekicks, magic items, adventure packs, with a line of text over them; everything else is one section). Section `s`
+  // is the pictures from starts[s] to starts[s + 1]; an empty one takes no row. Moving down into a shorter row takes its
+  // last one.
   struct FieldGrid {
-    size_t count, cols, split;
-    size_t Above() const { return (split + cols - 1) / cols; }
-    size_t Rows() const { return Above() + (count - split + cols - 1) / cols; }
+    size_t count, cols;
+    std::array<size_t, 4> starts;
+    size_t RowsOf(size_t s) const { return (starts[s + 1] - starts[s] + cols - 1) / cols; }
+    size_t FirstRow(size_t s) const {
+      size_t row = 0;
+      for (size_t t = 0; t < s; ++t) row += RowsOf(t);
+      return row;
+    }
+    size_t Rows() const { return FirstRow(3); }
+    size_t Section(size_t i) const { return i < starts[1] ? 0 : i < starts[2] ? 1 : 2; }
     std::pair<size_t, size_t> Cell(size_t i) const {
-      return i < split ? std::pair{i / cols, i % cols} : std::pair{Above() + (i - split) / cols, (i - split) % cols};
+      const size_t s = Section(i);
+      return {FirstRow(s) + (i - starts[s]) / cols, (i - starts[s]) % cols};
     }
     size_t At(size_t row, size_t col) const {
-      return row < Above() ? std::min(row * cols + col, split - 1)
-                           : std::min(split + (row - Above()) * cols + col, count - 1);
+      for (size_t s = 0; s < 3; ++s) {
+        if (row < FirstRow(s) + RowsOf(s)) return std::min(starts[s] + (row - FirstRow(s)) * cols + col, starts[s + 1] - 1);
+      }
+      return count - 1;
     }
   };
   FieldGrid Grid() const {
     const size_t count = ItemCount();
     const Tab& tab = CurrentTab();
-    size_t split = count;
-    if (NewLook() && tab.items && element_ < tab.packs_from.size()) split = std::min(count, tab.packs_from[element_]);
-    return {count, std::max<size_t>(1, columns_), split};
+    size_t packs = count, sidekicks = 0;
+    if (NewLook() && tab.items && element_ < tab.packs_from.size()) {
+      packs = std::min(count, tab.packs_from[element_]);
+      sidekicks = std::min(packs, tab.sidekicks);
+    }
+    return {count, std::max<size_t>(1, columns_), {0, sidekicks, packs, count}};
   }
 
   // Recent, a guest's own figures, the rows with names: pictures with their names under them.
@@ -5345,26 +5592,42 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     columns_ = std::max<size_t>(1, size_t((b.x - a.x) / step));
     const FieldGrid grid = Grid();
     const size_t rows = grid.Rows();
-    // The line over the adventure packs takes room of its own.
-    const bool packs = grid.split < count;
-    const float heading = packs ? S(50) : 0.0f;
-    const size_t visible = std::max<size_t>(1, size_t((b.y - a.y + S(16) - heading) / row_h));
+    // The lines over the sections take room of their own. The magic items have one only under sidekicks: the page is
+    // called after them.
+    const float heading = S(50);
+    const auto headed = [&](size_t s) { return grid.RowsOf(s) > 0 && (s == 2 || (s == 1 && grid.RowsOf(0) > 0) || grid.starts[1] > 0); };
+    const auto headings = [&](size_t from, size_t to) {
+      size_t n = 0;
+      for (size_t s = 0; s < 3; ++s) n += headed(s) && grid.FirstRow(s) >= from && grid.FirstRow(s) < to;
+      return float(n) * heading;
+    };
+    // As many rows as fit wherever the list is scrolled to.
+    size_t visible = std::max<size_t>(1, size_t((b.y - a.y + S(16)) / row_h));
+    const auto fits = [&](size_t n) {
+      for (size_t from = 0; from + n <= std::max(rows, n); ++from) {
+        if (float(n) * row_h + headings(from, from + n) > b.y - a.y + S(16)) return false;
+      }
+      return true;
+    };
+    while (visible > 1 && !fits(visible)) --visible;
     if (selected_ != followed_card_) {
       followed_card_ = selected_;
       followed_row_ = SIZE_MAX;
     }
     ScrollList(scroll_row_, followed_row_, wheel_, grid.Cell(std::min(selected_, count - 1)).first, visible, rows,
                state_ == State::kBrowsing);
-    if (packs && grid.Above() >= scroll_row_ && grid.Above() < scroll_row_ + visible) {
+    for (size_t s = 0; s < 3; ++s) {
+      const size_t row = grid.FirstRow(s);
+      if (!headed(s) || row < scroll_row_ || row >= scroll_row_ + visible) continue;
       OutlinedLabel(dl, BoldFont(), S(24),
-                    {a.x + step * 0.5f - r, a.y + float(grid.Above() - scroll_row_) * row_h + S(12)}, kDim,
-                    T(Text::kOpensLevels), S(1.5f));
+                    {a.x + step * 0.5f - r, a.y + float(row - scroll_row_) * row_h + headings(scroll_row_, row) + S(12)}, kDim,
+                    T(s == 0 ? Text::kSidekicksTab : s == 1 ? Text::kItems : Text::kAdventurePacks), S(1.5f));
     }
     const size_t shown_tab = tab_, shown_row = element_;
     for (size_t i = grid.At(scroll_row_, 0); i < count && grid.Cell(i).first < scroll_row_ + visible; ++i) {
       const auto [row, col] = grid.Cell(i);
       const ImVec2 c{a.x + (float(col) + 0.5f) * step,
-                     a.y + float(row - scroll_row_) * row_h + (i >= grid.split ? heading : 0.0f) + r + S(14)};
+                     a.y + float(row - scroll_row_) * row_h + headings(scroll_row_, row + 1) + r + S(14)};
       if (FaceMouse(c, r, false)) {
         selected_ = i;
         if (ImGui::IsMouseClicked(0)) {
@@ -5401,7 +5664,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
             library_.characters()[tab.recent ? extras_[i] : tab.rows[element_][i]];
         const SkylanderInfo* sky = ShownVersion(character).sky;
         DrawFace(dl, c, r, sky, character.element != Element::kNone ? character.element : ElementOf(*sky), chosen);
-        DrawFaceMarks(dl, c, r, character, !tab.recent && !tab.items && library_.IsFavourite(character.FavouriteKey()));
+        DrawFaceMarks(dl, c, r, character, !tab.recent && !character.item && library_.IsFavourite(character.FavouriteKey()));
         name = character.item ? portal::ChestCardName(FigureName(*sky)) : character.Shown();
       }
       // Two lines at most, each in the middle.
@@ -5447,6 +5710,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                             : kind == Kind::kVehicles ? Text::kVehiclesTab
                             : kind == Kind::kTraps    ? Text::kTrapsTab
                             : kind == Kind::kCrystals ? Text::kCrystalsTab
+                            : kind == Kind::kSidekicks ? Text::kSidekicksTab
                                                       : Text::kSkylandersTab));
     }
     const ImU32 grey = Rgba(50, 74, 124);
@@ -5616,6 +5880,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (state_ == State::kDetails && !backups_open_) DrawDetailsPage(dl, area0, area1);
     if (state_ == State::kDetails && backups_open_) DrawBackups(dl, area0, area1);
     if (state_ == State::kOptions) DrawOptions(dl, area0, area1);
+    if (state_ == State::kRun) DrawRun(dl, area0, area1);
 
     const ImVec2 bar0{x0 - S(16), S(956)}, bar1{x1 + S(16), S(1044)};
     DrawMenuBar(dl, bar0, bar1);
@@ -5670,6 +5935,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       Label(dl, BoldFont(), S(26), {area0.x, area0.y + S(10)}, kDim, text, grid1.x - area0.x);
       columns_ = 1;
       if (state_ == State::kOptions) DrawOptions(dl, area0, grid1);
+      if (state_ == State::kRun) DrawRun(dl, area0, grid1);
       return;
     }
     const float gap = S(16);
@@ -5729,6 +5995,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (state_ == State::kDetails) DrawDetails(dl, area0, grid1);
     if (state_ == State::kDetails && backups_open_) DrawBackups(dl, area0, grid1);
     if (state_ == State::kOptions) DrawOptions(dl, area0, grid1);
+    if (state_ == State::kRun) DrawRun(dl, area0, grid1);
   }
 
   // The rows of a tab: elements (medallion + name) or, for items, games. When the names don't
@@ -7154,6 +7421,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   size_t option_ = 0;
   bool new_run_ask_ = false;    // the options view asks before a new run
   int new_run_ask_choice_ = 1;  // 0 yes, 1 no
+  bool game_mode_page_ = false;  // the options view shows the page "Game mode"
+  bool run_offer_shown_ = false;  // looked once for a choice after a level
+  bool run_shop_page_ = false;    // State::kRun: the shop, else the choice
+  size_t run_focus_ = 0;
+  run::Choices run_choices_;
   bool first_frame_ = true;
   bool waiting_for_release_ = true;
   std::optional<ImVec2> mouse_start_;
@@ -8908,7 +9180,12 @@ void LevelFinished(std::string_view level) {
   if (!g_app_context || !REXCVAR_GET(run_soul_gems)) return;
   g_app_context->CallInUIThread([level = std::string(level)] {
     const std::vector<std::string> freed = run::LevelFinished(level);
-    if (freed.empty()) return;
+    // A choice waits (this level's, or one put off): said again after every level.
+    const bool choose = !run::CurrentChoices().offer.empty();
+    if (freed.empty()) {
+      if (choose) ShowToast(T(Text::kRunChooseSoon), 5.0f);
+      return;
+    }
     // "Bash", "Bash and Zap", "Bash, Zap and Boomer" (German "und").
     std::string names;
     for (size_t i = 0; i < freed.size(); ++i) {
@@ -8917,7 +9194,7 @@ void LevelFinished(std::string_view level) {
     }
     char line[512];
     std::snprintf(line, sizeof(line), T(Text::kLevelFreed), names.c_str());
-    ShowToast(line, 5.0f);
+    ShowToast(choose ? std::string(line) + "\n" + T(Text::kRunChooseSoon) : std::string(line), 5.0f);
   });
 }
 
