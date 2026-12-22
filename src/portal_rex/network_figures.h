@@ -10,6 +10,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "portal/network_figures.h"
@@ -27,6 +28,8 @@ void NoteNetworkFigureWrite(int slot, const portal::FigureData& data);
 
 // Guest slot `guest`'s own figures for that guest's portal menu (none without the add-on or a list). Any thread.
 std::vector<portal::NetworkGuestFigure> NetworkGuestFigures(int guest);
+// What guest `guest`'s figure from that list holds, once the add-on sent it (an older one doesn't). Any thread.
+std::optional<portal::FigureData> NetworkGuestFigureData(int guest, const portal::NetworkGuestFigure& figure);
 // The list index of guest `guest`'s figure on the portal, if it came from a pick; -1 otherwise. Any thread.
 int32_t NetworkGuestFigureOn(int guest);
 // Guest `guest`'s pick from that list in the menu of `user`: the add-on asks the guest for that figure, and it goes

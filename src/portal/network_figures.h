@@ -69,6 +69,19 @@ struct NetworkFiguresLongBlock {
 };
 static_assert(sizeof(NetworkFiguresLongBlock) == 67632, "the add-on's layout");
 
+// What the listed figures hold, behind that (2026-12-22): without it the menu showed the host's own file of the same
+// Skylander, its level and gold, for the guest's. The block's size says whether the part is there (an older add-on's
+// has none). `has[i]`: list entry i's dump is in `data[i]`; they come after the list, one by one, and again after a
+// write into the guest's file. `data_sequence` is odd while the add-on writes one.
+struct NetworkFiguresDataBlock {
+  NetworkFiguresLongBlock list;
+  uint32_t data_sequence;
+  uint32_t reserved;
+  uint8_t has[kGuestListMax + kGuestListMore];
+  uint8_t data[kGuestListMax + kGuestListMore][kFigureSize];
+};
+static_assert(sizeof(NetworkFiguresDataBlock) == 1117240, "the add-on's layout");
+
 struct NetworkFigureRequest {
   uint32_t request = 0;
   bool present = false;
@@ -91,6 +104,10 @@ struct NetworkGuestFigure {
 // same block when its longer part is there, else nullptr (then at most kGuestListMax).
 std::optional<std::vector<NetworkGuestFigure>> ReadNetworkGuestList(NetworkFiguresBlock& block,
                                                                     NetworkFiguresLongBlock* whole = nullptr);
+
+// What the guest's `figure` from that list holds; nullopt when it hasn't come yet, while the add-on writes, or when
+// the data there is another figure's (a new list came meanwhile).
+std::optional<FigureData> ReadNetworkGuestData(NetworkFiguresDataBlock& block, const NetworkGuestFigure& figure);
 
 // The guest's pick in the portal menu, for the add-on: the index, then the count up.
 void WriteNetworkGuestPick(NetworkFiguresBlock& block, int32_t index);

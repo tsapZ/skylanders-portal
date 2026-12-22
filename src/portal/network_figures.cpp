@@ -60,6 +60,18 @@ std::optional<std::vector<NetworkGuestFigure>> ReadNetworkGuestList(NetworkFigur
   return list;
 }
 
+std::optional<FigureData> ReadNetworkGuestData(NetworkFiguresDataBlock& block, const NetworkGuestFigure& figure) {
+  if (figure.index < 0 || size_t(figure.index) >= std::size(block.has)) return std::nullopt;
+  const uint32_t before = Load(block.data_sequence);
+  if ((before & 1) || !std::atomic_ref<uint8_t>(block.has[figure.index]).load(std::memory_order_acquire)) return std::nullopt;
+  FigureData data;
+  std::memcpy(data.data(), block.data[figure.index], kFigureSize);
+  std::atomic_thread_fence(std::memory_order_acquire);
+  if (Load(block.data_sequence) != before) return std::nullopt;
+  if (ReadFigureId(data) != figure.id || ReadFigureVariant(data) != figure.variant) return std::nullopt;
+  return data;
+}
+
 void WriteNetworkGuestPick(NetworkFiguresBlock& block, int32_t index) {
   std::atomic_ref<int32_t>(block.pick_index).store(index, std::memory_order_relaxed);
   std::atomic_ref<uint32_t>(block.pick_sequence).fetch_add(1, std::memory_order_release);
