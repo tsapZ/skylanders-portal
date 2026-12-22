@@ -396,7 +396,8 @@ void AddSwapWheelSettings(SettingsPage& page) {
       {{"", "Off", "Aus"},
        {"lb", "LB", "LB"},
        {"rb", "RB", "RB"},
-       {"ls", "L3 (press the left stick)", "L3 (linken Stick dr\xC3\xBC" "cken)"}}};
+       {"ls", "L3 (press the left stick)", "L3 (linken Stick dr\xC3\xBC" "cken)"},
+       {"rs", "R3 (press the right stick and tilt it)", "R3 (rechten Stick dr\xC3\xBC" "cken und neigen)"}}};
   button.buttons = true;
   page.settings.push_back(std::move(button));
   page.settings.push_back(

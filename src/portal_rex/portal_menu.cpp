@@ -6352,7 +6352,10 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     Fill();
     menu_input::SetRightStickHidden(user_, true);
   }
-  ~SwapWheelDialog() override { menu_input::SetRightStickHidden(user_, false); }
+  ~SwapWheelDialog() override {
+    menu_input::SetRightStickHidden(user_, false);
+    if (user_ < open_at_.size()) open_at_[user_].reset();
+  }
 
   bool empty() const {
     return std::none_of(places_.begin(), places_.end(), [](const Place& p) { return !p.figures.empty(); });
@@ -6382,7 +6385,10 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     }
     chosen_ = portal::PointAt(float(int16_t(pad->thumb_rx)) / 32767.0f, float(int16_t(pad->thumb_ry)) / 32767.0f, chosen_);
     SetScale(io.DisplaySize.y / 1080.0f);
-    if (!middle_) middle_ = Middle(io);
+    if (!middle_) {
+      middle_ = BesideOthers(io, Middle(io));
+      if (user_ < open_at_.size()) open_at_[user_] = middle_;
+    }
     Draw(io);
   }
 
@@ -6467,9 +6473,36 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     if (on_done_) on_done_();
   }
 
-  static float Ring() { return S(124); }
-  static float Size() { return S(80); }
-  static float Outer() { return Ring() + Size() * 0.68f; }
+  // As the rings under the Skylanders in Spyro's Adventure: red, green, and blue and yellow for players 3 and 4
+  // (portal/player_ring.h). The menus' PlayerColor has red for player 2, beside his green ring that would mislead.
+  static ImU32 RimColour(uint32_t player) {
+    constexpr int kRgb[4][3] = {{226, 87, 74}, {87, 194, 90}, {78, 140, 240}, {240, 200, 60}};
+    const auto& rgb = kRgb[std::min<uint32_t>(player, 3)];
+    return Rgba(rgb[0], rgb[1], rgb[2], 255);
+  }
+
+  static float Ring() { return S(118); }
+  static float Size() { return S(74); }
+  static float Band() { return S(90); }
+  static float Outer() { return Ring() + Band() / 2; }
+
+  // The nearest place on the same height where no other player's open wheel is.
+  ImVec2 BesideOthers(ImGuiIO& io, ImVec2 at) const {
+    const float apart = 2 * Outer() + S(12), edge = Outer() + S(12);
+    const auto is_free = [&](float x) {
+      if (x < edge || x > io.DisplaySize.x - edge) return false;
+      for (size_t other = 0; other < open_at_.size(); ++other) {
+        if (other == user_ || !open_at_[other]) continue;
+        if (std::hypot(open_at_[other]->x - x, open_at_[other]->y - at.y) < apart) return false;
+      }
+      return true;
+    };
+    for (float away = 0; away < io.DisplaySize.x; away += S(16)) {
+      if (is_free(at.x + away)) return {at.x + away, at.y};
+      if (is_free(at.x - away)) return {at.x - away, at.y};
+    }
+    return at;
+  }
 
   // The wheel's middle, once when it opens: it doesn't run along with the Skylander, the thumb aims better at
   // something that stands still.
@@ -6494,15 +6527,16 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const int first_vertex = dl->VtxBuffer.Size;
     const ImVec2 c = *middle_;
-    const float ring = Ring(), size = Size(), outer = Outer(), inner = ring - size * 0.72f;
-    dl->AddCircleFilled(c, outer, Rgba(10, 24, 62, 205), 64);
-    dl->AddCircle(c, outer, Rgba(95, 151, 214, 255), 64, S(5));
+    const float ring = Ring(), size = Size(), band = Band();
+    // A band with a lighter middle: the game shows through. The rim is the player's colour, for two wheels at once.
+    dl->AddCircleFilled(c, ring - band / 2, Rgba(12, 22, 48, 118), 64);
+    dl->AddCircle(c, ring, Rgba(12, 22, 48, 190), 64, band);
+    dl->AddCircle(c, Outer(), RimColour(PlayerIndexOfUser(user_)), 64, S(4));
     constexpr float kTurn = 6.2831853f / portal::kWheelSlots;
     if (chosen_) {
       const float middle = float(*chosen_) * kTurn - 1.5707963f;
-      dl->PathArcTo(c, outer - S(3), middle - kTurn / 2, middle + kTurn / 2, 12);
-      dl->PathArcTo(c, inner, middle + kTurn / 2, middle - kTurn / 2, 12);
-      dl->PathFillConvex(Rgba(255, 203, 61, 80));
+      dl->PathArcTo(c, ring, middle - kTurn / 2, middle + kTurn / 2, 12);
+      dl->PathStroke(Rgba(255, 203, 61, 107), 0, band - S(4));
     }
     for (int i = 0; i < portal::kWheelSlots; ++i) {
       const Place& place = places_[i];
@@ -6524,7 +6558,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
         dl->AddCircle(q, s, Rgba(77, 121, 180, 255), 24, S(2));
       }
       if (place.on) dl->AddCircleFilled(p, r, Rgba(10, 24, 62, 140), 32);
-      dl->AddCircle(p, r + S(2), chosen ? kGold : Rgba(77, 121, 180, 255), 32, S(4));
+      if (chosen) dl->AddCircle(p, r + S(2), kGold, 32, S(4));
       if (place.pinned) {
         const ImVec2 q{p.x + r * 0.72f, p.y - r * 0.72f};
         dl->AddCircleFilled(q, S(12), kGold, 24);
@@ -6532,7 +6566,11 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
         dl->AddLine({q.x, q.y}, {q.x, q.y + S(8)}, Rgba(22, 38, 74, 255), S(2));
       }
     }
-    if (chosen_ && !places_[*chosen_].figures.empty()) DrawName(dl, c, ComboName(places_[*chosen_].figures));
+    if (chosen_ && !places_[*chosen_].figures.empty()) {
+      const Element element = ElementOf(*places_[*chosen_].figures.front());
+      DrawElementIcon(dl, {c.x, c.y - S(34)}, S(17), element, ElementColor(element, 1.0f, 255), true);
+      DrawName(dl, {c.x, c.y + S(16)}, ComboName(places_[*chosen_].figures));
+    }
     const float age = std::chrono::duration<float>(Clock::now() - opened_).count();
     if (age < 0.1f) FadeVertices(dl, first_vertex, age / 0.1f);
   }
@@ -6559,6 +6597,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
   std::array<Place, portal::kWheelSlots> places_;
   std::optional<int> chosen_;
   std::optional<ImVec2> middle_;
+  static inline std::array<std::optional<ImVec2>, rex::input::kMaxGuestUsers> open_at_;  // UI thread only
   Clock::time_point opened_ = Clock::now();
   Clock::time_point let_go_{};
   bool waiting_ = false;
