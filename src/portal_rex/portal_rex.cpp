@@ -872,13 +872,16 @@ skylanders::portal::SoftwarePortal* SetUpSoftwarePortal() {
       return;
     }
     BackUpBeforeFirstSave(*source);
-    if (skylanders::portal::SaveFigureFileAtomic(*source, data)) {
+    skylanders::portal::SaveError failure;
+    if (skylanders::portal::SaveFigureFileAtomic(*source, data, &failure)) {
       REXLOG_INFO("Portal: saved changes back to slot {}'s figure file", slot);
-      skylanders::NoteFigureSave(*source, true);
     } else {
-      REXLOG_WARN("Portal: could not save changes back to slot {}'s figure file", slot);
-      skylanders::NoteFigureSave(*source, false);
+      static constexpr const char* kWhat[] = {"no error", "no new file can be made in its folder", "the disk is full",
+                                              "the file is read-only", "the file can't be replaced"};
+      REXLOG_WARN("Portal: could not save changes back to slot {}'s figure file: {} (error {})", slot,
+                  kWhat[static_cast<int>(failure.what)], failure.code);
     }
+    skylanders::NoteFigureSave(*source, failure.what);
   });
   // Trace-log every 'Q'/'W' figure block, matching UsbPortal's own research logging, so both
   // backends produce comparable "Portal figure research: ..." lines for the future offset

@@ -1,6 +1,8 @@
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "portal/figure_file.h"
@@ -211,9 +213,53 @@ int main() {
   {
     fs::path p = fs::temp_directory_path() / L"gr_missing_dir_xyz" / L"figure.dump";
     FigureData d{};
-    CHECK(!SaveFigureFileAtomic(p, d));
+    SaveError why;
+    CHECK(!SaveFigureFileAtomic(p, d, &why));
+    CHECK(why.what == SaveFailure::kFolder);
+    CHECK(why.code != 0);
     CHECK(!fs::exists(p));
+    CHECK(!SaveFigureFileAtomic(p, d));  // the reason is optional
   }
+
+#ifdef _WIN32
+  // A read-only file stays as it is, and the reason says so. (POSIX replaces it: only the folder's rights count there.)
+  {
+    fs::path p = WriteTemp(L"gr_figure_save_read_only.dump", kFigureSize, 9);
+    const auto before = LoadFigureFile(p);
+    fs::permissions(p, fs::perms::owner_write, fs::perm_options::remove);
+    SaveError why;
+    CHECK(!SaveFigureFileAtomic(p, FigureData{}, &why));
+    CHECK(why.what == SaveFailure::kReadOnly);
+    CHECK(LoadFigureFile(p) == before);
+    fs::permissions(p, fs::perms::owner_write, fs::perm_options::add);
+    CHECK(SaveFigureFileAtomic(p, FigureData{}, &why));
+    CHECK(why.what == SaveFailure::kNone);
+    fs::remove(p);
+  }
+
+  // A file another program has open: tried again until it is free, else the reason is kInUse.
+  {
+    fs::path p = WriteTemp(L"gr_figure_save_in_use.dump", kFigureSize, 9);
+    const auto before = LoadFigureFile(p);
+    SaveError why;
+    {
+      std::ifstream held(p, std::ios::binary);
+      CHECK(!SaveFigureFileAtomic(p, FigureData{}, &why));
+      CHECK(why.what == SaveFailure::kInUse);
+    }
+    CHECK(LoadFigureFile(p) == before);
+    std::ifstream held(p, std::ios::binary);
+    std::thread release([&held] {
+      std::this_thread::sleep_for(std::chrono::milliseconds(70));
+      held.close();
+    });
+    CHECK(SaveFigureFileAtomic(p, FigureData{}, &why));
+    release.join();
+    CHECK(why.what == SaveFailure::kNone);
+    CHECK(LoadFigureFile(p) == FigureData{});
+    fs::remove(p);
+  }
+#endif
 
   // Paths with spaces, parentheses and non-ANSI characters work for saving too.
   {

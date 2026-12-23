@@ -19,7 +19,20 @@ std::optional<FigureData> LoadFigureFile(const std::filesystem::path& path);
 // temporary file over `path`. A crash or power loss mid-save leaves the original file untouched
 // rather than a half-written one. Returns false, and leaves `path` unchanged, if either step fails
 // (for example the parent directory does not exist); the temporary file is cleaned up either way.
-bool SaveFigureFileAtomic(const std::filesystem::path& path, const FigureData& data);
+// Another program may have `path` open for a moment (a sync tool, a virus scanner): the rename is
+// tried again for about 0.2 s then. `failure` (may be null) gets what went wrong.
+enum class SaveFailure {
+  kNone,
+  kFolder,    // no new file can be made in the folder (Windows' Controlled folder access, no rights, no such folder)
+  kFull,      // the disk is full
+  kReadOnly,  // `path` is read-only
+  kInUse,     // `path` can't be replaced, most likely open in another program
+};
+struct SaveError {
+  SaveFailure what = SaveFailure::kNone;
+  int code = 0;  // the system's error number, for the log
+};
+bool SaveFigureFileAtomic(const std::filesystem::path& path, const FigureData& data, SaveError* failure = nullptr);
 
 // Whether a file's name makes it a figure file, any case: ".dump" (ours), ".sky" (RPCS3's, Dolphin's
 // and Cemu's virtual figures, the same 1 KB of toy data; Core of Light #88), ".bin" (a raw NFC

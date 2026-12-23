@@ -12,6 +12,7 @@
 #include <rex/cvar.h>
 
 #include "portal/figure_catalog.h"  // for portal::SkylanderInfo
+#include "portal/figure_file.h"     // for portal::SaveFailure
 #include "portal/trap_villain.h"   // for portal::TrapVillain
 #include "portal/usb/usb_portal.h"  // for portal::FigureData
 
@@ -82,9 +83,9 @@ std::filesystem::path SharedFiguresDir(const std::filesystem::path& user_data_ro
 bool PlaceFigureFromFile(int slot, const std::filesystem::path& path);
 
 // From any thread: whether saving a figure's changes back to `file` worked. The first failure since
-// the file last saved fine shows a message, so a read-only or locked file doesn't lose progress
-// unnoticed (Core of Light #60). Defined with the portal menu's messages.
-void NoteFigureSave(const std::filesystem::path& file, bool saved);
+// the file last saved fine shows a message with the reason, so a file that can't be written doesn't
+// lose progress unnoticed (Core of Light #60, #298). Defined with the portal menu's messages.
+void NoteFigureSave(const std::filesystem::path& file, portal::SaveFailure failure);
 
 // From any thread: a real toy was left out in hybrid mode because its backup file is already on the
 // portal through the menu (Core of Light #62); shows a message. Defined with the portal menu's
