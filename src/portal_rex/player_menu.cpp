@@ -399,7 +399,7 @@ void AddSwapWheelSettings(SettingsPage& page) {
   button.buttons = true;
   page.settings.push_back(std::move(button));
   page.settings.push_back(
-      {"portal_swap_wheel_place", "Swap wheel's place", "Platz des Tauschrads",
+      {"portal_swap_wheel_place", "Swap wheel position", "Position des Tauschrads",
        "Above your Skylander, or at your health bar. Where the game doesn't say where your Skylander is, it is the "
        "health bar.",
        "\xC3\x9C" "ber deinem Skylander oder an deiner Lebensleiste. Wo das Spiel nicht sagt, wo dein Skylander ist, "
@@ -407,18 +407,18 @@ void AddSwapWheelSettings(SettingsPage& page) {
        {{"skylander", "Above the Skylander", "\xC3\x9C" "ber dem Skylander"},
         {"bar", "Health bar", "Lebensleiste"}}});
   page.settings.push_back(
-      {"portal_swap_row", "Small preview", "Kleine Vorschau",
+      {"portal_swap_row", "Swap preview", "Tausch-Vorschau",
        "Three Skylanders you can swap to, small above your health bar.",
        "Drei Skylander zum Wechseln, klein \xC3\xBC" "ber deiner Lebensleiste.",
        {{"", "Off", "Aus"},
-        {"swap", "A few seconds after a swap", "Kurz nach einem Wechsel"},
+        {"swap", "After a swap", "Nach einem Wechsel"},
         {"always", "Always", "Immer"}}});
   page.settings.push_back(
-      {"portal_swap_row_from", "The three in the preview", "Die drei in der Vorschau",
+      {"portal_swap_row_from", "Preview shows", "Vorschau zeigt",
        "The ones you played last, or the ones you pinned yourself: R3 under Recent in the portal menu.",
        "Die zuletzt gespielten oder die, die du selbst angepinnt hast: R3 unter Zuletzt im Portal-Men\xC3\xBC.",
-       {{"recent", "Played last", "Zuletzt gespielt"},
-        {"pinned", "My pins", "Meine angepinnten"}}});
+       {{"recent", "Recently played", "Zuletzt gespielt"},
+        {"pinned", "Pinned", "Angepinnte"}}});
 }
 
 }  // namespace skylanders

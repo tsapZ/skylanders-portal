@@ -400,7 +400,7 @@ SettingsPage KeyboardPage() {
   if (page.settings.empty()) return page;
   // Every key back to its default at once (SwapForceRecomp #66), saved with Y like a single one.
   Setting reset;
-  reset.en = "Put every key back";
+  reset.en = "Reset all keys";
   reset.de = "Alle Tasten zur\xC3\xBC" "cksetzen";
   reset.help_en = "Every key on this page back to the one it had at first. Y saves, B leaves them as they were.";
   reset.help_de = "Alle Tasten dieser Seite wieder auf die, die sie am Anfang hatten. Y speichert, B l\xC3\xA4sst "
@@ -1841,8 +1841,8 @@ void RestartGame() {
 void AddFrameRateDisplay(SettingsPage& page) {
   Setting fps;
   fps.cvar = "show_fps";
-  fps.en = "Frame rate display";
-  fps.de = "FPS-Anzeige";
+  fps.en = "Show FPS";
+  fps.de = "FPS anzeigen";
   fps.help_en = "Shows the game's frame rate in the top left corner. F3 switches it in the game too.";
   fps.help_de = "Zeigt oben links die Bildrate des Spiels. F3 schaltet sie im Spiel auch um.";
   page.settings.push_back(std::move(fps));
@@ -1851,8 +1851,8 @@ void AddFrameRateDisplay(SettingsPage& page) {
   if (rex::cvar::GetFlagInfo("debug_overlay_compact_stats")) {
     Setting fps_stats;
     fps_stats.cvar = "debug_overlay_compact_stats";
-    fps_stats.en = "Frame rate details";
-    fps_stats.de = "FPS-Details";
+    fps_stats.en = "Show FPS details";
+    fps_stats.de = "FPS-Details anzeigen";
     fps_stats.help_en = "Under the frame rate: the lowest, average and highest of the last five seconds.";
     fps_stats.help_de = "Unter der Bildrate: die niedrigste, mittlere und h\xC3\xB6" "chste der letzten f\xC3\xBC" "nf Sekunden.";
     page.settings.push_back(std::move(fps_stats));

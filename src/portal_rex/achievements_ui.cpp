@@ -901,7 +901,7 @@ int CheatXpMultiplier() {
 
 Setting FullGoldCheatSetting() {
   return CheatSetting(
-      {"cheat_full_gold", "Full gold", "Volles Gold",
+      {"cheat_full_gold", "Max gold", "Maximales Gold",
        "Every Skylander you put on the portal comes with full gold (65000) and keeps it like gold "
        "it earned. Its backups (portal menu > details > Y) still have the old amount.",
        "Jeder Skylander, den du aufs Portal stellst, kommt mit vollem Gold (65000) und beh\xC3\xA4lt "

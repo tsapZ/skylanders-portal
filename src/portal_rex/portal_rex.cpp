@@ -90,7 +90,7 @@ REXCVAR_DEFINE_STRING(portal_figure, "", "Portal",
 REXCVAR_DEFINE_STRING(portal_figures_dir, "", "Portal",
                       "Folder to search for .dump figure files for the in-game figure picker "
                       "(F6). Searched recursively; only used by the overlay.");
-// F4 > Extras > Full gold (each game's ExtrasPage, FullGoldCheatSetting): a cheat, so it holds the
+// F4 > Extras > Max gold (each game's ExtrasPage, FullGoldCheatSetting): a cheat, so it holds the
 // achievement unlocks while on. Applied in PlaceFigureFromFile, see FillGold there.
 REXCVAR_DEFINE_BOOL(cheat_full_gold, false, "Extras",
                     "Every Skylander put on the emulated portal from a figure file comes with full "
@@ -1239,7 +1239,7 @@ void InstallPortal(const std::filesystem::path& default_figures_dir) {
 
 namespace {
 
-// Extras > Full gold: the figure goes on with the most gold the games allow, in the bytes the game
+// Extras > Max gold: the figure goes on with the most gold the games allow, in the bytes the game
 // reads. The file only changes when the game saves, and BackUpBeforeFirstSave copies it before
 // that, so its backups keep the gold it had. Only Skylanders: items, traps, vehicles, sidekicks
 // keep no gold, and an Imaginators creation crystal's area isn't checked for it yet.

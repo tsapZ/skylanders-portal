@@ -178,7 +178,7 @@ void UpdateOldSettings(const std::filesystem::path& settings_path) {
 }
 
 void ApplyGraphicsDefaults() {
-  // F4 > Game > Frame rate display (and F3) shows the SDK's debug overlay: as the games' FPS display, just the frame
+  // F4 > Game > Show FPS (and F3) shows the SDK's debug overlay: as the games' FPS display, just the frame
   // rate, without the "Debug" window and the SDK's build stamp at the bottom (Core of Light issue 175: the build line
   // distracts; rexglue-sdk fix/overlay-fps-only). Only when nothing set them, so the full overlay stays one setting
   // away for testing.
