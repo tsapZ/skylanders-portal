@@ -68,4 +68,10 @@ std::vector<uint32_t> VvTrackerBitsNew(std::span<const uint8_t> before, std::spa
 std::vector<std::string> VvZonesFinished(std::span<const uint8_t> before, std::span<const uint8_t> after,
                                          size_t slot);
 
+// The zones finished once more: their count in field `slot` (_storyModeLevelCompletions; SuperChargers and Imaginators
+// save how often a level was finished) is higher in `after` than in `before`. Named and ordered as above; a zone that
+// `before` lacks counts from 0. Empty `before`: nothing, an old save opened for the first time has finished nothing just now.
+std::vector<std::string> VvZonesFinishedAgain(std::span<const uint8_t> before, std::span<const uint8_t> after,
+                                              size_t slot);
+
 }  // namespace skylanders::portal

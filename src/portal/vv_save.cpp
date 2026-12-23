@@ -395,4 +395,21 @@ std::vector<std::string> VvZonesFinished(std::span<const uint8_t> before, std::s
   return out;
 }
 
+std::vector<std::string> VvZonesFinishedAgain(std::span<const uint8_t> before, std::span<const uint8_t> after,
+                                              size_t slot) {
+  if (Save check; !Parse(before, check)) return {};
+  // -1 is an empty field; a count is small, anything else is another field.
+  const auto count = [slot](const VvZone& z) {
+    return slot < z.fields.size() && z.fields[slot] < 0x10000 ? z.fields[slot] : 0;
+  };
+  std::map<std::string, uint32_t> had;
+  for (const VvZone& z : ReadVvZones(before)) had[z.path] = count(z);
+  std::vector<std::string> out;
+  for (const VvZone& z : ReadVvZones(after)) {
+    const auto it = had.find(z.path);
+    if (count(z) > (it == had.end() ? 0 : it->second)) out.push_back(LastPart(z.path));
+  }
+  return out;
+}
+
 }  // namespace skylanders::portal

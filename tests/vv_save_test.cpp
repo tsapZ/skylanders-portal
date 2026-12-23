@@ -14,6 +14,7 @@
 
 using skylanders::portal::ReadVvZones;
 using skylanders::portal::VvZonesFinished;
+using skylanders::portal::VvZonesFinishedAgain;
 
 namespace {
 
@@ -226,6 +227,19 @@ int main() {
     CHECK(VvZonesFinished(cut, after, slot).empty());
     // a slot field past the state's end: nothing
     CHECK(VvZonesFinished(before, after, 40).empty());
+
+    // finished once more (the same field as a count): intro from 1 to 2, intro1 for the first time, nat1 not
+    const auto counted = Build(inline_state, {{"intro/intro", 2}, {"intro1/intro1", 1}, {"nat1/nat1", kNone}},
+                               !inline_state);
+    const auto again = VvZonesFinishedAgain(before, counted, slot);
+    REQUIRE_OR_RETURN(again.size() == 2);
+    CHECK(again[0] == "intro");
+    CHECK(again[1] == "intro1");
+    CHECK(VvZonesFinishedAgain(counted, counted, slot).empty());
+    CHECK(VvZonesFinishedAgain(counted, before, slot).empty());  // an older save put back
+    CHECK(VvZonesFinishedAgain({}, counted, slot).empty());
+    CHECK(VvZonesFinishedAgain(cut, counted, slot).empty());
+    CHECK(VvZonesFinishedAgain(before, counted, 40).empty());
   }
   // not a save: nothing, also when cut short anywhere
   const auto good = Build(false, {{"nat2/nat2", 1}}, true);
