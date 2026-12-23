@@ -4870,9 +4870,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         OpenRunPage(true);
         return;
       case OptionRow::Kind::kRunMode: {
-        // Normal game, Soul Gem run, Nuzlocke, and again; each run stays as it is meanwhile.
+        // Normal game, Soul Gem run, Nuzlocke (run_nuzlocke_offered), and again; each run stays as it is meanwhile.
         const bool gems = !run::Active();
-        const bool nuzlocke = !gems && !run::Nuzlocke();
+        const bool nuzlocke = !gems && !run::Nuzlocke() && REXCVAR_GET(run_nuzlocke_offered);
         run::StoreMode("run_soul_gems", gems ? "true" : "false");
         run::StoreMode("run_nuzlocke", nuzlocke ? "true" : "false");
         REXLOG_INFO("Portal menu: game mode: {} ({} in the run)", nuzlocke ? "Nuzlocke" : gems ? "Soul Gem run" : "normal",

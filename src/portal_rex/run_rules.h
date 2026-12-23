@@ -38,6 +38,7 @@ REXCVAR_DECLARE(bool, run_level_random);
 REXCVAR_DECLARE(bool, run_level_pick);
 REXCVAR_DECLARE(bool, run_shop);
 REXCVAR_DECLARE(bool, run_nuzlocke);
+REXCVAR_DECLARE(bool, run_nuzlocke_offered);
 REXCVAR_DECLARE(int32_t, run_redraw);
 REXCVAR_DECLARE(int32_t, run_team_size);
 
