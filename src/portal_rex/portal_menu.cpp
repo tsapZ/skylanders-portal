@@ -5974,6 +5974,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       dl->AddLine({c.x - q, c.y - q}, {c.x + q, c.y + q}, Rgba(230, 50, 50, 235), S(6));
       dl->AddLine({c.x + q, c.y - q}, {c.x - q, c.y + q}, Rgba(230, 50, 50, 235), S(6));
     }
+    // How many versions there are to choose from, as on the Swappers' pictures (the cards before 2026-12-22 said "3 versions").
+    if (!character.item) {
+      const auto at = std::find_if(character.versions.begin(), character.versions.end(), [&](const Version& v) { return v.sky == shown; });
+      DrawVersionDots(dl, c, r, character.versions.size(), size_t(at - character.versions.begin()));
+    }
     // The villain a trap holds.
     if (const OwnedFigure* owned = character.sidekick ? library_.Owned(shown) : nullptr;
         owned && owned->trap && owned->trap->villain_id != 0) {
@@ -7236,20 +7241,25 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
   }
 
+  // A dot per version on a round picture's lower edge, the shown one gold; nothing with one version only.
+  void DrawVersionDots(ImDrawList* dl, ImVec2 c, float r, size_t count, size_t shown) {
+    if (count < 2) return;
+    // Between the marks at the bottom left and right, closer together when there are many.
+    const float dot = std::min(S(13), r * 1.1f / float(count)), size = std::min(S(6), dot * 0.46f);
+    float x = c.x - dot * float(count - 1) / 2;
+    for (size_t i = 0; i < count; ++i, x += dot) {
+      dl->AddCircleFilled({x, c.y + r - S(6)}, size, Rgba(10, 12, 30, 220));
+      dl->AddCircleFilled({x, c.y + r - S(6)}, size * 0.7f, i == shown ? kGold : Rgba(255, 255, 255, 140));
+    }
+  }
+
   // One of its pictures: a dot per version under it, the other half dimmed but for its choice.
   void DrawBuildFace(ImDrawList* dl, ImVec2 c, float r, const BuildTile& tile, bool chosen, bool focused) {
     const SkylanderInfo* sky = tile.sky();
     const float rr = chosen && focused ? r * 1.1f : r;
     DrawFace(dl, c, rr, sky, tile.element, chosen && focused);
     if (chosen && !focused) dl->AddCircle(c, r + S(3), Rgba(255, 255, 255, 210), 64, S(4));
-    if (tile.versions.size() > 1) {
-      const float dot = S(13);
-      float x = c.x - dot * float(tile.versions.size() - 1) / 2;
-      for (size_t i = 0; i < tile.versions.size(); ++i, x += dot) {
-        dl->AddCircleFilled({x, c.y + rr - S(6)}, S(6), Rgba(10, 12, 30, 220));
-        dl->AddCircleFilled({x, c.y + rr - S(6)}, S(4.2f), i == tile.version ? kGold : Rgba(255, 255, 255, 140));
-      }
-    }
+    DrawVersionDots(dl, c, rr, tile.versions.size(), tile.version);
     if (!focused && !chosen) dl->AddCircleFilled(c, r + S(1), Rgba(8, 10, 26, 110), 64);
     if (auto owner = TakenBy(sky)) DrawHolder(dl, c, rr, *owner);
   }
