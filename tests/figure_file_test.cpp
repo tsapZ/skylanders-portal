@@ -222,15 +222,16 @@ int main() {
   }
 
 #ifdef _WIN32
-  // A read-only file stays as it is, and the reason says so. (POSIX replaces it: only the folder's rights count there.)
+  // A read-only file: Windows 11 replaces it all the same (seen 2026-12-23), as POSIX does. Where a Windows does not,
+  // it stays as it is and the reason says so.
   {
     fs::path p = WriteTemp(L"gr_figure_save_read_only.dump", kFigureSize, 9);
     const auto before = LoadFigureFile(p);
     fs::permissions(p, fs::perms::owner_write, fs::perm_options::remove);
     SaveError why;
-    CHECK(!SaveFigureFileAtomic(p, FigureData{}, &why));
-    CHECK(why.what == SaveFailure::kReadOnly);
-    CHECK(LoadFigureFile(p) == before);
+    const bool saved = SaveFigureFileAtomic(p, FigureData{}, &why);
+    CHECK(why.what == (saved ? SaveFailure::kNone : SaveFailure::kReadOnly));
+    CHECK(saved ? LoadFigureFile(p) == FigureData{} : LoadFigureFile(p) == before);
     fs::permissions(p, fs::perms::owner_write, fs::perm_options::add);
     CHECK(SaveFigureFileAtomic(p, FigureData{}, &why));
     CHECK(why.what == SaveFailure::kNone);

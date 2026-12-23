@@ -25,7 +25,7 @@ enum class SaveFailure {
   kNone,
   kFolder,    // no new file can be made in the folder (Windows' Controlled folder access, no rights, no such folder)
   kFull,      // the disk is full
-  kReadOnly,  // `path` is read-only
+  kReadOnly,  // `path` is read-only (Windows 11 replaces it all the same)
   kInUse,     // `path` can't be replaced, most likely open in another program
 };
 struct SaveError {
