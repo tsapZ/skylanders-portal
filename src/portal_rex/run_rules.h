@@ -17,6 +17,7 @@
 // - Team size (run_team_size, 0 = off, 1 to 6): in a level, each player puts on at most that many
 //   different Skylanders (a placement is one member, a swapper's two halves too); the teams start
 //   empty when the level changes (dev/where.h), and the hubs don't count.
+// - No healing (run_no_healing): portal_rex/no_healing.h, with a file of its own.
 // Not yet: real toys on a real portal (they reach the game without the menu), a pool per player in
 // co-op. UI thread, but SetStoryLevels.
 

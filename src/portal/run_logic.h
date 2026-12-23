@@ -173,7 +173,8 @@ bool RunLost(const RunState& state);
 // "<setting>=<value>" with the names of the run's settings. A setting the file has goes before the game's own settings
 // file. The settings it may have; other names are left alone (a newer version's).
 inline constexpr std::string_view kModeSettings[] = {"run_soul_gems", "run_nuzlocke", "run_level_random", "run_level_pick",
-                                                     "run_shop",      "run_redraw",   "run_team_size"};
+                                                     "run_shop",      "run_redraw",   "run_team_size",
+                                                     "run_no_healing"};
 // The lines of `text` with a name of kModeSettings and a value, in the file's order, each name once (its last line).
 std::vector<std::pair<std::string, std::string>> ParseModeFile(std::string_view text);
 // `text` with `name` set to `value`: its line replaced, or added at the end. Every other line stays.

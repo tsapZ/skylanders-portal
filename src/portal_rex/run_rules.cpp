@@ -18,6 +18,8 @@
 #include "dev/where.h"
 #include "portal/figure_info.h"
 #include "portal/run_logic.h"
+#include "portal_rex/no_healing.h"
+#include "portal_rex/run_files.h"
 #include "portal_rex/settings_file.h"
 
 REXCVAR_DEFINE_BOOL(run_soul_gems, false, "Portal",
@@ -47,7 +49,6 @@ REXCVAR_DEFINE_INT32(run_team_size, 0, "Portal",
                      "the portal menu (0: no limit; the hubs don't count)")
     .range(0, 6);
 REXCVAR_DECLARE(std::string, portal_menu_games);
-REXCVAR_DECLARE(std::string, portal_figures_dir);
 
 namespace skylanders::run {
 namespace {
@@ -79,54 +80,11 @@ std::string ThisGame() {
   return games.empty() ? std::string() : games.back();
 }
 
-// A file next to the figures of this profile, "" without a figures folder.
-std::filesystem::path ProfileFile(std::string_view name) {
-  const std::string dir = REXCVAR_GET(portal_figures_dir);
-  if (dir.empty()) return {};
-  return std::filesystem::path(std::u8string(dir.begin(), dir.end())) / name;
-}
-
 // Each kind of run has its file, so starting the one leaves the other as it is.
 std::filesystem::path RunFilePath() { return ProfileFile(Nuzlocke() ? "nuzlocke_run.txt" : "soul_gem_run.txt"); }
 
 // The characters the menu can put on (SetPlayable), as keys.
 std::unordered_set<std::string> g_playable;
-
-// Writes `text` as `path` through a temporary file; false when it wasn't kept.
-bool Replace(const std::filesystem::path& path, const std::string& text) {
-  std::error_code ec;
-  const std::filesystem::path temp = std::filesystem::path(path) += ".new";
-  {
-    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
-    out << text;
-    // Checked after the close: a full disk shows only when the buffer goes out, and a cut-off file
-    // renamed over the run would lose every Skylander freed in all six games.
-    out.close();
-    if (!out) {
-      REXLOG_WARN("Run: could not write {} next to the figures", path.filename().string());
-      std::filesystem::remove(temp, ec);
-      return false;
-    }
-  }
-  // A virus scan or another program may hold the file for a moment: three tries.
-  for (int attempt = 0; attempt < 3; ++attempt) {
-    std::filesystem::rename(temp, path, ec);
-    if (!ec) return true;
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-  }
-  REXLOG_WARN("Run: could not keep {} ({})", path.filename().string(), ec.message());
-  return false;
-}
-
-// The whole file, nothing when it isn't there or can't be read.
-std::optional<std::string> ReadAll(const std::filesystem::path& path) {
-  std::ifstream in(path, std::ios::binary);
-  if (!in.is_open()) return std::nullopt;
-  return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-}
-
-// The copy of a run file, kept by Write: a power cut can leave the file itself empty or cut off.
-std::filesystem::path CopyOf(const std::filesystem::path& path) { return std::filesystem::path(path) += ".bak"; }
 
 // g_file up to date (g_mutex held).
 const logic::RunState& State() {
@@ -641,6 +599,7 @@ bool Buy(std::string_view skylander) {
 }
 
 void NewRun() {
+  HealthStartOver();
   std::lock_guard lock(g_mutex);
   Write({});
   if (Nuzlocke()) {
