@@ -103,6 +103,9 @@ REXCVAR_DEFINE_BOOL(portal_menu_take_off, false, "Portal",
                     "Opening the portal menu during play takes the player's Skylander off the portal, and the game "
                     "shows its own portal screen; B puts it back. Off: the Skylander stays on and the game pauses. Not "
                     "for Giants: it writes the gold to the toy only at area changes, so the gold collected since is lost");
+REXCVAR_DEFINE_BOOL(portal_menu_still_picture, true, "Portal",
+                    "While the portal menu is open the game stands still behind it. Off: the menu presses Start, and the "
+                    "game's own pause menu is behind it");
 REXCVAR_DEFINE_BOOL(portal_menu_classic, false, "Portal",
                     "The portal menu's earlier look: framed cards with names, one element at a time. Off: a column per element "
                     "and the chosen Skylander in a stone portal");
@@ -3154,6 +3157,7 @@ const SkylanderInfo* RealLoneSwapperHalfOf(uint32_t user) {
 
 std::atomic<bool> g_keep_on_open{false};  // KeepSkylanderOnWhileMenuOpen
 std::atomic<bool> g_pause_with_menu{false};  // PauseGameWhileMenuOpen
+std::atomic<int> g_menu_holds{0};  // menus the game stands still for (SetGuestFramesHeld): the first holds, the last releases
 std::atomic<int> g_menu_pauses{0};  // menus whose pause stands: the first one pauses, the last one resumes
 constexpr uint16_t kStartButton = 0x0010;   // X_INPUT_GAMEPAD_START: opens Giants' pause menu
 constexpr uint16_t kBackButton = 0x2000;    // X_INPUT_GAMEPAD_B: closes it (Start doesn't, 2026-11-18 test)
@@ -3671,6 +3675,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       menu_input::SetMenuOpen(true);
       // The settings menu (F4, Back + RB) closes it like B: the lifted figure goes back.
       menu_input::SetMenuCloser([this] { Cancel(); });
+      // The game asks this player for a Skylander while others play (theirs fell): the others fight on.
+      if (auto_opened_ && !OtherPlayersFigures(user_).empty()) {
+        menu_input::SetMenuOwner(user_);
+        REXLOG_INFO("Portal menu: only player {}'s controllers are the menu's, the others play on", player_ + 1);
+      }
     }
     // The keyboard steers the menu of the player it plays as.
     const std::optional<DeviceId> keyboard = menu_input::KeyboardDevice();
@@ -3731,12 +3740,19 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // Opened with a button, the figure was just lifted: the menu stays hidden while the game
     // reacts (the camera zooms out to the portal) and comes up with the game's own portal screen.
     // Without a lifted figure there is nothing to wait for.
-    // The game plays on behind a menu that kept the Skylander on: its own pause menu behind ours (#26).
+    // The game plays on behind a menu that kept the Skylander on, so it is stopped (#26): its next frame waits until the
+    // menu leaves its UI (rexglue-sdk frame_gate.h, as for the portal overview), or its own pause menu comes up behind ours.
     if (software_ && stays_on_ && g_pause_with_menu.load() && !auto_opened_ && !quick_ && !companion_request_) {
-      // Through the menu: a plain tap reaches the game only once the menu is closed (code review 2026-11-18).
-      if (g_menu_pauses.fetch_add(1) == 0) menu_input::TapButtonThroughMenu(user_, kStartButton);
       paused_game_ = true;
-      REXLOG_INFO("Portal menu: the game paused behind the menu (Start)");
+      still_picture_ = REXCVAR_GET(portal_menu_still_picture);
+      if (still_picture_) {
+        if (g_menu_holds.fetch_add(1) == 0) rex::system::SetGuestFramesHeld(true);
+        REXLOG_INFO("Portal menu: the game stands still behind the menu");
+      } else {
+        // Through the menu: a plain tap reaches the game only once the menu is closed (code review 2026-11-18).
+        if (g_menu_pauses.fetch_add(1) == 0) menu_input::TapButtonThroughMenu(user_, kStartButton);
+        REXLOG_INFO("Portal menu: the game paused behind the menu (Start)");
+      }
     }
     // A swapper half of this player's still on the real portal after the lift (the other half came from the menu,
     // Core of Light #160): the game doesn't show its portal screen for a lone half, so the menu waited for its
@@ -3825,7 +3841,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // after the request, and the game isn't in its pause menu (it couldn't ask from there), so no B when this one closes.
     if (!companion_request_) {
       companion_request_ = CompanionRequest();
-      if (companion_request_ && paused_game_) {
+      if (companion_request_ && paused_game_ && still_picture_) {
+        ResumeGame();
+      } else if (companion_request_ && paused_game_) {
         paused_game_ = false;
         g_menu_pauses.fetch_sub(1);
         REXLOG_INFO("Portal menu: the game asks for a trap or a vehicle, no B for the pause");
@@ -5753,10 +5771,15 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     REXLOG_INFO("Portal menu: player {} picks the guest's own {}", player_ + 1, sky.name);
   }
 
-  // B for the pause the menu made (PauseGameWhileMenuOpen; the pause menu's own back), once.
+  // The end of the stop the menu made (PauseGameWhileMenuOpen), once: the next frame may come, or B, the pause menu's back.
   void ResumeGame() {
     if (!paused_game_) return;
     paused_game_ = false;
+    if (still_picture_) {
+      if (g_menu_holds.fetch_sub(1) == 1) rex::system::SetGuestFramesHeld(false);
+      REXLOG_INFO("Portal menu: the game goes on");
+      return;
+    }
     if (g_menu_pauses.fetch_sub(1) == 1) menu_input::TapButtonThroughMenu(user_, kBackButton);
     REXLOG_INFO("Portal menu: the game goes on (B)");
   }
@@ -8086,7 +8109,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   bool own_input_only_ = false;  // and it holds back this player's controllers alone (SetUserHidden)
   std::optional<Element> companion_request_;  // the game asked for a companion when it opened
   bool stays_on_ = false;  // the player's Skylander wasn't lifted on open (a companion request, KeepSkylanderOn...)
-  bool paused_game_ = false;  // the menu tapped Start on open (PauseGameWhileMenuOpen)
+  bool paused_game_ = false;    // the menu stopped the game on open (PauseGameWhileMenuOpen)
+  bool still_picture_ = false;  // and it did so by holding its frames, not with Start (portal_menu_still_picture)
   bool choosing_companion_ = false;           // the version list is a companion's
   bool keyboard_controls_ = false;
   bool software_ = false;

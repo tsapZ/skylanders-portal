@@ -201,10 +201,9 @@ void ApplyGraphicsDefaults() {
   // with fixed kernels (the later games a 9-tap one, -4..4 texels); divided, a kernel shrinks with
   // the scale, and at scale 2 the shadows had stair-stepped edges where the console's are soft
   // (ImaginatorsRecomp #12; the same blur in Trap Team, SuperChargers and Swap Force). Compared
-  // at scale 2 in each game, on and off. Scale 1 is the same either way. Only when nothing set it. The
-  // native renderer has neither this setting nor the guest grid one below (NativeRenderer()).
-  if (!NativeRenderer() &&
-      rex::cvar::GetFlagSource("draw_resolution_scaled_texture_offsets") == rex::cvar::Source::kDefault &&
+  // at scale 2 in each game, on and off. Scale 1 is the same either way. Only when nothing set it.
+  // All three renderers have both settings since 2026-12-23 (the Vulkan ones got them later).
+  if (rex::cvar::GetFlagSource("draw_resolution_scaled_texture_offsets") == rex::cvar::Source::kDefault &&
       !rex::cvar::SetFlagAsProgramDefault("draw_resolution_scaled_texture_offsets", "false")) {
     REXLOG_WARN("Could not set draw_resolution_scaled_texture_offsets to false");
   }
@@ -215,8 +214,7 @@ void ApplyGraphicsDefaults() {
   // out grainy (SwapForceRecomp #76); on the console's texel grid they ripple as on the console.
   // The hashes are the SDK's of each shader's microcode (Swap Force's seen in a shader dump, the
   // other two computed from their discs' files). Only when nothing set it.
-  if (!NativeRenderer() &&
-      rex::cvar::GetFlagSource("draw_resolution_guest_grid_shaders") == rex::cvar::Source::kDefault &&
+  if (rex::cvar::GetFlagSource("draw_resolution_guest_grid_shaders") == rex::cvar::Source::kDefault &&
       !rex::cvar::SetFlagAsProgramDefault("draw_resolution_guest_grid_shaders",
                                 "8866B05163554699,2DF71E8FBF9ACA5C,E92701C0A83CB5DC,"    // SF
                                 "BC6A70F217359FB0,DED34DC51E632121,9CCDC876248D6FC0,"    // SC
