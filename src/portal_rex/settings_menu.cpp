@@ -1672,8 +1672,8 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       Label(dl, BoldFont(), S(19), {std::max(x, page.hints_right - ts.x), y + S(4)}, kHintGrey,
             note);
     } else if (pending) {
-      const char* note = Tr("Changes marked with a dot apply at the next start",
-                            "Mit Punkt markierte \xC3\x84nderungen gelten ab dem n\xC3\xA4"
+      const char* note = Tr("Gold dot beside the name: applies at the next start",
+                            "Goldener Punkt am Namen: gilt ab dem n\xC3\xA4"
                             "chsten Start");
       const ImVec2 ts = TextSize(BoldFont(), S(19), note);
       Label(dl, BoldFont(), S(19), {std::max(x, page.hints_right - ts.x), y + S(4)}, kGold, note);
