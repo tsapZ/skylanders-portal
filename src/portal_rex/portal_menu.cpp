@@ -1184,7 +1184,7 @@ struct Version {
 
 // A character with all its versions, or a magic item / adventure pack (`item`, one version).
 struct Character {
-  std::string name;       // the card's key (taken_, the pills, the debut map); the catalog's name for all but crystals
+  std::string name;       // the card's key (the pills, the debut map); the catalog's name for all but crystals
   std::string title;      // shown on the card when not empty (a creation crystal's Imaginator: its nickname)
   std::string favourite;  // the name favourites use when not empty (a crystal: the catalog's, as Core of Light)
   const std::string& Shown() const { return title.empty() ? name : title; }
@@ -3100,18 +3100,14 @@ std::vector<OtherFigure> OtherPlayersFigures(uint32_t user) {
   return figures;
 }
 
-// The player who has one of these figures on already, if it isn't `user`: the same file, or the same Skylander (the menu
-// doesn't give a second player the same one either). A creation crystal is a kind, not a Skylander: only its file counts.
-std::optional<uint32_t> OtherPlayerWith(uint32_t user, const std::vector<std::filesystem::path>& paths,
-                                        const std::vector<const SkylanderInfo*>& figures) {
+// The player who has one of these figure files on already, if it isn't `user`. Only the file counts: two of the same Skylander
+// may play together, as with toys (Core of Light #299), but two players' progress can't go into one file.
+std::optional<uint32_t> OtherPlayerWith(uint32_t user, const std::vector<std::filesystem::path>& paths) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   for (const OtherFigure& other : OtherPlayersFigures(user)) {
     const auto source = software ? software->Source(other.slot) : std::nullopt;
     for (const auto& path : paths) {
       if (source && source->lexically_normal() == path.lexically_normal()) return other.owner;
-    }
-    for (const SkylanderInfo* sky : figures) {
-      if (sky && sky->id == other.sky->id && sky->category != "Creation Crystals") return other.owner;
     }
   }
   return std::nullopt;
@@ -3743,10 +3739,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         }
       }
       for (const OtherFigure& other : OtherPlayersFigures(user_)) {
-        const uint32_t owner = other.owner;
-        const std::string name = library_.CharacterOf(
-            *other.sky, GetSoftwarePortal() ? GetSoftwarePortal()->Figure(other.slot) : std::optional<portal::FigureData>());
-        if (!name.empty()) taken_.emplace(name, owner);
+        // A real toy's copy or a friend's figure from their own PC has no file here, so it takes none.
+        const auto source = GetSoftwarePortal() ? GetSoftwarePortal()->Source(other.slot) : std::nullopt;
+        if (source) taken_.emplace_back(source->lexically_normal(), other.owner);
       }
       current_item_ = PortalItem();
       current_sidekick_ = PortalSidekick(user_);
@@ -4278,21 +4273,36 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     return !tab.items && (tab.favourites || tab.all || (!tab.recent && !tab.game.empty()));
   }
 
-  // The player who has this character on the portal, if it's another one.
-  std::optional<uint32_t> TakenBy(const std::string& character) const {
-    auto it = taken_.find(character);
-    if (it == taken_.end()) return std::nullopt;
-    return it->second;
+  // The player who has this figure file on the portal, if it's another one.
+  std::optional<uint32_t> TakenBy(const std::filesystem::path& path) const {
+    // Asked for every card in every frame: compared as they are. ConfirmFiles looks again, with the path cleaned up.
+    for (const auto& [file, owner] : taken_) {
+      if (file == path) return owner;
+    }
+    return std::nullopt;
   }
+  // The file this version would go on with is another player's.
   std::optional<uint32_t> TakenBy(const SkylanderInfo* sky) const {
-    return sky ? TakenBy(library_.CharacterOf(*sky)) : std::nullopt;
+    const OwnedFigure* owned = taken_.empty() ? nullptr : library_.Owned(sky);
+    return owned ? TakenBy(owned->path) : std::nullopt;
   }
+  std::optional<uint32_t> TakenBy(const Version& version) const {
+    const auto owner = TakenBy(version.sky);
+    return owner ? owner : TakenBy(version.bottom);
+  }
+  // A card is taken when each of its versions is: with a Legendary one free, the regular one is only taken in the list.
   std::optional<uint32_t> TakenBy(const Character& character) const {
-    return character.item ? std::nullopt : TakenBy(character.name);
+    if (character.item || taken_.empty()) return std::nullopt;
+    std::optional<uint32_t> owner;
+    for (const Version& v : character.versions) {
+      owner = TakenBy(v);
+      if (!owner) return std::nullopt;
+    }
+    return owner;
   }
   std::optional<uint32_t> TakenBy(const RecentEntry& entry) const {
-    for (const SkylanderInfo* sky : entry.figures) {
-      if (auto owner = TakenBy(sky)) return owner;
+    for (const auto& path : entry.paths) {
+      if (auto owner = TakenBy(path)) return owner;
     }
     return std::nullopt;
   }
@@ -4358,8 +4368,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const OwnedFigure* best_owned = nullptr;
     const bool last_played = REXCVAR_GET(portal_menu_card_last_played) || character.item || character.sidekick ||
                              character.versions.front().sky->category == "Creation Crystals";
+    // One that another player has on only when there is no other: the card shows what A can put on.
+    const bool all_taken = TakenBy(character).has_value();
     for (const Version& v : character.versions) {
       if (!game.empty() && v.sky->game != game) continue;
+      if (!all_taken && TakenBy(v)) continue;
       if (!last_played && best) break;
       if (!first) first = &v;
       for (const SkylanderInfo* sky : {v.sky, v.bottom}) {
@@ -4371,7 +4384,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       }
     }
     if (best) return *best;
-    return first ? *first : character.versions.front();
+    if (first) return *first;
+    // The tab's own game has none left: a version from another game.
+    for (const Version& v : character.versions) {
+      if (!all_taken && !TakenBy(v)) return v;
+    }
+    return character.versions.front();
   }
 
   // Whether A puts the card's version on without asking. Not for what has no normal version (see ShownVersion), nor for
@@ -4396,7 +4414,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     bool own_game = false;
     int series = 1;
     for (const Version& v : character.versions) {
-      if (!library_.Owned(v.sky)) continue;
+      if (!library_.Owned(v.sky) || TakenBy(v)) continue;
       if (!picked.empty() && v.sky->name == picked) return &v;
       if (!any) any = &v;
       own_game |= game.empty() || v.sky->game == game;
@@ -4691,6 +4709,13 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     return true;
   }
 
+  // Another player's file (an item or a companion is nobody's own).
+  std::optional<uint32_t> ChoiceTakenBy(const Choice& choice) const {
+    return choosing_companion_ || choice.villain || choice.figures.empty() || IsItem(choice.figures.front())
+               ? std::nullopt
+               : TakenBy(choice.figures.front());
+  }
+
   // "Which version?", or the only one goes on. Starts at the one on the card when A no longer asks.
   void OpenVersions(const Character& character) {
     choosing_companion_ = false;
@@ -4706,6 +4731,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                                    [&](const Choice& c) { return !c.figures.empty() && c.figures.front() == shown; });
       if (at != choices_.end()) choice_ = size_t(at - choices_.begin());
     }
+    for (size_t i = 0; i < choices_.size() && ChoiceTakenBy(choices_[choice_]); ++i) choice_ = (choice_ + 1) % choices_.size();
     choice_scroll_ = 0;
     followed_choice_ = SIZE_MAX;  // follow the choice again
     choices_frame_ = ImGui::GetFrameCount();
@@ -5713,6 +5739,14 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         ShowToast(T(Text::kOnRealPortal));
         return;
       }
+    }
+    // Looked up again, not from taken_: the other player may have taken it since this menu opened.
+    if (const auto holder = OtherPlayerWith(user_, paths)) {
+      char line[160];
+      std::snprintf(line, sizeof(line), T(Text::kTaken), PlayerIndexOfUser(*holder) + 1);
+      ShowToast(line);
+      REXLOG_INFO("Portal menu: player {}: nothing placed, player {} has that figure file on", player_ + 1, PlayerIndexOfUser(*holder) + 1);
+      return;
     }
     // The run's rules (run_rules.h): a Soul Gem run's lock; with a team size, a Skylander out of
     // health stays out until the level ends (Core of Light #52; not in a hub, as the team), and a
@@ -7340,6 +7374,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         }
       }
       Label(dl, BoldFont(), S(17), {tx, r0.y + S(39)}, kDim, sub);
+      if (const auto owner = ChoiceTakenBy(choice)) DrawTaken(dl, r0, r1, *owner);
     }
   }
 
@@ -8202,7 +8237,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   std::optional<portal::NetworkGuestFigure> guest_pick_;  // picked: asked for at the end of the wait
   bool wants_back_ = false;  // WantBack: the message instead of the figures
   std::string wanted_name_;
-  std::unordered_map<std::string, uint32_t> taken_;  // character -> player who has it
+  std::vector<std::pair<std::filesystem::path, uint32_t>> taken_;  // figure files other players have on, and who
   const SkylanderInfo* current_item_ = nullptr;
   Clock::time_point lift_time_ = Clock::now();
   std::vector<std::filesystem::path> pending_paths_;
@@ -8375,7 +8410,7 @@ void QuickSwap(DeviceId device, uint32_t user) {
       }
       figures.push_back(sky);
     }
-    if (!usable || OtherPlayerWith(user, paths, figures)) continue;
+    if (!usable || OtherPlayerWith(user, paths)) continue;
     // Somebody who isn't in the Nuzlocke run, or fell in it: the one before.
     if (std::any_of(figures.begin(), figures.end(), [](const SkylanderInfo* sky) { return run::Nuzlocke() && run::Locked(*sky); })) continue;
     char text[160];
@@ -8501,7 +8536,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
             place.on = place.on ||
                        std::find(on_portal.begin(), on_portal.end(), path.lexically_normal()) != on_portal.end();
           }
-          place.taken = OtherPlayerWith(user_, place.paths, place.figures).has_value();
+          place.taken = OtherPlayerWith(user_, place.paths).has_value();
           known.emplace(key, std::move(place));
         }
         out.push_back(key);
@@ -8531,7 +8566,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     const Place place = places_[*chosen_];
     char text[160];
     // Looked up again: the other player may have taken it while the wheel was open.
-    if (const auto other = OtherPlayerWith(user_, place.paths, place.figures)) {
+    if (const auto other = OtherPlayerWith(user_, place.paths)) {
       std::snprintf(text, sizeof(text), T(Text::kTaken), PlayerIndexOfUser(*other) + 1);
       ShowToast(text);
       return Close();
