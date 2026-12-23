@@ -1,15 +1,54 @@
 #include "portal/figure_file.h"
 
 #include <algorithm>
+#include <cerrno>
+#include <chrono>
 #include <cstdio>
 #include <ctime>
 #include <fstream>
 #include <random>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <vector>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 namespace skylanders::portal {
+
+namespace {
+
+// The system's error number of the file call just made (a stream only says that it failed).
+int LastFileError() {
+#ifdef _WIN32
+  return static_cast<int>(GetLastError());
+#else
+  return errno;
+#endif
+}
+
+bool DiskFull(int code) {
+#ifdef _WIN32
+  return code == ERROR_DISK_FULL || code == ERROR_HANDLE_DISK_FULL || code == ERROR_DISK_QUOTA_EXCEEDED;
+#else
+  return code == ENOSPC || code == EDQUOT;
+#endif
+}
+
+bool IsReadOnly(const std::filesystem::path& path) {
+  std::error_code ec;
+  const std::filesystem::file_status status = std::filesystem::status(path, ec);
+  return !ec && std::filesystem::exists(status) &&
+         (status.permissions() & std::filesystem::perms::owner_write) == std::filesystem::perms::none;
+}
+
+}  // namespace
 
 std::optional<FigureData> LoadFigureFile(const std::filesystem::path& path) {
   std::error_code ec;
@@ -24,7 +63,12 @@ std::optional<FigureData> LoadFigureFile(const std::filesystem::path& path) {
   return data;
 }
 
-bool SaveFigureFileAtomic(const std::filesystem::path& path, const FigureData& data) {
+bool SaveFigureFileAtomic(const std::filesystem::path& path, const FigureData& data, SaveError* failure) {
+  const auto fail = [failure](SaveFailure what, int code) {
+    if (failure) *failure = {DiskFull(code) ? SaveFailure::kFull : what, code};
+    return false;
+  };
+  if (failure) *failure = {};
   // Random per-call sibling name opened exclusively with C++23 ios::noreplace (O_CREAT|O_EXCL on
   // POSIX, CREATE_NEW on Windows) so a planted "<path>.tmp" symlink cannot be followed to
   // overwrite another file, while keeping the rename atomic on the same filesystem.
@@ -37,23 +81,27 @@ bool SaveFigureFileAtomic(const std::filesystem::path& path, const FigureData& d
   const std::filesystem::path tmp = path.parent_path() / std::filesystem::path(name);
   {
     std::ofstream out(tmp, std::ios::binary | std::ios::noreplace);
-    if (!out) return false;
+    if (!out) return fail(SaveFailure::kFolder, LastFileError());
     out.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
-    if (!out.good()) {
-      out.close();
+    out.close();  // writes what the stream still holds: a full disk shows only here
+    if (!out) {
+      const int code = LastFileError();
       std::error_code ignore;
       std::filesystem::remove(tmp, ignore);
-      return false;
+      return fail(SaveFailure::kFolder, code);
     }
   }
+  const bool read_only = IsReadOnly(path);
   std::error_code ec;
-  std::filesystem::rename(tmp, path, ec);
-  if (ec) {
-    std::error_code ignore;
-    std::filesystem::remove(tmp, ignore);
-    return false;
+  for (int attempt = 0;; ++attempt) {
+    std::filesystem::rename(tmp, path, ec);
+    if (!ec) return true;
+    if (read_only || attempt == 4) break;
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
   }
-  return true;
+  std::error_code ignore;
+  std::filesystem::remove(tmp, ignore);
+  return fail(read_only ? SaveFailure::kReadOnly : SaveFailure::kInUse, ec.value());
 }
 
 namespace {

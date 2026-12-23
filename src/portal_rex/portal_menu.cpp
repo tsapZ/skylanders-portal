@@ -9469,13 +9469,13 @@ void NoteRealToyLeftOut(const std::string& name) {
   });
 }
 
-void NoteFigureSave(const std::filesystem::path& file, bool saved) {
+void NoteFigureSave(const std::filesystem::path& file, portal::SaveFailure failure) {
   static std::mutex mutex;
   static std::set<std::string> failing;  // files whose last save failed
   const std::string key = PathUtf8(file);
   {
     std::lock_guard<std::mutex> lock(mutex);
-    if (saved) {
+    if (failure == portal::SaveFailure::kNone) {
       failing.erase(key);
       return;
     }
@@ -9483,14 +9483,31 @@ void NoteFigureSave(const std::filesystem::path& file, bool saved) {
   }
   if (!g_app_context) return;
   const std::string name = PathUtf8(file.stem());
-  g_app_context->CallInUIThreadDeferred([name] {
-    ShowToast(menu_draw::GermanText()
-                  ? "Figurdatei \xE2\x80\x9E" + name +
-                        "\xE2\x80\x9C l\xC3\xA4sst sich nicht speichern (schreibgesch\xC3\xBCtzt oder gesperrt?): "
-                        "der Fortschritt geht verloren"
-                  : "Can't save the figure file \"" + name +
-                        "\" (read-only or locked?): its progress won't be kept",
-              7.0f);
+  g_app_context->CallInUIThreadDeferred([name, failure] {
+    const bool german = menu_draw::GermanText();
+    const char* why = "";
+    switch (failure) {
+      case portal::SaveFailure::kFull:
+        why = german ? "die Festplatte ist voll" : "the disk is full";
+        break;
+      case portal::SaveFailure::kReadOnly:
+        why = german ? "die Datei ist schreibgesch\xC3\xBCtzt" : "the file is read-only";
+        break;
+      case portal::SaveFailure::kInUse:
+        why = german ? "ein anderes Programm benutzt die Datei" : "another program is using the file";
+        break;
+      default:
+#ifdef _WIN32
+        why = german ? "Windows l\xC3\xA4sst das Spiel nicht in den Ordner schreiben (Ransomware-Schutz?)"
+                     : "Windows doesn't let the game write into its folder (ransomware protection?)";
+#else
+        why = german ? "das Spiel darf nicht in den Ordner schreiben" : "the game may not write into its folder";
+#endif
+        break;
+    }
+    ShowToast(german ? "\xE2\x80\x9E" + name + "\xE2\x80\x9C wird nicht gespeichert: " + why
+                     : "\"" + name + "\" isn't saved: " + why,
+              9.0f);
   });
 }
 
