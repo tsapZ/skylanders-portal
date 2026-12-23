@@ -9552,14 +9552,19 @@ void AutoOpenPortalMenuForVehicle(uint32_t user, int terrain, portal::Element el
   AutoOpenPortalMenu(user);
 }
 
-void PlayerSkylanderTired(uint32_t user) {
+void PlayerSkylanderTired(uint32_t user, std::chrono::milliseconds on_for) {
   if (!g_app_context || user >= rex::input::kMaxGuestUsers) return;
-  g_app_context->CallInUIThread([user] {
+  g_app_context->CallInUIThread([user, on_for] {
     FollowTiredLevel();  // the mark is this level's
     // Also one that was on from the start: no menu put it there, so it is in no player's list.
     for (int slot : PlayerSkylanderSlots(user)) {
       const SkylanderInfo* sky = FigureIn(slot);
       if (!sky) continue;
+      if (portal::SoftwarePortal* software = GetSoftwarePortal();
+          on_for.count() > 0 && software && !software->FigureOnFor(slot, on_for)) {
+        REXLOG_INFO("Portal menu: {} was put on just now, so it isn't the one that fell (not marked)", FigureName(*sky));
+        continue;
+      }
       const uint32_t key = Key(*sky);
       std::erase_if(g_tired_checks, [&](const TiredCheck& check) { return check.key == key; });
       if (g_tired.insert(key).second) {

@@ -40,6 +40,9 @@ class SoftwarePortal : public PortalDevice {
                                                                                   // or `source` is in another slot
   bool RemoveFigure(int slot);  // false if out of range or empty; also forgets the source
   bool HasFigure(int slot) const;
+  // Whether the slot has held the same figure for at least `time`, counted from when the game was told of it. Thread-safe.
+  bool FigureOnFor(int slot, std::chrono::milliseconds time,
+                   std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now()) const;
   std::optional<FigureData> Figure(int slot) const;
   std::optional<std::filesystem::path> Source(int slot) const;  // nullopt if empty, out of range, or no source
 

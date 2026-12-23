@@ -23,6 +23,7 @@
 // Needs the input system from CreatePortalMenuInputSystem and the emulated (software) portal.
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -243,8 +244,10 @@ void CompanionRequestEnded();
 // The game says player `user`'s Skylander is out of health (Swap Force's and the later games' Dead
 // state, the older games' "this Skylander needs a break"): its card in the menu gets a red cross
 // until it has been on the portal a while again without the game saying so (a new level). It
-// stays pickable. Any thread.
-void PlayerSkylanderTired(uint32_t user);
+// stays pickable. Any thread. `on_for`: only a Skylander that has been on the portal that long, for a game that tells
+// the moment of the fall (Spyro's Adventure): one put on just now isn't the one that fell, and a Nuzlocke run would
+// lose it for good.
+void PlayerSkylanderTired(uint32_t user, std::chrono::milliseconds on_for = std::chrono::milliseconds(0));
 
 // The same from a game that doesn't say whose Skylander fell (Trap Team): the one player's who has one on the portal, and
 // their menu opens to swap it. With several players nothing is marked and no menu opens: a wrong guess would take a

@@ -358,6 +358,14 @@ void SoftwarePortal::SetResearchLogCallback(
   research_log_ = std::move(callback);
 }
 
+bool SoftwarePortal::FigureOnFor(int slot, std::chrono::milliseconds time,
+                                 std::chrono::steady_clock::time_point now) const {
+  if (slot < 0 || slot >= kMaxFigures) return false;
+  std::lock_guard<std::mutex> lock(mu_);
+  const Slot& s = slots_[slot];
+  return s.present && !s.swap_pending && now - s.added_at >= time;
+}
+
 std::optional<FigureData> SoftwarePortal::Figure(int slot) const {
   if (slot < 0 || slot >= kMaxFigures) return std::nullopt;
   std::lock_guard<std::mutex> lock(mu_);
