@@ -91,7 +91,7 @@ REXCVAR_DEFINE_STRING(portal_menu_hidden_games, "", "Portal",
                       "with Start in the menu)");
 REXCVAR_DEFINE_BOOL(portal_menu_owned_only, false, "Portal",
                     "The portal menu lists only figures that have a figure file");
-REXCVAR_DEFINE_BOOL(portal_menu_owned_first, true, "Portal",
+REXCVAR_DEFINE_BOOL(portal_menu_owned_first, false, "Portal",
                     "Within a column of the portal menu the Skylanders with a figure file come before the others. Off: always "
                     "the same order, the game's own kind (Giants, Swappers ...), its new Skylanders, the returning ones, the Minis");
 REXCVAR_DEFINE_BOOL(portal_menu_ask_version, true, "Portal",
