@@ -179,6 +179,7 @@ std::atomic<uint16_t> g_new_skip_presses{0};
 // Buttons newly shown to the game per player (TakeUserPresses): none from a press made in a menu.
 std::array<std::atomic<uint16_t>, 4> g_user_presses{};
 std::atomic<bool> g_menu_open{false};
+std::atomic<uint32_t> g_menu_users{~0u};  // whose controllers the open menu keeps from the game (SetMenuOwner): bit n, guest user n
 std::atomic<uint32_t> g_hidden_users{0};  // SetUserHidden: bit n, guest user n
 std::atomic<uint32_t> g_stick_users{0};   // SetRightStickHidden, the same way
 // The controller that pressed a button last (a DeviceId), for the hints' button pictures.
@@ -207,6 +208,14 @@ bool UserHiddenLocked(const DeviceRecord& record) {
   if (!users) return false;
   const uint32_t user = UserOfLocked(record);
   return user < 32 && ((users >> user) & 1u);
+}
+// Kept from the game by the open menu: everybody's, or only its owner's (SetMenuOwner). Called with g_mutex held.
+bool MenuHidesLocked(const DeviceRecord& record) {
+  if (!g_menu_open.load()) return false;
+  const uint32_t users = g_menu_users.load(std::memory_order_relaxed);
+  if (users == ~0u) return true;
+  const uint32_t user = UserOfLocked(record);
+  return user >= 32 || ((users >> user) & 1u);
 }
 // A guest device mute for the game now: outside play, or its player may not join yet (SetGuestHomesLive). By the
 // player it plays as now: the player menu may have moved it from its home (code review 2026-12-14).
@@ -666,7 +675,11 @@ class MenuInputDriver final : public InputDriver {
       leaving = uint16_t(state.gamepad.buttons);
       state.gamepad.buttons = 0;
     }
-    bool hide = !is_active() || g_menu_open.load();
+    bool hide = !is_active();
+    {
+      std::lock_guard lock(g_mutex);
+      hide = hide || MenuHidesLocked(g_devices[uint64_t(id)]);
+    }
     if (!keyboard_) {
       std::lock_guard lock(g_mutex);
       DeviceRecord& record = g_devices[uint64_t(id)];
@@ -698,7 +711,7 @@ class MenuInputDriver final : public InputDriver {
       std::lock_guard lock(g_mutex);
       DeviceRecord& record = g_devices[uint64_t(id)];
       const auto now = Clock::now();
-      if (!g_menu_open.load()) {
+      if (!MenuHidesLocked(record)) {
         // A press of the player's own ends the repeated ones: they do something else by now.
         if (record.tap && state.gamepad.buttons) record.tap_again_until = {};
         if (record.tap && now >= record.tap_until) {
@@ -753,13 +766,14 @@ class MenuInputDriver final : public InputDriver {
 
   X_RESULT GetDeviceKeystroke(DeviceId id, uint32_t flags,
                               rex::input::X_INPUT_KEYSTROKE* out_keystroke) override {
-    if (g_menu_open.load() || !is_active()) {
+    if (!is_active()) {
       return X_ERROR_EMPTY;
     }
     bool muted = false;
     {
       std::lock_guard lock(g_mutex);
       const DeviceRecord& record = g_devices[uint64_t(id)];
+      if (MenuHidesLocked(record)) return X_ERROR_EMPTY;
       muted = GuestMutedLocked(record) || UserHiddenLocked(record);  // see GuestMuted, SetGuestHomesLive
     }
     if (muted) {
@@ -801,7 +815,7 @@ class MenuInputDriver final : public InputDriver {
       // after the menu closed, and opened the game's pause menu.
       const bool user_hidden = UserHiddenLocked(record);
       if (user_hidden && hide) *hide = true;
-      const bool menu_hides = g_menu_open.load() || user_hidden || record.hidden_until_release;
+      const bool menu_hides = MenuHidesLocked(record) || user_hidden || record.hidden_until_release;
       if (menu_hides) {
         record.withheld = 0;
         record.replay = 0;
@@ -1050,6 +1064,7 @@ void SetMenuOpen(bool open) {
   if (!open) {
     std::lock_guard lock(g_mutex);
     for (auto& [id, record] : g_devices) {
+      if (g_menu_open.load() && !MenuHidesLocked(record)) continue;  // another player's, in the middle of the game
       record.hidden_until_release = true;
       // The closing press must not count as a new open press.
       record.chord_fired = true;
@@ -1057,7 +1072,12 @@ void SetMenuOpen(bool open) {
     g_menu_closer = nullptr;
     g_menu_closable.store(false);
   }
+  g_menu_users.store(~0u, std::memory_order_relaxed);
   g_menu_open.store(open);
+}
+
+void SetMenuOwner(uint32_t user) {
+  if (user < 32) g_menu_users.store(1u << user, std::memory_order_relaxed);
 }
 
 bool MenuOpen() { return g_menu_open.load(); }

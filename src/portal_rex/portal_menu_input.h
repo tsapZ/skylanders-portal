@@ -85,6 +85,9 @@ void SetOpenHandler(std::function<void(rex::input::DeviceId device, uint32_t use
 // device until all its buttons are released, so the closing press doesn't reach the game.
 void SetMenuOpen(bool open);
 bool MenuOpen();
+// An open menu that is this player's alone (guest user index): only their controllers are kept from the game, the others
+// play on. Right after SetMenuOpen(true); SetMenuOpen(false) ends it.
+void SetMenuOwner(uint32_t user);
 // The same for one player only (guest user index), while the others play on: a quick swap. MenuOpen() stays false.
 void SetUserHidden(uint32_t user, bool hidden);
 // Only this player's right stick is kept from the game: it points in the swap wheel while the player walks on.
