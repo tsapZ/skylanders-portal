@@ -223,6 +223,24 @@ int main() {
           std::string::npos);
     CHECK(SessionSummary("testgame", {first, at + "x\n"}, "").find("The session before: stopped without") != std::string::npos);
     CHECK(SessionSummary("testgame", {}, "").empty());
+
+    // The last events with their time: each level once, no other lines, the newest 20.
+    CHECK(summary.find("Last events:\n  03:04:05 Level: Level_1\n  03:04:05 Level: Level_2\n") != std::string::npos);
+    std::string played = "[2026-12-22 23:12:57.109] [info] [core] [t1] Where: Level_1 at 1.0 2.0 3.0\n"
+                         "[2026-12-22 23:12:58.000] [info] [core] [t1] Where (moved): Level_1 at 9.0 2.0 3.0\n"
+                         "[2026-12-22 23:13:01.000] [info] [core] [t1] Movie: skipped at frame 46 of 1032\r\n"
+                         "[2026-12-22 23:13:02.000] [info] [core] [t1] Scene size: something else\n"
+                         "[2026-12-22 23:13:05.000] [info] [core] [t1] Settings menu: limit 60 -> 120\n"
+                         "[2026-12-22 23:13:09.000] [info] [core] [t1] Where: Level_2 (no player)\n";
+    CHECK(SessionSummary("testgame", {played}, "").find("Last events:\n  23:12:57 Level: Level_1\n"
+                                                        "  23:13:01 Movie: skipped at frame 46 of 1032\n"
+                                                        "  23:13:05 Settings menu: limit 60 -> 120\n"
+                                                        "  23:13:09 Level: Level_2 (no player)\n") != std::string::npos);
+    for (int i = 0; i < 25; ++i) played += "Input: event " + std::to_string(i) + "\n";
+    const std::string many = SessionSummary("testgame", {played}, "");
+    CHECK(many.find("Input: event 4\n") == std::string::npos);
+    CHECK(many.find("  Input: event 5\n") != std::string::npos);
+    CHECK(many.find("  Input: event 24\n") != std::string::npos);
   }
 
   // Linux: the home folder, user and host name, the longest match first (CoL #135).

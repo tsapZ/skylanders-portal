@@ -119,21 +119,23 @@ bool OwnWords(std::string_view name) {
   return false;
 }
 
+// Short and without a slash, a space or an @.
+bool Tame(const std::string& value) {
+  return value.size() <= 40 && value.find_first_of("/\\@ \"'\r\n") == std::string::npos;
+}
+
 // Every setting that isn't at its default, "name=value (default), ...": the difference to a fresh start is what explains a
 // problem only one player has. Never a folder, a file or a text of the player's own (OwnWords; others that hold a slash, a
 // space or an @).
 std::string ChangedSettingsText() {
-  const auto tame = [](const std::string& value) {
-    return value.size() <= 40 && value.find_first_of("/\\@ \"'\r\n") == std::string::npos;
-  };
   std::string text;
   for (const std::string& name : rex::cvar::ListModifiedFlags()) {
     const rex::cvar::FlagEntry* info = rex::cvar::GetFlagInfo(name);
     if (!info || info->type == rex::cvar::FlagType::Command || name == "settings_version") continue;
     const std::string default_value = info->default_value;  // copied: the pointer lasts until the registry changes
     const std::string value = rex::cvar::GetFlagByName(name);
-    text += (text.empty() ? "" : ", ") + name + "=" + (tame(value) && !OwnWords(name) ? value : "<own>") + " (" +
-            (tame(default_value) ? default_value : "<own>") + ")";
+    text += (text.empty() ? "" : ", ") + name + "=" + SettingForLog(name, value) + " (" +
+            (Tame(default_value) ? default_value : "<own>") + ")";
   }
   return text.empty() ? "none" : text;
 }
@@ -488,6 +490,10 @@ void RegisterProblemNote(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppConte
   rex::ui::RegisterBind("bind_quick_problem_note", "F12",
                         "Note a problem at once: the picture, the place and the settings, no menu",
                         [] { QuickProblemNote(); });
+}
+
+std::string SettingForLog(const std::string& name, const std::string& value) {
+  return Tame(value) && !OwnWords(name) ? value : "<own>";
 }
 
 std::string QuickProblemNoteKey() {

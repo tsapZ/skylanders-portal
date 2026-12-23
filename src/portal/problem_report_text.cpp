@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <deque>
 #include <fstream>
 #include <iterator>
 #include <string_view>
@@ -406,6 +407,43 @@ std::string WithoutDeviceNames(std::string text) {
   return text;
 }
 
+// What the player did last, a line each with its time ("  12:37:40 Movie: skipped at frame 46 of 1032"): levels, skipped
+// movies, figures, controllers, changed settings. All of it is in the log, spread over thousands of lines. The level only
+// when it is another one than before.
+std::string LastEvents(std::string_view log) {
+  constexpr size_t kMaxEvents = 20;
+  constexpr std::string_view kStarts[] = {"Movie: skipped",      "Skipping movie ", "Skip talks: ",    "Portal menu: opened",
+                                          "Portal menu: player", "Input: ",         "Settings menu: ", "Portal: usb",
+                                          "Portal: Xbox 360"};
+  std::deque<std::string> events;
+  std::string level;
+  for (size_t pos = 0; pos < log.size();) {
+    const size_t end = std::min(log.find('\n', pos), log.size());
+    const std::string_view line = log.substr(pos, end - pos);
+    pos = end + 1;
+    std::string text(LineText(line));
+    if (text.starts_with("Where: ") || text.starts_with("Where (")) {
+      const size_t colon = text.find(": ");
+      if (colon == std::string::npos) continue;
+      std::string now = text.substr(colon + 2);
+      now.resize(std::min(now.find(" at "), now.size()));
+      if (now == level) continue;
+      level = now;
+      text = "Level: " + now;
+    } else if (std::none_of(std::begin(kStarts), std::end(kStarts),
+                            [&](std::string_view start) { return text.starts_with(start); })) {
+      continue;
+    }
+    // "[2026-12-22 23:12:57.109] ...": the time of day alone.
+    const bool timed = line.size() > 20 && line.front() == '[' && line[11] == ' ' && line[14] == ':';
+    events.push_back("  " + (timed ? std::string(line.substr(12, 8)) + " " : std::string()) + text);
+    if (events.size() > kMaxEvents) events.pop_front();
+  }
+  std::string out;
+  for (const std::string& event : events) out += event + "\n";
+  return out;
+}
+
 void AddPart(std::string& report, const std::string& name, const std::string& text,
              const std::vector<std::pair<std::string, std::string>>& private_words) {
   report += "===== " + name + " =====\n";
@@ -469,6 +507,7 @@ std::string SessionSummary(const std::string& program, const std::vector<std::st
     signature = (kind.empty() ? "no note" : kind.substr(0, std::min(kind.find(" ("), kind.size()))) + "|" + level;
   }
   add("Signature", program + "|" + signature);
+  if (const std::string events = LastEvents(log); !events.empty()) out += "Last events:\n" + events;
   return out;
 }
 

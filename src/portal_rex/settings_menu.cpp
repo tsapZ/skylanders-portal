@@ -904,6 +904,10 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       auto before = g_state.before.find(cvar);
       if (before != g_state.before.end() && SameValue(value, before->second)) continue;
       if (StoreSetting(g_state.config_path, cvar, value)) {
+        // A problem that began with a changed setting is in the report then (SessionSummary's last events).
+        REXLOG_INFO("Settings menu: {} {} -> {}", cvar,
+                    before != g_state.before.end() ? SettingForLog(cvar, before->second) : std::string("?"),
+                    SettingForLog(cvar, value));
         g_state.stored[cvar] = value;
         wrote = true;
       }

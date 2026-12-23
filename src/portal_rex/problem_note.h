@@ -32,6 +32,8 @@ void QuickProblemNote();
 // The quick note's key as set (bind_quick_problem_note's first key, "F12" by default), for texts.
 std::string QuickProblemNoteKey();
 
+// A setting's value for the log: "<own>" for the player's own words, folders and files.
+std::string SettingForLog(const std::string& name, const std::string& value);
 void ShutdownProblemNote();
 
 }  // namespace skylanders
