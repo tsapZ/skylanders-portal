@@ -79,3 +79,60 @@ begin
   end;
   Result := AnyWeak and not AnyStrong;
 end;
+
+// Slow graphics inside the processor: Intel's (all but Arc) and AMD's older ones ("AMD Radeon(TM) Graphics", "Radeon Vega 8 Graphics";
+// the newer "Radeon 780M Graphics" is about twice as fast and stays out).
+function SlowIntegratedGpu(Name: String): Boolean;
+var
+  U: String;
+begin
+  U := Uppercase(Name);
+  if Pos('INTEL', U) > 0 then
+    Result := Pos('ARC', U) = 0
+  else
+    Result := ((Pos('AMD', U) > 0) or (Pos('RADEON', U) > 0)) and (Pos('RX ', U) = 0) and (Pos('PRO W', U) = 0) and
+              ((Pos('VEGA', U) > 0) or (Pos('RADEON(TM) GRAPHICS', U) > 0) or (Pos('RADEON GRAPHICS', U) > 0));
+end;
+
+// True when every real graphics card of this PC is one of those.
+function SlowIntegratedGraphicsOnly: Boolean;
+var
+  Locator, Service, Items: Variant;
+  I: Integer;
+  Name: String;
+  AnySlow, AnyOther: Boolean;
+begin
+  Result := False;
+  AnySlow := False;
+  AnyOther := False;
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('.', 'root\CIMV2');
+    Items := Service.ExecQuery('SELECT Name FROM Win32_VideoController');
+    for I := 0 to Items.Count - 1 do begin
+      Name := Items.ItemIndex(I).Name;
+      if WeakGpuClass(Name) <> 0 then begin
+        if SlowIntegratedGpu(Name) then AnySlow := True else AnyOther := True;
+      end;
+    end;
+  except
+    Exit;
+  end;
+  Result := AnySlow and not AnyOther;
+end;
+
+// A new settings file's picture on such a PC: the games' preset "Fastest" (F4 > Graphics) instead of "Performance". On an Iris Xe laptop
+// (2026-12-23) that is 37 instead of 28 FPS in Spyro's Adventure and about 42 instead of 27 in Swap Force. Only at 1x; the template's line
+// present_effect = "fsr" is swapped, everything else stays.
+function FastestPictureText(Contents, SceneSize: String): String;
+begin
+  Result := Contents;
+  StringChangeEx(Result, #10 + 'resolution_scale = 1 ', #10 + 'scene_size = "' + SceneSize + '"' + #13#10 + 'resolution_scale = 1 ', True);
+  StringChangeEx(Result, 'present_effect = "fsr"', 'present_effect = "bilinear"', True);
+end;
+
+function FastestPicture(Contents, SceneSize: String; Scale: Integer): String;
+begin
+  Result := Contents;
+  if (Scale = 1) and SlowIntegratedGraphicsOnly then Result := FastestPictureText(Contents, SceneSize);
+end;
