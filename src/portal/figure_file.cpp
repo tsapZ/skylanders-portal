@@ -69,9 +69,11 @@ bool SaveFigureFileAtomic(const std::filesystem::path& path, const FigureData& d
     return false;
   };
   if (failure) *failure = {};
-  // Random per-call sibling name opened exclusively with C++23 ios::noreplace (O_CREAT|O_EXCL on
-  // POSIX, CREATE_NEW on Windows) so a planted "<path>.tmp" symlink cannot be followed to
-  // overwrite another file, while keeping the rename atomic on the same filesystem.
+  // Random per-call sibling name opened exclusively with C's "x" (O_CREAT|O_EXCL on POSIX,
+  // CREATE_NEW on Windows) so a planted "<path>.tmp" symlink cannot be followed to overwrite
+  // another file, while keeping the rename atomic on the same filesystem. Not C++23's
+  // ios::noreplace: with libc++ and other files of the program built as C++20, the linker may
+  // take their inline filebuf::open, which refuses that mode (2026-12-23, the 3DS port).
   std::random_device rd;
   std::seed_seq seed{rd(), rd(), rd(), rd()};
   std::mt19937_64 rng(seed);
@@ -80,12 +82,19 @@ bool SaveFigureFileAtomic(const std::filesystem::path& path, const FigureData& d
                 static_cast<unsigned long long>(rng()), static_cast<unsigned long long>(rng()));
   const std::filesystem::path tmp = path.parent_path() / std::filesystem::path(name);
   {
-    std::ofstream out(tmp, std::ios::binary | std::ios::noreplace);
+#ifdef _WIN32
+    std::FILE* out = _wfopen(tmp.c_str(), L"wbx");
+#else
+    std::FILE* out = std::fopen(tmp.c_str(), "wbx");
+#endif
     if (!out) return fail(SaveFailure::kFolder, LastFileError());
-    out.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
-    out.close();  // writes what the stream still holds: a full disk shows only here
-    if (!out) {
-      const int code = LastFileError();
+    bool written = std::fwrite(data.data(), 1, data.size(), out) == data.size();
+    int code = written ? 0 : LastFileError();
+    if (std::fclose(out) != 0) {  // writes what the stream still holds: a full disk shows only here
+      if (written) code = LastFileError();
+      written = false;
+    }
+    if (!written) {
       std::error_code ignore;
       std::filesystem::remove(tmp, ignore);
       return fail(SaveFailure::kFolder, code);
