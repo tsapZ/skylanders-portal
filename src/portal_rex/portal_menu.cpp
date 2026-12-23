@@ -14,6 +14,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <utility>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -8303,6 +8304,12 @@ class Toast final : public rex::ui::ImGuiDialog {
 
 void CloseOverviewIfOpen();  // below, with the overview
 
+// Bumped by CloseAutoOpenedPortalMenu: a deferred open (AutoOpenPortalMenu) from before it is dropped.
+std::atomic<uint32_t> g_auto_open_generation{0};
+// The player the game asked for a Skylander while another player's menu was up, and the generation of that moment: the
+// games ask once, so theirs opens when that menu is gone, unless the game stopped asking meanwhile. UI thread.
+std::optional<std::pair<uint32_t, uint32_t>> g_asked_meanwhile;
+
 void OpenMenu(DeviceId device, uint32_t user, bool keyboard, bool auto_opened = false,
               const std::vector<std::filesystem::path>& quick_paths = {},
               const std::vector<const SkylanderInfo*>& quick_figures = {}) {
@@ -8316,7 +8323,14 @@ void OpenMenu(DeviceId device, uint32_t user, bool keyboard, bool auto_opened = 
       g_drawer,
       [] {
         // The dialog finishes inside its own OnDraw; destroy it afterwards.
-        g_app_context->CallInUIThreadDeferred([] { g_menu.reset(); });
+        g_app_context->CallInUIThreadDeferred([] {
+          g_menu.reset();
+          if (const auto asked = std::exchange(g_asked_meanwhile, std::nullopt);
+              asked && asked->second == g_auto_open_generation.load()) {
+            REXLOG_INFO("Portal menu: the game asked player {} meanwhile", asked->first + 1);
+            AutoOpenPortalMenu(asked->first);
+          }
+        });
       },
       device, user, keyboard, auto_opened, quick_paths, quick_figures);
 }
@@ -9676,8 +9690,6 @@ bool PlayerHasFreshSkylander(uint32_t user) {
   return false;
 }
 
-// Bumped by CloseAutoOpenedPortalMenu: a deferred open (below) from before it is dropped.
-std::atomic<uint32_t> g_auto_open_generation{0};
 // How long the game must keep asking although the player's Skylander is on the portal.
 constexpr auto kAutoOpenWithFigureDelay = std::chrono::milliseconds(1500);
 
@@ -9696,7 +9708,11 @@ void AutoOpenPortalMenu(uint32_t user) {
   g_app_context->CallInUIThread([user] {
     // Opened with the button for this player and waiting for the game's portal screen: here it is.
     if (g_menu) {
-      if (g_menu->user() == user) g_menu->Reveal();
+      if (g_menu->user() == user) {
+        g_menu->Reveal();
+      } else {
+        g_asked_meanwhile = {user, g_auto_open_generation.load()};
+      }
       return;
     }
     // With a real portal plugged in the player puts real figures on; the menu opens by hand.
