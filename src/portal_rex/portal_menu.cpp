@@ -34,6 +34,7 @@
 #include <rex/input/input.h>
 #include <rex/logging.h>
 #include <rex/system/frame_gate.h>
+#include <rex/system/system_link.h>
 #include <rex/ui/flags.h>
 #include <rex/ui/imgui_dialog.h>
 #include <rex/ui/imgui_drawer.h>
@@ -3164,6 +3165,8 @@ const SkylanderInfo* RealLoneSwapperHalfOf(uint32_t user) {
 
 std::atomic<bool> g_keep_on_open{false};  // KeepSkylanderOnWhileMenuOpen
 std::atomic<bool> g_pause_with_menu{false};  // PauseGameWhileMenuOpen
+// Not while a friend plays along in their own copy (system link): stopped here, theirs would wait for this one or lose it.
+bool GameMayStop() { return !rex::system::system_link::enabled(); }
 std::atomic<int> g_menu_holds{0};  // menus the game stands still for (SetGuestFramesHeld): the first holds, the last releases
 std::atomic<int> g_menu_pauses{0};  // menus whose pause stands: the first one pauses, the last one resumes
 constexpr uint16_t kStartButton = 0x0010;   // X_INPUT_GAMEPAD_START: opens Giants' pause menu
@@ -3749,7 +3752,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // Without a lifted figure there is nothing to wait for.
     // The game plays on behind a menu that kept the Skylander on, so it is stopped (#26): its next frame waits until the
     // menu leaves its UI (rexglue-sdk frame_gate.h, as for the portal overview), or its own pause menu comes up behind ours.
-    if (software_ && stays_on_ && g_pause_with_menu.load() && !auto_opened_ && !quick_ && !companion_request_) {
+    if (software_ && stays_on_ && g_pause_with_menu.load() && !auto_opened_ && !quick_ && !companion_request_ && !GameMayStop()) {
+      REXLOG_INFO("Portal menu: the game plays on behind the menu, a friend's own copy plays along");
+    } else if (software_ && stays_on_ && g_pause_with_menu.load() && !auto_opened_ && !quick_ && !companion_request_) {
       paused_game_ = true;
       still_picture_ = REXCVAR_GET(portal_menu_still_picture);
       if (still_picture_) {
@@ -9137,8 +9142,9 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
     entries_ = PortalEntries();
     // The game holds still while the overview is open (the owner, 2026-10-25): its next frame
     // waits until the overview closes (rexglue-sdk frame_gate.h).
-    rex::system::SetGuestFramesHeld(true);
-    REXLOG_INFO("Portal overview: opened, {} figure(s) on the portal, game paused", entries_.size());
+    const bool stop = GameMayStop();
+    if (stop) rex::system::SetGuestFramesHeld(true);
+    REXLOG_INFO("Portal overview: opened, {} figure(s) on the portal, game {}", entries_.size(), stop ? "paused" : "plays on");
   }
 
   ~PortalOverviewDialog() override {
