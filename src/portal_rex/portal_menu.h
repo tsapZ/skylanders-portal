@@ -246,6 +246,11 @@ void CompanionRequestEnded();
 // stays pickable. Any thread.
 void PlayerSkylanderTired(uint32_t user);
 
+// The same from a game that doesn't say whose Skylander fell (Trap Team): the one player's who has one on the portal, and
+// their menu opens to swap it. With several players nothing is marked and no menu opens: a wrong guess would take a
+// Skylander out of a Nuzlocke run for good. Any thread.
+void OnlySkylanderTired();
+
 // The portrait the game just drew for player `user`'s (0-3) Imaginator, `rgba` width * height * 4 bytes, rows top to
 // bottom: kept as its picture for the menu and the launcher (portal/imaginator_picture.h, Core of Light #296), the newest
 // each time. Nothing happens while that player's Skylander isn't a creation crystal. Any thread.

@@ -9582,6 +9582,24 @@ void PlayerSkylanderTired(uint32_t user) {
   });
 }
 
+void OnlySkylanderTired() {
+  if (!g_app_context) return;
+  g_app_context->CallInUIThread([] {
+    std::optional<uint32_t> only;
+    for (uint32_t user = 0; user < rex::input::kMaxGuestUsers; ++user) {
+      if (PlayerSkylanderSlots(user).empty()) continue;
+      if (only) {
+        REXLOG_INFO("Portal menu: a Skylander is out of health, but several players have one: not marked");
+        return;
+      }
+      only = user;
+    }
+    if (!only) return;
+    PlayerSkylanderTired(*only);
+    AutoOpenPortalMenu(*only);
+  });
+}
+
 // Writes the last portrait; waited for before the next one and when the game closes. UI thread.
 static struct PortraitThread {
   std::thread thread;
