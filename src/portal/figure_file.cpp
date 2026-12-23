@@ -63,7 +63,7 @@ std::optional<FigureData> LoadFigureFile(const std::filesystem::path& path) {
   return data;
 }
 
-bool SaveFigureFileAtomic(const std::filesystem::path& path, const FigureData& data, SaveError* failure) {
+bool SaveFigureFileAtomic(const std::filesystem::path& path, const FigureData& data, SaveError* failure, int tries) {
   const auto fail = [failure](SaveFailure what, int code) {
     if (failure) *failure = {DiskFull(code) ? SaveFailure::kFull : what, code};
     return false;
@@ -96,7 +96,7 @@ bool SaveFigureFileAtomic(const std::filesystem::path& path, const FigureData& d
   for (int attempt = 0;; ++attempt) {
     std::filesystem::rename(tmp, path, ec);
     if (!ec) return true;
-    if (read_only || attempt == 4) break;
+    if (read_only || attempt + 1 >= tries) break;
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
   }
   std::error_code ignore;

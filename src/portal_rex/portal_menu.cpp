@@ -3168,6 +3168,18 @@ std::atomic<bool> g_pause_with_menu{false};  // PauseGameWhileMenuOpen
 // Not while a friend plays along in their own copy (system link): stopped here, theirs would wait for this one or lose it.
 bool GameMayStop() { return !rex::system::system_link::enabled(); }
 std::atomic<int> g_menu_holds{0};  // menus the game stands still for (SetGuestFramesHeld): the first holds, the last releases
+// Each menu lets go exactly once what it held: opened over one another for a moment (Back + Y and the menu button in the
+// same poll), the one that goes must not start the game behind the other.
+void HoldGame() {
+  if (g_menu_holds.fetch_add(1) != 0) return;
+  rex::system::SetGuestFramesHeld(true);
+  menu_input::SetGameStopped(true);
+}
+void LetGameGo() {
+  if (g_menu_holds.fetch_sub(1) != 1) return;
+  menu_input::SetGameStopped(false);
+  rex::system::SetGuestFramesHeld(false);
+}
 std::atomic<int> g_menu_pauses{0};  // menus whose pause stands: the first one pauses, the last one resumes
 constexpr uint16_t kStartButton = 0x0010;   // X_INPUT_GAMEPAD_START: opens Giants' pause menu
 constexpr uint16_t kBackButton = 0x2000;    // X_INPUT_GAMEPAD_B: closes it (Start doesn't, 2026-11-18 test)
@@ -3686,7 +3698,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       // The settings menu (F4, Back + RB) closes it like B: the lifted figure goes back.
       menu_input::SetMenuCloser([this] { Cancel(); });
       // The game asks this player for a Skylander while others play (theirs fell): the others fight on.
-      if (auto_opened_ && !OtherPlayersFigures(user_).empty()) {
+      // Not when the keyboard steers it for a player without a controller: it plays as another one, whose Skylander
+      // would walk with every key.
+      const std::optional<DeviceId> keys = menu_input::KeyboardDevice();
+      const bool own_controls = !keyboard_ || (keys && menu_input::UserOf(*keys) == user_);
+      if (auto_opened_ && own_controls && !OtherPlayersFigures(user_).empty()) {
         menu_input::SetMenuOwner(user_);
         REXLOG_INFO("Portal menu: only player {}'s controllers are the menu's, the others play on", player_ + 1);
       }
@@ -3758,7 +3774,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       paused_game_ = true;
       still_picture_ = REXCVAR_GET(portal_menu_still_picture);
       if (still_picture_) {
-        if (g_menu_holds.fetch_add(1) == 0) rex::system::SetGuestFramesHeld(true);
+        HoldGame();
         REXLOG_INFO("Portal menu: the game stands still behind the menu");
       } else {
         // Through the menu: a plain tap reaches the game only once the menu is closed (code review 2026-11-18).
@@ -5802,7 +5818,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (!paused_game_) return;
     paused_game_ = false;
     if (still_picture_) {
-      if (g_menu_holds.fetch_sub(1) == 1) rex::system::SetGuestFramesHeld(false);
+      LetGameGo();
       REXLOG_INFO("Portal menu: the game goes on");
       return;
     }
@@ -9142,22 +9158,28 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
     entries_ = PortalEntries();
     // The game holds still while the overview is open (the owner, 2026-10-25): its next frame
     // waits until the overview closes (rexglue-sdk frame_gate.h).
-    const bool stop = GameMayStop();
-    if (stop) rex::system::SetGuestFramesHeld(true);
-    REXLOG_INFO("Portal overview: opened, {} figure(s) on the portal, game {}", entries_.size(), stop ? "paused" : "plays on");
+    held_ = GameMayStop();
+    if (held_) HoldGame();
+    REXLOG_INFO("Portal overview: opened, {} figure(s) on the portal, game {}", entries_.size(), held_ ? "paused" : "plays on");
   }
 
   ~PortalOverviewDialog() override {
     if (!done_) menu_input::SetMenuOpen(false);
-    rex::system::SetGuestFramesHeld(false);
+    Release();
   }
 
   void Close() {
     if (done_) return;
     done_ = true;
-    rex::system::SetGuestFramesHeld(false);
+    Release();
     menu_input::SetMenuOpen(false);
     if (on_done_) on_done_();
+  }
+
+ private:
+  void Release() {
+    if (held_) LetGameGo();
+    held_ = false;
   }
 
  protected:
@@ -9392,6 +9414,7 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
   std::vector<PortalEntry> entries_;
   size_t cursor_ = 0;
   bool done_ = false;
+  bool held_ = false;  // the game stands still for this overview (HoldGame)
   bool first_frame_ = true;
   bool waiting_for_release_ = true;
   Clock::time_point open_time_ = Clock::now();
@@ -9496,17 +9519,25 @@ void NoteRealToyLeftOut(const std::string& name) {
   });
 }
 
+namespace {
+std::mutex g_failing_mutex;
+std::set<std::string> g_failing;  // figure files whose last save failed; under g_failing_mutex
+}  // namespace
+
+bool FigureSaveFailing(const std::filesystem::path& file) {
+  std::lock_guard<std::mutex> lock(g_failing_mutex);
+  return !g_failing.empty() && g_failing.count(PathUtf8(file)) != 0;
+}
+
 void NoteFigureSave(const std::filesystem::path& file, portal::SaveFailure failure) {
-  static std::mutex mutex;
-  static std::set<std::string> failing;  // files whose last save failed
   const std::string key = PathUtf8(file);
   {
-    std::lock_guard<std::mutex> lock(mutex);
+    std::lock_guard<std::mutex> lock(g_failing_mutex);
     if (failure == portal::SaveFailure::kNone) {
-      failing.erase(key);
+      g_failing.erase(key);
       return;
     }
-    if (!failing.insert(key).second) return;  // already told, until it saves fine again
+    if (!g_failing.insert(key).second) return;  // already told, until it saves fine again
   }
   if (!g_app_context) return;
   const std::string name = PathUtf8(file.stem());

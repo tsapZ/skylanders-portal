@@ -129,6 +129,11 @@ bool LocalDeviceOfUser(uint32_t user);
 // when the vibration strength changes; SwapForceRecomp #73).
 void RumbleTest(uint32_t user, int percent);
 
+// The game stands still behind a menu (rexglue-sdk frame_gate.h): the motors it left on go off and what it still sends
+// them is dropped, since its own "off" waits with its next frame; and the menu's reads of the controllers (ReadPad) also
+// look for the settings menu's buttons, as the game asks for no controller meanwhile.
+void SetGameStopped(bool stopped);
+
 // The guest user each connection slot plays as when nobody moved its controller, the first controller connected first
 // (default 0 1 2 3). The player menu sets it with the extra players (SetPlayerMenuExtraPlayers, PlayerColumns::
 // UserOfSlot). Not the four users once each: left as it was, with a log line.

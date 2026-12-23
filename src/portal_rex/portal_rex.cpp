@@ -873,7 +873,9 @@ skylanders::portal::SoftwarePortal* SetUpSoftwarePortal() {
     }
     BackUpBeforeFirstSave(*source);
     skylanders::portal::SaveError failure;
-    if (skylanders::portal::SaveFigureFileAtomic(*source, data, &failure)) {
+    // The game writes several blocks a second and stands while one is saved: a file that stays busy is waited for once.
+    const int tries = skylanders::FigureSaveFailing(*source) ? 1 : 5;
+    if (skylanders::portal::SaveFigureFileAtomic(*source, data, &failure, tries)) {
       REXLOG_INFO("Portal: saved changes back to slot {}'s figure file", slot);
     } else {
       static constexpr const char* kWhat[] = {"no error", "no new file can be made in its folder", "the disk is full",

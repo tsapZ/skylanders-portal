@@ -86,6 +86,8 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path);
 // the file last saved fine shows a message with the reason, so a file that can't be written doesn't
 // lose progress unnoticed (Core of Light #60, #298). Defined with the portal menu's messages.
 void NoteFigureSave(const std::filesystem::path& file, portal::SaveFailure failure);
+// Whether this figure file's last save failed (then the next one doesn't wait for the file: the game stands meanwhile).
+bool FigureSaveFailing(const std::filesystem::path& file);
 
 // From any thread: a real toy was left out in hybrid mode because its backup file is already on the
 // portal through the menu (Core of Light #62); shows a message. Defined with the portal menu's

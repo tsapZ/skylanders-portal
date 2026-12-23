@@ -32,7 +32,9 @@ struct SaveError {
   SaveFailure what = SaveFailure::kNone;
   int code = 0;  // the system's error number, for the log
 };
-bool SaveFigureFileAtomic(const std::filesystem::path& path, const FigureData& data, SaveError* failure = nullptr);
+// `tries`: how often the replacing is tried, 50 ms apart, while another program has the file open.
+bool SaveFigureFileAtomic(const std::filesystem::path& path, const FigureData& data, SaveError* failure = nullptr,
+                          int tries = 5);
 
 // Whether a file's name makes it a figure file, any case: ".dump" (ours), ".sky" (RPCS3's, Dolphin's
 // and Cemu's virtual figures, the same 1 KB of toy data; Core of Light #88), ".bin" (a raw NFC

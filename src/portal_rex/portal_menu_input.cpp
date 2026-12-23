@@ -180,6 +180,7 @@ std::atomic<uint16_t> g_new_skip_presses{0};
 std::array<std::atomic<uint16_t>, 4> g_user_presses{};
 std::atomic<bool> g_menu_open{false};
 std::atomic<uint32_t> g_menu_users{~0u};  // whose controllers the open menu keeps from the game (SetMenuOwner): bit n, guest user n
+std::atomic<bool> g_game_stopped{false};  // SetGameStopped
 std::atomic<uint32_t> g_hidden_users{0};  // SetUserHidden: bit n, guest user n
 std::atomic<uint32_t> g_stick_users{0};   // SetRightStickHidden, the same way
 // The controller that pressed a button last (a DeviceId), for the hints' button pictures.
@@ -752,6 +753,10 @@ class MenuInputDriver final : public InputDriver {
     }
     const int percent = std::clamp(user == 0 ? REXCVAR_GET(pad_rumble_p1) : REXCVAR_GET(pad_rumble_p2), 0, 100);
     rex::input::X_INPUT_VIBRATION scaled = *vibration;
+    if (g_game_stopped.load()) {
+      scaled.left_motor_speed = scaled.right_motor_speed = uint16_t(0);
+      return inner_->SetDeviceVibration(id, &scaled);
+    }
     scaled.left_motor_speed = uint16_t(uint32_t(vibration->left_motor_speed) * uint32_t(percent) / 100);
     scaled.right_motor_speed = uint16_t(uint32_t(vibration->right_motor_speed) * uint32_t(percent) / 100);
     return inner_->SetDeviceVibration(id, &scaled);
@@ -899,6 +904,8 @@ class MenuInputDriver final : public InputDriver {
       NintendoLayout(record, state.gamepad);
       if (!keyboard_) NoteLastPadLocked(uint64_t(id), record, state.gamepad.buttons);
     }
+    // The device's record keeps what was pressed, so a press seen here and by a game that asks all the same fires once.
+    if (g_game_stopped.load()) Observe(id, state.gamepad, nullptr, nullptr);
     return state.gamepad;
   }
 
@@ -1072,8 +1079,10 @@ void SetMenuOpen(bool open) {
     g_menu_closer = nullptr;
     g_menu_closable.store(false);
   }
-  g_menu_users.store(~0u, std::memory_order_relaxed);
-  g_menu_open.store(open);
+  // Closed first: a poll in between would find the others' controllers hidden for a moment.
+  if (!open) g_menu_open.store(false);
+  g_menu_users.store(~0u);
+  if (open) g_menu_open.store(true);
 }
 
 void SetMenuOwner(uint32_t user) {
@@ -1156,6 +1165,21 @@ std::optional<PlayerDevice> DeviceForUser(uint32_t user) {
     }
   }
   return keyboard;
+}
+
+void SetGameStopped(bool stopped) {
+  if (g_game_stopped.exchange(stopped) == stopped || !stopped) return;
+  std::vector<std::pair<MenuInputDriver*, DeviceId>> targets;
+  {
+    std::lock_guard lock(g_mutex);
+    for (auto& [key, record] : g_devices) {
+      if (record.driver && !record.driver->keyboard()) targets.emplace_back(record.driver, DeviceId(key));
+    }
+  }
+  for (auto& [driver, id] : targets) {
+    rex::input::X_INPUT_VIBRATION off{};
+    driver->SetVibrationAsIs(id, &off);
+  }
 }
 
 void RumbleTest(uint32_t user, int percent) {
