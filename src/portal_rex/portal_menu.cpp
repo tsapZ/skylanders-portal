@@ -193,6 +193,7 @@ enum class Text {
   kAskVersion,
   kClassicLook,
   kAdventurePacks,
+  kBattlePacks,
   kOn,
   kOff,
   kToggle,
@@ -390,6 +391,7 @@ constexpr const char* kEnglish[] = {
     "Ask for version",
     "Classic menus",
     "Adventure Packs",
+    "Battle Packs",
     "On",
     "Off",
     "Toggle",
@@ -593,6 +595,7 @@ constexpr const char* kGerman[] = {
     "Nach Version fragen",
     "Klassische Men\xC3\xBCs",
     "Abenteuer-Pakete",
+    "Battle Packs",
     "An",
     "Aus",
     "Umschalten",
@@ -1214,9 +1217,18 @@ struct Tab {
   std::vector<std::string> row_titles;   // items tab: the game of each row
   std::vector<std::vector<size_t>> rows;  // character indices per row
   std::vector<size_t> packs_from;  // items tab: where a row's adventure packs begin, its size without any
+  std::vector<size_t> battle_from;  // and its battle packs, behind them
   size_t sidekicks = 0;            // items tab of the new look, with its one row: so many sidekicks come first
   std::optional<Text> empty_text;         // kept while empty, with this line instead of cards
 };
+
+// The items' page in sections: the magic items 0, the adventure packs 1 (300-399, Swap Force's Sheep Wreck Island and Tower
+// of Time), the battle packs 2: what was sold for the battle mode, its arena Volcanic Vault, Giants' cannons and catapult,
+// Swap Force's Arkeyan Crossbow and Fiery Forge (cakemc, 2026-12-23).
+int ItemSection(uint32_t id) {
+  if (id == 304 || id == 208 || id == 209 || id == 3302 || id == 3303) return 2;
+  return (id >= 300 && id < 400) || id == 3300 || id == 3301 ? 1 : 0;
+}
 
 std::vector<std::string> AllowedGames() {
   std::vector<std::string> games;
@@ -1886,12 +1898,15 @@ class Library {
         if (characters_[i].debut_game == game) row.push_back(i);
       }
       if (row.empty()) continue;
-      // The adventure packs behind the magic items: they are there for the level they open (the owner, 2026-12-22).
-      const auto packs = std::stable_partition(row.begin(), row.end(), [&](size_t i) {
-        const uint32_t id = characters_[i].versions.front().sky->id;
-        return id < 300 || id >= 400;  // IsAdventurePack, further down
-      });
-      item_tab.packs_from.push_back(size_t(packs - row.begin()));
+      // The adventure packs behind the magic items: they are there for the level they open (the owner, 2026-12-22). The
+      // battle packs last.
+      const auto section = [&](size_t i) { return ItemSection(characters_[i].versions.front().sky->id); };
+      std::stable_sort(row.begin(), row.end(), [&](size_t a, size_t b) { return section(a) < section(b); });
+      const auto begin_of = [&](int s) {
+        return size_t(std::count_if(row.begin(), row.end(), [&](size_t i) { return section(i) < s; }));
+      };
+      item_tab.packs_from.push_back(begin_of(1));
+      item_tab.battle_from.push_back(begin_of(2));
       item_tab.row_titles.emplace_back(GameShortName(game));
       item_tab.rows.push_back(std::move(row));
     }
@@ -1939,16 +1954,20 @@ class Library {
       tab.all = like.all;
       tab.kind = Kind::kItems;
       tab.items = tab.titled = true;
-      std::vector<size_t> chars = sidekicks, packs;
+      std::vector<size_t> chars = sidekicks, packs, battle;
       tab.sidekicks = sidekicks.size();
       for (size_t row : rows) {
         const std::vector<size_t>& from = items.rows[row];
         const auto split = from.begin() + std::ptrdiff_t(items.packs_from[row]);
+        const auto fight = from.begin() + std::ptrdiff_t(items.battle_from[row]);
         chars.insert(chars.end(), from.begin(), split);
-        packs.insert(packs.end(), split, from.end());
+        packs.insert(packs.end(), split, fight);
+        battle.insert(battle.end(), fight, from.end());
       }
       tab.packs_from.push_back(chars.size());
       chars.insert(chars.end(), packs.begin(), packs.end());
+      tab.battle_from.push_back(chars.size());
+      chars.insert(chars.end(), battle.begin(), battle.end());
       if (chars.empty()) return;
       tab.rows.push_back(std::move(chars));
       tab.row_titles.emplace_back();
@@ -2920,9 +2939,9 @@ const SkylanderInfo* FigureIn(int slot) {
 }
 
 bool IsItem(const SkylanderInfo* sky) { return sky && sky->category == "Items"; }
-// Adventure packs are the items 300-399 (Spyro's Adventure's location pieces on).
+// Adventure packs are the items 300-399 (Spyro's Adventure's location pieces on, its battle arena too) and Swap Force's two.
 bool IsAdventurePack(const SkylanderInfo* sky) {
-  return IsItem(sky) && sky->id >= 300 && sky->id < 400;
+  return IsItem(sky) && ((sky->id >= 300 && sky->id < 400) || sky->id == 3300 || sky->id == 3301);
 }
 
 // The element's medallion, an item's symbol.
@@ -6134,27 +6153,32 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     DrawScrollThumb(dl, a.x + float(cols) * step + S(8), top, column_end, longest, visible);
   }
 
-  // Pictures in rows of `cols`, in up to three sections that each begin a row of their own (the items tab in the new look:
-  // sidekicks, magic items, adventure packs, with a line of text over them; everything else is one section). Section `s`
-  // is the pictures from starts[s] to starts[s + 1]; an empty one takes no row. Moving down into a shorter row takes its
+  // Pictures in rows of `cols`, in up to four sections that each begin a row of their own (the items tab in the new look:
+  // sidekicks, magic items, adventure packs, battle packs, with a line of text over them; everything else is one section).
+  // Section `s` is the pictures from starts[s] to starts[s + 1]; an empty one takes no row. Moving down into a shorter row takes its
   // last one.
   struct FieldGrid {
     size_t count, cols;
-    std::array<size_t, 4> starts;
+    static constexpr size_t kSections = 4;
+    std::array<size_t, kSections + 1> starts;
     size_t RowsOf(size_t s) const { return (starts[s + 1] - starts[s] + cols - 1) / cols; }
     size_t FirstRow(size_t s) const {
       size_t row = 0;
       for (size_t t = 0; t < s; ++t) row += RowsOf(t);
       return row;
     }
-    size_t Rows() const { return FirstRow(3); }
-    size_t Section(size_t i) const { return i < starts[1] ? 0 : i < starts[2] ? 1 : 2; }
+    size_t Rows() const { return FirstRow(kSections); }
+    size_t Section(size_t i) const {
+      size_t s = 0;
+      while (s + 1 < kSections && i >= starts[s + 1]) ++s;
+      return s;
+    }
     std::pair<size_t, size_t> Cell(size_t i) const {
       const size_t s = Section(i);
       return {FirstRow(s) + (i - starts[s]) / cols, (i - starts[s]) % cols};
     }
     size_t At(size_t row, size_t col) const {
-      for (size_t s = 0; s < 3; ++s) {
+      for (size_t s = 0; s < kSections; ++s) {
         if (row < FirstRow(s) + RowsOf(s)) return std::min(starts[s] + (row - FirstRow(s)) * cols + col, starts[s + 1] - 1);
       }
       return count - 1;
@@ -6163,12 +6187,13 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   FieldGrid Grid() const {
     const size_t count = ItemCount();
     const Tab& tab = CurrentTab();
-    size_t packs = count, sidekicks = 0;
-    if (NewLook() && tab.items && element_ < tab.packs_from.size()) {
-      packs = std::min(count, tab.packs_from[element_]);
+    size_t battle = count, packs = count, sidekicks = 0;
+    if (NewLook() && tab.items && element_ < tab.packs_from.size() && element_ < tab.battle_from.size()) {
+      battle = std::min(count, tab.battle_from[element_]);
+      packs = std::min(battle, tab.packs_from[element_]);
       sidekicks = std::min(packs, tab.sidekicks);
     }
-    return {count, std::max<size_t>(1, columns_), {0, sidekicks, packs, count}};
+    return {count, std::max<size_t>(1, columns_), {0, sidekicks, packs, battle, count}};
   }
 
   // Recent, a guest's own figures, the rows with names: pictures with their names under them.
@@ -6197,10 +6222,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // The lines over the sections take room of their own. The magic items have one only under sidekicks: the page is
     // called after them.
     const float heading = S(50);
-    const auto headed = [&](size_t s) { return grid.RowsOf(s) > 0 && (s == 2 || (s == 1 && grid.RowsOf(0) > 0) || grid.starts[1] > 0); };
+    const auto headed = [&](size_t s) { return grid.RowsOf(s) > 0 && (s >= 2 || (s == 1 && grid.RowsOf(0) > 0) || grid.starts[1] > 0); };
     const auto headings = [&](size_t from, size_t to) {
       size_t n = 0;
-      for (size_t s = 0; s < 3; ++s) n += headed(s) && grid.FirstRow(s) >= from && grid.FirstRow(s) < to;
+      for (size_t s = 0; s < FieldGrid::kSections; ++s) n += headed(s) && grid.FirstRow(s) >= from && grid.FirstRow(s) < to;
       return float(n) * heading;
     };
     // As many rows as fit wherever the list is scrolled to.
@@ -6218,12 +6243,16 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     ScrollList(scroll_row_, followed_row_, wheel_, grid.Cell(std::min(selected_, count - 1)).first, visible, rows,
                state_ == State::kBrowsing);
-    for (size_t s = 0; s < 3; ++s) {
+    for (size_t s = 0; s < FieldGrid::kSections; ++s) {
       const size_t row = grid.FirstRow(s);
       if (!headed(s) || row < scroll_row_ || row >= scroll_row_ + visible) continue;
       OutlinedLabel(dl, BoldFont(), S(24),
                     {a.x + step * 0.5f - r, a.y + float(row - scroll_row_) * row_h + headings(scroll_row_, row) + S(12)}, kDim,
-                    T(s == 0 ? Text::kSidekicksTab : s == 1 ? Text::kItems : Text::kAdventurePacks), S(1.5f));
+                    T(s == 0   ? Text::kSidekicksTab
+                      : s == 1 ? Text::kItems
+                      : s == 2 ? Text::kAdventurePacks
+                               : Text::kBattlePacks),
+                    S(1.5f));
     }
     const size_t shown_tab = tab_, shown_row = element_;
     for (size_t i = grid.At(scroll_row_, 0); i < count && grid.Cell(i).first < scroll_row_ + visible; ++i) {
