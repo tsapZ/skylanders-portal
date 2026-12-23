@@ -473,6 +473,7 @@ std::string SessionSummary(const std::string& program, const std::vector<std::st
   if (card.empty()) card = FirstWith(log, "Vulkan device '");
   add("Graphics card", card);
   add("Render path", After(LastWith(log, " render target cache: "), " render target cache: "));
+  add("Vulkan features missing", After(FirstWith(log, "Vulkan features missing: "), "Vulkan features missing: "));
   add("Screens", After(LastWith(log, "Screens: "), "Screens: "));
   // "Where: <level> at x y z", or "Where (problem note): ..." when a note or a crash asked for it.
   const size_t place = log.rfind("] Where (") + 1 > log.rfind("] Where: ") + 1 ? log.rfind("] Where (") : log.rfind("] Where: ");
