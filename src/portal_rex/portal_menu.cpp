@@ -88,6 +88,9 @@ REXCVAR_DEFINE_STRING(portal_menu_hidden_games, "", "Portal",
                       "with Start in the menu)");
 REXCVAR_DEFINE_BOOL(portal_menu_owned_only, false, "Portal",
                     "The portal menu lists only figures that have a figure file");
+REXCVAR_DEFINE_BOOL(portal_menu_owned_first, true, "Portal",
+                    "Within a column of the portal menu the Skylanders with a figure file come before the others. Off: always "
+                    "the same order, the game's own kind (Giants, Swappers ...), its new Skylanders, the returning ones, the Minis");
 REXCVAR_DEFINE_BOOL(portal_menu_ask_version, true, "Portal",
                     "A Skylander with several versions: the portal menu asks which one goes on. Off: the one on the card goes on "
                     "at once, which is the one picked last from the list (Y), else the highest series there is a figure file for");
@@ -186,6 +189,7 @@ enum class Text {
   kLeaveInfo,
   kShowGames,
   kOwnedOnly,
+  kOwnedFirst,
   kAskVersion,
   kClassicLook,
   kAdventurePacks,
@@ -382,6 +386,7 @@ constexpr const char* kEnglish[] = {
     "Player %u takes their Skylander off and leaves the game",
     "Show games",
     "Only my figures",
+    "My figures first",
     "Ask for version",
     "Classic menus",
     "Adventure Packs",
@@ -584,6 +589,7 @@ constexpr const char* kGerman[] = {
     "Spieler %u nimmt seinen Skylander runter und verl\xC3\xA4sst das Spiel",
     "Spiele anzeigen",
     "Nur eigene Figuren",
+    "Eigene Figuren zuerst",
     "Nach Version fragen",
     "Klassische Men\xC3\xBCs",
     "Abenteuer-Pakete",
@@ -1824,9 +1830,10 @@ class Library {
         }
         tab.rows[size_t(e - tab.elements.begin())].push_back(i);
       }
-      // Elements in the game's order; within one, characters with an owned version from this
-      // game first, then the ones new in this game, then the returning ones; the sidekicks and
-      // Minis after them all, at the bottom of the column in every tab.
+      // Elements in the game's order; within one, the game's own kind (IsOwnKind), then the others
+      // new in this game, then the returning ones; the sidekicks and Minis after them all, at the
+      // bottom of the column in every tab. With portal_menu_owned_first the characters with an
+      // owned version from this game come before the others, each group in that order.
       std::vector<size_t> order(tab.elements.size());
       for (size_t i = 0; i < order.size(); ++i) order[i] = i;
       std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
@@ -1840,8 +1847,9 @@ class Library {
         std::vector<size_t> chars = tab.rows[i];
         auto rank = [&](size_t c) {
           const Character& character = characters_[c];
-          return (IsSmallOne(character) ? 4 : 0) + (BestOwned(character, game) || elsewhere(character, game) ? 0 : 2) +
-                 (character.debut_game == game ? 0 : 1);
+          const bool later = REXCVAR_GET(portal_menu_owned_first) && !BestOwned(character, game) && !elsewhere(character, game);
+          return (IsSmallOne(character) ? 8 : 0) + (later ? 4 : 0) +
+                 (character.debut_game != game ? 2 : IsOwnKind(character) ? 0 : 1);
         };
         std::stable_sort(chars.begin(), chars.end(),
                          [&](size_t a, size_t b) { return rank(a) < rank(b); });
@@ -2079,6 +2087,14 @@ class Library {
     if (std::string key = CrystalKey(sky, data); !key.empty()) return key;
     auto it = known_ids_.find(sky.id);
     return it == known_ids_.end() ? std::string() : it->second;
+  }
+
+  // The kind of toy its game is named after or came with: Giants, Swappers, Trap Masters, SuperChargers, Senseis.
+  static bool IsOwnKind(const Character& character) {
+    if (character.swapper) return true;
+    const std::string_view category = character.versions.front().sky->category;
+    return category == "Giants" || category == "Trap Masters" || category == "SuperChargers" || category == "Senseis" ||
+           category == "Villain Senseis";
   }
 
   // A sidekick or a Mini, the same toy under two names (figure_info.h).
@@ -4774,7 +4790,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   struct OptionRow {
     enum class Kind {
-      kLeave, kGame, kOwnedOnly, kAskVersion, kClassic, kGameMode,  // the first page
+      kLeave, kGame, kOwnedOnly, kOwnedFirst, kAskVersion, kClassic, kGameMode,  // the first page
       kRunMode, kRunRandom, kRunPick, kRunShop, kShop, kRedraw, kTeamSize, kNewRun  // the page "Game mode"
     } kind;
     std::string game;
@@ -4802,6 +4818,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (user_ > 0) rows.push_back({OptionRow::Kind::kLeave, {}});
     for (const std::string& game : AllowedGames()) rows.push_back({OptionRow::Kind::kGame, game});
     rows.push_back({OptionRow::Kind::kOwnedOnly, {}});
+    rows.push_back({OptionRow::Kind::kOwnedFirst, {}});
     rows.push_back({OptionRow::Kind::kAskVersion, {}});
     rows.push_back({OptionRow::Kind::kClassic, {}});
     rows.push_back({OptionRow::Kind::kGameMode, {}});
@@ -4868,6 +4885,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       case OptionRow::Kind::kOwnedOnly:
         SetOption("portal_menu_owned_only", REXCVAR_GET(portal_menu_owned_only) ? "false" : "true");
         REXLOG_INFO("Portal menu: option: only the owned figures {}", REXCVAR_GET(portal_menu_owned_only) ? "on" : "off");
+        break;
+      case OptionRow::Kind::kOwnedFirst:
+        SetOption("portal_menu_owned_first", REXCVAR_GET(portal_menu_owned_first) ? "false" : "true");
+        REXLOG_INFO("Portal menu: option: the owned figures first {}", REXCVAR_GET(portal_menu_owned_first) ? "on" : "off");
         break;
       case OptionRow::Kind::kAskVersion:
         SetOption("portal_menu_ask_version", REXCVAR_GET(portal_menu_ask_version) ? "false" : "true");
@@ -5267,6 +5288,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         case OptionRow::Kind::kOwnedOnly:
           label = T(Text::kOwnedOnly);
           on = REXCVAR_GET(portal_menu_owned_only);
+          break;
+        case OptionRow::Kind::kOwnedFirst:
+          label = T(Text::kOwnedFirst);
+          on = REXCVAR_GET(portal_menu_owned_first);
           break;
         case OptionRow::Kind::kAskVersion:
           label = T(Text::kAskVersion);

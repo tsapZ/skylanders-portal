@@ -169,6 +169,7 @@ inline Look LookOf(std::string_view cvar, std::string_view english) {
       {"portal_menu_open_buttons", {kCards, kButtons}},
       {"portal_menu_animations", {kStar, kPortalMenu}},
       {"portal_menu_owned_only", {kPerson, kPortalMenu}},
+      {"portal_menu_owned_first", {kPerson, kPortalMenu}},
       {"portal_menu_take_off", {kPerson, kPortalMenu}},
       {"portal_menu*", {kCards, kPortalMenu}},
       {"portal_swap_wheel*", {kWheelShape, kSwapping}},
