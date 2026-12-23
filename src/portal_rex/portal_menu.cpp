@@ -2360,17 +2360,23 @@ class Library {
   }
 
   void ScanOwned() {
+    const auto start = std::chrono::steady_clock::now();
     std::vector<OwnedFigure> all;
     for (const portal::FigureCatalogEntry& entry : portal::ScanFigureCatalog(FiguresDir())) {
-      std::optional<portal::FigureData> data = portal::LoadFigureFile(entry.path);
+      std::optional<portal::FigureData> data = portal::LoadFigureFileKept(entry.path, entry.mtime, entry.size);
       if (!data) continue;
       OwnedFigure figure;
-      figure.path = entry.path;
       Read(figure, *data);
+      figure.path = entry.path;
+      figure.mtime = entry.mtime;
       all.push_back(std::move(figure));
     }
     storage_ = std::move(all);
     IndexOwned();
+    if (const auto took = std::chrono::steady_clock::now() - start; took > std::chrono::milliseconds(300)) {
+      REXLOG_INFO("Portal menu: reading {} figure files took {} ms", storage_.size(),
+                  std::chrono::duration_cast<std::chrono::milliseconds>(took).count());
+    }
   }
 
   void IndexOwned() {
@@ -10346,7 +10352,9 @@ void StartFigurePictureCache(std::filesystem::path dir, int pictures_version) {
   g_own_pictures_dir = dir;
   // The achievements go into the same folder (achievements_ui.h).
   StartAchievementCache(dir);
-  std::thread([dir, pictures_version] {
+  std::thread([dir, pictures_version, figures = FiguresDir()] {
+    // The figure files once now, so the menu's first opening finds them read (LoadFigureFileKept).
+    portal::ScanFigureCatalog(figures);
     RunFigurePictureCache(dir, pictures_version);
     if (!REXCVAR_GET(export_pictures).empty()) FinishPictureExport(dir);
   }).detach();

@@ -6,10 +6,13 @@
 #include <cstdio>
 #include <ctime>
 #include <fstream>
+#include <mutex>
 #include <random>
 #include <string>
 #include <system_error>
 #include <thread>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 #ifdef _WIN32
@@ -60,6 +63,25 @@ std::optional<FigureData> LoadFigureFile(const std::filesystem::path& path) {
   FigureData data{};
   in.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(data.size()));
   if (in.gcount() != static_cast<std::streamsize>(data.size())) return std::nullopt;
+  return data;
+}
+
+std::optional<FigureData> LoadFigureFileKept(const std::filesystem::path& path, std::filesystem::file_time_type mtime,
+                                             std::uintmax_t size) {
+  // Not a figure by the listing: asked again the slow way, a listing may be behind for a linked file.
+  if (size != kFigureSize) return LoadFigureFile(path);
+  using Kept = std::pair<std::filesystem::file_time_type, FigureData>;
+  static std::mutex mutex;
+  static auto& kept = *new std::unordered_map<std::filesystem::path::string_type, Kept>;  // a thread may still read at the end
+  {
+    std::lock_guard lock(mutex);
+    if (const auto it = kept.find(path.native()); it != kept.end() && it->second.first == mtime) return it->second.second;
+  }
+  std::optional<FigureData> data = LoadFigureFile(path);
+  if (data && mtime + std::chrono::seconds(4) < std::filesystem::file_time_type::clock::now()) {
+    std::lock_guard lock(mutex);
+    kept.insert_or_assign(path.native(), Kept{mtime, *data});
+  }
   return data;
 }
 

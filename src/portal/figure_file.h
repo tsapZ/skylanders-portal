@@ -15,6 +15,13 @@ namespace skylanders::portal {
 // path is not a regular file or its size is anything else. The file is only read, never modified.
 std::optional<FigureData> LoadFigureFile(const std::filesystem::path& path);
 
+// The same for a list of all figure files, whose time and size the folder's listing gave already: a file that has both as
+// at the last reading is not opened again. Opening is what takes long: the portal menu read some 600 files twice every
+// time it came up, 3.5 s on a PC that was busy with other things (a virus scanner looks at each). A file written in the
+// last seconds is always read: a USB stick's times are only good to 2 s. Any thread.
+std::optional<FigureData> LoadFigureFileKept(const std::filesystem::path& path, std::filesystem::file_time_type mtime,
+                                             std::uintmax_t size);
+
 // Atomically writes `data` to `path`: writes to a temporary file next to it, then renames the
 // temporary file over `path`. A crash or power loss mid-save leaves the original file untouched
 // rather than a half-written one. Returns false, and leaves `path` unchanged, if either step fails

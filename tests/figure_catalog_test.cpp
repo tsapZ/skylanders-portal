@@ -1,3 +1,5 @@
+#include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <string_view>
@@ -18,7 +20,38 @@ static void Touch(const fs::path& p) {
   std::ofstream(p, std::ios::binary) << "x";
 }
 
+// A figure file is read again only when its time or size changed (LoadFigureFileKept).
+static void TestKeptFiles() {
+  const fs::path file = fs::temp_directory_path() / L"gr_kept_figure.dump";
+  const auto write = [&](uint8_t value, fs::file_time_type time) {
+    FigureData data{};
+    data[100] = value;
+    std::ofstream(file, std::ios::binary).write(reinterpret_cast<const char*>(data.data()), std::streamsize(data.size()));
+    fs::last_write_time(file, time);
+  };
+  const auto value = [&] {
+    const auto data = LoadFigureFileKept(file, fs::last_write_time(file), fs::file_size(file));
+    return data ? int((*data)[100]) : -1;
+  };
+  const auto now = fs::file_time_type::clock::now();
+  const auto old = now - std::chrono::hours(1);
+  write(1, old);
+  CHECK(value() == 1);
+  write(2, old);  // the same time and size: what was read stands
+  CHECK(value() == 1);
+  write(3, old + std::chrono::minutes(1));
+  CHECK(value() == 3);
+  // Just written: read every time, two saves may carry one time (a USB stick's times are 2 s apart).
+  write(4, now);
+  CHECK(value() == 4);
+  write(5, now);
+  CHECK(value() == 5);
+  fs::remove(file);
+  CHECK(!LoadFigureFileKept(file, now, 1024));
+}
+
 int main() {
+  TestKeptFiles();
   fs::path root = fs::temp_directory_path() / L"gr_catalog_root";
   fs::remove_all(root);
 

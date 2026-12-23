@@ -76,6 +76,8 @@ struct FigureCatalogEntry {
   std::string display_name;  // resolved Skylander name if recognized, else same as `name`
   std::string game;
   std::filesystem::path path;
+  std::filesystem::file_time_type mtime{};  // for LoadFigureFileKept
+  std::uintmax_t size = 0;
 };
 
 // Recursively finds every figure file under `root`: *.dump, *.sky, and *.bin of exactly 1 KB

@@ -253,8 +253,12 @@ int GameReleaseRank(const std::string& game) {
   return it != kOrder.end() ? it->second : 999;
 }
 
-std::string ResolveDisplayName(const std::filesystem::path& path, const std::string& fallback) {
-  auto data = LoadFigureFile(path);
+std::string ResolveDisplayName(const std::filesystem::directory_entry& file, const std::string& fallback) {
+  // The time and size from the folder's listing: no file is opened for them.
+  std::error_code time_ec, size_ec;
+  const auto mtime = file.last_write_time(time_ec);
+  const auto size = file.file_size(size_ec);
+  const auto data = time_ec || size_ec ? LoadFigureFile(file.path()) : LoadFigureFileKept(file.path(), mtime, size);
   if (!data) return fallback;
   std::string name = FigureDisplayName(*data);
   return name.empty() ? fallback : name;
@@ -303,7 +307,11 @@ std::vector<FigureCatalogEntry> ScanFigureCatalog(const std::filesystem::path& r
     const std::string ext = Lower(Utf8Path(path.extension()));
     if ((ext == ".bin" || ext == ".dmp") && it->file_size(size_ec) != kFigureSize) continue;
     const std::string name = Utf8Path(path.stem());
-    entries.push_back({name, ResolveDisplayName(path, name), TopLevelFolder(root, path), path});
+    std::error_code time_ec;
+    const auto mtime = it->last_write_time(time_ec);
+    const auto size = it->file_size(size_ec);
+    entries.push_back({name, ResolveDisplayName(*it, name), TopLevelFolder(root, path), path,
+                       time_ec ? std::filesystem::file_time_type{} : mtime, size_ec ? 0 : size});
   }
 
   std::sort(entries.begin(), entries.end(), [](const FigureCatalogEntry& a, const FigureCatalogEntry& b) {
