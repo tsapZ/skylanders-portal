@@ -6122,6 +6122,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       const auto at = std::find_if(character.versions.begin(), character.versions.end(), [&](const Version& v) { return v.sky == shown; });
       DrawVersionDots(dl, c, r, character.versions.size(), size_t(at - character.versions.begin()));
     }
+    // How a Swapper gets around (climbing, digging ...), opposite the star: the game has a picture of each skill (cakemc, 2026-12-23).
+    if (auto trait = TraitOf(shown); trait && trait->image.starts_with("swap:")) {
+      DrawTraitSymbol(dl, {c.x + r * 0.74f, c.y - r * 0.68f}, std::max(S(13), r * 0.31f), *trait);
+    }
     // The villain a trap holds.
     if (const OwnedFigure* owned = character.sidekick ? library_.Owned(shown) : nullptr;
         owned && owned->trap && owned->trap->villain_id != 0) {
