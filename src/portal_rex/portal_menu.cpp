@@ -763,14 +763,26 @@ constexpr const char* kGerman[] = {
 static_assert(std::size(kEnglish) == size_t(Text::kCount));
 static_assert(std::size(kGerman) == size_t(Text::kCount));
 
-bool g_german = false;
+// Whether the texts are German. Asked anew about once a second: the menus set it when they open, but messages come before
+// that too (a Skylander fell, a level finished) and were English until the first menu.
+bool German() {
+  static std::atomic<bool> german{false};
+  static std::atomic<int64_t> asked{INT64_MIN};
+  const int64_t now =
+      std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+  if (const int64_t last = asked; last == INT64_MIN || now - last >= 1000) {
+    german = menu_draw::GermanText();
+    asked = now;
+  }
+  return german;
+}
 
-const char* T(Text text) { return (g_german ? kGerman : kEnglish)[size_t(text)]; }
+const char* T(Text text) { return (German() ? kGerman : kEnglish)[size_t(text)]; }
 
 // Element names as the German game shows them (systemdata_de.mua _elementNames: "Technologie-",
 // "Gespenster-Skylander"). Light and Dark are not in Swap Force.
 std::string_view ElementLabel(Element element) {
-  if (g_german) {
+  if (German()) {
     switch (element) {
       case Element::kMagic:
         return "Magie";
@@ -807,7 +819,7 @@ std::string_view ElementLabel(Element element) {
 // Elite, LightCore, Trap Master, SuperChargers) stay as they are.
 std::string BadgeLabel(const std::string& badge) {
   if (badge == "Items") return T(Text::kItems);
-  if (g_german) {
+  if (German()) {
     if (badge.rfind("Series ", 0) == 0) return "Serie " + badge.substr(7);
     if (badge == "Variant") return "Variante";
     if (badge == "Chase") return "Chase-Variante";
@@ -2754,7 +2766,7 @@ std::vector<std::string> StatsLines(const portal::FigureStats& s) {
   lines.push_back(line);
   if (s.last_played) {
     const portal::FigureDate& d = *s.last_played;
-    if (g_german) {
+    if (German()) {
       std::snprintf(text, sizeof(text), "%02u.%02u.%04u", unsigned(d.day), unsigned(d.month),
                     unsigned(d.year));
     } else {
@@ -2983,7 +2995,7 @@ std::string BackupTime(const std::filesystem::path& backup) {
   }
   const std::string year = name.substr(0, 4), month = name.substr(5, 2), day = name.substr(8, 2);
   const std::string time = name.substr(11, 2) + ":" + name.substr(14, 2);
-  return g_german ? day + "." + month + "." + year + ", " + time : year + "-" + month + "-" + day + ", " + time;
+  return German() ? day + "." + month + "." + year + ", " + time : year + "-" + month + "-" + day + ", " + time;
 }
 
 void ShowToast(std::string text, float seconds = 2.4f);
@@ -3600,7 +3612,6 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         player_(PlayerIndexOfUser(user)),
         keyboard_(from_keyboard),
         auto_opened_(auto_opened) {
-    g_german = menu_draw::GermanText();
     // A quick swap shows nothing, so the others play on: only this player's controllers are kept from the game.
     own_input_only_ = !quick_paths.empty();
     if (own_input_only_) {
@@ -4570,7 +4581,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   bool LockedHere(const Character& character) {
     const SkylanderInfo* sky = ShownVersion(character).sky;
     std::string why;
-    if (!sky || !run::LockedMessage(*sky, g_german, why)) return false;
+    if (!sky || !run::LockedMessage(*sky, German(), why)) return false;
     ShowToast(why, 3.5f);
     REXLOG_INFO("Portal menu: player {}: {} is locked in this run", player_ + 1, FigureName(*sky));
     return true;
@@ -5584,7 +5595,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       if (!figures[i] || figures[i]->category != "Creation Crystals") continue;
       std::optional<portal::FigureStats> stats;
       if (const auto data = portal::LoadFigureFile(paths[i])) stats = portal::ParseFigureStats(*data);
-      if (std::string why; run::CrystalLockedMessage(*figures[i], stats ? &*stats : nullptr, g_german, why)) {
+      if (std::string why; run::CrystalLockedMessage(*figures[i], stats ? &*stats : nullptr, German(), why)) {
         ShowToast(why, 3.5f);
         REXLOG_INFO("Portal menu: player {}: {} not placed (its Imaginator's class is locked in this run)", player_ + 1,
                     figures[i]->name);
@@ -5593,7 +5604,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     for (const SkylanderInfo* sky : figures) {
       if (!sky) continue;
-      if (std::string why; run::LockedMessage(*sky, g_german, why)) {
+      if (std::string why; run::LockedMessage(*sky, German(), why)) {
         ShowToast(why, 3.5f);
         REXLOG_INFO("Portal menu: player {}: {} not placed (locked in this run)", player_ + 1, sky->name);
         return;
@@ -5607,7 +5618,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       }
     }
     if (std::string why; !figures.empty() && figures.front() &&
-                         run::TeamRefuses(user_, *figures.front(), g_german, why)) {
+                         run::TeamRefuses(user_, *figures.front(), German(), why)) {
       ShowToast(why, 3.5f);
       REXLOG_INFO("Portal menu: player {}: {} not placed (the level's team is full)", player_ + 1,
                   figures.front()->name);
@@ -5655,7 +5666,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // comes, for this player.
   void ConfirmGuest(const GuestCard& card) {
     const SkylanderInfo& sky = *card.sky;
-    if (std::string why; run::LockedMessage(sky, g_german, why) || run::TeamRefuses(user_, sky, g_german, why)) {
+    if (std::string why; run::LockedMessage(sky, German(), why) || run::TeamRefuses(user_, sky, German(), why)) {
       ShowToast(why, 3.5f);
       REXLOG_INFO("Portal menu: player {}: the guest's {} not placed (the run's rules)", player_ + 1, sky.name);
       return;
@@ -8724,7 +8735,6 @@ class PortalCheckDialog final : public rex::ui::ImGuiDialog {
  public:
   PortalCheckDialog(rex::ui::ImGuiDrawer* drawer, uint32_t reason, std::function<void()> on_done)
       : ImGuiDialog(drawer), reason_(reason), on_done_(std::move(on_done)) {
-    g_german = menu_draw::GermanText();
     menu_input::SetMenuOpen(true);
     menu_input::SetMenuCloser([this] { Close(); });
     entries_ = PortalEntries();
@@ -9007,7 +9017,6 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
  public:
   PortalOverviewDialog(rex::ui::ImGuiDrawer* drawer, std::function<void()> on_done)
       : ImGuiDialog(drawer), on_done_(std::move(on_done)) {
-    g_german = menu_draw::GermanText();
     menu_input::SetMenuOpen(true);
     menu_input::SetMenuCloser([this] { Close(); });
     entries_ = PortalEntries();
@@ -9873,7 +9882,7 @@ void LevelFinished(std::string_view level) {
     // "Bash", "Bash and Zap", "Bash, Zap and Boomer" (German "und").
     std::string names;
     for (size_t i = 0; i < freed.size(); ++i) {
-      if (i > 0) names += i + 1 == freed.size() ? (g_german ? " und " : " and ") : ", ";
+      if (i > 0) names += i + 1 == freed.size() ? (German() ? " und " : " and ") : ", ";
       names += freed[i];
     }
     char line[512];
@@ -10499,7 +10508,7 @@ int PlaceNetworkFigure(uint32_t user, const std::array<uint8_t, 1024>& data, con
   // the start, again after a rejoin) met none of them (code review 2026-12-14).
   if (const SkylanderInfo* sky = SkyOfFile(data, std::nullopt)) {
     std::string why;
-    if (run::LockedMessage(*sky, g_german, why) || run::TeamRefuses(user, *sky, g_german, why) ||
+    if (run::LockedMessage(*sky, German(), why) || run::TeamRefuses(user, *sky, German(), why) ||
         (run::KeepsTiredOut() && run::InPlay() && IsTired(sky))) {
       REXLOG_INFO("Portal menu: player {}: the co-op guest's {} not placed (the run's rules)", user + 1, sky->name);
       return -3;
