@@ -37,9 +37,9 @@ REXCVAR_DEFINE_BOOL(run_nuzlocke, false, "Portal",
                     "Nuzlocke run: the first Skylander comes from one of three packs, a level finished for the first "
                     "time brings a new one, and one that falls is gone for the whole run, in all six games "
                     "(nuzlocke_run.txt in the figures folder). Goes before run_soul_gems");
-REXCVAR_DEFINE_BOOL(run_nuzlocke_offered, false, "Portal",
-                    "The Game mode row in the portal menu also goes to Nuzlocke. Off until a run was played through in "
-                    "every game; run_nuzlocke works without it");
+REXCVAR_DEFINE_BOOL(run_nuzlocke_offered, true, "Portal",
+                    "The Game mode row in the portal menu also goes to Nuzlocke. "
+                    "run_nuzlocke works without it");
 REXCVAR_DEFINE_INT32(run_redraw, 1, "Portal", "Nuzlocke run: how often the three packs can be drawn again")
     .range(0, 3);
 REXCVAR_DEFINE_INT32(run_team_size, 0, "Portal",
