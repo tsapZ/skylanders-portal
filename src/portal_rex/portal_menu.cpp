@@ -1825,7 +1825,8 @@ class Library {
         tab.rows[size_t(e - tab.elements.begin())].push_back(i);
       }
       // Elements in the game's order; within one, characters with an owned version from this
-      // game first, then the ones new in this game, then the returning ones.
+      // game first, then the ones new in this game, then the returning ones; the sidekicks and
+      // Minis after them all, at the bottom of the column in every tab.
       std::vector<size_t> order(tab.elements.size());
       for (size_t i = 0; i < order.size(); ++i) order[i] = i;
       std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
@@ -1839,7 +1840,8 @@ class Library {
         std::vector<size_t> chars = tab.rows[i];
         auto rank = [&](size_t c) {
           const Character& character = characters_[c];
-          return (BestOwned(character, game) || elsewhere(character, game) ? 0 : 2) + (character.debut_game == game ? 0 : 1);
+          return (IsSmallOne(character) ? 4 : 0) + (BestOwned(character, game) || elsewhere(character, game) ? 0 : 2) +
+                 (character.debut_game == game ? 0 : 1);
         };
         std::stable_sort(chars.begin(), chars.end(),
                          [&](size_t a, size_t b) { return rank(a) < rank(b); });
@@ -2052,7 +2054,9 @@ class Library {
     };
     std::stable_sort(chars.begin(), chars.end(), [&](size_t a, size_t b) {
       const auto element_a = ElementRank(characters_[a].element), element_b = ElementRank(characters_[b].element);
-      return element_a != element_b ? element_a < element_b : debut(a) < debut(b);
+      if (element_a != element_b) return element_a < element_b;
+      const bool small_a = IsSmallOne(characters_[a]), small_b = IsSmallOne(characters_[b]);
+      return small_a != small_b ? small_b : debut(a) < debut(b);
     });
     Tab tab;
     tab.title = T(Text::kAllTab);
@@ -2075,6 +2079,12 @@ class Library {
     if (std::string key = CrystalKey(sky, data); !key.empty()) return key;
     auto it = known_ids_.find(sky.id);
     return it == known_ids_.end() ? std::string() : it->second;
+  }
+
+  // A sidekick or a Mini, the same toy under two names (figure_info.h).
+  static bool IsSmallOne(const Character& character) {
+    const std::string_view category = character.versions.front().sky->category;
+    return category == "Sidekicks" || category == "Minis";
   }
 
   // The game's companions (its traps or vehicles) as a tab of their own, a row per element, for
