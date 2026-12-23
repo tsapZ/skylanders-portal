@@ -115,6 +115,7 @@ add_library(skylanders_portal_core STATIC
     src/portal/menu_favourites.cpp
     src/portal/mod_list.cpp
     src/portal/network_figures.cpp
+    src/portal/health_ledger.cpp
     src/portal/old_portal_light.cpp
     src/portal/player_ring.cpp
     src/portal/portal_mode.cpp
@@ -159,7 +160,8 @@ if(SKYLANDERS_PORTAL_TESTS)
               vv_save_test vv_tracker_bits_test menu_favourites_test problem_report_test centred_picture_test case_path_test font_file_test
               soul_gem_cache_test soul_gem_view_test player_ring_test script_numbers_test tab_row_test imaginator_picture_test
               player_columns_test data_folder_test one_copy_test network_figures_test network_pad_test
-              settings_lines_test setting_look_test swap_wheel_test screen_place_test object_toy_test)
+              settings_lines_test setting_look_test swap_wheel_test screen_place_test object_toy_test
+              health_ledger_test)
         add_executable(skylanders_${t} tests/${t}.cpp)
         target_include_directories(skylanders_${t} PRIVATE tests)
         target_link_libraries(skylanders_${t} PRIVATE skylanders_portal_core)
@@ -222,7 +224,9 @@ if(TARGET rex::runtime)
         src/portal_rex/movie_skip.cpp
         src/portal_rex/file_watch.cpp
         src/portal_rex/soul_gems.cpp
+        src/portal_rex/run_files.cpp
         src/portal_rex/run_rules.cpp
+        src/portal_rex/no_healing.cpp
         src/portal_rex/mods.cpp
         src/portal_rex/remapper_check.cpp
         src/portal/usb/usb_portal.cpp

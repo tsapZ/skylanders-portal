@@ -69,6 +69,7 @@
 #include "portal_rex/portal_menu_input.h"
 #include "portal_rex/portal_rex.h"
 #include "portal_rex/png_file.h"
+#include "portal_rex/no_healing.h"
 #include "portal_rex/run_rules.h"
 #include "portal_rex/settings_file.h"
 #include "portal_rex/soul_gems.h"
@@ -303,6 +304,8 @@ enum class Text {
   kSoulGemRunInfo,
   kTeamSize,
   kTeamSizeOff,
+  kNoHealing,
+  kNoHealingInfo,
   kNewRun,
   kNewRunInfo,
   kNewRunAsk,
@@ -508,6 +511,8 @@ constexpr const char* kEnglish[] = {
     "Starters first; Soul Gems and first level finishes free the rest (all six games)",
     "Team size per level",
     "No limit",
+    "No healing",
+    "Damage stays from level to level, food heals nobody",
     "New run",
     "Back to the starters in all six games: every Soul Gem and level counts again",
     "Start a new run?",
@@ -722,6 +727,8 @@ constexpr const char* kGerman[] = {
     "Erst die Starter; Seelensteine und neue Level befreien den Rest (alle sechs Spiele)",
     "Teamgr\xC3\xB6\xC3\x9F" "e pro Level",
     "Kein Limit",
+    "Keine Heilung",
+    "Schaden bleibt von Level zu Level, Essen heilt niemanden",
     "Neuer Durchlauf",
     "Zur\xC3\xBC" "ck zu den Startern in allen sechs Spielen: Jeder Seelenstein und jedes Level z\xC3\xA4hlt neu",
     "Neuen Durchlauf starten?",
@@ -4828,7 +4835,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   struct OptionRow {
     enum class Kind {
       kLeave, kGame, kOwnedOnly, kOwnedFirst, kAskVersion, kClassic, kGameMode,  // the first page
-      kRunMode, kRunRandom, kRunPick, kRunShop, kShop, kRedraw, kTeamSize, kNewRun  // the page "Game mode"
+      kRunMode, kRunRandom, kRunPick, kRunShop, kShop, kRedraw, kTeamSize, kNoHealing, kNewRun  // the page "Game mode"
     } kind;
     std::string game;
   };
@@ -4847,6 +4854,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       }
       if (run::Nuzlocke()) rows.push_back({OptionRow::Kind::kRedraw, {}});
       rows.push_back({OptionRow::Kind::kTeamSize, {}});
+      if (run::NoHealingOffered()) rows.push_back({OptionRow::Kind::kNoHealing, {}});
       if (run::Active()) rows.push_back({OptionRow::Kind::kNewRun, {}});
       return rows;
     }
@@ -4974,6 +4982,14 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         run::StoreMode("run_team_size", std::to_string((REXCVAR_GET(run_team_size) + 1) % 7));
         REXLOG_INFO("Portal menu: team size per level {}", REXCVAR_GET(run_team_size));
         break;
+      case OptionRow::Kind::kNoHealing: {
+        const bool on = !REXCVAR_GET(run_no_healing);
+        // Turned on: everybody starts healthy, whatever an earlier time with it left in the file.
+        if (on) run::HealthStartOver();
+        run::StoreMode("run_no_healing", on ? "true" : "false");
+        REXLOG_INFO("Portal menu: no healing {}", on ? "on" : "off");
+        return;
+      }
       case OptionRow::Kind::kNewRun:
         // Asks first (the owner, 2026-12-17): it is the last row, one press up from the first, and the run is gone for good.
         new_run_ask_ = true;
@@ -5398,6 +5414,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           Label(dl, BoldFont(), S(23), {r1.x - vs.x - S(24), mid}, size > 0 ? kGold : kDim, value);
           continue;
         }
+        case OptionRow::Kind::kNoHealing:
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, T(Text::kNoHealing));
+          if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, T(Text::kNoHealingInfo));
+          on = REXCVAR_GET(run_no_healing);
+          break;
         case OptionRow::Kind::kNewRun: {
           Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kGold, T(Text::kNewRun));
           if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim,
@@ -10033,6 +10054,7 @@ void PortalScreenComing(uint32_t user) {
 std::atomic<bool> g_picture_cache_stop{false};
 
 void ShutdownPortalMenu() {
+  run::KeepHealth();
   // Every game calls this when it closes: the real portal's lights go off then (Core of Light #153).
   TurnRealPortalLightsOff();
   ShutdownDevOverlay();
