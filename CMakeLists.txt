@@ -165,11 +165,12 @@ if(SKYLANDERS_PORTAL_TESTS)
         target_link_libraries(skylanders_${t} PRIVATE skylanders_portal_core)
         add_test(NAME skylanders_${t} COMMAND skylanders_${t})
     endforeach()
-    # Every case of the bridge test sits in main() with its own bridge and portal (16 figures of 1 KB and more each);
+    # Every case of the bridge and the portal test sits in main() with its own portal (16 figures of 1 KB and more each);
     # without optimization MSVC gives each scope its own stack space, more than Windows' default 1 MB together, and
     # the README's plain build stopped with a stack overflow. 8 MB, as Linux gives a main thread anyway.
     if(MSVC)
         target_link_options(skylanders_real_portal_bridge_test PRIVATE /STACK:8388608)
+        target_link_options(skylanders_software_portal_test PRIVATE /STACK:8388608)
     endif()
     # The alchemy library's own (only where it is built: an SDK tree or SKYLANDERS_STB_DIR for stb).
     if(TARGET skylanders_alchemy)

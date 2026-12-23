@@ -21,8 +21,7 @@ static Report Cmd(std::initializer_list<uint8_t> bytes) {
   return r;
 }
 
-// One put on just now isn't on for long yet, an empty slot never. A function of its own: main's portals (17 KB each) nearly
-// fill the stack in a build without the optimiser.
+// One put on just now isn't on for long yet, an empty slot never.
 static void FigureOnForTest() {
   using namespace std::chrono_literals;
   SoftwarePortal portal;
