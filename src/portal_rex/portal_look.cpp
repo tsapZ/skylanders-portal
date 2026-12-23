@@ -108,14 +108,29 @@ void DrawSettingSymbol(ImDrawList* dl, const char* symbol, ImVec2 centre, float 
       });
 }
 
+// The inside of the bar's picture at `rim` (one of its pixels on the screen): within its stone, with the cut corners.
+// `out` makes it bigger all round. The same numbers as Core of Light's (launcher_style.cpp).
+static void StoneInside(ImVec2 a, ImVec2 b, float rim, float out, ImVec2 (&pts)[8]) {
+  const float cut_x = 25 * rim, cut_y = 22 * rim;
+  a = {a.x + 21 * rim - out, a.y + 18 * rim - out};
+  b = {b.x - 21 * rim + out, b.y - 24 * rim + out};
+  const ImVec2 all[8] = {{a.x, a.y + cut_y}, {a.x + cut_x, a.y}, {b.x - cut_x, a.y}, {b.x, a.y + cut_y},
+                         {b.x, b.y - cut_y}, {b.x - cut_x, b.y}, {a.x + cut_x, b.y}, {a.x, b.y - cut_y}};
+  std::copy(all, all + 8, pts);
+}
+
 void DrawStoneRow(ImDrawList* dl, ImVec2 a, ImVec2 b) {
-  // A soft gold light round the bar, then the bar itself (the one under the buttons), lit from inside.
+  // A soft gold light round the bar, then the bar itself (the one under the buttons), lit from inside. Both follow its
+  // cut corners: as rectangles they stuck out behind them.
+  const float rim = (b.y - a.y) / 110.0f;
+  ImVec2 pts[8];
   for (int g = 4; g >= 1; --g) {
-    const float o = S(2.5f) * float(g);
-    dl->AddRectFilled({a.x - o, a.y - o}, {b.x + o, b.y + o}, Rgba(255, 176, 26, 16), S(12) + o);
+    StoneInside(a, b, rim, 13 * rim + S(2) * float(g), pts);
+    dl->AddConvexPolyFilled(pts, 8, Rgba(255, 176, 26, 18));
   }
   DrawMenuBar(dl, a, b);
-  dl->AddRectFilled({a.x + S(8), a.y + S(5)}, {b.x - S(8), b.y - S(5)}, Rgba(60, 130, 230, 90), S(8));
+  StoneInside(a, b, rim, 0, pts);
+  dl->AddConvexPolyFilled(pts, 8, Rgba(60, 130, 230, 90));
 }
 
 void DrawWindow(ImDrawList* dl, ImVec2 a, ImVec2 b) {

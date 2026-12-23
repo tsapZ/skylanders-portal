@@ -21,12 +21,20 @@ enum class PadKind { kXbox, kPlayStation, kNintendo, kGeneric };
 PadKind PadKindOf(std::string_view device_name);
 
 // A mark on a controller button, named as the *_buttons settings do ("a", "lb", "ls", "up",
-// "guide"); `ring` > 0 draws it outside the earlier marks of the same button.
+// "guide"), in the colour of each function that uses it.
 struct PadMark {
   std::string button;
-  ImU32 colour = 0;
-  int ring = 0;
+  std::vector<ImU32> colours;
 };
+// Where a button is on a picture, on the screen.
+struct ButtonSpot {
+  ImVec2 centre;
+  float radius = 0;
+};
+// Marks `spot` with one pulsing ring, divided among the colours when there are several. It stays off the other buttons
+// in `all` (which may hold `spot` too).
+void DrawMark(ImDrawList* dl, const ButtonSpot& spot, const std::vector<ButtonSpot>& all,
+              const std::vector<ImU32>& colours);
 // Draws the controller as large as fits into [a, b], centred at the top.
 void DrawController(ImDrawList* dl, ImVec2 a, ImVec2 b, PadKind kind,
                     const std::vector<PadMark>& marks);

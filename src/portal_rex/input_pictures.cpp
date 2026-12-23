@@ -102,6 +102,34 @@ void DrawFaceButton(ImDrawList* dl, PadKind kind, std::string_view button, ImVec
 
 }  // namespace
 
+void DrawMark(ImDrawList* dl, const ButtonSpot& spot, const std::vector<ButtonSpot>& all,
+              const std::vector<ImU32>& colours) {
+  if (colours.empty()) return;
+  const float thick = S(4);
+  const ImVec2 c = spot.centre;
+  // Half of the free space to the nearest button, so that two marked neighbours don't touch either. Where the picture's
+  // buttons overlap (a bumper and its trigger) the ring goes a little inside its own.
+  float out = S(5);
+  for (const ButtonSpot& other : all) {
+    const float away = std::hypot(other.centre.x - c.x, other.centre.y - c.y);
+    if (away > 1.0f) out = std::min(out, (away - spot.radius - other.radius) / 2 - thick / 2);
+  }
+  const float r = spot.radius + std::max(out, -0.35f * spot.radius);
+  // One function lights the button in its colour; several share the ring alone, no colour is the button's own then.
+  if (colours.size() == 1) {
+    const float pulse = 0.5f + 0.5f * std::sin(float(ImGui::GetTime()) * 4.0f);
+    dl->AddCircleFilled(c, r, (colours[0] & 0x00FFFFFF) | (ImU32(50 + 50 * pulse) << 24));
+    dl->AddCircle(c, r, colours[0], 0, thick);
+    return;
+  }
+  const float part = 6.2831853f / float(colours.size());
+  for (size_t i = 0; i < colours.size(); ++i) {
+    const float from = -1.5707963f + part * float(i);
+    dl->PathArcTo(c, r, from, from + part);
+    dl->PathStroke(colours[i], 0, thick);
+  }
+}
+
 void DrawPadFaceButton(ImDrawList* dl, PadKind kind, std::string_view button, ImVec2 c, float r) {
   DrawFaceButton(dl, kind, button, c, r);
 }
@@ -227,15 +255,11 @@ void DrawController(ImDrawList* dl, ImVec2 a, ImVec2 b, PadKind kind,
     DrawFaceButton(dl, kind, t, P(s->x, s->y), R(s->r));
   }
 
-  // The marks: a pulsing ring per mark, further out for each earlier one on the same button.
-  const float pulse = 0.5f + 0.5f * std::sin(float(ImGui::GetTime()) * 4.0f);
+  std::vector<ButtonSpot> all;
+  all.reserve(spots.size());
+  for (const Spot& s : spots) all.push_back({P(s.x, s.y), R(s.r)});
   for (const PadMark& m : marks) {
-    const Spot* s = Find(spots, m.button);
-    if (!s) continue;
-    const ImVec2 c = P(s->x, s->y);
-    const float r = R(s->r) + S(5) + S(7) * float(m.ring);
-    if (!m.ring) dl->AddCircleFilled(c, r, (m.colour & 0x00FFFFFF) | (ImU32(50 + 50 * pulse) << 24));
-    dl->AddCircle(c, r, m.colour, 0, S(3.5f));
+    if (const Spot* s = Find(spots, m.button)) DrawMark(dl, {P(s->x, s->y), R(s->r)}, all, m.colours);
   }
 }
 

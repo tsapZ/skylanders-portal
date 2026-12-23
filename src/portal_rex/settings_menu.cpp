@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <unordered_map>
 #include <utility>
@@ -648,9 +649,18 @@ rex::ui::VirtualKey VirtualKeyOf(ImGuiKey key) {
   }
 }
 
-// One colour per button setting (or entry) on the controls page's pictures.
+// One colour per button setting (or entry) on the controls page's pictures: as many as a page has of them (seven with
+// Gather players), each readable on the white controller and on the dark blue.
 constexpr ImU32 kColours[] = {IM_COL32(244, 196, 84, 255), IM_COL32(90, 200, 255, 255),
-                              IM_COL32(120, 220, 130, 255), IM_COL32(240, 120, 200, 255)};
+                              IM_COL32(120, 220, 130, 255), IM_COL32(240, 120, 200, 255),
+                              IM_COL32(232, 84, 66, 255), IM_COL32(150, 116, 255, 255),
+                              IM_COL32(20, 160, 150, 255), IM_COL32(176, 124, 80, 255)};
+constexpr ImU32 kNoButtonColour = IM_COL32(112, 124, 160, 255);  // a function that is off: nothing on the picture
+
+// The new look's sizes (1080p units): the explanation's letters; the smallest ones for it, the choices, the notes and the
+// lines beside the pictures (a text that doesn't fit gets more room or fewer words instead); the list's row and heading.
+constexpr float kHelpSize = 21, kSmallest = 19, kRowHeight = 58, kHeadingHeight = 44;
+float SmallText() { return S(NewLook() ? kSmallest : 18); }
 
 bool CvarOn(const char* name) {
   const std::string v = rex::cvar::GetFlagByName(name);
@@ -807,8 +817,21 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     }
     const float list_right = page.a.x + (page.b.x - page.a.x) * 0.60f;
     if (!classic && list_right - page.a.x < S(700)) {
-      // A narrow window has no room for a name, its value and the explanation in one line: that goes under the list.
-      const float split = top + (page.b.y - top) * 0.48f;
+      // A narrow window has no room for a name, its value and the explanation in one line: that goes under the list. It
+      // gets the height the page's longest text needs, so the list stays as it is from row to row; the list keeps a
+      // heading and three rows, and only a text that is too long for that in the smallest letters takes more.
+      const float whole = page.b.y - top, width = page.b.x - page.a.x;
+      const auto leaving = [&](int rows) { return whole - S(kHeadingHeight + kRowHeight * float(rows) + 13); };
+      float info = whole * 0.52f;
+      if (const SettingsPage* shown = Page()) {
+        for (const Setting& s : shown->settings) {
+          info = std::max(info, std::min(InfoHeight(s, width, S(kHelpSize)), leaving(3)));
+        }
+      }
+      if (const Setting* s = Selected()) {
+        info = std::max(info, std::min(InfoHeight(*s, width, S(kSmallest)), leaving(1)));
+      }
+      const float split = page.b.y - info;
       DrawRows(dl, {page.a.x, top}, {page.b.x - S(20), split - S(12)});
       DrawInfo(dl, {page.a.x, split}, page.b);
     } else {
@@ -1030,6 +1053,9 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
 
   static setting_look::Look LookOf(const Setting& s) { return setting_look::LookOf(s.cvar, s.en); }
 
+  // An action row that opens something; the others ask first and quit or restart, or change rows of this page.
+  static bool Opens(const Setting& s) { return s.action && !s.keep_open && s.confirm_en.empty(); }
+
   static bool Enabled(const Setting& s) {
     return !s.launcher_only && (s.enabled_by.empty() || CvarOn(s.enabled_by.c_str()));
   }
@@ -1198,7 +1224,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     const bool classic = !NewLook();
     const SettingsPage* page = Page();
     if (!page) return;
-    const float row_h = S(classic ? 64 : 58), gap = S(classic ? 8 : 0), heading_h = S(44);
+    const float row_h = S(classic ? 64 : kRowHeight), gap = S(classic ? 8 : 0), heading_h = S(kHeadingHeight);
     // The headings (new look): how many the page has, and the one above a row.
     const auto look = [&](size_t i) { return LookOf(page->settings[i]); };
     const size_t count = page->settings.size();
@@ -1227,13 +1253,17 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       }
       const ImVec2 r0{a.x, next_y}, r1{b.x, r0.y + row_h};
       next_y += row_h + gap;
+      // The middle of what a row shows: the stone bar's inside sits a little above the bar's own middle.
+      const float row_mid = r0.y + (classic ? row_h / 2 : S(27.5f));
       const bool active = i == row_;
       if (!confirm_ && !ask_ && ImGui::IsMouseHoveringRect(r0, r1) &&
           (ImGui::GetIO().MouseDelta.x != 0.0f || ImGui::GetIO().MouseDelta.y != 0.0f)) {
         row_ = i;
       }
       const bool enabled = Enabled(s);
-      const ImU32 greyed = active ? Rgba(190, 204, 232) : Rgba(255, 255, 255, 90);  // readable on the blue row too
+      // Readable on the blue row too, and over the game's picture; not see-through there: the words' dark edge would
+      // darken them.
+      const ImU32 greyed = active ? Rgba(190, 204, 232) : classic ? Rgba(255, 255, 255, 90) : Rgba(146, 158, 192);
       // The row as a tile (the owner 2026-11-18 with the stone frame: the tiles and arrows a little nicer, not too
       // much): lighter at the top with a fine highlight line; the chosen one in a soft gold glow under its gold rim.
       if (classic) {
@@ -1254,8 +1284,10 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       } else if (i > scroll_ && !heading && i != row_ + 1) {
         dl->AddLine({r0.x + S(70), r0.y}, {r1.x - S(20), r0.y}, Rgba(130, 165, 240, 38), S(1));
       }
-      if (!classic) {
-        DrawSettingSymbol(dl, look(i).symbol, {r0.x + S(40), (r0.y + r1.y) / 2}, S(27),
+      // The same symbol again right under it says nothing: only the first of them has it.
+      const bool repeated = i > scroll_ && !heading && std::string_view(look(i).symbol) == look(i - 1).symbol;
+      if (!classic && !repeated) {
+        DrawSettingSymbol(dl, look(i).symbol, {r0.x + S(40), row_mid}, S(27),
                           !enabled ? greyed : active ? kWhite : Rgba(176, 200, 240));
       }
       const std::string& label = Tr(s.en, s.de);
@@ -1268,17 +1300,19 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       if (classic) {
         Label(dl, BoldFont(), S(23), {r0.x + label_x, r0.y + S(17)}, enabled ? kWhite : greyed, label);
       } else {
-        OutlinedLabel(dl, BoldFont(), label_size, {r0.x + label_x, CapCentredY((r0.y + r1.y) / 2, label_size)},
+        OutlinedLabel(dl, BoldFont(), label_size, {r0.x + label_x, CapCentredY(row_mid, label_size)},
                       enabled ? kWhite : greyed, label, S(1));
       }
       if (Pending(s)) {
         const float lx = r0.x + label_x + S(8) + TextSize(BoldFont(), label_size, label).x;
-        dl->AddCircleFilled({lx, r0.y + row_h / 2}, S(6), kGold);
+        dl->AddCircleFilled({lx, row_mid}, S(6), kGold);
       }
       if (s.action) {
-        const char* go = Tr("Open", "\xC3\x96" "ffnen");
-        const ImVec2 ts = TextSize(BoldFont(), S(21), go);
-        Label(dl, BoldFont(), S(21), {r1.x - S(24) - ts.x, CapCentredY((r0.y + r1.y) / 2, S(21))}, kGold, go);
+        if (Opens(s)) {
+          const char* go = Tr("Open", "\xC3\x96" "ffnen");
+          const ImVec2 ts = TextSize(BoldFont(), S(21), go);
+          Label(dl, BoldFont(), S(21), {r1.x - S(24) - ts.x, CapCentredY(row_mid, S(21))}, kGold, go);
+        }
         if (!confirm_ && !ask_ && ImGui::IsMouseHoveringRect(r0, r1) && ImGui::IsMouseClicked(0)) {
           RunAction(s);
           return;
@@ -1306,8 +1340,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         dl->AddRect(v0, v1, active ? Rgba(130, 165, 240, 120) : Rgba(130, 165, 240, 45), S(20), 0, S(1.5f));
       }
       // A short list shows where its value sits: a dot per choice under the value.
-      const bool dots = !s.key_bind && index >= 0 && options.size() >= 2 && options.size() <= 7;
-      const float lift = dots ? S(4) : 0.0f;
+      const bool dots = (classic || enabled) && !s.key_bind && index >= 0 && options.size() >= 2 && options.size() <= 7;
       // Long values get a smaller font so they stay between the arrows.
       float size = S(21);
       ImVec2 vs = TextSize(BoldFont(), size, value);
@@ -1315,10 +1348,13 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         size -= S(1);
         vs = TextSize(BoldFont(), size, value);
       }
-      Label(dl, BoldFont(), size, {(v0.x + v1.x - vs.x) / 2, (v0.y + v1.y - vs.y) / 2 - lift},
+      // New look: the value and its dots together in the middle, both well inside the chosen row's stone.
+      const float value_y = classic ? (v0.y + v1.y - vs.y) / 2 - (dots ? S(4) : 0.0f)
+                                    : CapCentredY(row_mid - (dots ? S(5) : 0.0f), size);
+      Label(dl, BoldFont(), size, {(v0.x + v1.x - vs.x) / 2, value_y},
             !enabled ? greyed : active || !classic ? kGold : kWhite, value);
       if (dots && enabled) {
-        const float step = S(10), dy = v1.y - S(5);
+        const float step = S(10), dy = classic ? v1.y - S(5) : row_mid + S(10);
         const float x0 = (v0.x + v1.x) / 2 - step * float(options.size() - 1) / 2;
         for (size_t d = 0; d < options.size(); ++d) {
           const bool on = int(d) == index;
@@ -1331,11 +1367,10 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       // mouse a little lighter.
       const ImU32 arrow = active ? kGold : Rgba(255, 255, 255, 110);
       const float br = S(13);
-      const float mid = (v0.y + v1.y) / 2;
       const bool arrows = classic || active || ImGui::IsMouseHoveringRect(v0, v1);
       for (int side = 0; arrows && side < 2; ++side) {
         const float dir = side == 0 ? -1.0f : 1.0f;
-        const ImVec2 c{side == 0 ? v0.x + S(21) : v1.x - S(21), mid};
+        const ImVec2 c{side == 0 ? v0.x + S(21) : v1.x - S(21), row_mid};
         const bool hover = ImGui::IsMouseHoveringRect({c.x - br, c.y - br}, {c.x + br, c.y + br});
         dl->AddCircleFilled(c, br, Rgba(255, 255, 255, hover ? 44 : active ? 26 : 12));
         dl->AddCircle(c, br, Rgba(130, 165, 240, active ? 110 : 50), 0, S(1.2f));
@@ -1368,7 +1403,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
   static float ChoicesHeight(const Setting& s, float x0, float x1) {
     float x = x0, h = S(54);
     for (const auto& option : OptionsOf(s)) {
-      const float w = TextSize(BoldFont(), S(18), Tr(option.en, option.de)).x;
+      const float w = TextSize(BoldFont(), SmallText(), Tr(option.en, option.de)).x;
       if (x + w + S(28) > x1) {
         x = x0;
         h += S(42);
@@ -1378,8 +1413,45 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     return h;
   }
 
+  // A setting's explanation, with what stands in its way before it.
+  std::string HelpText(const Setting& s) const {
+    // The overview's text is about the controller; with the keyboard in use it says what the
+    // keyboard picture shows instead.
+    static const std::string kKeyboardHelpEn =
+        "Every menu key on the keyboard, and the keys you play with: each shows the controller "
+        "button it stands for. You change them on the Keyboard page.";
+    static const std::string kKeyboardHelpDe =
+        "Alle Men\xC3\xBC-Tasten auf der Tastatur und die Tasten, mit denen du spielst: Auf jeder "
+        "steht die Controller-Taste, f\xC3\xBCr die sie steht. "
+        "\xC3\x84ndern kannst du sie auf der Seite Tastatur.";
+    const std::string help =
+        keyboard_view_ && IsOverview(s) ? Tr(kKeyboardHelpEn, kKeyboardHelpDe) : Tr(s.help_en, s.help_de);
+    if (s.launcher_only) {
+      return Tr("Changed in Core of Light: the game's settings, before it starts. ",
+                "Wird in Core of Light ge\xC3\xA4ndert: Einstellungen des Spiels, vor dem Start. ") +
+             help;
+    }
+    if (const Setting* needs = Enabled(s) ? nullptr : FindSetting(s.enabled_by)) {
+      return (g_german ? "Nur mit \xE2\x80\x9E" + needs->de + "\xE2\x80\x9C an. " : "Only with \"" + needs->en + "\" on. ") + help;
+    }
+    return help;
+  }
+
+  // How high the new look's panel has to be for all of a setting, its explanation in letters of `help_size` (as DrawInfo
+  // lays it out).
+  float InfoHeight(const Setting& s, float width, float help_size) const {
+    const float inner = width - S(16 + 48);
+    float h = S(8 + 24) + (s.buttons ? TextSize(TitleFont(), S(34), Tr(s.en, s.de)).y + S(16) : S(64 + 20));
+    if (const std::string help = HelpText(s); !help.empty()) h += TextSize(BoldFont(), help_size, help, inner).y + S(22);
+    if (!s.action && !IsOverview(s)) h += ChoicesHeight(s, 0, inner);
+    if (ApplyLater(s) && !s.launcher_only) h += S(48);
+    if (s.buttons) h += S(230);  // the controller, with its lines beside it
+    return h + S(12 + 8);
+  }
+
   void DrawInfo(ImDrawList* dl, ImVec2 a, ImVec2 b) {
     const Setting* s = Selected();
+    const ImVec2 panel{b.x - a.x, b.y - a.y};
     if (!NewLook()) {
       GradientRect(dl, a, b, Rgba(40, 52, 120, 235), Rgba(20, 26, 66, 235), S(20));
       dl->AddRect(a, b, Rgba(255, 255, 255, 40), S(20), 0, S(1.5f));
@@ -1411,30 +1483,10 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       OutlinedLabel(dl, TitleFont(), title_size, {title_x, y}, kWhite, title, S(2));
       y += title_h + S(16);
     }
-    // The overview's text is about the controller; with the keyboard in use it says what the
-    // keyboard picture shows instead.
-    static const std::string kKeyboardHelpEn =
-        "Every menu key on the keyboard, and the keys you play with: each shows the controller "
-        "button it stands for. You change them on the Keyboard page.";
-    static const std::string kKeyboardHelpDe =
-        "Alle Men\xC3\xBC-Tasten auf der Tastatur und die Tasten, mit denen du spielst: Auf jeder "
-        "steht die Controller-Taste, f\xC3\xBCr die sie steht. "
-        "\xC3\x84ndern kannst du sie auf der Seite Tastatur.";
-    const bool keyboard_help = keyboard_view_ && IsOverview(*s);
-    std::string help = keyboard_help ? Tr(kKeyboardHelpEn, kKeyboardHelpDe) : Tr(s->help_en, s->help_de);
-    if (s->launcher_only) {
-      help = Tr("Changed in Core of Light: the game's settings, before it starts. ",
-                "Wird in Core of Light ge\xC3\xA4ndert: Einstellungen des Spiels, vor dem Start. ") +
-             help;
-    } else if (const Setting* needs = Enabled(*s) ? nullptr : FindSetting(s->enabled_by)) {
-      help = (g_german ? "Nur mit \xE2\x80\x9E" + needs->de + "\xE2\x80\x9C an. " : "Only with \"" + needs->en + "\" on. ") + help;
-    }
-    if (!help.empty()) {
-      float help_size = S(21);
-      if (NewLook()) {
-        float under = S(22) + (ApplyLater(*s) && !s->launcher_only ? S(48) : 0.0f);
-        if (!s->action && !IsOverview(*s)) under += ChoicesHeight(*s, a.x + S(24), b.x - S(24));
-        while (help_size > S(14) && y + TextSize(BoldFont(), help_size, help, wrap).y + under > b.y - S(12)) help_size -= S(1);
+    if (const std::string help = HelpText(*s); !help.empty()) {
+      float help_size = S(kHelpSize);
+      while (NewLook() && help_size > S(kSmallest) && InfoHeight(*s, panel.x, help_size) > panel.y) {
+        help_size = std::max(S(kSmallest), help_size - S(1));
       }
       Label(dl, BoldFont(), help_size, {a.x + S(24), y}, kDim, help, wrap);
       y += TextSize(BoldFont(), help_size, help, wrap).y + S(22);
@@ -1451,9 +1503,9 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         dl->AddRect({x0, y}, {x1, y + example_h}, Rgba(118, 176, 236), 0, 0, S(2));
         dl->AddLine({mid, y}, {mid, y + example_h}, kGold, S(2));
         const auto tag = [&](const std::string& text, bool right) {
-          const float w = TextSize(BoldFont(), S(18), text).x + S(20), x = right ? x1 - w - S(10) : x0 + S(10);
+          const float w = TextSize(BoldFont(), SmallText(), text).x + S(20), x = right ? x1 - w - S(10) : x0 + S(10);
           dl->AddRectFilled({x, y + example_h - S(40)}, {x + w, y + example_h - S(10)}, Rgba(10, 20, 53, 225), S(7));
-          Label(dl, BoldFont(), S(18), {x + S(10), y + example_h - S(36)}, kWhite, text);
+          Label(dl, BoldFont(), SmallText(), {x + S(10), CapCentredY(y + example_h - S(25), SmallText())}, kWhite, text);
         };
         tag("1x", false);
         tag(std::to_string(step) + "x", true);
@@ -1468,7 +1520,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       float x = a.x + S(24);
       for (size_t i = 0; i < options.size(); ++i) {
         const std::string& text = Tr(options[i].en, options[i].de);
-        const ImVec2 ts = TextSize(BoldFont(), S(18), text);
+        const ImVec2 ts = TextSize(BoldFont(), SmallText(), text);
         if (x + ts.x + S(28) > b.x - S(24)) {
           x = a.x + S(24);
           y += S(42);
@@ -1482,7 +1534,8 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         } else {
           dl->AddRectFilled(c0, c1, current ? kGold : Rgba(255, 255, 255, 30), S(17));
         }
-        Label(dl, BoldFont(), S(18), {x + S(14), y + S(6)}, !current ? kWhite : NewLook() ? kGold : kInk, text);
+        Label(dl, BoldFont(), SmallText(), {x + S(14), NewLook() ? CapCentredY(y + S(17), SmallText()) : y + S(6)},
+              !current ? kWhite : NewLook() ? kGold : kInk, text);
         if (over && !current && ImGui::IsMouseClicked(0)) wanted = index < 0 ? int(i) + 1 : int(i) - index;
         x += ts.x + S(40);
       }
@@ -1493,17 +1546,44 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
                                           "Ge\xC3\xA4ndert: gilt ab dem n\xC3\xA4" "chsten Start")
                                      : Tr("Applies at the next start",
                                           "Gilt ab dem n\xC3\xA4" "chsten Start");
-      const ImVec2 ts = TextSize(BoldFont(), S(18), text);
+      const ImVec2 ts = TextSize(BoldFont(), SmallText(), text);
       dl->AddRectFilled({a.x + S(24), y}, {a.x + S(48) + ts.x, y + S(32)},
                         Pending(*s) ? kGold : Rgba(255, 255, 255, 40), S(16));
-      Label(dl, BoldFont(), S(18), {a.x + S(36), y + S(5)}, Pending(*s) ? kInk : kWhite, text);
+      Label(dl, BoldFont(), SmallText(), {a.x + S(36), NewLook() ? CapCentredY(y + S(16), SmallText()) : y + S(5)},
+            Pending(*s) ? kInk : kWhite, text);
       y += S(48);
     }
     if (s->buttons) DrawButtons(dl, *s, {a.x + S(24), y}, {b.x - S(24), b.y - S(20)});
     if (wanted) Change(*s, wanted);  // last: it may list the pages anew
   }
 
-  // Rings on the controller picture and a line per colour under it. A button setting shows its
+  // The lines beside or under a picture: a dot in the function's colour and its words, all in one size; a long one goes on
+  // in a second line.
+  using Legend = std::vector<std::pair<ImU32, std::string>>;
+  static float LegendTextHeight(const Legend& lines, float width) {
+    float h = 0;
+    for (const auto& line : lines) h += TextSize(BoldFont(), S(kSmallest), line.second, width - S(30)).y;
+    return h;
+  }
+  // Under a picture: with air between the lines, but not much more than half of the `room` for both.
+  static float LegendHeight(const Legend& lines, float width, float room) {
+    const float text = LegendTextHeight(lines, width), n = float(lines.size());
+    return std::max(S(34), std::min(text + n * S(13), std::max(text + n * S(3), room * 0.55f)));
+  }
+  static void DrawLegend(ImDrawList* dl, const Legend& lines, ImVec2 a, ImVec2 b) {
+    if (lines.empty()) return;
+    const float size = S(kSmallest), wrap = b.x - a.x - S(30);
+    const float gap = std::clamp((b.y - a.y - LegendTextHeight(lines, b.x - a.x)) / float(lines.size()), S(3), S(13));
+    float y = a.y;
+    for (const auto& [colour, text] : lines) {
+      // The capitals' middle is 0.548 of the size below the top (CapCentredY).
+      dl->AddCircleFilled({a.x + S(10), y + size * 0.548f}, S(9), colour);
+      Label(dl, BoldFont(), size, {a.x + S(30), y}, kWhite, text, wrap);
+      y += TextSize(BoldFont(), size, text, wrap).y + gap;
+    }
+  }
+
+  // One ring per button on the controller picture and a line per colour under it. A button setting shows its
   // current choice, one colour per entry; an overview row every button setting of its page, one
   // colour per setting.
   // The keyboard instead of the controller (the menu is used with the keyboard): a button setting
@@ -1511,7 +1591,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
   // the keys of the keyboard's controller emulation with the button they stand for.
   void DrawKeys(ImDrawList* dl, const Setting& s, ImVec2 a, ImVec2 b) {
     std::vector<input_pictures::KeyMark> marks;
-    std::vector<std::pair<ImU32, std::string>> lines;
+    Legend lines;
     auto add_menu_key = [&](const Setting& setting) {
       const char* bind = KeyboardBindOf(setting.cvar);
       if (!bind) return;
@@ -1556,20 +1636,11 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     }
     // The keyboard is wide and flat: the lines go right under it.
     const bool beside = b.x - a.x > 2.0f * (b.y - a.y);
-    const float line_h = beside ? std::min(S(34), (b.y - a.y) / float(std::max<size_t>(1, lines.size()))) : S(34);
-    const float lines_h = line_h * float(std::max<size_t>(1, lines.size()));
+    const float lines_h = LegendHeight(lines, b.x - a.x, b.y - a.y);
     const float half = (a.x + b.x) / 2;
     const float keyboard_h = input_pictures::DrawKeyboard(
         dl, a, beside ? ImVec2{half - S(10), b.y} : ImVec2{b.x, b.y - lines_h - S(12)}, marks, g_german);
-    float y = beside ? a.y : a.y + keyboard_h + S(24);
-    if (beside) a.x = half + S(10);
-    for (const auto& [colour, text] : lines) {
-      dl->AddCircleFilled({a.x + S(10), y + S(16)}, S(9), colour);
-      float size = S(20);
-      while (TextSize(BoldFont(), size, text).x > b.x - a.x - S(30) && size > S(14)) size -= S(1);
-      Label(dl, BoldFont(), size, {a.x + S(30), y + S(4)}, kWhite, text);
-      y += line_h;
-    }
+    DrawLegend(dl, lines, beside ? ImVec2{half + S(10), a.y} : ImVec2{a.x, a.y + keyboard_h + S(24)}, b);
   }
 
   void DrawButtons(ImDrawList* dl, const Setting& s, ImVec2 a, ImVec2 b) {
@@ -1601,10 +1672,27 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         groups.push_back({{std::move(entry)}, std::move(label)});
       }
     }
+    // A colour per function, and each button marked once, in the colours of all that use it (Back is part of most).
+    Legend lines;
+    std::vector<input_pictures::PadMark> marks;
+    size_t used = 0;
+    for (const Group& group : groups) {
+      const ImU32 colour = group.entries.empty() ? kNoButtonColour : kColours[used++ % std::size(kColours)];
+      lines.emplace_back(colour, group.label);
+      for (const ButtonEntry& entry : group.entries) {
+        for (const std::string& button : entry.buttons) {
+          auto mark = std::find_if(marks.begin(), marks.end(), [&](const auto& m) { return m.button == button; });
+          if (mark == marks.end()) mark = marks.insert(marks.end(), {button, {}});
+          if (std::find(mark->colours.begin(), mark->colours.end(), colour) == mark->colours.end()) {
+            mark->colours.push_back(colour);
+          }
+        }
+      }
+    }
     const bool beside = b.x - a.x > 2.0f * (b.y - a.y);
-    const float line_h = beside ? std::min(S(34), (b.y - a.y) / float(std::max<size_t>(1, groups.size()))) : S(34);
-    const float lines_x = beside ? (a.x + b.x) / 2 + S(10) : a.x, lines_right = b.x;
-    const float lines_top = beside ? a.y : b.y - line_h * float(std::max<size_t>(1, groups.size()));
+    const float lines_x = beside ? (a.x + b.x) / 2 + S(10) : a.x;
+    const ImVec2 lines_end = b;
+    const float lines_top = beside ? a.y : b.y - LegendHeight(lines, b.x - a.x, b.y - a.y);
     const float picture_bottom = beside ? b.y : lines_top - S(12);
     if (beside) b.x = lines_x - S(20);
     const ImTextureID texture =
@@ -1613,15 +1701,6 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     // gets a drawn one in its layout.
     if (!texture || g_picture.width <= 0 || g_picture.height <= 0 ||
         g_pad_kind != input_pictures::PadKind::kXbox) {
-      std::vector<input_pictures::PadMark> marks;
-      std::unordered_map<std::string, int> rings;
-      for (size_t i = 0; i < groups.size(); ++i) {
-        for (const ButtonEntry& entry : groups[i].entries) {
-          for (const std::string& button : entry.buttons) {
-            marks.push_back({button, kColours[i % std::size(kColours)], rings[button]++});
-          }
-        }
-      }
       input_pictures::DrawController(dl, a, {b.x, picture_bottom}, g_pad_kind, marks);
     } else {
       const float scale = std::min((b.x - a.x) / g_picture.width,
@@ -1630,43 +1709,23 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         const ImVec2 p0{(a.x + b.x - g_picture.width * scale) / 2, a.y};
         const ImVec2 p1{p0.x + g_picture.width * scale, p0.y + g_picture.height * scale};
         dl->AddImage(texture, p0, p1);
-        const float pulse = 0.5f + 0.5f * std::sin(float(ImGui::GetTime()) * 4.0f);
-        // A button in several entries gets one ring around the other.
-        std::unordered_map<std::string, int> rings;
-        for (size_t i = 0; i < groups.size(); ++i) {
-          const ImU32 colour = kColours[i % std::size(kColours)];
-          for (const ButtonEntry& entry : groups[i].entries) {
-            for (const std::string& button : entry.buttons) {
-              const int outer = rings[button]++;
-              for (const ControllerSpot& spot : g_picture.spots) {
-                if (spot.button != button) continue;
-                const ImVec2 c{p0.x + spot.x * scale, p0.y + spot.y * scale};
-                const float r = spot.radius * scale + S(5) + S(7) * float(outer);
-                if (!outer) {
-                  dl->AddCircleFilled(c, r,
-                                      (colour & 0x00FFFFFF) | (ImU32(50 + 50 * pulse) << 24));
-                }
-                dl->AddCircle(c, r, colour, 0, S(3.5f));
-              }
-            }
+        std::vector<input_pictures::ButtonSpot> all;
+        all.reserve(g_picture.spots.size());
+        for (const ControllerSpot& spot : g_picture.spots) {
+          all.push_back({{p0.x + spot.x * scale, p0.y + spot.y * scale}, spot.radius * scale});
+        }
+        for (const input_pictures::PadMark& mark : marks) {
+          for (size_t i = 0; i < all.size(); ++i) {
+            if (g_picture.spots[i].button == mark.button) input_pictures::DrawMark(dl, all[i], all, mark.colours);
           }
         }
       }
     }
-    float y = lines_top;
     if (groups.empty()) {
-      Label(dl, BoldFont(), S(20), {lines_x, y + S(4)}, kDim,
+      Label(dl, BoldFont(), S(20), {lines_x, lines_top + S(4)}, kDim,
             Tr("Off: no controller button", "Aus: keine Controller-Taste"));
     }
-    for (size_t i = 0; i < groups.size(); ++i, y += line_h) {
-      dl->AddCircleFilled({lines_x + S(10), y + S(16)}, S(9), kColours[i % std::size(kColours)]);
-      // Long lines get a smaller font so they fit.
-      float size = S(20);
-      while (TextSize(BoldFont(), size, groups[i].label).x > lines_right - lines_x - S(30) && size > S(12)) {
-        size -= S(1);
-      }
-      Label(dl, BoldFont(), size, {lines_x + S(30), y + S(4)}, kWhite, groups[i].label);
-    }
+    DrawLegend(dl, lines, {lines_x, lines_top}, lines_end);
   }
 
   void DrawFooter(ImDrawList* dl, const MenuPage& page) {
@@ -1679,7 +1738,8 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     }
     const Setting* s = Selected();
     if (s && s->action) {
-      x += Hint(dl, {x, y}, "A", kAcceptGreen, Tr("Open", "\xC3\x96" "ffnen"), true, "Enter");
+      x += Hint(dl, {x, y}, "A", kAcceptGreen,
+                Opens(*s) ? Tr("Open", "\xC3\x96" "ffnen") : Tr("Choose", "Ausw\xC3\xA4hlen"), true, "Enter");
     } else if (!s || !IsOverview(*s)) {
       x += Hint(dl, {x, y}, "< / >", kHintGrey, Tr("Change", "\xC3\x84ndern"), false);
     }
@@ -1693,32 +1753,36 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     }
     // What happened to the changes, else what still applies later.
     const char* status = nullptr;
+    const char* status_brief = nullptr;
     ImU32 status_col = kGold;
     if (Clock::now() - saved_at_ < std::chrono::milliseconds(2500)) {
-      status = Tr("Saved", "Gespeichert");
+      status = status_brief = Tr("Saved", "Gespeichert");
       status_col = Rgba(120, 220, 130);
     } else if (HasUnsaved()) {
       status = Tr("Not saved yet: Y saves", "Noch nicht gespeichert: Y speichert");
+      status_brief = Tr("Not saved yet", "Noch nicht gespeichert");
     }
-    const auto foot = [&](const char* text, ImU32 colour, bool must) {
-      float size = S(19);
-      while (size > S(14) && TextSize(BoldFont(), size, text).x > page.hints_right - x) size -= S(1);
+    // `brief` where the buttons leave no room for `text`: fewer words instead of tiny ones.
+    const auto foot = [&](const char* text, const char* brief, ImU32 colour, bool must) {
+      float size = S(kSmallest);
+      if (!page.classic && TextSize(BoldFont(), size, text).x > page.hints_right - x) text = brief;
+      while (page.classic && size > S(14) && TextSize(BoldFont(), size, text).x > page.hints_right - x) size -= S(1);
       const float w = TextSize(BoldFont(), size, text).x;
       if (must || w <= page.hints_right - x) {
         Label(dl, BoldFont(), size, {std::max(x, page.hints_right - w), y + S(4)}, colour, text);
       }
     };
     if (status) {
-      foot(status, status_col, true);
+      foot(status, status_brief, status_col, true);
     } else if (g_state.trimmed && !pending) {
       const char* note = Tr("Graphics and start-up settings are in Core of Light, before the game starts",
                             "Grafik- und Starteinstellungen findest du in Core of Light, vor dem Start");
-      foot(note, kHintGrey, false);
+      foot(note, Tr("Graphics settings: in Core of Light", "Grafik: in Core of Light"), kHintGrey, false);
     } else if (pending) {
       const char* note = Tr("Gold dot beside the name: applies at the next start",
                             "Goldener Punkt am Namen: gilt ab dem n\xC3\xA4"
                             "chsten Start");
-      foot(note, kGold, false);
+      foot(note, Tr("Gold dot: from the next start", "Goldpunkt: ab dem n\xC3\xA4" "chsten Start"), kGold, false);
     }
   }
 
