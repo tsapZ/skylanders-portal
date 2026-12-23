@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "portal/setting_look.h"
 #include "portal/tab_row.h"
 #include "portal_rex/menu_draw.h"
 
@@ -89,6 +90,32 @@ void DrawListRow(ImDrawList* dl, ImVec2 a, ImVec2 b, bool active) {
     return;
   }
   if (active) dl->AddRectFilled(a, b, Rgba(70, 112, 196, 150), std::min(S(26), (b.y - a.y) / 2));
+}
+
+void DrawSettingSymbol(ImDrawList* dl, const char* symbol, ImVec2 centre, float size, ImU32 colour) {
+  const float k = size / 24.0f, thick = std::max(1.0f, 1.9f * k);
+  const ImVec2 o{centre.x - size / 2, centre.y - size / 2};
+  setting_look::Strokes(
+      symbol,
+      [&](const float* xy, int points) {
+        for (int i = 0; i < points; ++i) dl->PathLineTo({o.x + xy[2 * i] * k, o.y + xy[2 * i + 1] * k});
+        dl->PathStroke(colour, 0, thick);
+      },
+      [&](float x, float y, float r, bool filled) {
+        const ImVec2 c{o.x + x * k, o.y + y * k};
+        if (filled) dl->AddCircleFilled(c, r * k, colour);
+        else dl->AddCircle(c, r * k, colour, 0, thick);
+      });
+}
+
+void DrawStoneRow(ImDrawList* dl, ImVec2 a, ImVec2 b) {
+  // A soft gold light round the bar, then the bar itself (the one under the buttons), lit from inside.
+  for (int g = 4; g >= 1; --g) {
+    const float o = S(2.5f) * float(g);
+    dl->AddRectFilled({a.x - o, a.y - o}, {b.x + o, b.y + o}, Rgba(255, 176, 26, 16), S(12) + o);
+  }
+  DrawMenuBar(dl, a, b);
+  dl->AddRectFilled({a.x + S(8), a.y + S(5)}, {b.x - S(8), b.y - S(5)}, Rgba(60, 130, 230, 90), S(8));
 }
 
 void DrawWindow(ImDrawList* dl, ImVec2 a, ImVec2 b) {

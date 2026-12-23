@@ -52,6 +52,11 @@ void CentreHints(ImDrawList* dl, const MenuPage& page, int first_vertex, float e
 // each, the chosen one with a gold rim.
 void DrawListRow(ImDrawList* dl, ImVec2 a, ImVec2 b, bool active);
 
+// The settings' chosen row in the new look: the bar of the buttons in a soft gold light; and a row's small symbol
+// (portal/setting_look.h).
+void DrawStoneRow(ImDrawList* dl, ImVec2 a, ImVec2 b);
+void DrawSettingSymbol(ImDrawList* dl, const char* symbol, ImVec2 centre, float size, ImU32 colour);
+
 // The window that opens over a page (versions, details, options, questions): the stone frame, not see-through.
 // Classic: the blue box with the gold rim.
 void DrawWindow(ImDrawList* dl, ImVec2 a, ImVec2 b);

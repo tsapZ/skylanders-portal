@@ -42,6 +42,7 @@
 #include <rex/ui/keybinds.h>
 #include <rex/ui/windowed_app_context.h>
 
+#include "portal/setting_look.h"
 #include "portal_rex/input_pictures.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/portal_look.h"
@@ -1020,6 +1021,8 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     if (a.back) listen_cvar_.clear();
   }
 
+  static setting_look::Look LookOf(const Setting& s) { return setting_look::LookOf(s.cvar, s.en); }
+
   static bool Enabled(const Setting& s) {
     return !s.launcher_only && (s.enabled_by.empty() || CvarOn(s.enabled_by.c_str()));
   }
@@ -1188,13 +1191,30 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     const bool classic = !NewLook();
     const SettingsPage* page = Page();
     if (!page) return;
-    const float row_h = S(64), gap = S(8);
-    const size_t visible = std::max<size_t>(1, size_t((b.y - a.y + gap) / (row_h + gap)));
+    const float row_h = S(classic ? 64 : 58), gap = S(classic ? 8 : 0), heading_h = S(44);
+    // The headings (new look): how many the page has, and the one above a row.
+    const auto look = [&](size_t i) { return LookOf(page->settings[i]); };
+    const size_t count = page->settings.size();
+    float headings = 0;
+    for (size_t i = 0; !classic && i < count; ++i) {
+      if (setting_look::HeadingAbove(i, count, look)) headings += heading_h;
+    }
+    // Room for all of them, so the number of rows shown stays the same while the list scrolls.
+    const size_t visible = std::max<size_t>(1, size_t((b.y - a.y - headings + gap) / (row_h + gap)));
     ScrollList(scroll_, followed_row_, wheel_, row_, visible, page->settings.size(),
                !confirm_ && !ask_);
+    float next_y = a.y;
     for (size_t i = scroll_; i < page->settings.size() && i < scroll_ + visible; ++i) {
       const Setting& s = page->settings[i];
-      const ImVec2 r0{a.x, a.y + (i - scroll_) * (row_h + gap)}, r1{b.x, r0.y + row_h};
+      const auto heading = classic ? setting_look::kNoHeading : setting_look::HeadingAbove(i, count, look);
+      if (heading) {
+        const setting_look::Heading& words = setting_look::kHeadings[heading];
+        OutlinedLabel(dl, BoldFont(), S(20), {a.x + S(20), next_y + (i > scroll_ ? S(13) : S(4))}, Rgba(143, 182, 234),
+                      Tr(words.en, words.de), S(1.2f));
+        next_y += heading_h;
+      }
+      const ImVec2 r0{a.x, next_y}, r1{b.x, r0.y + row_h};
+      next_y += row_h + gap;
       const bool active = i == row_;
       if (!confirm_ && !ask_ && ImGui::IsMouseHoveringRect(r0, r1) &&
           (ImGui::GetIO().MouseDelta.x != 0.0f || ImGui::GetIO().MouseDelta.y != 0.0f)) {
@@ -1217,19 +1237,31 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
           }
           dl->AddRect(r0, r1, enabled ? kGold : greyed, S(14), 0, S(3));
         }
-      } else {
-        DrawListRow(dl, r0, r1, active);
+      } else if (active) {
+        DrawStoneRow(dl, r0, r1);
+      } else if (i > scroll_ && !heading && i != row_ + 1) {
+        dl->AddLine({r0.x + S(70), r0.y}, {r1.x - S(20), r0.y}, Rgba(130, 165, 240, 38), S(1));
+      }
+      if (!classic) {
+        DrawSettingSymbol(dl, look(i).symbol, {r0.x + S(40), (r0.y + r1.y) / 2}, S(27),
+                          !enabled ? greyed : active ? kWhite : Rgba(176, 200, 240));
       }
       const std::string& label = Tr(s.en, s.de);
-      Label(dl, BoldFont(), S(23), {r0.x + S(22), r0.y + S(17)}, enabled ? kWhite : greyed, label);
+      const float label_x = S(classic ? 22 : 70);
+      if (classic) {
+        Label(dl, BoldFont(), S(23), {r0.x + label_x, r0.y + S(17)}, enabled ? kWhite : greyed, label);
+      } else {
+        OutlinedLabel(dl, BoldFont(), S(23), {r0.x + label_x, CapCentredY((r0.y + r1.y) / 2, S(23))}, enabled ? kWhite : greyed,
+                      label, S(1));
+      }
       if (Pending(s)) {
-        const float lx = r0.x + S(30) + TextSize(BoldFont(), S(23), label).x;
+        const float lx = r0.x + label_x + S(8) + TextSize(BoldFont(), S(23), label).x;
         dl->AddCircleFilled({lx, r0.y + row_h / 2}, S(6), kGold);
       }
       if (s.action) {
         const char* go = Tr("Open", "\xC3\x96" "ffnen");
         const ImVec2 ts = TextSize(BoldFont(), S(21), go);
-        Label(dl, BoldFont(), S(21), {r1.x - S(24) - ts.x, r0.y + S(19)}, kGold, go);
+        Label(dl, BoldFont(), S(21), {r1.x - S(24) - ts.x, CapCentredY((r0.y + r1.y) / 2, S(21))}, kGold, go);
         if (!confirm_ && !ask_ && ImGui::IsMouseHoveringRect(r0, r1) && ImGui::IsMouseClicked(0)) {
           RunAction(s);
           return;
@@ -1247,7 +1279,8 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
           : s.current ? std::string(Tr("Custom", "Eigene"))
                       : CurrentValue(s);
       const float box_w = S(classic ? 270 : 400);
-      const ImVec2 v0{r1.x - S(18) - box_w, r0.y + S(12)}, v1{r1.x - S(18), r1.y - S(12)};
+      const float inset = S(classic ? 12 : 9);
+      const ImVec2 v0{r1.x - S(18) - box_w, r0.y + inset}, v1{r1.x - S(18), r1.y - inset};
       // The value's box: deep blue, lighter at the top, with a fine blue rim (the stone frame's colour).
       // The new look has the value plain on the row, its arrows on the chosen row and under the mouse.
       if (classic) {
@@ -1266,7 +1299,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         vs = TextSize(BoldFont(), size, value);
       }
       Label(dl, BoldFont(), size, {(v0.x + v1.x - vs.x) / 2, (v0.y + v1.y - vs.y) / 2 - lift},
-            !enabled ? greyed : active ? kGold : kWhite, value);
+            !enabled ? greyed : active || !classic ? kGold : kWhite, value);
       if (dots && enabled) {
         const float step = S(10), dy = v1.y - S(5);
         const float x0 = (v0.x + v1.x) / 2 - step * float(options.size() - 1) / 2;
@@ -1319,13 +1352,34 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     if (!NewLook()) {
       GradientRect(dl, a, b, Rgba(40, 52, 120, 235), Rgba(20, 26, 66, 235), S(20));
       dl->AddRect(a, b, Rgba(255, 255, 255, 40), S(20), 0, S(1.5f));
+    } else {
+      DrawWindow(dl, a, b);
+      a = {a.x + S(8), a.y + S(8)};
+      b = {b.x - S(8), b.y - S(8)};
     }
     if (!s) return;
     const float wrap = b.x - a.x - S(48);
     float y = a.y + S(24);
     const std::string& title = Tr(s->en, s->de);
-    OutlinedLabel(dl, TitleFont(), S(34), {a.x + S(24), y}, kWhite, title, S(2));
-    y += TextSize(TitleFont(), S(34), title).y + S(16);
+    // The row's symbol in a ring before the title; not on the pages whose controller picture needs the room.
+    float title_x = a.x + S(24);
+    if (NewLook() && !s->buttons) {
+      const ImVec2 c{title_x + S(32), y + S(32)};
+      dl->AddCircleFilled(c, S(32), Rgba(30, 66, 134));
+      dl->AddCircle(c, S(32), Rgba(118, 176, 236), 0, S(3));
+      DrawSettingSymbol(dl, LookOf(*s).symbol, c, S(34), kWhite);
+      title_x += S(82);
+    }
+    float title_size = S(34);
+    while (TextSize(TitleFont(), title_size, title).x > b.x - S(20) - title_x && title_size > S(20)) title_size -= S(1);
+    const float title_h = TextSize(TitleFont(), title_size, title).y;
+    if (title_x > a.x + S(24)) {
+      OutlinedLabel(dl, TitleFont(), title_size, {title_x, CapCentredY(y + S(32), title_size)}, kWhite, title, S(2));
+      y += S(64) + S(20);
+    } else {
+      OutlinedLabel(dl, TitleFont(), title_size, {title_x, y}, kWhite, title, S(2));
+      y += title_h + S(16);
+    }
     // The overview's text is about the controller; with the keyboard in use it says what the
     // keyboard picture shows instead.
     static const std::string kKeyboardHelpEn =
@@ -1630,6 +1684,7 @@ void ListPages() {
     std::erase_if(page.settings, [](const Setting& s) {
       return !s.shown_by.empty() && !CvarOn(s.shown_by.c_str());
     });
+    setting_look::Arrange(page.settings, [](const Setting& s) { return setting_look::LookOf(s.cvar, s.en).heading; });
   }
   std::erase_if(g_state.pages, [](const SettingsPage& p) { return p.settings.empty(); });
 }
