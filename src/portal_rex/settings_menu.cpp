@@ -1226,7 +1226,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         row_ = i;
       }
       const bool enabled = Enabled(s);
-      const ImU32 greyed = Rgba(255, 255, 255, 90);
+      const ImU32 greyed = active ? Rgba(190, 204, 232) : Rgba(255, 255, 255, 90);  // readable on the blue row too
       // The row as a tile (the owner 2026-11-18 with the stone frame: the tiles and arrows a little nicer, not too
       // much): lighter at the top with a fine highlight line; the chosen one in a soft gold glow under its gold rim.
       if (classic) {
