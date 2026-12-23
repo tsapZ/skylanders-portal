@@ -1793,9 +1793,10 @@ class Library {
       }
     }
     // With "only my figures", a character whose files are all from games without a tab here stands in the tab of its
-    // first game: a Series 2 Spyro was nowhere to be found in Spyro's Adventure, which plays it (evelynclover, 2026-12-23).
+    // first game, or in the first tab when that game is hidden: a Series 2 Spyro was nowhere to be found in Spyro's
+    // Adventure, which plays it (evelynclover, 2026-12-23).
     const auto elsewhere = [&](const Character& character, const std::string& game) {
-      return owned_only && character.debut_game == game &&
+      return owned_only && game == (Contains(tab_games, character.debut_game) ? character.debut_game : tab_games.front()) &&
              std::none_of(tab_games.begin(), tab_games.end(), [&](const std::string& g) { return character.HasVersionFrom(g); });
     };
     for (const std::string& game : tab_games) {
@@ -2238,6 +2239,8 @@ class Library {
       else order.push_back(t);
     }
     std::stable_partition(order.begin(), order.end(), [&](size_t t) { return !tabs_[t].all; });
+    // The favourites after the games' tabs: a figure whose own game has no tab is in another game's too.
+    std::stable_partition(order.begin(), order.end(), [&](size_t t) { return !tabs_[t].all && !tabs_[t].favourites; });
     for (size_t t : order) {
       for (size_t e = 0; e < tabs_[t].rows.size(); ++e) {
         const auto& chars = tabs_[t].rows[e];
@@ -4233,7 +4236,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (GoesOnAtOnce(character)) {
       if (const Version* own = OwnVersion(character)) return *own;
     }
-    const std::string& game = CurrentTab().game;
+    // In a tab without a version from its own game ("only my figures", Library::Build) any version counts.
+    const std::string game = character.HasVersionFrom(CurrentTab().game) ? CurrentTab().game : std::string();
     const Version* first = nullptr;
     const Version* best = nullptr;
     const OwnedFigure* best_owned = nullptr;
@@ -4262,7 +4266,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
            character.versions.front().sky->category != "Creation Crystals";
   }
 
-  // The version picked last from the list, whatever game it is from; else the highest series there is a file for; else,
+  // Whether Y opens the list of versions on this card; on one the other player holds it stays the magic item's button.
+  bool OffersVersions(const Character& character) const {
+    return GoesOnAtOnce(character) && character.versions.size() > 1 && !TakenBy(character);
+  }
+
+  // The version picked last from the list, whatever game it is from, while its file is there; else the highest series there is a file for; else,
   // without a file from the tab's own game, any there is (an Eon's Elite). nullptr: none of these.
   const Version* OwnVersion(const Character& character) const {
     const std::string picked = library_.PickedVersion(character.FavouriteKey());
@@ -4272,8 +4281,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     bool own_game = false;
     int series = 1;
     for (const Version& v : character.versions) {
-      if (!picked.empty() && v.sky->name == picked) return &v;
       if (!library_.Owned(v.sky)) continue;
+      if (!picked.empty() && v.sky->name == picked) return &v;
       if (!any) any = &v;
       own_game |= game.empty() || v.sky->game == game;
       if (const int s = portal::SeriesOf(v.sky->name); s > series) {
@@ -4420,8 +4429,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       return;
     }
     if (const Character* character = SelectedCharacter();
-        a.take_off && character && GoesOnAtOnce(*character) && character->versions.size() > 1) {
-      if (!TakenBy(*character)) OpenVersions(*character);
+        a.take_off && character && OffersVersions(*character)) {
+      if (!LockedHere(*character)) OpenVersions(*character);
       return;
     }
     if (a.take_off && current_item_) {
@@ -4540,13 +4549,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       return;
     }
     if (TakenBy(*character)) return;
-    // Locked in a Soul Gem run: the message at once, not after the list of its versions.
-    if (std::string why; ShownVersion(*character).sky && run::LockedMessage(*ShownVersion(*character).sky, g_german, why)) {
-      ShowToast(why, 3.5f);
-      REXLOG_INFO("Portal menu: player {}: {} is locked in this run", player_ + 1,
-                  FigureName(*ShownVersion(*character).sky));
-      return;
-    }
+    if (LockedHere(*character)) return;
     // A creation crystal's lock is checked by the file that goes on (ConfirmFiles), not here: a card with several
     // crystals of one kind (SplitToys) shows the one played last, and a locked one must not keep the player from the
     // others in the list (2026-12-03 review).
@@ -4561,6 +4564,16 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       return;
     }
     OpenVersions(*character);
+  }
+
+  // Locked in a run: the message at once, not after the list of its versions (nor after a new file for one of them).
+  bool LockedHere(const Character& character) {
+    const SkylanderInfo* sky = ShownVersion(character).sky;
+    std::string why;
+    if (!sky || !run::LockedMessage(*sky, g_german, why)) return false;
+    ShowToast(why, 3.5f);
+    REXLOG_INFO("Portal menu: player {}: {} is locked in this run", player_ + 1, FigureName(*sky));
+    return true;
   }
 
   // "Which version?", or the only one goes on. Starts at the one on the card when A no longer asks.
@@ -5484,11 +5497,15 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       ToggleItem(*choice.figures.front());  // a chest picked among its kind
       return;
     }
+    // Kept for the card once it goes on, not when it was refused (out of health, the team is full).
+    std::string key;
     if (const Character* character = SelectedCharacter();
         character && GoesOnAtOnce(*character) && !choice.figures.empty() && choice.figures.front()) {
-      library_.PickVersion(user_, character->FavouriteKey(), choice.figures.front()->name);
+      key = character->FavouriteKey();
     }
+    const std::string version = key.empty() ? std::string() : std::string(choice.figures.front()->name);
     Confirm(choice.figures);
+    if (!key.empty() && state_ == State::kWaiting) library_.PickVersion(user_, key, version);
   }
 
   // Each figure's file: the one `keep` (a recent entry) has for it, else the one played last, else
@@ -5836,7 +5853,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                   T(library_.IsFavourite(character->FavouriteKey()) ? Text::kUnfavourite : Text::kFavourite),
                   false, "F");
       }
-      if (const Character* card = SelectedCharacter(); card && GoesOnAtOnce(*card) && card->versions.size() > 1) {
+      if (const Character* card = SelectedCharacter(); card && OffersVersions(*card)) {
         add("Y", Rgba(230, 180, 40), T(Text::kVariant), true, "P");
       } else if (current_item_) {
         add("Y", Rgba(230, 180, 40), T(Text::kTakeOffItem), true, "P");
