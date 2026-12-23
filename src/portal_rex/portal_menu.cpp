@@ -6412,12 +6412,15 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     ImVec2 area0{x0, S(158)};
     const ImVec2 area1{grid1, foot};
     if (state_ != State::kRun || !OnPackPage()) DrawHero(dl, {x1 - hero_w, S(130)}, {x1, foot});
-    if (state_ == State::kBrowsing && HasKinds()) {
+    // The list stays under "Which version?", darker: the window asks about the picture chosen in it.
+    const bool behind_window = state_ == State::kChoosing;
+    const bool listed = state_ == State::kBrowsing || behind_window;
+    if (listed && HasKinds()) {
       DrawKinds(dl, {x0, S(146)}, grid1);
       area0.y += S(66);
     }
     const Tab& tab = CurrentTab();
-    if (state_ == State::kBrowsing) {
+    if (listed) {
       if (!ItemCount()) {
         const char* text = tab.empty_text                                              ? T(*tab.empty_text)
                            : REXCVAR_GET(portal_menu_owned_only) && !tab.recent ? T(Text::kNothingOwned)
@@ -6428,6 +6431,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         DrawColumns(dl, area0, area1);
       } else {
         DrawField(dl, area0, area1);
+      }
+      if (behind_window) {
+        dl->AddRectFilled({area0.x - S(20), S(140)}, {area1.x + S(30), area1.y + S(12)}, Rgba(8, 12, 38, 175), S(18));
       }
     }
     const State overlay = state_ == State::kDetails ? previous_state_ : state_;
