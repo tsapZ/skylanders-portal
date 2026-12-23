@@ -9333,10 +9333,10 @@ std::string PortalFiguresText() {
 
 void ShowPortalToast(std::string text) { ShowToast(std::move(text)); }
 
-void PostPortalToast(const char* en, const char* de) {
+void PostPortalToast(const char* en, const char* de, float seconds) {
   if (!g_app_context || !en || !de) return;
   std::string text = menu_draw::GermanText() ? de : en;
-  g_app_context->CallInUIThreadDeferred([text] { ShowToast(text); });
+  g_app_context->CallInUIThreadDeferred([text, seconds] { ShowToast(text, seconds); });
 }
 
 bool NotePortalDriverUnusable(const char* driver) {
