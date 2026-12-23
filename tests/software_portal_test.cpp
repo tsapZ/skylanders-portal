@@ -21,6 +21,23 @@ static Report Cmd(std::initializer_list<uint8_t> bytes) {
   return r;
 }
 
+// One put on just now isn't on for long yet, an empty slot never. A function of its own: main's portals (17 KB each) nearly
+// fill the stack in a build without the optimiser.
+static void FigureOnForTest() {
+  using namespace std::chrono_literals;
+  SoftwarePortal portal;
+  portal.Write(Cmd({'A', 0x01}));
+  CHECK(!portal.FigureOnFor(2, 0ms));
+  CHECK(portal.PlaceFigure(2, FigureData{}));
+  portal.Read();
+  const auto placed = std::chrono::steady_clock::now();
+  CHECK(!portal.FigureOnFor(2, 1500ms, placed));
+  CHECK(portal.FigureOnFor(2, 1500ms, placed + 1500ms));
+  CHECK(portal.RemoveFigure(2));
+  CHECK(!portal.FigureOnFor(2, 1500ms, placed + 1h));
+  CHECK(!portal.FigureOnFor(-1, 0ms));
+}
+
 int main() {
   // Ready ('R') is answered with 52 02 1B, then idle reads are status reports.
   {
@@ -569,21 +586,7 @@ int main() {
     CHECK(portal.IsLoading(6));  // still loading: the game asks again
   }
 
-  // FigureOnFor: one put on just now isn't on for long yet, an empty slot never, a swapped one counts anew.
-  {
-    using namespace std::chrono_literals;
-    SoftwarePortal portal;
-    portal.Write(Cmd({'A', 0x01}));
-    CHECK(!portal.FigureOnFor(2, 0ms));
-    CHECK(portal.PlaceFigure(2, FigureData{}));
-    portal.Read();
-    const auto placed = std::chrono::steady_clock::now();
-    CHECK(!portal.FigureOnFor(2, 1500ms, placed));
-    CHECK(portal.FigureOnFor(2, 1500ms, placed + 1500ms));
-    CHECK(portal.RemoveFigure(2));
-    CHECK(!portal.FigureOnFor(2, 1500ms, placed + 1h));
-    CHECK(!portal.FigureOnFor(-1, 0ms));
-  }
+  FigureOnForTest();
 
   // FiguresSettled: the game watches, and knows every figure that is on (a co-op guest's figure waits for it).
   {
