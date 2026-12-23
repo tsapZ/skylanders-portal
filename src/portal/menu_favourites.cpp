@@ -38,6 +38,41 @@ bool ToggleFavourite(std::vector<std::string>& names, std::string_view name) {
   return true;
 }
 
+namespace {
+
+// Whether this line is the character's.
+bool IsLineOf(std::string_view line, std::string_view character) {
+  return line.size() > character.size() && line[character.size()] == '\t' && line.substr(0, character.size()) == character;
+}
+
+}  // namespace
+
+std::string PickedVersion(const std::vector<std::string>& lines, std::string_view character) {
+  for (const std::string& line : lines) {
+    if (IsLineOf(line, character)) return line.substr(character.size() + 1);
+  }
+  return {};
+}
+
+void SetPickedVersion(std::vector<std::string>& lines, std::string_view character, std::string_view version) {
+  if (character.empty() || version.empty()) return;
+  std::string line = std::string(character) + '\t' + std::string(version);
+  for (std::string& old : lines) {
+    if (!IsLineOf(old, character)) continue;
+    old = std::move(line);
+    return;
+  }
+  lines.push_back(std::move(line));
+}
+
+int SeriesOf(std::string_view name) {
+  constexpr std::string_view kMark = "(Series ";
+  const size_t at = name.find(kMark);
+  if (at == std::string_view::npos || at + kMark.size() >= name.size()) return 1;
+  const char digit = name[at + kMark.size()];
+  return digit >= '1' && digit <= '9' ? digit - '0' : 1;
+}
+
 std::vector<size_t> FavouriteCharacters(const std::vector<std::string>& characters,
                                         const std::vector<std::string>& favourites) {
   std::vector<size_t> indices;

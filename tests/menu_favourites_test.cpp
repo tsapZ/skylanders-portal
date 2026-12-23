@@ -87,6 +87,20 @@ int main() {
   }
   CHECK(drivers == 3);
 
+  // The version a player picked: one per character, replaced in place, a character whose name starts another kept apart.
+  std::vector<std::string> versions;
+  SetPickedVersion(versions, "Spyro", "Mega Ram Spyro (Series 3)");
+  SetPickedVersion(versions, "Spy", "Spy (Series 2)");
+  SetPickedVersion(versions, "Spyro", "Spyro (Series 2)");
+  SetPickedVersion(versions, "", "nobody");
+  CHECK(versions.size() == 2);
+  CHECK(PickedVersion(versions, "Spyro") == "Spyro (Series 2)");
+  CHECK(PickedVersion(versions, "Spy") == "Spy (Series 2)");
+  CHECK(PickedVersion(versions, "Sp").empty() && PickedVersion({}, "Spyro").empty());
+
+  CHECK(SeriesOf("Spyro") == 1 && SeriesOf("Spyro (Series 2)") == 2);
+  CHECK(SeriesOf("Tidal Wave Gill Grunt (Series 4)") == 4 && SeriesOf("Broken (Series ") == 1);
+
   fs::remove_all(dir, ec);
   return Finish("menu_favourites");
 }

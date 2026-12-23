@@ -88,6 +88,9 @@ REXCVAR_DEFINE_STRING(portal_menu_hidden_games, "", "Portal",
                       "with Start in the menu)");
 REXCVAR_DEFINE_BOOL(portal_menu_owned_only, false, "Portal",
                     "The portal menu lists only figures that have a figure file");
+REXCVAR_DEFINE_BOOL(portal_menu_ask_version, true, "Portal",
+                    "A Skylander with several versions: the portal menu asks which one goes on. Off: the one on the card goes on "
+                    "at once, which is the one picked last from the list (Y), else the highest series there is a figure file for");
 REXCVAR_DEFINE_BOOL(portal_menu_later_versions, false, "Portal",
                     "The portal menu also shows the tabs of later games that have figures of the "
                     "characters this game knows (those figures, Series 2 Spyro in Spyro's "
@@ -183,6 +186,7 @@ enum class Text {
   kLeaveInfo,
   kShowGames,
   kOwnedOnly,
+  kAskVersion,
   kClassicLook,
   kAdventurePacks,
   kOn,
@@ -378,6 +382,7 @@ constexpr const char* kEnglish[] = {
     "Player %u takes their Skylander off and leaves the game",
     "Show games",
     "Only my figures",
+    "Ask which version",
     "Classic menus",
     "Adventure Packs",
     "On",
@@ -579,6 +584,7 @@ constexpr const char* kGerman[] = {
     "Spieler %u nimmt seinen Skylander runter und verl\xC3\xA4sst das Spiel",
     "Spiele anzeigen",
     "Nur eigene Figuren",
+    "Nach der Version fragen",
     "Klassische Men\xC3\xBCs",
     "Abenteuer-Pakete",
     "An",
@@ -1396,6 +1402,11 @@ std::filesystem::path FavouritesFile(uint32_t user) {
   return FiguresDir() / ("portal_menu_favourites_p" + std::to_string(user + 1) + ".txt");
 }
 
+// The version a player picked for a character (portal_menu_ask_version = false), menu_favourites.h.
+std::filesystem::path VersionsFile(uint32_t user) {
+  return FiguresDir() / ("portal_menu_versions_p" + std::to_string(user + 1) + ".txt");
+}
+
 std::vector<std::vector<std::filesystem::path>> LoadEntries(const std::filesystem::path& file) {
   std::vector<std::vector<std::filesystem::path>> recent;
   std::ifstream in(file);
@@ -1706,6 +1717,7 @@ class Library {
     // The player's favourites (R3 / F on a game tab's card), grouped by element like a game tab.
     // The tab is only there while there is at least one.
     favourites_ = portal::LoadFavourites(FavouritesFile(user));
+    versions_ = portal::LoadFavourites(VersionsFile(user));
     std::vector<std::string> character_names;
     character_names.reserve(characters_.size());
     for (const Character& character : characters_) character_names.push_back(character.FavouriteKey());
@@ -1780,11 +1792,17 @@ class Library {
         }
       }
     }
+    // With "only my figures", a character whose files are all from games without a tab here stands in the tab of its
+    // first game: a Series 2 Spyro was nowhere to be found in Spyro's Adventure, which plays it (evelynclover, 2026-12-23).
+    const auto elsewhere = [&](const Character& character, const std::string& game) {
+      return owned_only && character.debut_game == game &&
+             std::none_of(tab_games.begin(), tab_games.end(), [&](const std::string& g) { return character.HasVersionFrom(g); });
+    };
     for (const std::string& game : tab_games) {
       Tab tab;
       tab.title = game;
       for (size_t i = 0; i < characters_.size(); ++i) {
-        if (characters_[i].item || !characters_[i].HasVersionFrom(game)) continue;
+        if (characters_[i].item || !(characters_[i].HasVersionFrom(game) || elsewhere(characters_[i], game))) continue;
         auto e = std::find(tab.elements.begin(), tab.elements.end(), characters_[i].element);
         if (e == tab.elements.end()) {
           tab.elements.push_back(characters_[i].element);
@@ -1808,7 +1826,7 @@ class Library {
         std::vector<size_t> chars = tab.rows[i];
         auto rank = [&](size_t c) {
           const Character& character = characters_[c];
-          return (BestOwned(character, game) ? 0 : 2) + (character.debut_game == game ? 0 : 1);
+          return (BestOwned(character, game) || elsewhere(character, game) ? 0 : 2) + (character.debut_game == game ? 0 : 1);
         };
         std::stable_sort(chars.begin(), chars.end(),
                          [&](size_t a, size_t b) { return rank(a) < rank(b); });
@@ -2134,6 +2152,14 @@ class Library {
   // Whether this character is one of the player's favourites (FavouritesFile).
   bool IsFavourite(std::string_view name) const { return portal::HasFavourite(favourites_, name); }
 
+  // The version the player picked for a character, by its catalog name; empty when none was.
+  std::string PickedVersion(std::string_view name) const { return portal::PickedVersion(versions_, name); }
+  void PickVersion(uint32_t user, std::string_view name, std::string_view version) {
+    if (PickedVersion(name) == version) return;
+    portal::SetPickedVersion(versions_, name, version);
+    portal::SaveFavourites(VersionsFile(user), versions_);
+  }
+
   const OwnedFigure* Owned(const SkylanderInfo* sky) const {
     if (!sky) return nullptr;
     // A chase twin is owned by a file of its name only, not by every file of its base figure (SplitToys).
@@ -2375,6 +2401,7 @@ class Library {
   std::vector<Tab> tabs_;
   std::vector<RecentEntry> recent_;
   std::vector<std::string> favourites_;  // the player's favourite character names
+  std::vector<std::string> versions_;    // the versions the player picked (menu_favourites.h)
   std::unordered_map<uint16_t, std::string> known_ids_;  // figure id -> character name
 };
 
@@ -2667,6 +2694,15 @@ std::shared_ptr<const FigureUpgrades> UpgradesFor(const SkylanderInfo& sky) {
     provider = g_upgrades_provider;
   }
   return provider ? provider(sky.id, sky.variant) : nullptr;
+}
+
+// Whether this version of a Skylander has a Wow Pow in the running game, from the game's own upgrade lists (never in Spyro's
+// Adventure, which has none). False while they are still being read.
+bool HasWowPow(const SkylanderInfo& sky) {
+  const auto upgrades = UpgradesFor(sky);
+  return upgrades && std::any_of(upgrades->paths.begin(), upgrades->paths.end(), [](const FigureUpgradePath& path) {
+           return path.kind == FigureUpgradePath::Kind::kWowPow && !path.upgrades.empty();
+         });
 }
 
 // Whether this game knows the hat (its hat table has a name for it). A hat from a later game isn't
@@ -4192,7 +4228,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // (Series 2 Drobot in Giants). With portal_menu_card_last_played, and always for magic items, companions and
   // creation crystals (no normal one among them), the one played last. A file never played counts by its place, not its date: with a
   // folder of new figures the last one copied stood on the card, Dark Spyro for Spyro (auraoflucario991, 2026-12-22).
+  // Without portal_menu_ask_version: OwnVersion.
   const Version& ShownVersion(const Character& character) const {
+    if (GoesOnAtOnce(character)) {
+      if (const Version* own = OwnVersion(character)) return *own;
+    }
     const std::string& game = CurrentTab().game;
     const Version* first = nullptr;
     const Version* best = nullptr;
@@ -4213,6 +4253,35 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     if (best) return *best;
     return first ? *first : character.versions.front();
+  }
+
+  // Whether A puts the card's version on without asking. Not for what has no normal version (see ShownVersion), nor for
+  // swappers, whose two halves are chosen in the builder.
+  static bool GoesOnAtOnce(const Character& character) {
+    return !REXCVAR_GET(portal_menu_ask_version) && !character.item && !character.sidekick && !character.swapper &&
+           character.versions.front().sky->category != "Creation Crystals";
+  }
+
+  // The version picked last from the list, whatever game it is from; else the highest series there is a file for; else,
+  // without a file from the tab's own game, any there is (an Eon's Elite). nullptr: none of these.
+  const Version* OwnVersion(const Character& character) const {
+    const std::string picked = library_.PickedVersion(character.FavouriteKey());
+    const std::string& game = CurrentTab().game;
+    const Version* highest = nullptr;
+    const Version* any = nullptr;
+    bool own_game = false;
+    int series = 1;
+    for (const Version& v : character.versions) {
+      if (!picked.empty() && v.sky->name == picked) return &v;
+      if (!library_.Owned(v.sky)) continue;
+      if (!any) any = &v;
+      own_game |= game.empty() || v.sky->game == game;
+      if (const int s = portal::SeriesOf(v.sky->name); s > series) {
+        series = s;
+        highest = &v;
+      }
+    }
+    return highest ? highest : own_game ? nullptr : any;
   }
 
   // What the preview shows: the swapper being built, the highlighted choice or recent entry, or
@@ -4350,6 +4419,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       StartCancel();
       return;
     }
+    if (const Character* character = SelectedCharacter();
+        a.take_off && character && GoesOnAtOnce(*character) && character->versions.size() > 1) {
+      if (!TakenBy(*character)) OpenVersions(*character);
+      return;
+    }
     if (a.take_off && current_item_) {
       ToggleItem(*current_item_);
       return;
@@ -4482,13 +4556,28 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       OpenBuilder(v.sky, v.bottom, 0, nullptr);
       return;
     }
+    if (GoesOnAtOnce(*character)) {
+      Confirm({ShownVersion(*character).sky});
+      return;
+    }
+    OpenVersions(*character);
+  }
+
+  // "Which version?", or the only one goes on. Starts at the one on the card when A no longer asks.
+  void OpenVersions(const Character& character) {
     choosing_companion_ = false;
-    choices_ = ChoicesFor(*character);
+    choices_ = ChoicesFor(character);
     if (choices_.size() == 1) {
       Confirm(choices_[0].figures);
       return;
     }
     choice_ = 0;
+    if (GoesOnAtOnce(character)) {
+      const SkylanderInfo* shown = ShownVersion(character).sky;
+      const auto at = std::find_if(choices_.begin(), choices_.end(),
+                                   [&](const Choice& c) { return !c.figures.empty() && c.figures.front() == shown; });
+      if (at != choices_.end()) choice_ = size_t(at - choices_.begin());
+    }
     choice_scroll_ = 0;
     followed_choice_ = SIZE_MAX;  // follow the choice again
     choices_frame_ = ImGui::GetFrameCount();
@@ -4645,7 +4734,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   struct OptionRow {
     enum class Kind {
-      kLeave, kGame, kOwnedOnly, kClassic, kGameMode,  // the first page
+      kLeave, kGame, kOwnedOnly, kAskVersion, kClassic, kGameMode,  // the first page
       kRunMode, kRunRandom, kRunPick, kRunShop, kShop, kRedraw, kTeamSize, kNewRun  // the page "Game mode"
     } kind;
     std::string game;
@@ -4673,6 +4762,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (user_ > 0) rows.push_back({OptionRow::Kind::kLeave, {}});
     for (const std::string& game : AllowedGames()) rows.push_back({OptionRow::Kind::kGame, game});
     rows.push_back({OptionRow::Kind::kOwnedOnly, {}});
+    rows.push_back({OptionRow::Kind::kAskVersion, {}});
     rows.push_back({OptionRow::Kind::kClassic, {}});
     rows.push_back({OptionRow::Kind::kGameMode, {}});
     return rows;
@@ -4738,6 +4828,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       case OptionRow::Kind::kOwnedOnly:
         SetOption("portal_menu_owned_only", REXCVAR_GET(portal_menu_owned_only) ? "false" : "true");
         REXLOG_INFO("Portal menu: option: only the owned figures {}", REXCVAR_GET(portal_menu_owned_only) ? "on" : "off");
+        break;
+      case OptionRow::Kind::kAskVersion:
+        SetOption("portal_menu_ask_version", REXCVAR_GET(portal_menu_ask_version) ? "false" : "true");
+        REXLOG_INFO("Portal menu: option: ask for the version {}", REXCVAR_GET(portal_menu_ask_version) ? "on" : "off");
         break;
       case OptionRow::Kind::kClassic:
         SetOption("portal_menu_classic", REXCVAR_GET(portal_menu_classic) ? "false" : "true");
@@ -5134,6 +5228,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           label = T(Text::kOwnedOnly);
           on = REXCVAR_GET(portal_menu_owned_only);
           break;
+        case OptionRow::Kind::kAskVersion:
+          label = T(Text::kAskVersion);
+          on = REXCVAR_GET(portal_menu_ask_version);
+          break;
         case OptionRow::Kind::kClassic:
           label = T(Text::kClassicLook);
           on = REXCVAR_GET(portal_menu_classic);
@@ -5385,6 +5483,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (choice.figures.size() == 1 && choice.figures.front() && choice.figures.front()->category == "Items") {
       ToggleItem(*choice.figures.front());  // a chest picked among its kind
       return;
+    }
+    if (const Character* character = SelectedCharacter();
+        character && GoesOnAtOnce(*character) && !choice.figures.empty() && choice.figures.front()) {
+      library_.PickVersion(user_, character->FavouriteKey(), choice.figures.front()->name);
     }
     Confirm(choice.figures);
   }
@@ -5734,7 +5836,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                   T(library_.IsFavourite(character->FavouriteKey()) ? Text::kUnfavourite : Text::kFavourite),
                   false, "F");
       }
-      if (current_item_) {
+      if (const Character* card = SelectedCharacter(); card && GoesOnAtOnce(*card) && card->versions.size() > 1) {
+        add("Y", Rgba(230, 180, 40), T(Text::kVariant), true, "P");
+      } else if (current_item_) {
         add("Y", Rgba(230, 180, 40), T(Text::kTakeOffItem), true, "P");
       }
       // Options last, at the right edge when there is room.
@@ -7048,6 +7152,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         if (const OwnedFigure* owned = library_.Owned(choice.figures[0]); owned && owned->stats) {
           sub += "   Lv " + std::to_string(owned->stats->level);
         }
+        if (HasWowPow(*choice.figures[0])) sub += "   Wow Pow";
         // A trap's own line says what its file holds, beside the villains' lines below it.
         if (const OwnedFigure* owned = library_.Owned(choice.figures[0]); owned && owned->trap) {
           sub += "   " + TrapVillainText(*owned->trap);
@@ -7549,6 +7654,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           row1.push_back({&path, path.name.empty() || path.name == "SoulGem" ? T(Text::kSoulGemUpgrade) : path.name, 0});
           break;
         case FigureUpgradePath::Kind::kPath: row3.push_back({&path, path.name, ++paths}); break;
+        case FigureUpgradePath::Kind::kWowPow: row1.push_back({&path, "Wow Pow", 0}); break;
         default: row1.push_back({&path, path.name, 0}); break;
       }
     }
