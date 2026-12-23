@@ -1042,7 +1042,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     if (options.empty()) return;
     const int n = int(options.size());
     const int index = IndexOf(s);
-    const int next = index < 0 ? 0 : (index + delta + n) % n;
+    const int next = index < 0 ? std::max(0, delta - 1) % n : (index + delta + n) % n;  // from no value: the first, forward
     const std::string& value = options[size_t(next)].value;
     // Applied now (where the setting allows it) but saved only with Y.
     if (s.preset) {
@@ -1195,14 +1195,19 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     // The headings (new look): how many the page has, and the one above a row.
     const auto look = [&](size_t i) { return LookOf(page->settings[i]); };
     const size_t count = page->settings.size();
-    float headings = 0;
+    std::vector<float> heights(count, row_h + gap);
     for (size_t i = 0; !classic && i < count; ++i) {
-      if (setting_look::HeadingAbove(i, count, look)) headings += heading_h;
+      if (setting_look::HeadingAbove(i, count, look)) heights[i] += heading_h;
     }
-    // Room for all of them, so the number of rows shown stays the same while the list scrolls.
-    const size_t visible = std::max<size_t>(1, size_t((b.y - a.y - headings + gap) / (row_h + gap)));
-    ScrollList(scroll_, followed_row_, wheel_, row_, visible, page->settings.size(),
-               !confirm_ && !ask_);
+    const float list_h = b.y - a.y + gap;
+    // The chosen row stays in view when it changes, then the wheel and the ends (ScrollList).
+    if (followed_row_ != row_) {
+      followed_row_ = row_;
+      scroll_ = std::max(std::min(scroll_, row_), setting_look::FirstShowing(heights, row_, list_h));
+    }
+    const size_t last_first = setting_look::FirstShowing(heights, count - 1, list_h);
+    ScrollList(scroll_, followed_row_, wheel_, row_, 1, last_first + 1, !confirm_ && !ask_);
+    const size_t visible = setting_look::RowsFitting(heights, scroll_, list_h);
     float next_y = a.y;
     for (size_t i = scroll_; i < page->settings.size() && i < scroll_ + visible; ++i) {
       const Setting& s = page->settings[i];
@@ -1402,7 +1407,29 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       Label(dl, BoldFont(), S(21), {a.x + S(24), y}, kDim, help, wrap);
       y += TextSize(BoldFont(), S(21), help, wrap).y + S(22);
     }
-    // Every choice, the current one in gold.
+    // What the resolution's steps do: the same picture at 1x and at the chosen step beside each other, where there is room.
+    const float example_h = (b.x - a.x - S(48)) * 302.0f / 640.0f;
+    if (NewLook() && s->cvar == "resolution_scale" && y + example_h + S(170) < b.y) {
+      if (const ImTextureID sheet = ResolutionStepsTexture()) {
+        const float x0 = a.x + S(24), x1 = b.x - S(24), mid = (x0 + x1) / 2;
+        const int step = std::clamp(std::atoi(CurrentValue(*s).c_str()), 1, 4);
+        const float u0 = float((step - 1) % 2) * 0.5f, v0 = float((step - 1) / 2) * 0.5f, in = 0.001f;
+        dl->AddImage(sheet, {x0, y}, {mid, y + example_h}, {in, in}, {0.25f, 0.5f - in});
+        dl->AddImage(sheet, {mid, y}, {x1, y + example_h}, {u0 + 0.25f, v0 + in}, {u0 + 0.5f - in, v0 + 0.5f - in});
+        dl->AddRect({x0, y}, {x1, y + example_h}, Rgba(118, 176, 236), 0, 0, S(2));
+        dl->AddLine({mid, y}, {mid, y + example_h}, kGold, S(2));
+        const auto tag = [&](const std::string& text, bool right) {
+          const float w = TextSize(BoldFont(), S(18), text).x + S(20), x = right ? x1 - w - S(10) : x0 + S(10);
+          dl->AddRectFilled({x, y + example_h - S(40)}, {x + w, y + example_h - S(10)}, Rgba(10, 20, 53, 225), S(7));
+          Label(dl, BoldFont(), S(18), {x + S(10), y + example_h - S(36)}, kWhite, text);
+        };
+        tag("1x", false);
+        tag(std::to_string(step) + "x", true);
+        y += example_h + S(20);
+      }
+    }
+    // Every choice, the current one in gold; a click takes it.
+    int wanted = 0;
     if (!s->action && !IsOverview(*s)) {
       const auto& options = OptionsOf(*s);
       const int index = IndexOf(*s);
@@ -1415,9 +1442,16 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
           y += S(42);
         }
         const bool current = int(i) == index;
-        dl->AddRectFilled({x, y}, {x + ts.x + S(28), y + S(34)},
-                          current ? kGold : Rgba(255, 255, 255, 30), S(17));
-        Label(dl, BoldFont(), S(18), {x + S(14), y + S(6)}, current ? kInk : kWhite, text);
+        const ImVec2 c0{x, y}, c1{x + ts.x + S(28), y + S(34)};
+        const bool over = !confirm_ && !ask_ && Enabled(*s) && ImGui::IsMouseHoveringRect(c0, c1);
+        if (NewLook()) {
+          dl->AddRectFilled(c0, c1, current ? Rgba(47, 99, 184) : over ? Rgba(38, 62, 118) : Rgba(16, 30, 68), S(8));
+          if (current) dl->AddRect(c0, c1, kGold, S(8), 0, S(2));
+        } else {
+          dl->AddRectFilled(c0, c1, current ? kGold : Rgba(255, 255, 255, 30), S(17));
+        }
+        Label(dl, BoldFont(), S(18), {x + S(14), y + S(6)}, !current ? kWhite : NewLook() ? kGold : kInk, text);
+        if (over && !current && ImGui::IsMouseClicked(0)) wanted = index < 0 ? int(i) + 1 : int(i) - index;
         x += ts.x + S(40);
       }
       y += S(54);
@@ -1434,6 +1468,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       y += S(48);
     }
     if (s->buttons) DrawButtons(dl, *s, {a.x + S(24), y}, {b.x - S(24), b.y - S(20)});
+    if (wanted) Change(*s, wanted);  // last: it may list the pages anew
   }
 
   // Rings on the controller picture and a line per colour under it. A button setting shows its

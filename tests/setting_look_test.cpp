@@ -63,6 +63,13 @@ int main() {
   const auto same = [](size_t) { return look::LookOf("vsync", ""); };
   Check(look::HeadingAbove(0, 2, same) == look::kNoHeading, "one heading only: none shown");
 
+  // A list with headings: 5 rows of 10, two of them 15 with their heading.
+  const std::vector<float> heights = {15, 10, 10, 15, 10};
+  Check(look::RowsFitting(heights, 0, 35) == 3 && look::RowsFitting(heights, 0, 34) == 2, "rows that fit");
+  Check(look::RowsFitting(heights, 3, 100) == 2 && look::RowsFitting(heights, 0, 5) == 1, "to the end, and never none");
+  Check(look::FirstShowing(heights, 4, 35) == 2 && look::FirstShowing(heights, 4, 34) == 3, "the first row that shows the last");
+  Check(look::FirstShowing(heights, 1, 100) == 0 && look::FirstShowing({}, 3, 10) == 0, "the top, and an empty list");
+
   std::printf(failures ? "%d failed\n" : "setting_look: all good\n", failures);
   return failures ? 1 : 0;
 }

@@ -233,6 +233,20 @@ void Arrange(std::vector<Row>& rows, const Heading& heading) {
   rows = std::move(arranged);
 }
 
+// A list whose rows differ in height (a heading above some): how many rows fit into `room` from `first` on, at least one,
+// and the first row from which the list shows up to row `to`.
+inline size_t RowsFitting(const std::vector<float>& heights, size_t first, float room) {
+  size_t rows = 0;
+  for (float h = 0; first + rows < heights.size() && (h += heights[first + rows]) <= room;) ++rows;
+  return std::max<size_t>(1, rows);
+}
+inline size_t FirstShowing(const std::vector<float>& heights, size_t to, float room) {
+  if (heights.empty()) return 0;
+  size_t first = std::min(to, heights.size() - 1);
+  for (float h = heights[first]; first > 0 && (h += heights[first - 1]) <= room;) --first;
+  return first;
+}
+
 // The heading above row `i` of an arranged page, or none: each at its first row, and none at all on a page that has
 // only one. `look(i)` gives a row's Look, `count` is how many there are.
 template <typename Looks>

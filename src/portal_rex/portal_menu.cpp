@@ -2458,6 +2458,12 @@ bool g_menu_symbols_tried = false;
 const uint8_t kMenuSymbolsPng[] = {
 #include "menu_symbols_png.inc"
 };
+// And for assets/setting_resolution.png (ResolutionStepsTexture).
+std::unique_ptr<rex::ui::ImmediateTexture> g_resolution_steps;
+bool g_resolution_steps_tried = false;
+const uint8_t kResolutionStepsPng[] = {
+#include "setting_resolution_png.inc"
+};
 
 // A picture not made yet costs a decode and an upload, on the UI thread. The menu's first open asks
 // for dozens at once (a page of figures with their element and stat pictures), and making them all
@@ -9425,6 +9431,20 @@ ImTextureID menu_draw::MenuFrameTexture(ImVec2& size) {
   return reinterpret_cast<ImTextureID>(g_menu_frame.get());
 }
 
+ImTextureID menu_draw::ResolutionStepsTexture() {
+  if (!g_immediate_drawer) return ImTextureID{};
+  if (!g_resolution_steps && !g_resolution_steps_tried) {
+    g_resolution_steps_tried = true;
+    int w = 0, h = 0;
+    std::vector<uint8_t> rgba;
+    if (DecodePng(kResolutionStepsPng, sizeof(kResolutionStepsPng), w, h, rgba)) {
+      g_resolution_steps = g_immediate_drawer->CreateTexture(uint32_t(w), uint32_t(h),
+                                                             rex::ui::ImmediateTextureFilter::kLinear, false, rgba.data());
+    }
+  }
+  return reinterpret_cast<ImTextureID>(g_resolution_steps.get());
+}
+
 bool menu_draw::NewLook() { return !REXCVAR_GET(portal_menu_classic); }
 bool menu_draw::Animated() { return REXCVAR_GET(portal_menu_animations); }
 
@@ -9932,6 +9952,8 @@ void ShutdownPortalMenu() {
   g_menu_bar.reset();
   g_menu_symbols.reset();
   g_menu_symbols_tried = false;
+  g_resolution_steps.reset();
+  g_resolution_steps_tried = false;
   g_swap_row.reset();
   g_menu_bar_tried = false;
   g_immediate_drawer = nullptr;

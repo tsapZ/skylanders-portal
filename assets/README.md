@@ -20,6 +20,12 @@ holds the buttons (`portal_look.cpp`, DrawMenuBar).
 hand: a magic item, a level, a trap, a vehicle, a sidekick, a random Soul Gem. White with an alpha channel, 128 pixels
 each in the upper row and 48 in the lower one (`portal_menu.cpp`, DrawSymbol). Nothing in them comes from a game.
 
+## The settings' example picture
+
+`setting_resolution.png` shows what the steps of *Internal resolution* do (F4 > Graphics): a corner of morpheus284's
+background from Core of Light (`assets/ui/morpheus284/background.jpg` there, CC BY 4.0) at 1x to 4x, two by two. It is
+not a picture of a game.
+
 ## The PlayStation button prompts, by Laytonator2
 
 `prompts_playstation/` holds the PlayStation buttons the games' prompts show with the PlayStation setting (cross,

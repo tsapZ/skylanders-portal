@@ -95,6 +95,10 @@ ImTextureID FigurePictureTexture(uint16_t id, uint16_t variant);
 // portal_menu.cpp, which owns the textures.
 ImTextureID MenuFrameTexture(ImVec2& size);
 
+// The settings' example of the resolution's steps (assets/setting_resolution.png: 1x to 4x, two by two) as a texture; a
+// null id when it couldn't be made. Lives in portal_menu.cpp too.
+ImTextureID ResolutionStepsTexture();
+
 // A list's first shown row. The mouse wheel (when `wheel_on`) moves it a row per notch and leaves
 // the chosen row where it is; it follows the chosen row only when that changes (the keys, the pad),
 // so the choice stays in view (SwapForceRecomp #65, as Core of Light's settings). `followed` is the
