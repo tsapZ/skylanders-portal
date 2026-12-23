@@ -119,15 +119,48 @@ static void StoneInside(ImVec2 a, ImVec2 b, float rim, float out, ImVec2 (&pts)[
   std::copy(all, all + 8, pts);
 }
 
+// A light round the stone's outline that fades to nothing over `reach`: one mesh with the fade in its corners' colours.
+// Shapes laid over each other showed their edges as steps (the owner, 2026-12-23).
+static void DrawStoneGlow(ImDrawList* dl, ImVec2 a, ImVec2 b, float rim, float reach, ImU32 colour, float strength) {
+  constexpr int kRings = 12, kPoints = 8 * 5;  // each of the 8 corners as an arc of 5 points: the light goes round them
+  const ImU32 rgb = colour & ~IM_COL32_A_MASK;
+  ImVec2 edge[8];
+  StoneInside(a, b, rim, 5 * rim, edge);  // begins under the stone
+  dl->PrimReserve(kRings * kPoints * 6, (kRings + 1) * kPoints);
+  const ImVec2 white = ImGui::GetFontTexUvWhitePixel();
+  const ImDrawIdx first = ImDrawIdx(dl->_VtxCurrentIdx);
+  for (int ring = 0; ring <= kRings; ++ring) {
+    const float t = float(ring) / kRings, out = reach * t;
+    const float fade = strength * (1 - t) * (1 - t);
+    const ImU32 col = rgb | (ImU32(std::lround(255 * fade)) << IM_COL32_A_SHIFT);
+    for (int p = 0; p < kPoints; ++p) {
+      const int corner = p / 5;
+      // The directions the two edges at this corner face; between them the arc.
+      const ImVec2 at = edge[corner], before = edge[(corner + 7) % 8], after = edge[(corner + 1) % 8];
+      const float from = std::atan2(-(at.x - before.x), at.y - before.y), to0 = std::atan2(-(after.x - at.x), after.y - at.y);
+      float turn = to0 - from;
+      while (turn < 0) turn += 6.2831853f;
+      const float angle = from + turn * float(p % 5) / 4.0f;
+      dl->PrimWriteVtx({at.x + std::cos(angle) * out, at.y + std::sin(angle) * out}, white, col);
+    }
+  }
+  for (int ring = 0; ring < kRings; ++ring) {
+    for (int p = 0; p < kPoints; ++p) {
+      const int q = (p + 1) % kPoints;
+      const ImDrawIdx i0 = ImDrawIdx(first + ring * kPoints + p), i1 = ImDrawIdx(first + ring * kPoints + q);
+      const ImDrawIdx o0 = ImDrawIdx(i0 + kPoints), o1 = ImDrawIdx(i1 + kPoints);
+      dl->PrimWriteIdx(i0); dl->PrimWriteIdx(o0); dl->PrimWriteIdx(o1);
+      dl->PrimWriteIdx(i0); dl->PrimWriteIdx(o1); dl->PrimWriteIdx(i1);
+    }
+  }
+}
+
 void DrawStoneRow(ImDrawList* dl, ImVec2 a, ImVec2 b) {
   // A soft gold light round the bar, then the bar itself (the one under the buttons), lit from inside. Both follow its
   // cut corners: as rectangles they stuck out behind them.
   const float rim = (b.y - a.y) / 110.0f;
   ImVec2 pts[8];
-  for (int g = 4; g >= 1; --g) {
-    StoneInside(a, b, rim, 13 * rim + S(2) * float(g), pts);
-    dl->AddConvexPolyFilled(pts, 8, Rgba(255, 176, 26, 18));
-  }
+  DrawStoneGlow(dl, a, b, rim, S(15), Rgba(255, 184, 48), 0.5f);
   DrawMenuBar(dl, a, b);
   StoneInside(a, b, rim, 0, pts);
   dl->AddConvexPolyFilled(pts, 8, Rgba(60, 130, 230, 90));
