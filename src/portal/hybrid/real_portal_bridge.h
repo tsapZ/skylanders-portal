@@ -66,6 +66,9 @@ class RealPortalBridge {
     // just sits there and flash the trap itself. With this on, the game's own trap light commands
     // keep it dark, and each side light the game sets is copied onto the trap light for a while.
     std::function<bool()> trap_light_like_wiiu;
+    // The clock for the pauses and time limits above and in the .cpp; null: the PC's. For the test, whose steps must
+    // not depend on how busy the PC is.
+    std::function<std::chrono::steady_clock::time_point()> now;
   };
 
   RealPortalBridge(SoftwarePortal* emulated, Options options);
@@ -117,6 +120,7 @@ class RealPortalBridge {
 
  private:
   using Clock = std::chrono::steady_clock;
+  Clock::time_point Now() const { return options_.now ? options_.now() : Clock::now(); }
   // Setting the real portal up: R sent (waiting for its reply), then A (waiting), then active.
   enum class Wake { kReady, kActivate, kActive };
 

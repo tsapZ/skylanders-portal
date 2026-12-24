@@ -126,7 +126,7 @@ void RealPortalBridge::WriteMissed(std::deque<PendingWrite>::iterator it,
     writes_.erase(it);
     return;
   }
-  it->retry_at = Clock::now() + options_.write_retry_pause;
+  it->retry_at = Now() + options_.write_retry_pause;
 }
 
 // Ready first; activate once the ready is answered (Handle): a portal just plugged in can miss an A
@@ -134,7 +134,7 @@ void RealPortalBridge::WriteMissed(std::deque<PendingWrite>::iterator it,
 void RealPortalBridge::SetUpPortal() {
   DropPending();
   wake_ = Wake::kReady;
-  last_alive_ = Clock::now();
+  last_alive_ = Now();
   real_->Write(Make({'R'}));
 }
 
@@ -168,7 +168,7 @@ void RealPortalBridge::Step(PortalDevice* real) {
   }
   // No sign of an active portal for a while (it answered R but missed A, or lost power): set it up
   // again. A busy portal sends no status while it answers block reads, so those replies count too.
-  if (Clock::now() - last_alive_ > options_.restart_after) {
+  if (Now() - last_alive_ > options_.restart_after) {
     if (!restart_logged_) {
       Log("Hybrid portal: the real portal isn't switched on; setting it up again");
       restart_logged_ = true;
@@ -176,7 +176,7 @@ void RealPortalBridge::Step(PortalDevice* real) {
     SetUpPortal();
     return;
   }
-  if (pending_ && Clock::now() - pending_->sent > kReplyTimeout) {
+  if (pending_ && Now() - pending_->sent > kReplyTimeout) {
     const Command timed_out = *pending_;
     pending_.reset();
     if (timed_out.cmd == 'Q') {
@@ -225,14 +225,14 @@ void RealPortalBridge::Step(PortalDevice* real) {
 void RealPortalBridge::Handle(const Report& report) {
   switch (report[0]) {
     case 0x52:  // ready answered: now activate
-      last_alive_ = Clock::now();
+      last_alive_ = Now();
       if (wake_ == Wake::kReady) {
         wake_ = Wake::kActivate;
         real_->Write(Make({'A', 0x01}));
       }
       break;
     case 0x41:  // activate answered: the portal is on; its lights and the speaker switch again
-      last_alive_ = Clock::now();
+      last_alive_ = Now();
       if (wake_ == Wake::kActivate && report[1] != 0) {
         wake_ = Wake::kActive;
         std::lock_guard lock(mu_);
@@ -241,7 +241,7 @@ void RealPortalBridge::Handle(const Report& report) {
       }
       break;
     case 0x4D: {  // speaker switch answered: 4D, its argument, the audio version
-      last_alive_ = Clock::now();
+      last_alive_ = Now();
       if (!pending_ || pending_->cmd != 'M') break;
       pending_.reset();
       speaker_misses_ = 0;
@@ -262,11 +262,11 @@ void RealPortalBridge::Handle(const Report& report) {
       // Until A is answered a status may be a stale one from a portal still on from an earlier run;
       // reading on it, the portal refused and the figure waited until it was lifted (#62).
       if (wake_ != Wake::kActive) break;
-      if (report[6] != 0) last_alive_ = Clock::now();
+      if (report[6] != 0) last_alive_ = Now();
       HandleStatus(report);
       break;
     case 0x51: {  // a block read: 51, slot | 10 if a figure is there, block, 16 bytes
-      last_alive_ = Clock::now();
+      last_alive_ = Now();
       if (!pending_ || pending_->cmd != 'Q') break;
       const int slot = report[1] & 0x0F;
       const int block = report[2];
@@ -296,7 +296,7 @@ void RealPortalBridge::Handle(const Report& report) {
       break;
     }
     case 0x57: {  // a block write: 57, slot | 10 if it was written, block
-      last_alive_ = Clock::now();
+      last_alive_ = Now();
       if (!pending_ || pending_->cmd != 'W') break;
       const int slot = report[1] & 0x0F;
       const int block = report[2];
@@ -328,7 +328,7 @@ void RealPortalBridge::HandleStatus(const Report& report) {
     if (present && s.phase == RealSlot::Phase::kEmpty) {
       s = RealSlot{};
       s.phase = RealSlot::Phase::kReading;
-      s.seen = Clock::now();
+      s.seen = Now();
     } else if (!present && s.phase != RealSlot::Phase::kEmpty) {
       Gone(slot, "lifted off the real portal");
     }
@@ -337,7 +337,7 @@ void RealPortalBridge::HandleStatus(const Report& report) {
 
 void RealPortalBridge::SendNext() {
   if (wake_ != Wake::kActive) return;  // nothing goes out before the portal is on
-  const Clock::time_point now = Clock::now();
+  const Clock::time_point now = Now();
   const auto read = [&](int slot, int block) {
     switch_since_read_ = false;
     pending_ = Command{'Q', slot, block, now};
@@ -373,7 +373,7 @@ void RealPortalBridge::SendNext() {
       write = Make({'W', uint8_t(w.real_slot), uint8_t(w.block)});
       std::copy(w.bytes.begin(), w.bytes.end(), write->begin() + 3);
       w.in_flight = true;
-      pending_ = Command{'W', w.real_slot, w.block, Clock::now()};
+      pending_ = Command{'W', w.real_slot, w.block, Now()};
       break;
     }
   }
@@ -655,7 +655,7 @@ void RealPortalBridge::Finish(int real_slot) {
   }
   const auto done = [&] {
     s.phase = RealSlot::Phase::kMirrored;
-    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - s.seen).count();
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(Now() - s.seen).count();
     Log("Hybrid portal: " + s.name + " read whole in " + std::to_string(ms) + " ms");
   };
   const int copy = CopyOf(real_slot);
@@ -700,7 +700,7 @@ void RealPortalBridge::DropCopy(int real_slot) {
 
 void RealPortalBridge::ReadMissed(int real_slot, const char* why) {
   RealSlot& s = slots_[real_slot];
-  s.retry_at = Clock::now() + options_.read_retry_pause;
+  s.retry_at = Now() + options_.read_retry_pause;
   if (++s.attempts < kReadAttempts) return;
   // Given up: a loading copy can't become whole, so it goes (the game sees the toy lifted).
   if (s.phase == RealSlot::Phase::kLoading) DropCopy(real_slot);
@@ -841,7 +841,7 @@ void RealPortalBridge::OnLight(const Report& report) {
       const bool seen = previous != nullptr;
       const bool same = seen && std::equal(report.begin(), report.begin() + 8, previous->begin());
       const bool switched = !seen || lit(report) != lit(*previous);
-      const Clock::time_point now = Clock::now();
+      const Clock::time_point now = Now();
       if (!same && (switched || now - log->logged >= kLightLogStep)) {
         log->logged = now;
         ++log->lines;
@@ -890,7 +890,7 @@ void RealPortalBridge::OnLight(const Report& report) {
         // side light going off is no flash step: it leaves the trap light alone.
         // TakeLight turns it into the fade (in, full while the steps keep coming, out after a pause).
         if (report[2] || report[3] || report[4]) {
-          const Clock::time_point now = Clock::now();
+          const Clock::time_point now = Now();
           const bool voice = voice_heard_ && now - *voice_heard_ < kVoiceLeads;
           TrapFlash(now, voice ? kVoiceHold : kTrapFlash);
         }
@@ -920,7 +920,7 @@ void RealPortalBridge::OnVoice(bool audible) {
   // Only while a trap is read (the game's own trap light lit), as for the side light flashes: Kaos talking through
   // the portal without a trap leaves it dark, as on the other consoles.
   if (!game_trap_ || !((*game_trap_)[2] || (*game_trap_)[3] || (*game_trap_)[4])) return;
-  const Clock::time_point now = Clock::now();
+  const Clock::time_point now = Now();
   voice_heard_ = now;
   TrapFlash(now, kVoiceHold, true);  // TakeLight turns it into the fade (and the game's own white into dark)
 }

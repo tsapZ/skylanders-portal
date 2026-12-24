@@ -6,7 +6,6 @@
 #include <cstdlib>
 #include <deque>
 #include <filesystem>
-#include <thread>
 #include <initializer_list>
 #include <optional>
 #include <span>
@@ -36,6 +35,17 @@ int FirstFigure(const SoftwarePortal& p) {
     if (p.HasFigure(slot)) return slot;
   }
   return -1;
+}
+
+// The bridge's time in here. It only moves in RunFor and Wait: by the PC's clock a busy PC fitted hardly a step into
+// 50 ms, or let a pause run out between two of them, and another check failed each time (2026-12-24).
+std::chrono::steady_clock::time_point g_now{std::chrono::hours(1)};
+
+void Wait(std::chrono::microseconds time) { g_now += time; }
+
+RealPortalBridge::Options Timed(RealPortalBridge::Options options) {
+  options.now = [] { return g_now; };
+  return options;
 }
 
 void Run(RealPortalBridge& bridge, PortalDevice* real, int steps = 400) {
@@ -120,21 +130,20 @@ class Habits final : public PortalDevice {
   std::deque<Report> fake_;
 };
 
-// Steps for a while, for the bridge's time-based rules. Not sleeping between them: a 1 ms sleep is
-// about 15 ms on Windows' default timer, too few steps to read a figure (one block a step).
+// Steps for a while of the bridge's time, for its time-based rules: a step every quarter of a millisecond.
+constexpr std::chrono::microseconds kStep{250};
+
 void RunFor(RealPortalBridge& bridge, PortalDevice* real, std::chrono::milliseconds total) {
-  const auto end = std::chrono::steady_clock::now() + total;
-  while (std::chrono::steady_clock::now() < end) {
-    bridge.Step(real);
-    std::this_thread::yield();
-  }
+  for (const auto end = g_now + total; g_now < end; Wait(kStep)) bridge.Step(real);
 }
 
 }  // namespace
 
 int main() {
+  // A folder of this run's own: two runs at once took each other's files away.
   const std::filesystem::path dir =
-      std::filesystem::temp_directory_path() / "skylanders_bridge_test";
+      std::filesystem::temp_directory_path() /
+      ("skylanders_bridge_test_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
   std::filesystem::remove_all(dir);
   const FigureData chop = CreateBlankFigure(30, 0, {0x11, 0x22, 0x33, 0x44});
 
@@ -143,7 +152,7 @@ int main() {
   {
     SoftwarePortal real, emulated;
     std::vector<int> arrived;
-    RealPortalBridge bridge(&emulated, {dir, nullptr, [&](int slot) { arrived.push_back(slot); }});
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, [&](int slot) { arrived.push_back(slot); }}));
     real.PlaceFigure(0, chop);
     Run(bridge, &real);
     const int copy = FirstFigure(emulated);
@@ -199,7 +208,7 @@ int main() {
   // Two figures on the real portal; unplugging it takes both copies off.
   {
     SoftwarePortal real, emulated;
-    RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
     real.PlaceFigure(0, chop);
     real.PlaceFigure(1, CreateBlankFigure(14, 0, {0x05, 0x06, 0x07, 0x08}));
     Run(bridge, &real);
@@ -220,13 +229,13 @@ int main() {
     Habits real(&inner);
     size_t reads_of_first_at_second = 0;
     int arrivals = 0;
-    RealPortalBridge bridge(&emulated, {dir, nullptr, [&](int) {
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, [&](int) {
       if (++arrivals == 2) {
         reads_of_first_at_second = size_t(std::count_if(real.sent.begin(), real.sent.end(), [](const Report& r) {
           return r[0] == 'Q' && (r[1] & 0x0F) == 0;
         }));
       }
-    }});
+    }}));
     inner.PlaceFigure(0, chop);
     inner.PlaceFigure(1, CreateBlankFigure(14, 0, {0x05, 0x06, 0x07, 0x08}));
     Run(bridge, &real);
@@ -240,7 +249,7 @@ int main() {
   // checks nothing breaks and the figures stay).
   {
     SoftwarePortal real, emulated;
-    RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
     real.PlaceFigure(2, chop);
     bridge.OnLight(Cmd({'C', 0xFF, 0x00, 0x00}));
     Run(bridge, &real);
@@ -250,7 +259,7 @@ int main() {
   // A backup with other data (the figure played from the menu meanwhile) is kept, not overwritten.
   {
     SoftwarePortal real, emulated;
-    RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
     FigureData played = chop;
     played[8 * kBlockSize] ^= 0xFF;
     const std::filesystem::path backup = dir / "Chop Chop 44332211.dump";
@@ -269,7 +278,7 @@ int main() {
     real.miss_first_activate = true;
     RealPortalBridge::Options options{dir, nullptr, nullptr};
     options.restart_after = std::chrono::milliseconds(20);
-    RealPortalBridge bridge(&emulated, options);
+    RealPortalBridge bridge(&emulated, Timed(options));
     inner.PlaceFigure(0, chop);
     RunFor(bridge, &real, std::chrono::milliseconds(300));
     CHECK(FirstFigure(emulated) == kMaxFigures - 1);
@@ -289,7 +298,7 @@ int main() {
     real.miss_first_activate = true;  // so the portal isn't on when the stale status comes
     RealPortalBridge::Options options{dir, nullptr, nullptr};
     options.restart_after = std::chrono::milliseconds(20);
-    RealPortalBridge bridge(&emulated, options);
+    RealPortalBridge bridge(&emulated, Timed(options));
     inner.PlaceFigure(0, chop);
     RunFor(bridge, &real, std::chrono::milliseconds(300));
     CHECK(FirstFigure(emulated) == kMaxFigures - 1);
@@ -307,7 +316,7 @@ int main() {
   {
     SoftwarePortal inner, emulated;
     Habits real(&inner);
-    RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
     bridge.OnLight(Cmd({'J', 0x00, 0x10, 0x00, 0x00}));  // left, replaced below
     bridge.OnLight(Cmd({'J', 0x00, 0xFF, 0xC8, 0x00}));  // left, the newest
     bridge.OnLight(Cmd({'J', 0x01, 0x00, 0xFF, 0x00}));  // right
@@ -336,7 +345,7 @@ int main() {
   {
     SoftwarePortal inner, emulated;
     Habits real(&inner);
-    RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
     inner.PlaceFigure(0, chop);
     bridge.OnLight(Cmd({'L', 0x00, 0x7C, 0x4A}));
     RunFor(bridge, &real, std::chrono::milliseconds(300));
@@ -355,13 +364,12 @@ int main() {
   {
     SoftwarePortal inner, emulated;
     Habits real(&inner);
-    RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
     bridge.OnLight(Cmd({'L', 0x01, 0x00}));
-    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(700);
-    for (uint8_t fade = 0; std::chrono::steady_clock::now() < end; ++fade) {
+    const auto end = g_now + std::chrono::milliseconds(700);
+    for (uint8_t fade = 0; g_now < end; ++fade, Wait(kStep)) {
       bridge.OnLight(Cmd({'J', 0x00, fade, 0x00, 0x00}));
       bridge.Step(&real);
-      std::this_thread::yield();
     }
     const auto sent = [&](uint8_t command) {
       return std::count_if(real.sent.begin(), real.sent.end(), [&](const Report& r) { return r[0] == command; });
@@ -378,11 +386,11 @@ int main() {
     std::vector<std::string> lines;
     RealPortalBridge::Options options{dir, nullptr, nullptr};
     options.log = [&](const std::string& line) { lines.push_back(line); };
-    RealPortalBridge bridge(&emulated, options);
+    RealPortalBridge bridge(&emulated, Timed(options));
     bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // on: a line
     bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // the same again: none
     bridge.OnLight(Cmd({'L', 0x01, 0xC0, 0xC0, 0xC0}));  // a step within 50 ms: none
-    std::this_thread::sleep_for(std::chrono::milliseconds(60));
+    Wait(std::chrono::milliseconds(60));
     bridge.OnLight(Cmd({'L', 0x01, 0x80, 0x80, 0x80}));  // a pulse's lower step after 50 ms: a line
     bridge.OnLight(Cmd({'L', 0x00, 0x0C, 0x00, 0x00}));  // a side light: a line of its own
     bridge.OnLight(Cmd({'J', 0x01, 0x12, 0x12, 0xE5}));  // a fade on side 1: a line of its own
@@ -412,9 +420,9 @@ int main() {
     std::vector<std::string> lines;
     RealPortalBridge::Options options{dir, nullptr, nullptr};
     options.log = [&](const std::string& line) { lines.push_back(line); };
-    RealPortalBridge bridge(&emulated, options);
+    RealPortalBridge bridge(&emulated, Timed(options));
     bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // the trap light on: a line
-    std::this_thread::sleep_for(std::chrono::milliseconds(60));
+    Wait(std::chrono::milliseconds(60));
     bridge.OnLight(Cmd({'L', 0x00, 0x0C, 0x00, 0x00}));  // a side light: a line
     bridge.OnLight(Cmd({'L', 0x01, 0x80, 0x80, 0x80}));  // the trap light's step right after it: a line too
     CHECK(std::count_if(lines.begin(), lines.end(), [](const std::string& l) {
@@ -442,7 +450,7 @@ int main() {
     bool on = true;
     RealPortalBridge::Options options{dir, nullptr, nullptr};
     options.trap_light_like_wiiu = [&on] { return on; };
-    RealPortalBridge bridge(&emulated, options);
+    RealPortalBridge bridge(&emulated, Timed(options));
     const auto trap_sent = [&real] {
       std::vector<Report> out;
       for (const Report& r : real.sent) {
@@ -481,7 +489,7 @@ int main() {
     bool on = true;
     RealPortalBridge::Options options{dir, nullptr, nullptr};
     options.trap_light_like_wiiu = [&on] { return on; };
-    RealPortalBridge bridge(&emulated, options);
+    RealPortalBridge bridge(&emulated, Timed(options));
     const auto last_trap = [&real]() -> std::optional<Report> {
       std::optional<Report> out;
       for (const Report& r : real.sent) {
@@ -528,7 +536,7 @@ int main() {
     Habits real(&inner);
     RealPortalBridge::Options options{dir, nullptr, nullptr};
     options.trap_light_like_wiiu = [] { return true; };
-    RealPortalBridge bridge(&emulated, options);
+    RealPortalBridge bridge(&emulated, Timed(options));
     bridge.OnLight(Cmd({'L', 0x01, 0xFF, 0xFF, 0xFF}));  // the trap is read
     RunFor(bridge, &real, std::chrono::milliseconds(300));
     for (const uint8_t step : {0x02, 0x34, 0x6D, 0xAB, 0xE1}) {
@@ -565,7 +573,7 @@ int main() {
     Habits real(&inner);
     RealPortalBridge::Options options{dir, nullptr, nullptr};
     options.trap_light_like_wiiu = [] { return true; };
-    RealPortalBridge bridge(&emulated, options);
+    RealPortalBridge bridge(&emulated, Timed(options));
     const auto last_trap = [&real]() -> std::optional<Report> {
       std::optional<Report> out;
       for (const Report& r : real.sent) {
@@ -609,7 +617,7 @@ int main() {
     Habits real(&inner);
     RealPortalBridge::Options options{dir, nullptr, nullptr};
     options.trap_light_like_wiiu = [] { return true; };
-    RealPortalBridge bridge(&emulated, options);
+    RealPortalBridge bridge(&emulated, Timed(options));
     uint8_t fade = 0;
     const auto run = [&](int rounds, bool voice) {  // 25 ms each, every side light changed in each
       for (int i = 0; i < rounds; ++i) {
@@ -646,7 +654,7 @@ int main() {
     Habits real(&inner);
     RealPortalBridge::Options options{dir, nullptr, nullptr};
     options.trap_light_like_wiiu = [] { return true; };
-    RealPortalBridge bridge(&emulated, options);
+    RealPortalBridge bridge(&emulated, Timed(options));
     const auto last_trap = [&real]() -> std::optional<Report> {
       std::optional<Report> out;
       for (const Report& r : real.sent) {
@@ -684,7 +692,7 @@ int main() {
     Habits real(&inner);
     RealPortalBridge::Options options{dir, nullptr, nullptr};
     options.trap_light_like_wiiu = [] { return true; };
-    RealPortalBridge bridge(&emulated, options);
+    RealPortalBridge bridge(&emulated, Timed(options));
     const auto last_trap = [&real]() -> std::optional<Report> {
       std::optional<Report> out;
       for (const Report& r : real.sent) {
@@ -713,7 +721,7 @@ int main() {
     std::vector<std::string> left_out;
     RealPortalBridge::Options options{dir, nullptr, nullptr};
     options.on_backup_in_use = [&](const std::string& name) { left_out.push_back(name); };
-    RealPortalBridge bridge(&emulated, options);
+    RealPortalBridge bridge(&emulated, Timed(options));
     FigureData played = chop;
     played[8 * kBlockSize] ^= 0x55;
     const std::filesystem::path backup = dir / "Chop Chop 44332211.dump";
@@ -737,7 +745,7 @@ int main() {
     Habits real(&inner);
     RealPortalBridge::Options options{dir, nullptr, nullptr};
     options.read_retry_pause = std::chrono::milliseconds(5);
-    RealPortalBridge bridge(&emulated, options);
+    RealPortalBridge bridge(&emulated, Timed(options));
     inner.PlaceFigure(0, chop);
     real.refuse_reads = 6;  // more than the old three tries, fewer than twelve
     RunFor(bridge, &real, std::chrono::milliseconds(500));
@@ -754,7 +762,7 @@ int main() {
     std::vector<std::string> lines;
     RealPortalBridge::Options options{dir, [&](const std::string& l) { lines.push_back(l); }, nullptr};
     options.write_retry_pause = std::chrono::milliseconds(5);
-    RealPortalBridge bridge(&emulated, options);
+    RealPortalBridge bridge(&emulated, Timed(options));
     inner.PlaceFigure(0, chop);
     RunFor(bridge, &real, std::chrono::milliseconds(300));
     const int copy = FirstFigure(emulated);
@@ -797,7 +805,7 @@ int main() {
     Habits real(&inner);
     RealPortalBridge::Options options{sub, nullptr, nullptr};
     options.write_retry_pause = std::chrono::milliseconds(150);
-    RealPortalBridge bridge(&emulated, options);
+    RealPortalBridge bridge(&emulated, Timed(options));
     inner.PlaceFigure(0, chop);
     RunFor(bridge, &real, std::chrono::milliseconds(300));
     const int copy = FirstFigure(emulated);
@@ -831,7 +839,7 @@ int main() {
     Habits real(&inner);
     RealPortalBridge::Options options{sub, nullptr, nullptr};
     options.write_retry_pause = std::chrono::milliseconds(150);
-    RealPortalBridge bridge(&emulated, options);
+    RealPortalBridge bridge(&emulated, Timed(options));
     const FigureData second = CreateBlankFigure(14, 0, {0x05, 0x06, 0x07, 0x08});
     inner.PlaceFigure(0, chop);
     inner.PlaceFigure(1, second);
@@ -866,7 +874,7 @@ int main() {
     std::vector<std::string> lines;
     RealPortalBridge::Options options{dir, [&](const std::string& l) { lines.push_back(l); }, nullptr};
     options.read_retry_pause = std::chrono::milliseconds(1);
-    RealPortalBridge bridge(&emulated, options);
+    RealPortalBridge bridge(&emulated, Timed(options));
     inner.PlaceFigure(0, chop);
     real.refuse_reads = 1000;
     RunFor(bridge, &real, std::chrono::milliseconds(300));
@@ -892,7 +900,7 @@ int main() {
     inner.SetAudioSink(&sink);
     Habits real(&inner);
     std::vector<std::string> lines;
-    RealPortalBridge bridge(&emulated, {dir, [&](const std::string& l) { lines.push_back(l); }, nullptr});
+    RealPortalBridge bridge(&emulated, Timed({dir, [&](const std::string& l) { lines.push_back(l); }, nullptr}));
     CHECK(!bridge.RealHasSpeaker());
     bridge.OnSpeakerSwitch(Cmd({'M', 0x01}));
     Run(bridge, &real);
@@ -911,7 +919,7 @@ int main() {
   // Any answer counts, whatever its last two bytes (Core of Light #137): no audio sink answers 4D xx 00 19.
   {
     SoftwarePortal real, emulated;
-    RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
     bridge.OnSpeakerSwitch(Cmd({'M', 0x01}));
     real.PlaceFigure(0, chop);
     Run(bridge, &real);
@@ -929,7 +937,7 @@ int main() {
     inner.SetAudioSink(&sink);
     inner.PlaceFigure(0, chop);
     Habits real(&inner);
-    RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
     const auto reads = [&](auto from) {
       return std::count_if(from, real.sent.end(), [](const Report& r) { return r[0] == 'Q'; });
     };
@@ -964,7 +972,7 @@ int main() {
     };
     SoftwarePortal inner, emulated;
     MissesFirstSwitch real(&inner);
-    RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
     bridge.OnSpeakerSwitch(Cmd({'M', 0x01}));
     RunFor(bridge, &real, std::chrono::milliseconds(1000));
     CHECK(bridge.RealHasSpeaker());
@@ -974,7 +982,7 @@ int main() {
   {
     SoftwarePortal inner, emulated;
     Habits real(&inner);
-    RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
     inner.PlaceFigure(0, chop);
     for (int i = 0; i < 1000; ++i) {
       bridge.OnSpeakerSwitch(Cmd({'M', 0x01}));
@@ -999,7 +1007,7 @@ int main() {
     };
     SoftwarePortal inner, emulated;
     NoSpeakerCommand real(&inner);
-    RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
     bridge.OnSpeakerSwitch(Cmd({'M', 0x01}));
     inner.PlaceFigure(0, chop);
     RunFor(bridge, &real, std::chrono::milliseconds(600));
@@ -1023,7 +1031,7 @@ int main() {
       PortalDevice* inner_;
       std::vector<char>* sent_;
     } recorder(&real2, &sent);
-    RealPortalBridge bridge2(&emulated2, {dir, nullptr, nullptr});
+    RealPortalBridge bridge2(&emulated2, Timed({dir, nullptr, nullptr}));
     bridge2.OnSpeakerSwitch(Cmd({'M', 0x01}));
     RunFor(bridge2, &recorder, std::chrono::milliseconds(1500));  // two unanswered switches: no speaker
     CHECK(std::count(sent.begin(), sent.end(), 'M') == 2);
@@ -1061,7 +1069,7 @@ int main() {
     SoftwarePortal inner, emulated;
     MissesSecondSwitch real(&inner);
     std::vector<std::string> lines;
-    RealPortalBridge bridge(&emulated, {dir, [&](const std::string& l) { lines.push_back(l); }, nullptr});
+    RealPortalBridge bridge(&emulated, Timed({dir, [&](const std::string& l) { lines.push_back(l); }, nullptr}));
     bridge.OnSpeakerSwitch(Cmd({'M', 0x01}));
     Run(bridge, &real);
     CHECK(bridge.RealHasSpeaker());
@@ -1094,7 +1102,7 @@ int main() {
     };
     SoftwarePortal inner, emulated;
     AnswersFirstSwitchOnly real(&inner);
-    RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
     bridge.OnSpeakerSwitch(Cmd({'M', 0x01}));
     Run(bridge, &real);
     CHECK(bridge.RealHasSpeaker());
@@ -1126,7 +1134,7 @@ int main() {
       SoftwarePortal inner, emulated;  // no audio sink: 4D xx 00 19
       Xbox360Speaker real(&inner, true);
       std::vector<std::string> lines;
-      RealPortalBridge bridge(&emulated, {dir, [&](const std::string& l) { lines.push_back(l); }, nullptr});
+      RealPortalBridge bridge(&emulated, Timed({dir, [&](const std::string& l) { lines.push_back(l); }, nullptr}));
       bridge.OnSpeakerSwitch(Cmd({'M', 0x01}));
       Run(bridge, &real);
       CHECK(bridge.RealHasSpeaker());
@@ -1139,7 +1147,7 @@ int main() {
       SoftwarePortal inner, emulated;
       Xbox360Speaker real(&inner, false);
       std::vector<std::string> lines;
-      RealPortalBridge bridge(&emulated, {dir, [&](const std::string& l) { lines.push_back(l); }, nullptr});
+      RealPortalBridge bridge(&emulated, Timed({dir, [&](const std::string& l) { lines.push_back(l); }, nullptr}));
       bridge.OnSpeakerSwitch(Cmd({'M', 0x01}));
       Run(bridge, &real);
       CHECK(bridge.RealHasSpeaker());
@@ -1171,7 +1179,7 @@ int main() {
   {
     SoftwarePortal inner, emulated;
     Habits real(&inner);
-    RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
     FigureData marked = chop;  // every data block its own number, to see which one came where
     for (size_t b = 2; b < kBlockCount; ++b) {
       if (b % 4 != 3) std::fill_n(marked.begin() + b * kBlockSize, kBlockSize, uint8_t(b));
@@ -1201,7 +1209,7 @@ int main() {
   {
     SoftwarePortal inner, emulated;
     Habits real(&inner);
-    RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
     std::vector<bool> saved_with_source;
     emulated.SetWriteCallback([&](int slot, const FigureData& data,
                                   const std::optional<std::filesystem::path>& source) {
@@ -1229,7 +1237,7 @@ int main() {
   {
     SoftwarePortal inner, emulated;
     Habits real(&inner);
-    RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
     inner.PlaceFigure(0, chop);
     const int copy = place_early(bridge, &real, emulated);
     REQUIRE_OR_RETURN(copy >= 0);
@@ -1250,7 +1258,7 @@ int main() {
     std::vector<std::string> lines;
     RealPortalBridge::Options options{dir, [&](const std::string& l) { lines.push_back(l); }, nullptr};
     options.read_retry_pause = std::chrono::milliseconds(1);
-    RealPortalBridge bridge(&emulated, options);
+    RealPortalBridge bridge(&emulated, Timed(options));
     inner.PlaceFigure(0, chop);
     const int copy = place_early(bridge, &real, emulated);
     REQUIRE_OR_RETURN(copy >= 0);
@@ -1269,7 +1277,7 @@ int main() {
     const FigureData spyro = CreateBlankFigure(16, 0, {0x55, 0x66, 0x77, 0x88});
     auto put_on = [&](const char* expected) {
       SoftwarePortal real, emulated;
-      RealPortalBridge bridge(&emulated, {dir, nullptr, nullptr});
+      RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
       real.PlaceFigure(0, spyro);
       Run(bridge, &real);
       const int copy = FirstFigure(emulated);
@@ -1298,7 +1306,7 @@ int main() {
       std::vector<std::string> left_out;
       RealPortalBridge::Options options{dir, nullptr, nullptr};
       options.on_backup_in_use = [&](const std::string& name) { left_out.push_back(name); };
-      RealPortalBridge bridge(&emulated, options);
+      RealPortalBridge bridge(&emulated, Timed(options));
       emulated.PlaceFigure(2, spyro, dir / "Spyro 88776655.dump");  // loaded through the menu
       real.PlaceFigure(0, spyro);
       Run(bridge, &real);
@@ -1306,6 +1314,32 @@ int main() {
       CHECK(!emulated.HasFigure(kMaxFigures - 1));
       CHECK(bridge.RealUids().empty());
     }
+  }
+
+  // A PC so busy that the bridge's next step comes only 700 ms later, longer than it waits for a reply (250 ms): what the
+  // portal answered meanwhile counts, so nothing is asked twice, the figure is whole and the game's write arrives.
+  {
+    SoftwarePortal inner, emulated;
+    Habits real(&inner);
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
+    const auto slow_steps = [&](int steps) {
+      for (int i = 0; i < steps; ++i, Wait(std::chrono::milliseconds(700))) bridge.Step(&real);
+    };
+    inner.PlaceFigure(0, chop);
+    slow_steps(200);
+    const int copy = FirstFigure(emulated);
+    CHECK(copy == kMaxFigures - 1);
+    CHECK(emulated.Figure(copy) == chop);
+    CHECK(std::count_if(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'Q'; }) ==
+          std::ptrdiff_t(kBlockCount));
+    emulated.SetWriteCallback([&](int slot, const FigureData& data, const std::optional<std::filesystem::path>&) {
+      bridge.OnEmulatedWrite(slot, data);
+    });
+    GameWrite(emulated, copy, 8, 0xA1);
+    slow_steps(4);
+    CHECK(std::count_if(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'W'; }) == 1);
+    const auto on_real = inner.Figure(0);
+    CHECK(on_real && BlockIs(*on_real, 8, 0xA1));
   }
 
   std::filesystem::remove_all(dir);
