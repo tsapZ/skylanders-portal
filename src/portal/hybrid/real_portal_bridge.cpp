@@ -765,15 +765,16 @@ void RealPortalBridge::TrackCopies() {
   }
 }
 
-void RealPortalBridge::OnEmulatedWrite(int emulated_slot, const FigureData& data) {
+void RealPortalBridge::OnEmulatedWrite(int emulated_slot, const WrittenFigure& data) {
   std::lock_guard lock(mu_);
   for (int slot = 0; slot < kMaxFigures; ++slot) {
     if (!mirrored_[slot] || copy_slot_[slot] != emulated_slot) continue;
     for (int block = 0; block < int(kBlockCount); ++block) {
-      if (!Writable(block)) continue;
       const auto begin = data.begin() + block * kBlockSize;
       const auto old_begin = written_[slot].begin() + block * kBlockSize;
-      if (std::equal(begin, begin + kBlockSize, old_begin)) continue;
+      if (!data.known[size_t(block)] || std::equal(begin, begin + kBlockSize, old_begin)) continue;
+      std::copy_n(begin, kBlockSize, old_begin);
+      if (!Writable(block)) continue;
       PendingWrite w;
       w.real_slot = slot;
       w.block = block;
@@ -789,7 +790,6 @@ void RealPortalBridge::OnEmulatedWrite(int emulated_slot, const FigureData& data
         writes_.push_back(w);
       }
     }
-    written_[slot] = data;
     return;
   }
 }

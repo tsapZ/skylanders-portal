@@ -168,7 +168,7 @@ int main() {
 
     // What the game writes to the copy goes onto the real figure; the identity blocks and the
     // sector trailers never do.
-    emulated.SetWriteCallback([&](int slot, const FigureData& data,
+    emulated.SetWriteCallback([&](int slot, const WrittenFigure& data,
                                   const std::optional<std::filesystem::path>&) {
       bridge.OnEmulatedWrite(slot, data);
     });
@@ -767,7 +767,7 @@ int main() {
     RunFor(bridge, &real, std::chrono::milliseconds(300));
     const int copy = FirstFigure(emulated);
     CHECK(copy == kMaxFigures - 1);
-    emulated.SetWriteCallback([&](int slot, const FigureData& data,
+    emulated.SetWriteCallback([&](int slot, const WrittenFigure& data,
                                   const std::optional<std::filesystem::path>&) {
       bridge.OnEmulatedWrite(slot, data);
     });
@@ -810,7 +810,7 @@ int main() {
     RunFor(bridge, &real, std::chrono::milliseconds(300));
     const int copy = FirstFigure(emulated);
     CHECK(copy == kMaxFigures - 1);
-    emulated.SetWriteCallback([&](int slot, const FigureData& data,
+    emulated.SetWriteCallback([&](int slot, const WrittenFigure& data,
                                   const std::optional<std::filesystem::path>&) {
       bridge.OnEmulatedWrite(slot, data);
     });
@@ -852,7 +852,7 @@ int main() {
       if (RealPortalBridge::UidOf(*figure) == RealPortalBridge::UidOf(second)) copy_second = slot;
     }
     CHECK(copy_chop >= 0 && copy_second >= 0);
-    emulated.SetWriteCallback([&](int slot, const FigureData& data,
+    emulated.SetWriteCallback([&](int slot, const WrittenFigure& data,
                                   const std::optional<std::filesystem::path>&) {
       bridge.OnEmulatedWrite(slot, data);
     });
@@ -1211,7 +1211,7 @@ int main() {
     Habits real(&inner);
     RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
     std::vector<bool> saved_with_source;
-    emulated.SetWriteCallback([&](int slot, const FigureData& data,
+    emulated.SetWriteCallback([&](int slot, const WrittenFigure& data,
                                   const std::optional<std::filesystem::path>& source) {
       saved_with_source.push_back(source.has_value());
       bridge.OnEmulatedWrite(slot, data);
@@ -1230,6 +1230,36 @@ int main() {
     // Whole now: the game's writes save to the backup file again.
     GameWrite(emulated, copy, 54, 0x66);
     CHECK(saved_with_source.size() == 2 && saved_with_source[1]);
+  }
+
+  // A block of the toy comes in between the game's write and its callback (the bridge has a thread of its own): the game's
+  // figure from before still has zeros there, and they stay off the toy. The bridge's steps run inside the callback here.
+  {
+    SoftwarePortal inner, emulated;
+    Habits real(&inner);
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
+    FigureData toy = chop;
+    for (size_t b = 2; b < kBlockCount; ++b) {
+      if (b % 4 != 3) std::fill_n(toy.begin() + b * kBlockSize, kBlockSize, uint8_t(b));
+    }
+    int steps = 0;
+    emulated.SetWriteCallback([&](int slot, const auto& data, const std::optional<std::filesystem::path>&) {
+      for (int i = 0; i < steps; ++i) bridge.Step(&real);
+      bridge.OnEmulatedWrite(slot, data);
+    });
+    inner.PlaceFigure(0, toy);
+    const int copy = place_early(bridge, &real, emulated);
+    REQUIRE_OR_RETURN(copy >= 0 && emulated.IsLoading(copy));
+    const size_t before = reads(real).size();
+    steps = 6;
+    GameWrite(emulated, copy, 50, 0x77);
+    CHECK(reads(real).size() >= before + 2);  // blocks came in meanwhile
+    Run(bridge, &real);
+    std::fill_n(toy.begin() + 50 * kBlockSize, kBlockSize, uint8_t(0x77));
+    CHECK(inner.Figure(0) == toy);
+    CHECK(emulated.Figure(copy) == toy);
+    CHECK(LoadFigureFile(chop_backup) == toy);
+    CHECK(std::count_if(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'W'; }) == 1);
   }
 
   // Lifted off while its copy loads: the copy goes, and the game's waiting read is answered as one
@@ -1332,7 +1362,7 @@ int main() {
     CHECK(emulated.Figure(copy) == chop);
     CHECK(std::count_if(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'Q'; }) ==
           std::ptrdiff_t(kBlockCount));
-    emulated.SetWriteCallback([&](int slot, const FigureData& data, const std::optional<std::filesystem::path>&) {
+    emulated.SetWriteCallback([&](int slot, const WrittenFigure& data, const std::optional<std::filesystem::path>&) {
       bridge.OnEmulatedWrite(slot, data);
     });
     GameWrite(emulated, copy, 8, 0xA1);
