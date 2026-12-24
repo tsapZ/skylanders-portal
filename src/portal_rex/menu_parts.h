@@ -13,7 +13,6 @@
 
 namespace skylanders::menu_draw {
 
-ImU32 ElementTint(portal::Element element, float brightness = 1.0f, int alpha = 255);
 // "Undead" / "Untot", in the menu's language.
 std::string_view ElementWord(portal::Element element);
 // The game's symbol of the element.

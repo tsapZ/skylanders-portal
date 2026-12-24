@@ -365,7 +365,7 @@ void GradientRect(ImDrawList* dl, ImVec2 a, ImVec2 b, ImU32 top, ImU32 bottom, f
                                                 bottom);
 }
 
-void DrawPanel(ImDrawList* dl, ImVec2 p0, ImVec2 p1) {
+void DrawPanel(ImDrawList* dl, ImVec2 p0, ImVec2 p1, bool glow) {
   // morpheus284's stone frame from the launcher around the panel (the owner 2026-11-18 on the sketch: yes, only the
   // frame, on all menus of all six games), in place of the gold rim. A 9-slice of the card's rim (assets/menu_frame.png,
   // 491 x 959): its 64 px corners keep their shape, the edges stretch, the middle stays open. Its rim (opaque from 7 to
@@ -382,12 +382,12 @@ void DrawPanel(ImDrawList* dl, ImVec2 p0, ImVec2 p1) {
                     r);
   // Slightly see-through, with a magic glow from the top.
   dl->AddRectFilled(p0, p1, Rgba(16, 22, 60, 205), r);
-  const ImVec2 glow{(p0.x + p1.x) / 2, p0.y + S(40)};
+  const ImVec2 light{(p0.x + p1.x) / 2, p0.y + S(40)};
   // Many faint steps: with six the rings showed.
   constexpr int kGlowSteps = 30;
-  for (int i = kGlowSteps; i >= 1; --i) {
+  for (int i = glow ? kGlowSteps : 0; i >= 1; --i) {
     const float g = float(i) / kGlowSteps;
-    dl->AddEllipseFilled(glow, {(p1.x - p0.x) * 0.45f * g, S(220) * g},
+    dl->AddEllipseFilled(light, {(p1.x - p0.x) * 0.45f * g, S(220) * g},
                          IM_COL32(90, 70, 200, 2), 0, 64);
   }
   if (!framed) {

@@ -62,7 +62,7 @@ void TestChoosing() {
 }
 
 void TestBuying() {
-  RunState state = Run("Cynder,Hex,Spyro", 250);
+  RunState state = Run("Cynder;Hex;Spyro", 250);
   ShopPage page;
   Show(page, state);
   page.Move(1);
@@ -106,7 +106,7 @@ void TestLastCoins() {
 
 void TestBoughtElsewhere() {
   // Two pages of one run: the second one still shows a Skylander the first one just bought. Nothing is paid twice.
-  RunState state = Run("Cynder,Hex", 300);
+  RunState state = Run("Cynder;Hex", 300);
   ShopPage one, two;
   Show(one, state);
   Show(two, state);

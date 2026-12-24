@@ -9771,10 +9771,6 @@ void NoteFigureSave(const std::filesystem::path& file, portal::SaveFailure failu
 ImTextureID menu_draw::GameArtTexture(const std::string& key) { return ArtTexture(key); }
 
 // menu_parts.h
-ImU32 menu_draw::ElementTint(portal::Element element, float brightness, int alpha) {
-  return ElementColor(element, brightness, alpha);
-}
-
 std::string_view menu_draw::ElementWord(portal::Element element) { return ElementLabel(element); }
 
 void menu_draw::DrawElementMark(ImDrawList* dl, ImVec2 c, float r, portal::Element element) {

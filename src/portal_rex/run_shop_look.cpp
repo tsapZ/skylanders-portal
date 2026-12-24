@@ -50,13 +50,15 @@ void DrawCard(ImDrawList* dl, ImVec2 c, float k, const std::string& name, bool s
   const ImVec2 a{c.x - U(180), c.y - U(262)}, b{c.x + U(180), c.y + U(262)};
   const portal::SkylanderInfo* sky = FigureOfCharacter(name);
   if (chosen) {
-    // The light behind the menus' chosen picture, round the card.
-    for (int i = 3; i >= 1; --i) {
-      const float out = U(10) + S(6) * float(i);
-      dl->AddRectFilled({a.x - out, a.y - out}, {b.x + out, b.y + out}, Rgba(255, 203, 61, 22), U(50) + out);
+    // The light behind the menus' chosen picture, round the card; only round it, the card is see-through.
+    constexpr int kRings = 16;
+    for (int i = 0; i < kRings; ++i) {
+      const float out = U(11) + S(1.5f) * float(i), left = 1.0f - float(i) / kRings;
+      dl->AddRect({a.x - out, a.y - out}, {b.x + out, b.y + out}, Rgba(255, 203, 61, int(150 * left * left)), U(50) + out, 0,
+                  S(1.5f) + 0.5f);
     }
   }
-  DrawPanel(dl, a, b);
+  DrawPanel(dl, a, b, false);
   DrawSoulGem(dl, {c.x, c.y - U(92)}, U(138), sky, chosen && !sold);
   Centred(dl, BoldFont(), U(31), c.x, c.y + U(86), chosen ? kGold : kWhite, name, U(312));
   if (sky) {
@@ -68,7 +70,7 @@ void DrawCard(ImDrawList* dl, ImVec2 c, float k, const std::string& name, bool s
   }
   dl->AddLine({c.x - U(120), c.y + U(166)}, {c.x + U(120), c.y + U(166)}, Rgba(150, 180, 230, 70), S(2));
   if (sold) {
-    dl->AddRectFilled(a, b, Rgba(10, 17, 46, 165), U(46));
+    dl->AddRectFilled({a.x + U(14), a.y + U(14)}, {b.x - U(14), b.y - U(14)}, Rgba(10, 17, 46, 165), U(38));
     Centred(dl, BoldFont(), U(30), c.x, c.y + U(206), kDim, look.german ? "Verkauft" : "Sold", U(312));
     return;
   }
@@ -80,18 +82,18 @@ void DrawCard(ImDrawList* dl, ImVec2 c, float k, const std::string& name, bool s
 }  // namespace
 
 void DrawSoulGem(ImDrawList* dl, ImVec2 c, float r, const portal::SkylanderInfo* sky, bool chosen) {
-  const portal::Element element = sky ? portal::FigureElement(*sky) : portal::Element::kNone;
+  const ImU32 violet = Rgba(94, 42, 138);  // the gems' own, behind the Skylander
   const ImTextureID frame = GameArtTexture("soulgem:frame");
   if (!frame) {
     const float face = r * 0.86f;
     if (chosen) dl->AddCircleFilled(c, face + S(6), kGold, 64);
-    dl->AddCircleFilled(c, face, ElementTint(element, 0.42f), 64);
+    dl->AddCircleFilled(c, face, violet, 64);
     DrawRoundPicture(dl, c, face, sky);
     return;
   }
-  // The gem's own violet behind the Skylander; the frame's rim lies over the edge of both.
+  // The frame's rim lies over the edge of the picture.
   const float hole = r * (kGemHole + 0.03f);
-  dl->AddCircleFilled(c, hole, Rgba(94, 42, 138), 64);
+  dl->AddCircleFilled(c, hole, violet, 64);
   const ImTextureID inside = sky ? GameArtTexture("soulgem:" + std::to_string(sky->id)) : ImTextureID{};
   if (inside) {
     dl->AddImageRounded(inside, {c.x - hole, c.y - hole}, {c.x + hole, c.y + hole}, {0, 0}, {1, 1}, IM_COL32_WHITE, hole);
