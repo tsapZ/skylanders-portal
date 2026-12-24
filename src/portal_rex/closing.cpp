@@ -6,9 +6,11 @@
 
 #include <rex/logging.h>
 
+#include "dev/input_script.h"
 #include "portal/finish_once.h"
 #include "portal_rex/no_healing.h"
 #include "portal_rex/portal_rex.h"
+#include "portal_rex/settings_menu.h"
 
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
@@ -28,6 +30,15 @@ namespace {
 // shuts down, and calls a window that is quiet for five not responding.
 constexpr std::chrono::milliseconds kClosingLimit{4500};
 
+// For tests: `close` in an input script closes the window as the player does; `quit` is a sudden end, like a crash.
+struct CloseCommand {
+  CloseCommand() {
+    dev::RegisterScriptCommand("close", [](const std::string&) {
+      REXLOG_INFO("Input script: close");
+      CloseGameWindow();
+    });
+  }
+} g_close_command;
 
 #if defined(_WIN32)
 LRESULT CALLBACK ShutdownWindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {

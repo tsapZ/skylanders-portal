@@ -1980,9 +1980,6 @@ void ShutdownSettingsMenu() {
   ShutdownProblemNote();
 }
 
-namespace {
-
-// The game's own window closed as by its X (or Alt+F4): the app shuts down as usual.
 void CloseGameWindow() {
 #if defined(_WIN32)
   EnumWindows(
@@ -2002,6 +1999,8 @@ void CloseGameWindow() {
   SDL_PushEvent(&ev);
 #endif
 }
+
+namespace {
 
 // The same exe with the same command line (without an earlier restart's wait), told to wait for
 // this process; then this one closes.
