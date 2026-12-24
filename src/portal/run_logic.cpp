@@ -5,6 +5,7 @@
 #include <cctype>
 #include <charconv>
 #include <iterator>
+#include <unordered_map>
 #include <utility>
 
 #include "portal/figure_catalog.h"
@@ -213,23 +214,22 @@ bool IsRunCategory(std::string_view category) {
 // unlocked; the sidekick figures before it are companions, IsMiniSidekick). Left out: the vehicles
 // (a gold Tomb Buggy comes back as a variant) and the two Nintendo-only SuperChargers, which the Xbox
 // 360 games don't take.
-const std::vector<std::pair<std::string, int>>& HomeGames() {
-  static const std::vector<std::pair<std::string, int>> homes = [] {
+const std::unordered_map<std::string, int>& HomeGames() {
+  static const std::unordered_map<std::string, int> homes = [] {
     std::vector<std::string> not_run = {NameKey("Hammer Slam Bowser"), NameKey("Turbo Charge Donkey Kong")};
     for (const SkylanderInfo& sky : AllSkylanders()) {
       for (const std::string_view kind : {"Vehicles", "Vehicle Variants"}) {
         if (sky.category == kind) not_run.push_back(NameKey(CharacterName(sky)));
       }
     }
-    std::vector<std::pair<std::string, int>> out;
+    std::unordered_map<std::string, int> out;
     for (const SkylanderInfo& sky : AllSkylanders()) {
       if (!IsRunCategory(sky.category)) continue;
       const std::string key = NameKey(CharacterName(sky));
       const int rank = GameRank(sky.game);
       if (key.empty() || rank < 0 || std::find(not_run.begin(), not_run.end(), key) != not_run.end()) continue;
-      auto it = std::find_if(out.begin(), out.end(), [&](const auto& h) { return h.first == key; });
-      if (it == out.end()) out.emplace_back(key, rank);
-      else it->second = std::min(it->second, rank);
+      const auto [it, added] = out.emplace(key, rank);
+      if (!added) it->second = std::min(it->second, rank);
     }
     return out;
   }();
@@ -237,11 +237,8 @@ const std::vector<std::pair<std::string, int>>& HomeGames() {
 }
 
 int HomeRank(std::string_view character) {
-  const std::string key = NameKey(character);
-  for (const auto& [k, rank] : HomeGames()) {
-    if (k == key) return rank;
-  }
-  return -1;
+  const auto it = HomeGames().find(NameKey(character));
+  return it != HomeGames().end() ? it->second : -1;
 }
 
 // The Minis' characters, by NameKey: no game has a Soul Gem for them (Trap Team's are toys 450-485,
@@ -368,13 +365,17 @@ std::string Without(std::string_view list, std::string_view name) {
   return out;
 }
 
-// The element of a character's first figure in the catalog.
+// The element of a character's first figure in the catalog; the list is built once.
 Element ElementOfCharacter(std::string_view name) {
-  const std::string key = NameKey(name);
-  for (const SkylanderInfo& sky : AllSkylanders()) {
-    if (IsRunCategory(sky.category) && NameKey(CharacterName(sky)) == key) return FigureElement(sky);
-  }
-  return Element::kNone;
+  static const std::unordered_map<std::string, Element> elements = [] {
+    std::unordered_map<std::string, Element> out;
+    for (const SkylanderInfo& sky : AllSkylanders()) {
+      if (IsRunCategory(sky.category)) out.emplace(NameKey(CharacterName(sky)), FigureElement(sky));
+    }
+    return out;
+  }();
+  const auto it = elements.find(NameKey(name));
+  return it != elements.end() ? it->second : Element::kNone;
 }
 
 }  // namespace
