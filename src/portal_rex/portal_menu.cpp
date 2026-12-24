@@ -70,6 +70,7 @@
 #include "portal/network_pad_block.h"
 #include "portal/picture_shape.h"
 #include "portal/run_logic.h"
+#include "portal/run_way_text.h"
 #include "portal_rex/network_figures.h"
 #include "portal_rex/network_pad.h"
 #include "portal_rex/portal_menu_input.h"
@@ -5167,7 +5168,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   struct OptionRow {
     enum class Kind {
       kLeave, kGame, kOwnedOnly, kOwnedFirst, kAskVersion, kWishes, kClassic, kGameMode,  // the first page
-      kRunMode, kRunRandom, kRunPick, kRunShop, kShop, kRedraw, kTeamSize, kNoHealing, kNewRun  // the page "Game mode"
+      kRunMode, kRunWay, kRunRandom, kRunPick, kRunShop, kShop, kRedraw, kTeamSize, kNoHealing, kNewRun  // the page "Game mode"
     } kind;
     std::string game;
   };
@@ -5181,6 +5182,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       const portal::run::Mode mode = page->mode();
       const bool in_run = mode == kSoulGems || mode == kNuzlocke;
       rows.push_back({OptionRow::Kind::kRunMode, {}});
+      if (mode == kNuzlocke) rows.push_back({OptionRow::Kind::kRunWay, {}});
       if (in_run) {
         rows.push_back({OptionRow::Kind::kRunRandom, {}});
         rows.push_back({OptionRow::Kind::kRunPick, {}});
@@ -5247,6 +5249,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       case portal::run::Mode::kNuzlocke: break;
     }
     return "Nuzlocke";
+  }
+
+  // The row "New Skylanders" says something else than the Nuzlocke run under way goes by.
+  static bool WayOfNextRun(bool gems) {
+    const run::Standing now = run::CurrentStanding();
+    return now.begun && now.gems != gems;
   }
 
   // One change on the page "Game mode", and what the page says then.
@@ -5330,6 +5338,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         option_ = 0;
         return;
       // The page "Game mode": only the copy changes, the lists stay.
+      case OptionRow::Kind::kRunWay: {
+        const bool gems = EditMode([](auto& page) { page.Switch("run_nuzlocke_gems"); }).On("run_nuzlocke_gems");
+        REXLOG_INFO("Portal menu: run: new Skylanders by {}", gems ? "Soul Gems" : "finished levels");
+        if (WayOfNextRun(gems)) ShowToast(run_way_text::kNextRun.In(German()), 3.5f);
+        return;
+      }
       case OptionRow::Kind::kRunRandom: {
         const bool on = EditMode([](auto& page) { page.Switch("run_level_random"); }).On("run_level_random");
         REXLOG_INFO("Portal menu: run: random Skylander after a level {}", on ? "on" : "off");
@@ -5758,6 +5772,18 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kGold, T(Text::kGameMode));
           if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, T(Text::kGameModeInfo));
           continue;
+        case OptionRow::Kind::kRunWay: {
+          const bool gems = page.On("run_nuzlocke_gems"), german = German();
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, run_way_text::kTitle.In(german));
+          const run_way_text::Line& info = WayOfNextRun(gems) ? run_way_text::kNextRun
+                                           : gems             ? run_way_text::kGemsInfo
+                                                              : run_way_text::kLevelsInfo;
+          if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, info.In(german));
+          const std::string value = (gems ? run_way_text::kGems : run_way_text::kLevels).In(german);
+          const ImVec2 vs = TextSize(BoldFont(), S(23), value.c_str());
+          Label(dl, BoldFont(), S(23), {r1.x - vs.x - S(24), mid}, kGold, value);
+          continue;
+        }
         case OptionRow::Kind::kRunRandom:
           label = T(Text::kRunRandom);
           on = page.On("run_level_random");
@@ -5783,6 +5809,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                                : normal    ? Text::kModeNormalInfo
                                : challenge ? Text::kChallengeInfo
                                            : Text::kSoulGemRunInfo);
+          if (nuzlocke && page.On("run_nuzlocke_gems")) info = run_way_text::kNuzlockeInfo.In(German());
           if (nuzlocke) {
             // Under way (nobody is in it before the page is left): how it stands instead of the rules.
             const run::Standing now = run::CurrentStanding();
@@ -10753,10 +10780,10 @@ bool PutBackWantedSkylander() {
 
 uint32_t WantedBackCount() { return g_wanted_back_count.load(); }
 
-// A Skylander's Soul Gem movie opened (soul_gems.h, the game's file thread): in a Soul Gem run it
-// joins, and the player sees so.
+// A Skylander's Soul Gem movie opened (soul_gems.h, the game's file thread): in a Soul Gem run, or a
+// Nuzlocke run by Soul Gems, it joins, and the player sees so.
 static void RunSoulGemFound(const std::string& skylander, bool from_save) {
-  if (!g_app_context || !REXCVAR_GET(run_soul_gems)) return;
+  if (!g_app_context || !run::Active()) return;
   g_app_context->CallInUIThread([skylander, from_save] {
     if (!run::SoulGemFound(skylander, from_save)) return;
     char line[256];

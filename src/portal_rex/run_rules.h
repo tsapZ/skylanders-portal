@@ -14,6 +14,8 @@
 //   reasons). How a finished level brings its Skylanders (Core of Light #284, the owner 2026-12-22):
 //   run_level_random, on, at random; run_level_pick, off, the player chooses one of three or takes
 //   coins instead; run_shop, off, coins per level and a small shop whose stock changes with a level.
+// - Nuzlocke run (run_nuzlocke, Core of Light #263): run_logic.h. Its new Skylanders come with finished levels, or, with
+//   run_nuzlocke_gems, by Soul Gems, and levels only bring those without one in the game. A run keeps the way it began with.
 // - Team size (run_team_size, 0 = off, 1 to 6): in a level, each player puts on at most that many
 //   different Skylanders (a placement is one member, a swapper's two halves too); the teams start
 //   empty when the level changes (dev/where.h), and the hubs don't count. Without a run the game mode is Challenge then.
@@ -41,6 +43,7 @@ REXCVAR_DECLARE(bool, run_level_pick);
 REXCVAR_DECLARE(bool, run_shop);
 REXCVAR_DECLARE(bool, run_nuzlocke);
 REXCVAR_DECLARE(bool, run_nuzlocke_offered);
+REXCVAR_DECLARE(bool, run_nuzlocke_gems);
 REXCVAR_DECLARE(int32_t, run_redraw);
 REXCVAR_DECLARE(int32_t, run_team_size);
 
@@ -101,6 +104,8 @@ struct Standing {
   std::vector<std::string> alive, fallen;
   size_t levels = 0;
   bool lost = false;
+  bool begun = false;  // RunBegun: `gems` counts until a new run, whatever run_nuzlocke_gems says by now
+  bool gems = false;
 };
 Standing CurrentStanding();
 
@@ -159,7 +164,8 @@ bool TeamRefuses(uint32_t user, const portal::SkylanderInfo& lead, bool german, 
 void Placed(uint32_t user, const portal::SkylanderInfo& lead);
 
 // A Skylander's Soul Gem was found (its catalog or game name): true if that frees it now (not a
-// starter, not free yet, not in a hub unless the find came from the save). Writes the run file.
+// starter, not free yet, not in a hub unless the find came from the save; in a Nuzlocke run only with
+// run_nuzlocke_gems, and nobody who fell). Writes the run file.
 bool SoulGemFound(std::string_view skylander, bool from_save = false);
 
 // A level was finished (the game's own signal): the Skylanders its first finish in this run frees,

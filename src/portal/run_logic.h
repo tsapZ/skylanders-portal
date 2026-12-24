@@ -83,6 +83,9 @@ struct RunState {
   std::string packs;      // the packs to choose a first Skylander from, one in each
   uint32_t starters = 0;  // who has taken a first Skylander from the packs: bit 0 the first player, bit 1 the second, ...
   uint32_t redrawn = 0;   // how often the packs were drawn again
+  // New Skylanders come by Soul Gems (run_nuzlocke_gems): the line "way=gems". Without it, as in every run from before the
+  // choice was there, by finished levels. Chosen when the run begins (ChooseWay) and the same until a new one.
+  bool gems = false;
   // Which rules the functions below go by. Not in the file: the file it was read from says it.
   bool nuzlocke = false;
   // A Nuzlocke run: only these can come, as keys (NameKey); empty: everyone. The ones the menu can put on, since
@@ -143,6 +146,17 @@ bool Buy(RunState& state, std::string_view name);
 // first Skylander comes from one of three packs; a level finished for the first time brings one new Skylander (at random,
 // or one of three to choose); one that falls is gone for the whole run. Soul Gems bring nobody. FinishLevel, TakeOffer,
 // DeclineOffer, RefreshOffer and Buy above follow these rules for a state with `nuzlocke`.
+// With RunState::gems the others come as in a Soul Gem run instead: a Soul Gem brings its Skylander (FindGem), and levels,
+// choices and the shop bring those the game has no Soul Gem for, all of them by the last story level.
+
+// Whether the run has begun: somebody is or was in it, or a level counts already.
+bool RunBegun(const RunState& state);
+// How new Skylanders come into a Nuzlocke run, as the setting says it now; nothing changes in one that has begun.
+void ChooseWay(RunState& state, bool gems);
+// `name`'s Soul Gem was found in `game`: they join the run. False when nobody comes: in the run already, fallen, a starter
+// of a Soul Gem run, a Nuzlocke run by finished levels, or a gem that isn't a Skylander's this run could bring (Imaginators
+// has some for its battle classes).
+bool FindGem(RunState& state, std::string_view game, std::string_view name);
 
 // Everyone who can turn up in `game`: each character it can use, the starters and those with a Soul Gem too.
 // `only`: as RunState::only.
@@ -174,7 +188,7 @@ bool RunLost(const RunState& state);
 // file. The settings it may have; other names are left alone (a newer version's).
 inline constexpr std::string_view kModeSettings[] = {"run_soul_gems", "run_nuzlocke", "run_level_random", "run_level_pick",
                                                      "run_shop",      "run_redraw",   "run_team_size",
-                                                     "run_no_healing"};
+                                                     "run_no_healing", "run_nuzlocke_gems"};
 // The lines of `text` with a name of kModeSettings and a value, in the file's order, each name once (its last line).
 std::vector<std::pair<std::string, std::string>> ParseModeFile(std::string_view text);
 // `text` with `name` set to `value`: its line replaced, or added at the end. Every other line stays.

@@ -44,6 +44,9 @@ REXCVAR_DEFINE_BOOL(run_nuzlocke, false, "Portal",
 REXCVAR_DEFINE_BOOL(run_nuzlocke_offered, true, "Portal",
                     "The Game mode row in the portal menu also goes to Nuzlocke. "
                     "run_nuzlocke works without it");
+REXCVAR_DEFINE_BOOL(run_nuzlocke_gems, false, "Portal",
+                    "Nuzlocke run: a Soul Gem found brings its Skylander, and finished levels only bring those without a "
+                    "Soul Gem in the game. Off, new ones come with finished levels alone. A run keeps what it began with");
 REXCVAR_DEFINE_INT32(run_redraw, 1, "Portal", "Nuzlocke run: how often the three packs can be drawn again")
     .range(0, 3);
 REXCVAR_DEFINE_INT32(run_team_size, 0, "Portal",
@@ -160,6 +163,9 @@ void Write(const logic::RunState& state) {
   g_file.time = std::filesystem::last_write_time(g_file.path, ec);
   g_file.checked = Clock::now();
 }
+
+// The rules a run that begins now goes by; before every change that can begin one (g_mutex held).
+void ChooseWay(logic::RunState& state) { logic::ChooseWay(state, REXCVAR_GET(run_nuzlocke_gems)); }
 
 // The rules' random numbers.
 logic::Random Draw() {
@@ -433,7 +439,10 @@ std::vector<std::string> Packs(uint32_t user) {
 
 std::string OpenPack(uint32_t user, size_t index) {
   std::string name;
-  Change([&](logic::RunState& state) { return !(name = logic::OpenPack(state, user, index)).empty(); }, "a pack opened", {});
+  Change([&](logic::RunState& state) {
+    ChooseWay(state);
+    return !(name = logic::OpenPack(state, user, index)).empty();
+  }, "a pack opened", {});
   if (!name.empty()) REXLOG_INFO("Run: {} came out of the pack", name);
   return name;
 }
@@ -468,6 +477,8 @@ Standing CurrentStanding() {
   out.fallen = logic::SplitList(state.fallen);
   out.levels = logic::SplitList(state.done).size();
   out.lost = logic::RunLost(state);
+  out.begun = logic::RunBegun(state);
+  out.gems = state.gems;
   return out;
 }
 
@@ -572,8 +583,7 @@ void Placed(uint32_t user, const portal::SkylanderInfo& lead) {
 }
 
 bool SoulGemFound(std::string_view skylander, bool from_save) {
-  // A Nuzlocke run gets nobody from a Soul Gem.
-  if (Nuzlocke() || !REXCVAR_GET(run_soul_gems) || logic::NameKey(skylander).empty()) return false;
+  if (!Active() || logic::NameKey(skylander).empty()) return false;
   // A movie in a hub can be one watched again; a gem's bit in the save comes only from a pickup (Swap
   // Force has two gems in its hub, Woodburrow).
   if (const std::string level = dev::CurrentLevel(); !from_save && logic::IsHubLevel(level)) {
@@ -587,10 +597,16 @@ bool SoulGemFound(std::string_view skylander, bool from_save) {
     REXLOG_WARN("Run: {}'s Soul Gem not saved, the run file can't be read right now", skylander);
     return false;
   }
-  if (logic::IsStarter(ThisGame(), skylander) || logic::ListHas(state.open, skylander)) return false;
-  state.open = logic::ListAdd(state.open, skylander);
-  // The run was played in this game: its starters stay free in the games after it (run_logic.h WithStarters).
-  state.open = logic::WithStarters(state.open, ThisGame());
+  ChooseWay(state);
+  if (!logic::FindGem(state, ThisGame(), skylander)) {
+    if (state.nuzlocke && state.gems) {
+      REXLOG_INFO("Run: {}'s Soul Gem brings nobody ({})", skylander,
+                  logic::ListHas(state.fallen, skylander) ? "fallen"
+                  : logic::ListHas(state.open, skylander) ? "in the run already"
+                                                          : "not a Skylander this run can bring");
+    }
+    return false;
+  }
   Write(state);
   REXLOG_INFO("Run: {}'s Soul Gem found, {} free in this run", skylander, logic::SplitList(state.open).size());
   return true;
@@ -607,6 +623,7 @@ std::vector<std::string> LevelFinished(std::string_view level) {
     return freed;
   }
   if (game.empty() || !logic::FirstFinish(game, level, state.done)) return freed;
+  ChooseWay(state);
   const logic::RunRules rules{REXCVAR_GET(run_level_random), REXCVAR_GET(run_level_pick), REXCVAR_GET(run_shop)};
   freed = logic::FinishLevel(state, game, level, g_story, rules, Draw());
   Write(state);
