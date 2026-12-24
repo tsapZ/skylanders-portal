@@ -10552,24 +10552,26 @@ void StartFigurePictureCache(std::filesystem::path dir, int pictures_version) {
 
 namespace {
 
-// The element symbols the menu shows ("element:<name>" from the art provider) and the special toys' ("kind:<name>"), as
-// element-<name>.png and kind-<name>.png for the launcher's figure library and the other games. Asked for a few rounds
+// The element symbols the menu shows ("element:<name>" from the art provider), the special toys' ("kind:<name>") and
+// Imaginators' battle classes' ("class:<name>"), as element-<name>.png, kind-<name>.png and class-<name>.png for the
+// launcher's figure library and the other games. Asked for a few rounds
 // (some games read them on demand once asked); the ones a game doesn't have (Light and Dark before Trap Team) never
 // come. A file once there is kept.
 void WriteElementPictures(const std::filesystem::path& dir) {
   namespace fs = std::filesystem;
   using namespace std::chrono_literals;
-  static constexpr std::string_view kSymbols[] = {
+  std::vector<std::string> symbols = {
       "element:magic", "element:earth", "element:water", "element:fire",  "element:tech", "element:undead", "element:life",
       "element:air",   "element:light", "element:dark",  "element:kaos", "kind:swapper", "kind:sensei"};
+  for (const portal::BattleClass& c : portal::kBattleClasses) symbols.push_back(std::string("class:") + c.picture);
   const auto file_of = [&](std::string key) {
     std::replace(key.begin(), key.end(), ':', '-');
     return dir / (key + ".png");
   };
   std::error_code ec;
   std::vector<std::string> missing;
-  for (const std::string_view symbol : kSymbols) {
-    if (!fs::exists(file_of(std::string(symbol)), ec)) missing.emplace_back(symbol);
+  for (const std::string& symbol : symbols) {
+    if (!fs::exists(file_of(symbol), ec)) missing.push_back(symbol);
   }
   size_t written = 0;
   int empty_rounds = 0;
@@ -10596,7 +10598,7 @@ void WriteElementPictures(const std::filesystem::path& dir) {
     // Done once three rounds in a row add none while the game has given some (in this run or an earlier one): the rest
     // it doesn't have. Not after the first: Swap Force reads its Swappers' symbol only once it was asked for.
     empty_rounds = images.empty() ? empty_rounds + 1 : 0;
-    if (empty_rounds >= 3 && missing.size() < std::size(kSymbols)) break;
+    if (empty_rounds >= 3 && missing.size() < symbols.size()) break;
     for (const auto& [symbol, image] : images) {
       if (image->width > 0 && image->height > 0 &&
           image->rgba.size() >= size_t(image->width) * image->height * 4 &&

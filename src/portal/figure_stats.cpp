@@ -65,6 +65,36 @@ std::optional<std::array<uint8_t, 0x70>> ReadArea(const FigureData& data, uint8_
   return area;
 }
 
+// The battle class in a creation crystal's creation, `area` being its first seven blocks as ReadArea gives them; nullopt
+// for a layout the game doesn't take. As Imaginators reads it (2026-12-24, the disc's program at 82E94D50, 82E70720 and
+// 82E88600; the title update 1.1.0's is the same code at 82E96898, 82E720B0 and 82E89F28):
+//   - the creation is the data blocks without the sector trailers. Its first byte is '0', with the signature of the
+//     values' layout at +0x08, or 0xEA in an older form without those 8 bytes, where the signature is the first word.
+//     The game takes nothing else, and it has one layout (LooseData/GlobalCYOSParams.igz, 74 values).
+//   - the values are packed bit by bit, low bits first, from bit 96 on (bit 32 in the older form): parts, sizes, colours,
+//     the three powers, then "Class" at bit 568 with 7 bits, all ones for none. The top bit of its byte is the aura's.
+// Until then the byte before it was taken for the class. It holds the upper bits of "TertiaryPower", the secret
+// technique: the same within a class while its number lies in that class's own four, as on the premade crystals.
+std::optional<uint8_t> CreationClass(const std::array<uint8_t, 0x70>& area) {
+  constexpr uint32_t kSignature = 0x458D186A;
+  constexpr uint32_t kOldSignature = 0x4A5B9DEA;  // its low byte is the 0xEA
+  constexpr uint8_t kClassByte = 0x47;            // bit 568
+  constexpr uint8_t kNone = 0x7F;
+  uint8_t at = kClassByte;
+  if (area[0x00] == '0') {
+    if (ReadU32LE(&area[0x08]) != kSignature) return std::nullopt;
+  } else if (area[0x00] == 0xEA) {
+    if (ReadU32LE(&area[0x00]) != kOldSignature) return std::nullopt;
+    at -= 0x08;
+  } else {
+    return std::nullopt;
+  }
+  // The third block of the area (blocks 0x13 and 0x2F) is the sector trailer.
+  const uint8_t value = area[at + (at >= 0x20 ? kBlockSize : 0)] & 0x7F;
+  if (value == kNone) return std::nullopt;
+  return value;
+}
+
 // nullopt when the crypto provider fails and the header cannot be checked, otherwise whether it
 // checks out. Keeping the two apart lets the writers refuse the whole figure on provider failure
 // instead of mistaking it for an area that simply has no save data.
@@ -224,14 +254,13 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
     if (!e0 || !e1) return std::nullopt;
     // On a creation crystal these blocks hold its creation instead: CPortalTag::getCreatorData takes
     // the 0xD0 bytes right after the main area in use, so the copy follows that area and has no
-    // sequence of its own. A blank crystal's doesn't start with '0' (CCYOSParamsComponent::findFormat).
+    // sequence of its own.
     const bool newer1 = crystal ? which == 1 : !extra0 || (extra1 && Newer((*e0)[0x02], (*e1)[0x02]));
     const Block& extra = newer1 ? *e1 : *e0;
     const auto extra_area = ReadArea(data, kExtraAreas[newer1 ? 1 : 0]);
     if (!extra_area) return std::nullopt;
-    // A raw-empty copy decrypts to noise, which could start with '0' by chance.
-    const bool creation = crystal && (newer1 ? extra1 : extra0) && (*extra_area)[0x00] == '0';
-    if (creation) stats.creation_class = (*extra_area)[0x56];
+    // A raw-empty copy decrypts to noise.
+    if (crystal && (newer1 ? extra1 : extra0)) stats.battle_class = CreationClass(*extra_area);
     flags2 = ReadU16LE(&extra[0x06]);
     // A crystal counts only the first part: the later games' parts would be bytes of its creation.
     if (!crystal && (area[0x16] & 1)) xp += ReadU16LE(&extra[0x03]) + ReadU32LE(&extra[0x08]);

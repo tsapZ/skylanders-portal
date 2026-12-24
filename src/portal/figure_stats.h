@@ -32,10 +32,10 @@ struct FigureStats {
   uint8_t platforms;   // bit 0 Wii, bit 1 Xbox 360, bit 2 PS3
   std::optional<FigureDate> last_played;
   // Imaginators: the battle class a creation crystal's Imaginator was made with, the game's own
-  // number (0 Knight, 1 Swashbuckler, 2 Brawler, 3 Sentinel, 5 Quickshot, 6 Bowslinger,
-  // 7 Bazooker, 8 Sorcerer, 10 Smasher, 11 Ninja). Only on a crystal holding an Imaginator; none on a
-  // blank crystal or any other figure.
-  std::optional<uint8_t> creation_class;
+  // number (1 Knight to 10 Bazooker, figure_info.h FindBattleClass). Only on a crystal holding an
+  // Imaginator; none on a blank crystal or any other figure. (Called creation_class until
+  // 2026-12-24, with other numbers: that was a part of the secret technique, see the .cpp.)
+  std::optional<uint8_t> battle_class;
 };
 
 // Upgrades bought: the upgrade bits without the two path bits.

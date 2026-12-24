@@ -184,6 +184,31 @@ int main() {
   CHECK(kind("Hot Streak") == ToyKind::kNone);
   CHECK(kind("King Pen") == ToyKind::kSensei);
   CHECK(kind("Sparx Dragonfly") == ToyKind::kNone);
+  // Imaginators' battle classes: the game's numbers, and the class each Sensei teaches.
+  auto teaches = [](std::string_view name) {
+    const SkylanderInfo* sky = ByName(name);
+    const BattleClass* c = sky ? SenseiBattleClass(sky->id) : nullptr;
+    return std::string_view(c ? c->english : "none");
+  };
+  CHECK(teaches("Ambush") == "Knight");
+  CHECK(teaches("King Pen") == "Brawler");
+  CHECK(teaches("Tae Kwon Crow") == "Ninja");
+  CHECK(teaches("Golden Queen") == "Sorcerer");
+  CHECK(teaches("Wolfgang") == "Bowslinger");
+  CHECK(teaches("Buckshot") == "Bowslinger");
+  CHECK(teaches("Hood Sickle") == "Sentinel");
+  CHECK(teaches("Kaos") == "none");
+  CHECK(teaches("Spyro") == "none");
+  CHECK(!SenseiBattleClass(600) && !SenseiBattleClass(632));
+  size_t senseis = 0;
+  for (const SkylanderInfo& sky : AllSkylanders()) {
+    if (sky.category != "Senseis" && sky.category != "Villain Senseis") continue;
+    ++senseis;
+    CHECK(SenseiBattleClass(sky.id) || CharacterName(sky) == "Kaos");
+  }
+  CHECK(senseis >= 31);
+  for (const BattleClass& c : kBattleClasses) CHECK(FindBattleClass(c.number) == &c);
+  CHECK(!FindBattleClass(0) && !FindBattleClass(11) && !FindBattleClass(127));
   CHECK(ElementName(Element::kTech) == "Tech");
   CHECK(ElementName(Element::kKaos) == "Kaos");
   CHECK(ElementName(Element::kNone).empty());

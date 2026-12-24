@@ -233,8 +233,8 @@ int main() {
   }
 
   // A creation crystal (Air, Angel design): its second area pair holds the creation, the copy
-  // after the main area in use, from the byte '0' on. Its class is read there, its XP is the first
-  // part alone, and its upgrade bits are Flags1's fourteen.
+  // after the main area in use. Its class is read there, its XP is the first part alone, and its
+  // upgrade bits are Flags1's fourteen.
   {
     FigureData d = CreateBlankFigure(682, 0x5202, {0x31, 0x32, 0x33, 0x34});
     Area older = MakeArea(500, 0, 0, 1);
@@ -245,7 +245,7 @@ int main() {
     WriteArea(d, 0x24, a);
     auto stats = ParseFigureStats(d);
     REQUIRE_OR_RETURN(stats.has_value());
-    CHECK(!stats->creation_class.has_value());  // blank: no creation yet
+    CHECK(!stats->battle_class.has_value());  // blank: no creation yet
     CHECK(stats->xp == 24800);
     CHECK(stats->upgrades == 0x3FFF);
 
@@ -265,11 +265,11 @@ int main() {
       WriteArea(lone, 0x24, a);
       FigureBlock head{};
       head[0x00] = '0';
-      Put32(&head[0x08], 0x89ABCDEF);
+      Put32(&head[0x08], 0x458D186A);
       WriteBlock(lone, 0x11, head);
       stats = ParseFigureStats(lone);
       REQUIRE_OR_RETURN(stats.has_value());
-      CHECK(!stats->creation_class.has_value());
+      CHECK(!stats->battle_class.has_value());
     }
 
     // A creation in each copy; its third byte is no sequence, so only the main area decides.
@@ -278,18 +278,65 @@ int main() {
       head[0x00] = '0';
       head[0x02] = start == 0x11 ? 5 : 4;
       Put16(&head[0x03], 0x1234);
-      Put32(&head[0x08], 0x89ABCDEF);
+      Put32(&head[0x08], 0x458D186A);
       WriteBlock(d, start, head);
       FigureBlock with_class{};
-      with_class[0x06] = start == 0x11 ? 2 : 11;  // Brawler in the older copy, Ninja in the newer
+      with_class[0x07] = start == 0x11 ? 5 : 4;  // Brawler in the older copy, Ninja in the newer
       WriteBlock(d, uint8_t(start + 5), with_class);
     }
     stats = ParseFigureStats(d);
     REQUIRE_OR_RETURN(stats.has_value());
-    REQUIRE_OR_RETURN(stats->creation_class.has_value());
-    CHECK(*stats->creation_class == 11);
+    REQUIRE_OR_RETURN(stats->battle_class.has_value());
+    CHECK(*stats->battle_class == 4);
     CHECK(stats->xp == 24800);
     CHECK(stats->level == 9);
+  }
+
+  // A creation's class in both of the game's forms, with everything round it set: the values are packed bit by bit, so the
+  // class shares its byte with the aura and lies right after the secret technique.
+  {
+    // The creation as the game packs it, written after the first main area (the sector trailers left out).
+    const auto written = [](uint8_t form, uint32_t signature, uint32_t battle_class, uint32_t technique, uint32_t aura) {
+      std::array<uint8_t, 0x60> made{};
+      const auto put = [&made](size_t bit, size_t bits, uint32_t value) {
+        for (size_t i = 0; i < bits; ++i) {
+          if (value >> i & 1) made[(bit + i) / 8] |= uint8_t(1u << ((bit + i) % 8));
+        }
+      };
+      const size_t less = form == '0' ? 0 : 64;
+      made[0] = form;
+      put(64 - less, 32, signature);
+      put(558 - less, 10, technique);  // TertiaryPower, 21000 on; all ones: none
+      put(568 - less, 7, battle_class);
+      put(575 - less, 6, aura);
+      FigureData d = CreateBlankFigure(684, 0x5206, {0x51, 0x52, 0x53, 0x54});
+      WriteArea(d, 0x08, MakeArea(1000, 0, 0, 1));
+      size_t from = 0;
+      for (const uint8_t block : {0x11, 0x12, 0x14, 0x15, 0x16, 0x18}) {
+        FigureBlock b{};
+        std::memcpy(b.data(), &made[from], b.size());
+        WriteBlock(d, block, b);
+        from += b.size();
+      }
+      const auto stats = ParseFigureStats(d);
+      return stats ? stats->battle_class : std::optional<uint8_t>(0xFF);
+    };
+    for (const uint32_t technique : {0u, 45u, 63u, 512u, 0x3FFu}) {  // a class's own, one outside them, none
+      for (const uint32_t aura : {0u, 1u, 0x3Fu}) {
+        for (uint32_t c = 1; c <= 10; ++c) {
+          CHECK(written('0', 0x458D186A, c, technique, aura) == uint8_t(c));
+          CHECK(written(0xEA, 0x4A5B9DEA, c, technique, aura) == uint8_t(c));
+        }
+        CHECK(written('0', 0x458D186A, 0x7F, technique, aura) == std::nullopt);  // none chosen
+        CHECK(written(0xEA, 0x4A5B9DEA, 0x7F, technique, aura) == std::nullopt);
+      }
+    }
+    // What the game doesn't take: another layout's signature, another first byte.
+    CHECK(written('0', 0x4A5B9DEA, 3, 22, 0) == std::nullopt);
+    CHECK(written('0', 0, 3, 22, 0) == std::nullopt);
+    CHECK(written(0xEA, 0x4A5B9CEA, 3, 22, 0) == std::nullopt);
+    CHECK(written(0x00, 0x458D186A, 3, 22, 0) == std::nullopt);
+    CHECK(written('1', 0x458D186A, 3, 22, 0) == std::nullopt);
   }
 
   // A crystal's name is UTF-8, in the two halves of the main area: accents stay, broken bytes go.

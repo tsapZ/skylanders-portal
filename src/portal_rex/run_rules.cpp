@@ -258,10 +258,10 @@ std::unordered_map<uint8_t, KnownClass> g_crystal_classes;
 
 // The class of a creation crystal whose Imaginator is locked in this run, else null. UI thread.
 const KnownClass* LockedCrystalClass(const portal::SkylanderInfo& sky, const portal::FigureStats* stats) {
-  if (!Active() || !stats || !stats->creation_class || sky.category != "Creation Crystals") {
+  if (!Active() || !stats || !stats->battle_class || sky.category != "Creation Crystals") {
     return nullptr;
   }
-  const uint8_t number = *stats->creation_class;
+  const uint8_t number = *stats->battle_class;
   auto known = g_crystal_classes.find(number);
   if (known == g_crystal_classes.end()) {
     CrystalClassProvider provider;

@@ -144,7 +144,7 @@ struct FigureTrait {
 using FigureTraitProvider = std::function<std::optional<FigureTrait>(uint16_t id, uint16_t variant)>;
 void SetFigureTraitProvider(FigureTraitProvider provider);
 // A trait kept on the figure itself rather than given by the toy, e.g. the battle class an
-// Imaginators creation crystal's Imaginator was made with (FigureStats::creation_class). Asked
+// Imaginators creation crystal's Imaginator was made with (FigureStats::battle_class). Asked
 // first when the menu has a file of the figure (the one played last), else the provider above.
 using FigureStatsTraitProvider = std::function<std::optional<FigureTrait>(
     uint16_t id, uint16_t variant, const portal::FigureStats& stats)>;

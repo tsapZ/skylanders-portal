@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -50,6 +51,35 @@ std::string VersionBadge(const SkylanderInfo& sky);
 // variants are of their base figure's kind; plain Skylanders, items and vehicles have none.
 enum class ToyKind { kNone, kGiant, kSwapper, kTrapMaster, kSuperCharger, kSensei };
 ToyKind ToyKindOf(const SkylanderInfo& sky);
+
+// Imaginators' ten battle classes, a creation crystal's (FigureStats::battle_class) and a Sensei's. `picture`: the class's
+// name in the art keys ("class:Knight") and in the shared picture folders ("class-Knight.png"), as the game's own files
+// spell it.
+struct BattleClass {
+  uint8_t number;  // the game's own
+  const char* picture;
+  const char* english;
+  const char* german;
+};
+// Numbers and Senseis from the game's class table (LooseData/CYOSClassDataList.igz in JuiceDomain_FrontEnd.pak, a
+// CCYOSClassData each: +0x10 the number, +0x28 its character file, +0x54 its Senseis' toy ids), read 2026-12-24;
+// CYOSClassDefaults.igz has the same numbers beside the classes' names. The German names are the game's.
+inline constexpr std::array<BattleClass, 10> kBattleClasses = {{
+    {1, "Knight", "Knight", "Ritter"},
+    {2, "Bowslinger", "Bowslinger", "Bogenk\xC3\xA4" "mpfer"},
+    {3, "Quickshot", "Quickshot", "Schnellsch\xC3\xBC" "tze"},
+    {4, "Ninja", "Ninja", "Ninja"},
+    {5, "Brawler", "Brawler", "Boxer"},
+    {6, "Smasher", "Smasher", "Schmetterer"},
+    {7, "Scorcerer", "Sorcerer", "Zauberer"},  // the picture's name is misspelt on the disc
+    {8, "Swashbuckler", "Swashbuckler", "S\xC3\xA4" "belrassler"},
+    {9, "Sentinel", "Sentinel", "W\xC3\xA4" "chter"},
+    {10, "Bazooker", "Bazooker", "Panzerbrecher"},
+}};
+// By the game's number; nullptr for any other (11 is Kaos' own class, 14 to 16 are for enemies).
+const BattleClass* FindBattleClass(uint8_t number);
+// The class a Sensei teaches, by the toy's id (the villain Senseis too); nullptr for Kaos and every other toy.
+const BattleClass* SenseiBattleClass(uint16_t id);
 
 // English element name ("Magic"), empty for kNone.
 std::string_view ElementName(Element element);

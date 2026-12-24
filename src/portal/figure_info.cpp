@@ -285,6 +285,18 @@ ToyKind ToyKindOf(const SkylanderInfo& sky) {
   return ToyKind::kNone;
 }
 
+const BattleClass* FindBattleClass(uint8_t number) {
+  return number >= 1 && number <= kBattleClasses.size() ? &kBattleClasses[number - 1] : nullptr;
+}
+
+const BattleClass* SenseiBattleClass(uint16_t id) {
+  // The class numbers of the toys 601 to 631; 627 is Kaos (class 11).
+  static constexpr uint8_t kClassOf[] = {5, 6, 6, 4, 7, 9, 5, 9, 1, 3, 9, 4, 7, 2, 6, 7,
+                                         4, 2, 8, 10, 10, 8, 5, 1, 2, 8, 0, 1, 3, 5, 7};
+  if (id < 601 || id >= 601 + std::size(kClassOf)) return nullptr;
+  return FindBattleClass(kClassOf[id - 601]);
+}
+
 std::string_view ElementName(Element element) {
   switch (element) {
     case Element::kMagic:
