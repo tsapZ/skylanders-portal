@@ -154,6 +154,7 @@ class RealPortalBridge {
     std::unique_ptr<UnsavedToy> unsaved;  // what it went away without last time: read whole before the game sees it
     std::unique_ptr<ToySave> save;        // kMirrored: the game's saves on their way to it
     bool told = false;             // Options::on_save said that a save isn't on it
+    bool kept = false;             // it has a file of what it goes without
     uint8_t state = 0;             // as the last status report had it, 0: none since the portal was set up
     int header_tries = 0;          // blocks 0 and 1 read again because their checksum was wrong
     bool recheck = false;          // it may have been away unnoticed while it was read (LookAgain)
@@ -179,7 +180,8 @@ class RealPortalBridge {
   void SaveRead(int real_slot, int block, const uint8_t* bytes);
   void SaveEvents(int real_slot);
   // What the toy goes without now, into the file beside its backup, or that file away. True: something is missing.
-  bool KeepUnsaved(int real_slot);
+  // `ahead`: before the save area it is at is begun (ToySave::TakePlan).
+  bool KeepUnsaved(int real_slot, bool ahead = false);
   static std::filesystem::path UnsavedPath(const std::filesystem::path& source);
   // The toy is whole: `state` is the figure as the game has it.
   void Mirror(int real_slot, const FigureData& state);

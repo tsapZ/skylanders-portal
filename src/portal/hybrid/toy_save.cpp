@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iterator>
 #include <system_error>
+#include <vector>
 
 namespace skylanders::portal {
 
@@ -13,7 +14,9 @@ namespace {
 constexpr SaveArea kFront{2, 6, -1};
 // While nothing is being written, a block that couldn't be read for a check is asked for again after this.
 constexpr std::chrono::milliseconds kCheckPause{1000};
-constexpr std::array<uint8_t, 8> kMagic{'T', 'O', 'Y', 'L', 'E', 'F', 'T', '1'};
+constexpr std::array<uint8_t, 8> kMagic{'T', 'O', 'Y', 'L', 'E', 'F', 'T', '2'};
+// By UnsavedToy::area.
+constexpr SaveArea kAreas[] = {kMainAreas[0], kMainAreas[1], kExtraAreas[0], kExtraAreas[1], kHalves[0], kHalves[1], kFront};
 
 bool SameBlock(const FigureData& a, const FigureData& b, int block) {
   const size_t at = size_t(block) * kBlockSize;
@@ -24,11 +27,47 @@ void CopyBlock(const FigureData& from, FigureData& to, int block) {
   std::copy_n(from.begin() + size_t(block) * kBlockSize, kBlockSize, to.begin() + size_t(block) * kBlockSize);
 }
 
+// An area's blocks in the order they go out: the body, in a whole half the extra area's header second to last (as
+// Imaginators writes them), the header.
+std::vector<int> WriteOrder(const SaveArea& area) {
+  int second = -1;
+  for (int half = 0; half < 2; ++half) {
+    if (area == kHalves[half]) second = kExtraAreas[half].header;
+  }
+  std::vector<int> order;
+  for (int block = area.first; block <= area.last; ++block) {
+    if (area.Has(block) && block != area.header && block != second) order.push_back(block);
+  }
+  if (second >= 0) order.push_back(second);
+  if (area.header >= 0) order.push_back(area.header);
+  return order;
+}
+
+bool SameArea(const FigureData& a, const FigureData& b, const SaveArea& area) {
+  for (int block = area.first; block <= area.last; ++block) {
+    if (area.Has(block) && !SameBlock(a, b, block)) return false;
+  }
+  return true;
+}
+
 }  // namespace
 
 bool UnsavedToy::IsLeft(const FigureData& toy) const {
+  std::bitset<kBlockCount> seen;
+  if (unsure >= 0) seen.set(size_t(unsure));
+  if (area >= 0) {
+    // As wanted up to some block, that one with anything in it, the rest as before.
+    bool written = true;
+    for (const int block : WriteOrder(kAreas[area])) {
+      if (seen[size_t(block)]) continue;
+      seen.set(size_t(block));
+      if (written && SameBlock(toy, want, block)) continue;
+      if (!written && !SameBlock(toy, left, block)) return false;
+      written = false;
+    }
+  }
   for (int block = 0; block < int(kBlockCount); ++block) {
-    if (block != unsure && !SameBlock(toy, left, block)) return false;
+    if (!seen[size_t(block)] && !SameBlock(toy, left, block)) return false;
   }
   return true;
 }
@@ -39,9 +78,9 @@ bool SaveUnsavedToy(const std::filesystem::path& path, const UnsavedToy& unsaved
   std::error_code ec;
   {
     std::ofstream file(part, std::ios::binary | std::ios::trunc);
-    const char block = char(uint8_t(unsaved.unsure));
+    const char numbers[2] = {char(uint8_t(unsaved.unsure)), char(uint8_t(unsaved.area))};
     file.write(reinterpret_cast<const char*>(kMagic.data()), std::streamsize(kMagic.size()));
-    file.write(&block, 1);
+    file.write(numbers, sizeof(numbers));
     file.write(reinterpret_cast<const char*>(unsaved.left.data()), std::streamsize(unsaved.left.size()));
     file.write(reinterpret_cast<const char*>(unsaved.want.data()), std::streamsize(unsaved.want.size()));
     file.close();
@@ -60,15 +99,17 @@ std::optional<UnsavedToy> LoadUnsavedToy(const std::filesystem::path& path) {
   std::ifstream file(path, std::ios::binary);
   if (!file) return std::nullopt;
   std::array<uint8_t, kMagic.size()> magic{};
-  uint8_t block = 0;
+  uint8_t block = 0, area = 0;
   UnsavedToy unsaved;
   file.read(reinterpret_cast<char*>(magic.data()), std::streamsize(magic.size()));
   file.read(reinterpret_cast<char*>(&block), 1);
+  file.read(reinterpret_cast<char*>(&area), 1);
   file.read(reinterpret_cast<char*>(unsaved.left.data()), std::streamsize(unsaved.left.size()));
   file.read(reinterpret_cast<char*>(unsaved.want.data()), std::streamsize(unsaved.want.size()));
   if (!file || magic != kMagic || file.peek() != std::ifstream::traits_type::eof()) return std::nullopt;
   if (!SameToy(unsaved.left, unsaved.want)) return std::nullopt;
   unsaved.unsure = block < kBlockCount ? int(block) : -1;
+  unsaved.area = area < std::size(kAreas) ? int(area) : -1;
   return unsaved;
 }
 
@@ -95,10 +136,7 @@ void ToySave::Want(const FigureData& want, const std::array<uint32_t, kBlockCoun
 }
 
 bool ToySave::Differs(const SaveArea& area) const {
-  for (int block = area.first; block <= area.last; ++block) {
-    if (area.Has(block) && !SameBlock(want_, toy_, block)) return true;
-  }
-  return false;
+  return !SameArea(want_, toy_, area);
 }
 
 uint32_t ToySave::LastWrote(const SaveArea& area) const {
@@ -123,11 +161,6 @@ bool ToySave::Finished(const SaveArea& area, const SaveArea* other, Clock::time_
   return now - changed_ >= limits_.quiet;
 }
 
-void ToySave::Take(const SaveArea& area) {
-  area_ = area;
-  save_ = want_;
-}
-
 void ToySave::Look(Clock::time_point now) {
   if (look_) {
     toy_areas_ = ReadSaveAreas(toy_);
@@ -146,7 +179,10 @@ void ToySave::Look(Clock::time_point now) {
       return;
     }
     news = true;
-    if (area_ && area == *area_) save_ = want_;  // a newer save of the area being written: its body first again
+    if (area_ && area == *area_ && !SameArea(save_, want_, area)) {
+      save_ = want_;  // a newer save of the area being written: its body first again
+      Plan();
+    }
     if (!next || LastWrote(area) < LastWrote(*next)) next = area;
   };
   for (const SaveArea* pair : pairs) {
@@ -178,13 +214,14 @@ void ToySave::Look(Clock::time_point now) {
       round_ = 0;
       tries_ = reads_ = 0;
       pause_ = now;
-      CheckToy();
+      Plan();
     }
     return;
   }
   if (next && !closing_) {
-    Take(*next);
-    CheckToy();
+    area_ = next;
+    save_ = want_;
+    Plan();
     begun_ = false;
     block_ = -1;
     tries_ = reads_ = round_ = 0;
@@ -196,17 +233,9 @@ int ToySave::NextBlock() const {
   for (int block = 0; block < int(kBlockCount); ++block) {
     if (unsure_[size_t(block)]) return block;
   }
-  const auto open = [&](int block) { return !SameBlock(save_, toy_, block); };
-  // In a whole half or an unknown one the extra area's header goes second to last, as Imaginators writes them.
-  int second = -1;
-  for (int half = 0; half < 2; ++half) {
-    if (*area_ == kHalves[half]) second = kExtraAreas[half].header;
+  for (const int block : WriteOrder(*area_)) {
+    if (!SameBlock(save_, toy_, block)) return block;
   }
-  for (int block = area_->first; block <= area_->last; ++block) {
-    if (area_->Has(block) && block != area_->header && block != second && open(block)) return block;
-  }
-  if (second >= 0 && open(second)) return second;
-  if (area_->header >= 0 && open(area_->header)) return area_->header;
   return -1;
 }
 
@@ -228,7 +257,7 @@ std::optional<ToySave::Command> ToySave::Next(Clock::time_point now) {
     waiting_ = false;
     ++round_;
     tries_ = reads_ = 0;
-    CheckToy();
+    Plan();
   }
   if (closing_ && !Writing()) return std::nullopt;
   if (check_.any()) {
@@ -325,7 +354,7 @@ ToySave::Event ToySave::TakeEvent() {
   return event;
 }
 
-std::optional<UnsavedToy> ToySave::Rest() const {
+std::optional<UnsavedToy> ToySave::Rest(bool ahead) const {
   UnsavedToy rest;
   rest.left = toy_;
   rest.want = toy_;
@@ -337,10 +366,10 @@ std::optional<UnsavedToy> ToySave::Rest() const {
   const SaveAreas toy = ReadSaveAreas(toy_), want = ReadSaveAreas(want_);
   const SaveLayout layout = toy.layout != SaveLayout::kUnknown ? toy.layout : want.layout;
   const auto take = [&](const SaveArea& area, const SaveArea* other) {
-    const bool own = area_ && begun_ && area == *area_;
+    const bool own = area_ && (begun_ || ahead) && area == *area_;
     // The game writes no more of it: a header written last is all there is to go by without checksums.
-    const bool whole = (other && want.Number(area)) ||
-                       ((!other || layout == SaveLayout::kUnknown) && HeaderLast(area));
+    const bool whole = !(own && ahead) && ((other && want.Number(area)) ||
+                                           ((!other || layout == SaveLayout::kUnknown) && HeaderLast(area)));
     if (!whole && !own) return;
     for (int block = area.first; block <= area.last; ++block) {
       if (area.Has(block)) CopyBlock(whole ? want_ : save_, rest.want, block);
@@ -352,6 +381,11 @@ std::optional<UnsavedToy> ToySave::Rest() const {
     if (layout == SaveLayout::kSplit) take(kExtraAreas[half], &kExtraAreas[1 - half]);
   }
   take(kFront, nullptr);
+  if (ahead && area_) {
+    rest.area = int(std::find(std::begin(kAreas), std::end(kAreas), *area_) - std::begin(kAreas));
+    // Its layout may be another one than at the last Look, for a toy whose first save this is.
+    for (const int block : WriteOrder(*area_)) CopyBlock(save_, rest.want, block);
+  }
   if (rest.want == rest.left && rest.unsure < 0) return std::nullopt;
   return rest;
 }

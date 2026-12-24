@@ -6,17 +6,22 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <utility>
 
 #include "portal/portal_device.h"
 #include "portal/save_area.h"
 
 namespace skylanders::portal {
 
-// The part of the last save a toy went away without, kept beside its backup file.
+// The part of the last save a toy went away without, kept beside its backup file. Also written before a save area is begun,
+// so that a game that ends in the middle of it (a crash, a power cut) can finish it too.
 struct UnsavedToy {
   FigureData left{};  // the toy as the last write left it
   FigureData want{};  // as it should be: finished saves only
   int unsure = -1;    // a block written last and not read back: the toy may hold anything there
+  // Before an area is begun: which one (a number of WriteOrder's), else -1. It may have been written up to any block since,
+  // in the order the blocks go out, and the block it was at may hold anything.
+  int area = -1;
   // Whether `toy`, just read, is still exactly as it was left.
   bool IsLeft(const FigureData& toy) const;
 };
@@ -86,8 +91,13 @@ class ToySave {
 
   // An area is begun and not whole, and is worked on (not waiting for its next round).
   bool Writing() const { return area_ && !waiting_; }
-  // What the toy would go without if it were lifted now; nullopt when it has every finished save.
-  std::optional<UnsavedToy> Rest() const;
+  // What the toy would go without if it were lifted now; nullopt when it has every finished save. `ahead`: for the file
+  // written before the area it is at is begun (UnsavedToy::area).
+  std::optional<UnsavedToy> Rest(bool ahead = false) const;
+  // Once after each change of what is to be written: before the next write, Rest(true) belongs into the toy's file.
+  bool TakePlan() { return std::exchange(plan_, false); }
+  // An area is begun and not whole.
+  bool InArea() const { return area_.has_value(); }
   const FigureData& toy() const { return toy_; }
   int failed_block() const { return failed_block_; }
   // What happened since the last call.
@@ -100,7 +110,10 @@ class ToySave {
   bool HeaderLast(const SaveArea& area) const;
   uint32_t LastWrote(const SaveArea& area) const;
   void Look(Clock::time_point now);  // refreshes the area being written, or picks the next one
-  void Take(const SaveArea& area);
+  void Plan() {
+    CheckToy();
+    plan_ = true;
+  }
   void CheckToy() { check_.set(0).set(1); }
   int NextBlock() const;
   void GiveUp(int block, Clock::time_point now);
@@ -122,6 +135,7 @@ class ToySave {
   std::optional<SaveArea> area_;  // being written
   FigureData save_{};             // what it gets: only the area's blocks count
   bool begun_ = false;            // a write of it went out
+  bool plan_ = false;             // TakePlan
   std::bitset<kBlockCount> check_;  // to be read again and compared before anything is written
   Clock::time_point check_at_{};    // not before this while nothing is being written
   bool fresh_ = false;              // the toy was looked at since the last write

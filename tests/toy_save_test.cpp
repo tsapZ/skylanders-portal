@@ -9,6 +9,7 @@
 #include <deque>
 #include <filesystem>
 #include <functional>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <string>
@@ -909,6 +910,53 @@ int main() {
     }
   }
 
+  // The game ends in the middle of a save, without a word (a crash, a power cut), at every block: written and not read back,
+  // half written, or read back. The next time the save is finished, also when a second one was waiting, or a newer one came
+  // in between. A toy that was changed meanwhile stays as it is.
+  for (const Kind kind : kKinds) {
+    const int blocks = Blocks(Player(kind));
+    for (const int saves : {1, 2, 3}) {
+      if (saves == 3 && kind == Kind::kStrange) continue;  // nobody can tell there which half is the newer one
+      for (int at = saves == 3 ? 1 : 0; at < (saves == 2 ? Blocks(Player(kind), 2) : blocks); ++at) {
+        for (const int how : {0, 1, 2, 3}) {
+          const auto dir = NewDir();
+          Player game(kind);
+          FigureData toy;
+          {
+            Chain chain(dir);
+            chain.PutOn(game.figure);
+            const auto until = [&](size_t writes) {
+              for (int i = 0; i < 40000 && chain.real.writes.size() < writes; ++i, g_now += 100us) chain.bridge->Step(&chain.real);
+            };
+            chain.GameSaves(game.NextSave());
+            if (saves == 3) until(size_t(at) / 2 + 1);
+            for (int i = 1; i < saves; ++i) chain.GameSaves(game.NextSave());
+            until(size_t(at) + 1);
+            REQUIRE_OR_RETURN(chain.real.writes.size() == size_t(at) + 1);
+            CHECK(UnsavedIn(dir) == 1);
+            if (how == 2) {
+              for (int i = 0; i < 40 && chain.real.unread; ++i, g_now += 100us) chain.bridge->Step(&chain.real);
+            }
+            chain.SaveFile();
+            toy = chain.real.Toy();
+            if (how == 1) toy[size_t(chain.real.writes.back()) * kBlockSize + 7] ^= 0xA5;
+            if (how == 3) toy = kind == Kind::kStrange ? toy : PlayedElsewhere(toy, kind);
+          }
+          const bool changed = how == 3 && kind != Kind::kStrange;
+          Chain chain(dir);
+          chain.PutOn(toy);
+          chain.Run(2000ms);
+          if (changed ? chain.real.Toy() != toy : chain.real.Toy() != game.figure) {
+            std::fprintf(stderr, "kind %d, %d saves, ended at write %d, how %d\n", int(kind), saves, at, how);
+          }
+          CHECK(chain.real.Toy() == (changed ? toy : game.figure));
+          CHECK(chain.emulated.Figure(chain.CopySlot()) == (changed ? toy : game.figure));
+          CHECK(UnsavedIn(dir) == 0);
+        }
+      }
+    }
+  }
+
   // Another toy lies there, without a report that the first one is gone. A trap's save goes over the blocks where an
   // Imaginators toy has its signature.
   for (const Notice notice : kNotices) {
@@ -1052,6 +1100,21 @@ int main() {
       CHECK(read && read->left == unsaved.left && read->want == unsaved.want && read->unsure == unsure);
     }
     CHECK(unsaved.IsLeft(unsaved.left) && !unsaved.IsLeft(unsaved.want));
+    // Begun at block 8's area (9, 10, 12, 13, 14, 16, then 8).
+    unsaved.unsure = -1;
+    unsaved.area = 0;
+    CHECK(SaveUnsavedToy(dir / "a.unsaved", unsaved) && LoadUnsavedToy(dir / "a.unsaved")->area == 0);
+    CHECK(unsaved.IsLeft(unsaved.left) && unsaved.IsLeft(unsaved.want));
+    const auto with = [&](std::initializer_list<int> wanted, std::initializer_list<int> torn) {
+      FigureData toy = unsaved.left;
+      for (const int block : wanted) std::copy_n(unsaved.want.begin() + block * 16, 16, toy.begin() + block * 16);
+      for (const int block : torn) toy[size_t(block) * 16 + 5] ^= 0x41;
+      return unsaved.IsLeft(toy);
+    };
+    CHECK(with({9}, {}) && with({9, 10, 12}, {}) && with({9, 10, 12, 13, 14, 16}, {}) && with({9, 10}, {12}) && with({}, {9}));
+    CHECK(with({9, 10, 12, 13, 14, 16}, {8}));
+    CHECK(!with({10}, {}) && !with({8}, {}) && !with({9}, {12}) && !with({9}, {10, 12}) && !with({}, {8}) && !with({9}, {40}));
+    unsaved.area = -1;
     const auto size = std::filesystem::file_size(dir / "a.unsaved");
     std::filesystem::resize_file(dir / "a.unsaved", size + 1);
     CHECK(!LoadUnsavedToy(dir / "a.unsaved"));

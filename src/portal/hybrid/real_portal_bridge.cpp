@@ -380,6 +380,9 @@ bool RealPortalBridge::SendSave(Clock::time_point now) {
       }
     }
     const std::optional<ToySave::Command> next = s.save->Next(now);
+    // The game may end at any moment from now on. What Next gives first after a new plan is always a read.
+    if (s.save->TakePlan()) KeepUnsaved(slot, true);
+    if (s.kept && !s.save->InArea()) KeepUnsaved(slot);
     SaveEvents(slot);
     if (!next) continue;
     // Never the identity blocks, a sector trailer or an Imaginators toy's signature, whatever the save says.
@@ -438,16 +441,17 @@ std::filesystem::path RealPortalBridge::UnsavedPath(const std::filesystem::path&
   return path.replace_extension(".unsaved");  // no figure file to the menu and the launcher
 }
 
-bool RealPortalBridge::KeepUnsaved(int real_slot) {
-  const RealSlot& s = slots_[real_slot];
+bool RealPortalBridge::KeepUnsaved(int real_slot, bool ahead) {
+  RealSlot& s = slots_[real_slot];
   if (s.phase != RealSlot::Phase::kMirrored) return false;
   ToySave save = *s.save;
-  {
+  if (!ahead) {
     std::lock_guard lock(mu_);
     if (changed_[real_slot]) save.Want(written_[real_slot], wrote_[real_slot], changed_at_[real_slot]);
   }
-  const std::optional<UnsavedToy> rest = save.Rest();
+  const std::optional<UnsavedToy> rest = save.Rest(ahead);
   if (s.source.empty()) return rest.has_value();
+  s.kept = rest && ahead;
   std::error_code ec;
   if (!rest) {
     std::filesystem::remove(UnsavedPath(s.source), ec);
@@ -767,7 +771,7 @@ void RealPortalBridge::Place(int real_slot) {
     if (state == s.data) {
       std::filesystem::remove(UnsavedPath(s.source), ec);
       // The last write had arrived after all, only its read back was missing.
-      if (s.unsaved->want == s.data && options_.on_save) options_.on_save(s.name, true);
+      if (s.unsaved->want == s.data && s.unsaved->area < 0 && options_.on_save) options_.on_save(s.name, true);
     } else {
       s.told = true;
       std::lock_guard lock(mu_);
