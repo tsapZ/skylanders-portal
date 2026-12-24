@@ -73,6 +73,12 @@ ToySave::ToySave(const FigureData& toy, const Limits& limits) : limits_(limits),
 void ToySave::Want(const FigureData& want, const std::array<uint32_t, kBlockCount>& wrote, Clock::time_point at) {
   want_ = want;
   wrote_ = wrote;
+  if (IsSigned(toy_)) {
+    for (const int block : kSignatureBlocks) {
+      CopyBlock(toy_, want_, block);
+      wrote_[size_t(block)] = 0;
+    }
+  }
   changed_ = at;
   look_ = true;
 }

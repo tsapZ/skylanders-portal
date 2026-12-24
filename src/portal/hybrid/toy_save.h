@@ -28,6 +28,7 @@ std::optional<UnsavedToy> LoadUnsavedToy(const std::filesystem::path& path);  //
 //   - only finished saves, and only the blocks that differ, one save area after the other, the older one on the toy first;
 //   - an area's body first, its header last, and every block read back and compared before the next one;
 //   - no header after a block that wouldn't take, and nothing in any other area until that one is whole.
+//   - never a block of an Imaginators toy's signature, whatever the game's copy has there.
 // And one thing the games don't do: before an area is begun the toy's number (block 0) is read again, so a save can't land
 // on another toy that was put there while the PC was too busy to see the change.
 // The game itself sees every write to the emulated copy succeed at once and goes on to its other area, so it can't do this.

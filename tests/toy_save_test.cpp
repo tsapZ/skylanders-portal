@@ -34,6 +34,8 @@ std::chrono::steady_clock::time_point g_now{std::chrono::hours(1)};
 // kStrange: areas with checksums nobody knows.
 enum class Kind { kMainOnly, kWithExtra, kTrap, kCrystal, kStrange };
 constexpr Kind kKinds[] = {Kind::kMainOnly, Kind::kWithExtra, Kind::kTrap, Kind::kCrystal, Kind::kStrange};
+// Imaginators' Senseis and creation crystals: with a signature.
+bool Signed(Kind kind) { return kind == Kind::kWithExtra || kind == Kind::kCrystal; }
 bool Halves(Kind kind) { return kind == Kind::kTrap || kind == Kind::kCrystal || kind == Kind::kStrange; }
 
 struct Written {
@@ -109,11 +111,19 @@ void Apply(FigureData& figure, const Save& save) {
   for (const Written& w : save) std::copy(w.bytes.begin(), w.bytes.end(), figure.begin() + size_t(w.block) * kBlockSize);
 }
 
+// Something in the four blocks of an Imaginators toy's signature.
+void Sign(FigureData& figure) {
+  for (const int block : kSignatureBlocks) {
+    for (size_t i = 0; i < kBlockSize; ++i) figure[size_t(block) * kBlockSize + i] = uint8_t(block * 5 + i * 3 + 1);
+  }
+}
+
 // A figure with two saves on it, and the game playing with it: each save goes into the older areas. The pairs are not in
 // step (the newer main area and the newer extra one lie in different halves), and the numbers go over their end.
 struct Player {
   explicit Player(Kind k, std::array<uint8_t, 4> uid = {0x11, 0x22, 0x33, 0x44}) : kind(k) {
     figure = CreateBlankFigure(30, 0, uid);
+    if (Signed(kind)) Sign(figure);
     NextSave();
     NextSave();
   }
@@ -199,6 +209,7 @@ class Faulty final : public PortalDevice {
     const int slot = report[1] & 0x0F, block = report[2];
     if (report[0] == 'W') {
       CHECK(block > 1 && block < int(kBlockCount) && block % 4 != 3);
+      CHECK(!InSignature(Toy(slot), block));
       CHECK(!unread || *unread == block);  // every block is read back before another one is written
       unread = block;
       writes.push_back(block);
@@ -653,6 +664,39 @@ int main() {
     chain.Run(400ms);
     CHECK(chain.real.Toy(1) == good.figure);
     CHECK(KeepsASave(before, chain.real.Toy(0), bad));
+  }
+
+  // The game's copy with other bytes in the signature's place (a fault, or the portal menu's tools): the save arrives, the
+  // signature on the toy stays, also when the toy is lifted in between and finished later. A trap has save data there.
+  CHECK(!IsSigned(CreateBlankFigure(30, 0, {1, 2, 3, 4})) && !IsSigned(Player(Kind::kTrap).figure));
+  for (const Kind kind : {Kind::kWithExtra, Kind::kCrystal}) {
+    const int blocks = int(Player(kind).NextSave().size());
+    for (int at = -1; at < blocks; ++at) {
+      Player game(kind);
+      CHECK(IsSigned(game.figure) && InSignature(game.figure, 34) && !InSignature(game.figure, 33));
+      Chain chain(NewDir());
+      chain.PutOn(game.figure);
+      chain.real.fault = Fault::kLiftedTorn;
+      chain.real.bad_from = at < 0 ? 1000 : at;
+      Save save = game.NextSave();
+      for (const int block : kSignatureBlocks) {
+        FigureBlock junk{};
+        junk.fill(0xEE);
+        save.insert(save.begin(), {block, junk});
+      }
+      chain.GameSaves(save);
+      chain.Run(5000ms);
+      if (at >= 0) {
+        for (const int block : kSignatureBlocks) {
+          CHECK(std::equal(game.figure.begin() + block * 16, game.figure.begin() + block * 16 + 16, chain.real.lifted.begin() + block * 16));
+        }
+        chain.real.Mend();
+        chain.PutOn(chain.real.lifted);
+        chain.Run(5000ms);
+      }
+      CHECK(chain.real.Toy() == game.figure);
+      for (const int block : chain.real.writes) CHECK(!InSignature(game.figure, block));
+    }
   }
 
   // Another toy stands there and nothing said so: nothing is written, and the owner hears of it.

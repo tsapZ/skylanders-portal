@@ -333,8 +333,8 @@ bool RealPortalBridge::SendSave(Clock::time_point now) {
     const std::optional<ToySave::Command> next = s.save->Next(now);
     SaveEvents(slot);
     if (!next) continue;
-    // Never the identity blocks or a sector trailer, whatever the save says.
-    if (next->write && !Writable(next->block)) continue;
+    // Never the identity blocks, a sector trailer or an Imaginators toy's signature, whatever the save says.
+    if (next->write && (!Writable(next->block) || InSignature(s.data, next->block))) continue;
     Report report = Make({uint8_t(next->write ? 'W' : 'Q'), uint8_t(slot), uint8_t(next->block)});
     if (next->write) std::copy(next->bytes.begin(), next->bytes.end(), report.begin() + 3);
     pending_ = Command{report[0], slot, next->block, now, !next->write};

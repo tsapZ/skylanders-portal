@@ -39,6 +39,15 @@ struct SaveAreas {
 };
 SaveAreas ReadSaveAreas(const FigureData& data);
 
+// Imaginators' own toys have a signature over blocks 0 and 1 in these four, and the game refuses a toy whose signature
+// isn't right. Nobody but the maker can make a new one, so nothing may ever be written there. None of the four is in a save
+// of such a toy. On all other toys blocks 2 and 4 are zero (521 figure files, 2026-12-24), and 34 and 62 may be save data (a
+// trap's).
+inline constexpr int kSignatureBlocks[4] = {2, 4, 34, 62};
+bool IsSigned(const FigureData& data);
+// `block` is one of a signed toy's signature.
+bool InSignature(const FigureData& data, int block);
+
 // Whether number `a` is the older of two areas' (they go round after 255).
 inline bool OlderSaveNumber(uint8_t a, uint8_t b) { return a != b && uint8_t(b - a) < 0x80; }
 

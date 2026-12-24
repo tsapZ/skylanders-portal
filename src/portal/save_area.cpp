@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <iterator>
 
 #include "portal/figure_crypto.h"
 
@@ -84,6 +85,18 @@ SaveAreas ReadSaveAreas(const FigureData& data) {
     if (areas.layout == SaveLayout::kSplit) areas.extra[half] = ExtraNumber(data, half);
   }
   return areas;
+}
+
+bool IsSigned(const FigureData& data) {
+  const auto filled = [&](int block) {
+    const auto at = data.begin() + size_t(block) * kBlockSize;
+    return std::any_of(at, at + kBlockSize, [](uint8_t b) { return b != 0; });
+  };
+  return filled(kSignatureBlocks[0]) && filled(kSignatureBlocks[1]);
+}
+
+bool InSignature(const FigureData& data, int block) {
+  return std::find(std::begin(kSignatureBlocks), std::end(kSignatureBlocks), block) != std::end(kSignatureBlocks) && IsSigned(data);
 }
 
 std::optional<uint8_t> SaveAreas::Number(const SaveArea& area) const {
