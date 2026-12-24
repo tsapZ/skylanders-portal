@@ -14,6 +14,9 @@ namespace skylanders::portal {
 //     four data blocks from 17 or 45 on. Each pair of areas has its own numbers: the newer main area and the newer extra
 //     area can lie in different halves.
 //   - kWhole: traps and creation crystals. One area is the whole half, 8 to 35 or 36 to 63, under the main header.
+// Which one it is follows from the toy's id. The checksums alone can't tell: on a trap with one or two villains nothing
+// lies behind the first records, and then a Skylander's fits as well (521 figure files, 2026-12-24: every saved trap has
+// its own checksum right, every saved crystal too, and none of the others has either).
 enum class SaveLayout { kUnknown, kSplit, kWhole };
 
 // The blocks `first` to `last` (sector trailers in between are not part of it) and the one that is written last, -1: none.
@@ -30,7 +33,7 @@ inline constexpr SaveArea kHalves[2] = {{8, 35, 8}, {36, 63, 36}};
 
 // A figure's save areas, read once: decrypting them is the slow part.
 struct SaveAreas {
-  // By the checksums. kUnknown: no area is whole (a new toy, or one this doesn't know).
+  // kUnknown: a figure that isn't a trap or a crystal and has no whole main area (a new one, or one this doesn't know).
   SaveLayout layout = SaveLayout::kUnknown;
   std::optional<uint8_t> main[2], extra[2];  // the number of each area that is whole
   // Of one of the areas above; a half's is its main area's. nullopt: its checksums are wrong, it is empty, or it can't be

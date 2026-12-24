@@ -5,6 +5,7 @@
 #include <iterator>
 
 #include "portal/figure_crypto.h"
+#include "portal/figure_file.h"
 
 namespace skylanders::portal {
 
@@ -29,33 +30,31 @@ bool Decrypt(const FigureData& data, int first, size_t from, size_t to, Plain& p
 
 uint16_t Word(const Plain& p, size_t at) { return uint16_t(p[at] | (p[at + 1] << 8)); }
 
-struct MainArea {
-  bool split = false, whole = false;  // the checksums are right for this layout
-  uint8_t number = 0;
-};
-
 // The header's own checksum (+0x0E), the next three blocks' (+0x0C), and the rest's (+0x0A): three blocks followed by
-// zeros up to 0x110 bytes on a Skylander or vehicle, the half's other blocks on a trap (0x110) or a crystal (0x100).
-MainArea ReadMain(const FigureData& data, int half) {
-  MainArea area;
+// zeros up to 0x110 bytes on a Skylander or vehicle (`rest` 0), the half's other blocks on a trap (0x110) or a crystal
+// (0x100). The number is at +0x09.
+std::optional<uint8_t> MainNumber(const FigureData& data, int half, size_t rest) {
   Plain p{};
   const int first = kMainAreas[half].first;
-  if (!Decrypt(data, first, 0, 1, p)) return area;
+  if (!Decrypt(data, first, 0, 1, p)) return std::nullopt;
   std::array<uint8_t, kBlockSize> header{};
   std::copy_n(p.begin(), kBlockSize, header.begin());
   header[0x0E] = 0x05;
   header[0x0F] = 0x00;
-  if (Word(p, 0x0E) != FigureCrc16(header.data(), header.size())) return area;
-  if (!Decrypt(data, first, 1, kHalfBlocks, p)) return area;
-  if (Word(p, 0x0C) != FigureCrc16(p.data() + kBlockSize, 3 * kBlockSize)) return area;
-  constexpr size_t kRest = 4 * kBlockSize;
-  std::array<uint8_t, 0x110> padded{};
-  std::copy_n(p.begin() + kRest, 3 * kBlockSize, padded.begin());
-  const uint16_t rest = Word(p, 0x0A);
-  area.split = rest == FigureCrc16(padded.data(), padded.size());
-  area.whole = rest == FigureCrc16(p.data() + kRest, 0x110) || rest == FigureCrc16(p.data() + kRest, 0x100);
-  area.number = p[0x09];
-  return area;
+  if (Word(p, 0x0E) != FigureCrc16(header.data(), header.size())) return std::nullopt;
+  if (!Decrypt(data, first, 1, rest ? kHalfBlocks : 7, p)) return std::nullopt;
+  if (Word(p, 0x0C) != FigureCrc16(p.data() + kBlockSize, 3 * kBlockSize)) return std::nullopt;
+  if (Word(p, 0x0A) != FigureCrc16(p.data() + 4 * kBlockSize, rest ? rest : 0x110)) return std::nullopt;
+  return p[0x09];
+}
+
+// The bytes behind a half's first four blocks that its checksum covers on a toy whose area is the whole half, else 0.
+size_t WholeRest(uint16_t id) {
+  if (id >= 210 && id <= 220) return 0x110;  // traps, by element, Kaos last
+  // Creation crystals: 680 to 689, by element. The other numbers here are no Sensei's (601 to 631) and only seen on
+  // crystals (661 on a player's own one).
+  if (id >= 632 && id <= 699) return 0x100;
+  return 0;
 }
 
 // One checksum (+0x00) over its four blocks, with 06 01 in the checksum's own place; the number at +0x02.
@@ -73,16 +72,13 @@ std::optional<uint8_t> ExtraNumber(const FigureData& data, int half) {
 
 SaveAreas ReadSaveAreas(const FigureData& data) {
   SaveAreas areas;
-  const MainArea main[2] = {ReadMain(data, 0), ReadMain(data, 1)};
-  // With nothing behind the main area both readings fit, and splitting it is right for either.
-  if (main[0].split || main[1].split) {
-    areas.layout = SaveLayout::kSplit;
-  } else if (main[0].whole || main[1].whole) {
+  const size_t rest = WholeRest(ReadFigureId(data));
+  for (int half = 0; half < 2; ++half) areas.main[half] = MainNumber(data, half, rest);
+  if (rest) {
     areas.layout = SaveLayout::kWhole;
-  }
-  for (int half = 0; half < 2; ++half) {
-    if (main[half].split || main[half].whole) areas.main[half] = main[half].number;
-    if (areas.layout == SaveLayout::kSplit) areas.extra[half] = ExtraNumber(data, half);
+  } else if (areas.main[0] || areas.main[1]) {
+    areas.layout = SaveLayout::kSplit;
+    for (int half = 0; half < 2; ++half) areas.extra[half] = ExtraNumber(data, half);
   }
   return areas;
 }

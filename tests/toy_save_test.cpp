@@ -31,12 +31,18 @@ std::chrono::steady_clock::time_point g_now{std::chrono::hours(1)};
 // --- A game's saves ---------------------------------------------------------------------------------------------------
 
 // Spyro's Adventure writes the main pair only, later games the extra pair too; a trap's or a crystal's area is the half.
-// kStrange: areas with checksums nobody knows.
-enum class Kind { kMainOnly, kWithExtra, kTrap, kCrystal, kStrange };
-constexpr Kind kKinds[] = {Kind::kMainOnly, Kind::kWithExtra, Kind::kTrap, Kind::kCrystal, Kind::kStrange};
+// kStrange: areas with checksums nobody knows. kFewVillains: a trap with nothing behind its first records (one or two
+// villains), where a Skylander's checksum over the first blocks and zeros fits as well.
+enum class Kind { kMainOnly, kWithExtra, kTrap, kCrystal, kStrange, kFewVillains };
+constexpr Kind kKinds[] = {Kind::kMainOnly, Kind::kWithExtra, Kind::kTrap, Kind::kCrystal, Kind::kStrange, Kind::kFewVillains};
+// Which layout it is follows from the toy's id.
+FigureData Blank(Kind kind, std::array<uint8_t, 4> uid = {0x11, 0x22, 0x33, 0x44}) {
+  const bool trap = kind == Kind::kTrap || kind == Kind::kFewVillains;
+  return CreateBlankFigure(trap ? 213 : kind == Kind::kCrystal ? 684 : 30, trap ? 0x3004 : 0, uid);
+}
 // Imaginators' Senseis and creation crystals: with a signature.
 bool Signed(Kind kind) { return kind == Kind::kWithExtra || kind == Kind::kCrystal; }
-bool Halves(Kind kind) { return kind == Kind::kTrap || kind == Kind::kCrystal || kind == Kind::kStrange; }
+bool Halves(Kind kind) { return kind != Kind::kMainOnly && kind != Kind::kWithExtra; }
 
 struct Written {
   int block;
@@ -81,6 +87,7 @@ Save MakeSave(const FigureData& toy, Kind kind, int main_half, uint8_t main_numb
     const auto blocks = DataBlocks(kMainAreas[main_half].first, count);
     std::vector<uint8_t> p(count * kBlockSize);
     fill(p);
+    if (kind == Kind::kFewVillains) std::fill(p.begin() + 0x70, p.end(), uint8_t(0));
     p[0x09] = main_number;
     std::vector<uint8_t> rest(p.begin() + 0x40, p.end());
     rest.resize(kind == Kind::kCrystal ? 0x100 : 0x110);
@@ -122,10 +129,22 @@ void Sign(FigureData& figure) {
 // step (the newer main area and the newer extra one lie in different halves), and the numbers go over their end.
 struct Player {
   explicit Player(Kind k, std::array<uint8_t, 4> uid = {0x11, 0x22, 0x33, 0x44}) : kind(k) {
-    figure = CreateBlankFigure(30, 0, uid);
+    figure = Blank(kind, uid);
     if (Signed(kind)) Sign(figure);
     NextSave();
     NextSave();
+  }
+  // A toy saved to only once: its other half is empty.
+  static Player SavedOnce(Kind k) {
+    Player game(k);
+    game.figure = Blank(k);
+    game.had.clear();
+    game.main_half = game.seed = 0;
+    game.extra_half = 1;
+    game.main_number = 1;
+    game.extra_number = 1;
+    game.NextSave();
+    return game;
   }
   Save NextSave() {
     const Save save = MakeSave(figure, kind, main_half, main_number, extra_half, extra_number, ++seed);
@@ -143,6 +162,23 @@ struct Player {
   int main_half = 0, extra_half = 1;  // the next save's
   uint8_t main_number = 253, extra_number = 20, seed = 0;
 };
+
+// The blocks that aren't the same on two figures: only those are ever written.
+int Differing(const FigureData& a, const FigureData& b) {
+  int n = 0;
+  for (size_t at = 0; at < a.size(); at += kBlockSize) n += !std::equal(a.begin() + at, a.begin() + at + kBlockSize, b.begin() + at);
+  return n;
+}
+// The blocks written for the next saves.
+int Blocks(Player game, int saves = 1) {
+  int n = 0;
+  for (int i = 0; i < saves; ++i) {
+    const FigureData before = game.figure;
+    game.NextSave();
+    n += Differing(before, game.figure);
+  }
+  return n;
+}
 
 const SaveArea* AreaOf(int block, Kind kind) {
   for (int half = 0; half < 2; ++half) {
@@ -343,8 +379,11 @@ struct Chain {
   }
   void GameSaves(const Save& save) { GameWrites(CopySlot(), save); }
 
-  SoftwarePortal emulated;
-  Faulty real;
+  // On the heap: main has so many chains that its stack would run out.
+  std::unique_ptr<SoftwarePortal> emulated_store = std::make_unique<SoftwarePortal>();
+  std::unique_ptr<Faulty> real_store = std::make_unique<Faulty>();
+  SoftwarePortal& emulated = *emulated_store;
+  Faulty& real = *real_store;
   std::unique_ptr<RealPortalBridge> bridge;
   std::vector<bool> told;
   std::filesystem::path last_source;
@@ -365,7 +404,7 @@ int UnsavedIn(const std::filesystem::path& dir) {
 }
 
 // Saves cut off at write `at`: one, or two waiting together (both areas of each pair).
-void Cut(Kind kind, Fault fault, int at, int saves) {
+void Cut(Kind kind, Fault fault, int at, int saves, const Player* start = nullptr) {
   const auto check = [&](bool ok, const char* text) {
     if (!ok) {
       std::fprintf(stderr, "kind %d, fault %d, write %d, %d saves: %s\n", int(kind), int(fault), at, saves, text);
@@ -373,7 +412,7 @@ void Cut(Kind kind, Fault fault, int at, int saves) {
     CHECK(ok);
   };
   const auto dir = NewDir();
-  Player game(kind);
+  Player game = start ? *start : Player(kind);
   Chain chain(dir);
   chain.PutOn(game.figure);
   const FigureData before = game.figure;
@@ -466,12 +505,52 @@ int main() {
   // Cut at every write of one save, and of two together, in every way.
   int cuts = 0;
   for (const Kind kind : kKinds) {
-    const int blocks = int(Player(kind).NextSave().size());
+    const int blocks = Blocks(Player(kind));
     for (const Fault fault : kFaults) {
       for (int at = 0; at < blocks; ++at, ++cuts) Cut(kind, fault, at, 1);
       // With a second save waiting: one fault of each sort, there are many cuts.
       if (fault != Fault::kSilent && fault != Fault::kWrong && fault != Fault::kUnreadable && fault != Fault::kLiftedTorn) continue;
-      for (int at = 0; at < 2 * blocks; ++at, ++cuts) Cut(kind, fault, at, 2);
+      for (int at = 0; at < Blocks(Player(kind), 2); ++at, ++cuts) Cut(kind, fault, at, 2);
+    }
+  }
+  // A new trap's second save, its other half still empty, and a third villain moving in: the blocks behind the first
+  // records differ on the toy for the first time.
+  for (const bool third : {false, true}) {
+    Player game = third ? Player(Kind::kFewVillains) : Player::SavedOnce(Kind::kFewVillains);
+    if (third) game.kind = Kind::kTrap;  // from now on it writes the whole half
+    const int blocks = Blocks(game);
+    for (const Fault fault : kFaults) {
+      for (int at = 0; at < blocks; ++at, ++cuts) Cut(game.kind, fault, at, 1, &game);
+      if (fault != Fault::kLiftedBefore && fault != Fault::kLiftedTorn && fault != Fault::kUnreadable) continue;
+      for (int at = 0; at < Blocks(game, 2); ++at, ++cuts) Cut(game.kind, fault, at, 2, &game);
+    }
+    // Lifted at any moment after one save or two, not only as a block is written: what was said to be saved is on it.
+    for (const int saves : {1, 2}) {
+      for (int wait = 0; wait < 700; wait += wait < 60 ? 1 : 40) {
+        const auto dir = NewDir();
+        Player played = game;
+        Chain chain(dir);
+        chain.PutOn(played.figure);
+        const FigureData before = played.figure;
+        bool whole = true;
+        for (int i = 0; i < saves; ++i) chain.GameSaves(played.NextSave());
+        for (const auto end = g_now + std::chrono::milliseconds(wait); g_now < end; g_now += 200us) {
+          chain.bridge->Step(&chain.real);
+          whole = whole && KeepsASave(before, chain.real.Toy(), played);
+        }
+        CHECK(whole);
+        const FigureData toy = chain.real.Toy();
+        chain.real.portal.RemoveFigure(0);
+        chain.real.unread.reset();
+        chain.Run(200ms);
+        // What isn't on it was never told as saved (told as missing: also when only its last read back was missing).
+        CHECK(chain.told == std::vector<bool>{false} || (toy == played.figure && chain.told.empty()));
+        chain.PutOn(toy);
+        chain.Run(1500ms);
+        CHECK(chain.real.Toy() == played.figure);
+        CHECK(chain.emulated.Figure(chain.CopySlot()) == played.figure);
+        CHECK(UnsavedIn(dir) == 0);
+      }
     }
   }
   std::printf("%d cuts\n", cuts);
@@ -479,7 +558,7 @@ int main() {
   // A new toy's first save, into empty areas; the main header is the last block of all.
   for (const Kind kind : kKinds) {
     Chain chain(NewDir());
-    FigureData toy = CreateBlankFigure(30, 0, {0x11, 0x22, 0x33, 0x44});
+    FigureData toy = Blank(kind);
     chain.PutOn(toy);
     const Save save = MakeSave(toy, kind, 1, 1, 1, 1, 9);
     chain.GameSaves(save);
@@ -490,9 +569,11 @@ int main() {
   }
 
   // Half a save in the game's copy stays off the toy, however long it lasts; its headers then let it through.
-  for (const Kind kind : {Kind::kMainOnly, Kind::kWithExtra, Kind::kTrap, Kind::kCrystal}) {
+  for (const bool blank : {false, true}) for (const Kind kind : {Kind::kMainOnly, Kind::kWithExtra, Kind::kTrap, Kind::kCrystal, Kind::kFewVillains}) {
+    if (blank && !Halves(kind)) continue;  // a Skylander without any save: its layout shows with the first one
     Chain chain(NewDir());
     Player game(kind);
+    if (blank) game.figure = Blank(kind);
     chain.PutOn(game.figure);
     Save body = game.NextSave();
     const Save headers(body.end() - (kind == Kind::kWithExtra ? 2 : 1), body.end());
@@ -507,7 +588,7 @@ int main() {
 
   // The game saves again and again while the toy is behind, by more and by less: whole at any moment, never a step back,
   // and the last save in the end.
-  for (const Kind kind : {Kind::kMainOnly, Kind::kWithExtra, Kind::kTrap, Kind::kCrystal}) {
+  for (const Kind kind : {Kind::kMainOnly, Kind::kWithExtra, Kind::kTrap, Kind::kCrystal, Kind::kFewVillains}) {
     for (int steps = 0; steps < 30; steps += 2) {
       Chain chain(NewDir());
       Player game(kind);
@@ -516,8 +597,9 @@ int main() {
       size_t blocks = 0;
       bool whole = true;
       for (int i = 0; i < 5; ++i) {
+        const FigureData before = game.figure;
         const Save save = game.NextSave();
-        blocks += save.size();
+        blocks += size_t(Differing(before, game.figure));
         for (const Written& w : save) {
           chain.GameSaves({w});
           for (int step = 0; step < steps; ++step, g_now += 100us) {
@@ -541,7 +623,7 @@ int main() {
   // Lifted, and changed by one bit before it comes back (a console played with it): the toy wins, nothing is written to
   // it, and the figure with the game's last save is kept under another name.
   for (const Kind kind : kKinds) {
-    const int blocks = int(Player(kind).NextSave().size());
+    const int blocks = Blocks(Player(kind));
     for (int at = 0; at < blocks; ++at) {
       const auto dir = NewDir();
       Player game(kind);
@@ -670,7 +752,7 @@ int main() {
   // signature on the toy stays, also when the toy is lifted in between and finished later. A trap has save data there.
   CHECK(!IsSigned(CreateBlankFigure(30, 0, {1, 2, 3, 4})) && !IsSigned(Player(Kind::kTrap).figure));
   for (const Kind kind : {Kind::kWithExtra, Kind::kCrystal}) {
-    const int blocks = int(Player(kind).NextSave().size());
+    const int blocks = Blocks(Player(kind));
     for (int at = -1; at < blocks; ++at) {
       Player game(kind);
       CHECK(IsSigned(game.figure) && InSignature(game.figure, 34) && !InSignature(game.figure, 33));

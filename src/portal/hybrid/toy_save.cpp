@@ -104,8 +104,10 @@ bool ToySave::HeaderLast(const SaveArea& area) const {
 
 bool ToySave::Finished(const SaveArea& area, const SaveArea* other, Clock::time_point now) const {
   if (want_areas_.Number(area)) return true;
-  const bool known = other && layout_ != SaveLayout::kUnknown &&
-                     (toy_areas_.Number(area) || toy_areas_.Number(*other) || want_areas_.Number(*other));
+  // A trap's or a crystal's checksums are known also before its first save.
+  const bool known = other && (layout_ == SaveLayout::kWhole ||
+                               (layout_ == SaveLayout::kSplit &&
+                                (toy_areas_.Number(area) || toy_areas_.Number(*other) || want_areas_.Number(*other))));
   if (known) return HeaderLast(area) && now - changed_ >= limits_.quiet_wrong;
   return now - changed_ >= limits_.quiet;
 }
