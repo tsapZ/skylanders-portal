@@ -3870,6 +3870,54 @@ void Merge(Actions& into, const Actions& from) {
   into.options |= from.options;
 }
 
+// --- Whose menu it is ---------------------------------------------------------------------------
+
+// The player's controller dropped out and somebody else waits for the game: the menu closes as with B, after a moment for
+// it to come back. Alone with it the menu stays open, so the game doesn't go on without a controller.
+class LeftAlone {
+ public:
+  bool TooLong(uint32_t user, DeviceId opener) {
+    if (!menu_input::MenuLeftAlone(user, opener)) {
+      since_.reset();
+      return false;
+    }
+    // Somebody goes on with the keyboard or the mouse: not under their hands.
+    const ImGuiIO& io = ImGui::GetIO();
+    const bool used = menu_input::KeyboardSteersMenu() && (io.MouseClicked[0] || io.MouseWheel != 0 || ReadKeyboard().Any());
+    if (!since_ || used) since_ = std::chrono::steady_clock::now();
+    return std::chrono::steady_clock::now() - *since_ >= std::chrono::seconds(5);
+  }
+
+ private:
+  std::optional<std::chrono::steady_clock::time_point> since_;
+};
+
+// For one frame of a menu: somebody else's mouse does nothing in it.
+class QuietMouse {
+ public:
+  QuietMouse(ImGuiIO& io, bool quiet)
+      : io_(io), quiet_(quiet), clicked_(io.MouseClicked[0]), wheel_(io.MouseWheel), delta_(io.MouseDelta) {
+    if (!quiet_) return;
+    io_.MouseClicked[0] = false;
+    io_.MouseWheel = 0;
+    io_.MouseDelta = {0, 0};
+  }
+  ~QuietMouse() {
+    if (!quiet_) return;
+    io_.MouseClicked[0] = clicked_;
+    io_.MouseWheel = wheel_;
+    io_.MouseDelta = delta_;
+  }
+  QuietMouse(const QuietMouse&) = delete;
+  QuietMouse& operator=(const QuietMouse&) = delete;
+
+ private:
+  ImGuiIO& io_;
+  const bool quiet_, clicked_;
+  const float wheel_;
+  const ImVec2 delta_;
+};
+
 // --- The dialog ---------------------------------------------------------------------------------
 
 // One line of the version list: what it puts on the portal.
@@ -3960,8 +4008,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         REXLOG_INFO("Portal menu: only player {}'s controllers are the menu's, the others play on", player_ + 1);
       }
       // The mouse goes with the keyboard, also when that isn't a controller of its own.
-      mouse_steers_ = keyboard_ || menu_input::KeyboardUser() == user_;
-      menu_input::SetMenuSteeredBy(user_, device_, mouse_steers_);
+      menu_input::SetMenuSteeredBy(user_, device_, keyboard_ || menu_input::KeyboardUser() == user_);
     }
     // The keyboard steers the menu of the player it plays as.
     const std::optional<DeviceId> keyboard = menu_input::KeyboardDevice();
@@ -4141,28 +4188,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       REXLOG_INFO("Portal menu: player {} was a co-op guest who is gone; the menu closes", player_ + 1);
       StartCancel();
     }
-    // This player's controller dropped out and somebody else waits for the game: as with B, after a moment for it to come
-    // back. Alone with the menu it stays open, so the game doesn't go on without a controller.
-    if (state_ == State::kWaiting || state_ == State::kDone || keyboard_ || !menu_input::MenuLeftAlone(user_, device_)) {
-      alone_since_.reset();
-    } else if (!alone_since_) {
-      alone_since_ = Clock::now();
-    } else if (Clock::now() - *alone_since_ >= std::chrono::seconds(5)) {
+    if (state_ != State::kWaiting && state_ != State::kDone && !keyboard_ && left_alone_.TooLong(user_, device_)) {
       REXLOG_INFO("Portal menu: player {}'s controller is gone; the menu closes for the others", player_ + 1);
       StartCancel();
     }
-    // Somebody else's mouse does nothing in here.
-    struct QuietMouse {
-      ImGuiIO& io;
-      const bool quiet, clicked = io.MouseClicked[0];
-      const float wheel = io.MouseWheel;
-      QuietMouse(ImGuiIO& i, bool q) : io(i), quiet(q) {
-        if (quiet) io.MouseClicked[0] = false, io.MouseWheel = 0;
-      }
-      ~QuietMouse() {
-        if (quiet) io.MouseClicked[0] = clicked, io.MouseWheel = wheel;
-      }
-    } quiet_mouse(io, !mouse_steers_);
+    const QuietMouse quiet_mouse(io, !menu_input::KeyboardSteersMenu());
     // The game asks for a trap or a vehicle since this menu opened: what is chosen goes on at once, as in a menu opened
     // after the request, and the game isn't in its pause menu (it couldn't ask from there), so no B when this one closes.
     if (!companion_request_) {
@@ -4418,7 +4448,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   bool MouseSelects(ImVec2 a, ImVec2 b) const {
     const ImGuiIO& io = ImGui::GetIO();
-    return mouse_steers_ && mouse_moved_ && ImGui::IsMouseHoveringRect(a, b) &&
+    return mouse_moved_ && ImGui::IsMouseHoveringRect(a, b) &&
            (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f);
   }
 
@@ -4442,7 +4472,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       if (pads_released && keys_released) waiting_for_release_ = false;
       return {};
     }
-    if (keyboard_controls_) {
+    // Without a controller of this player's the keyboard helps out, as the mouse does (KeyboardSteersMenu).
+    if (keyboard_controls_ || (menu_input::PadsOfUser(user_).empty() && menu_input::KeyboardSteersMenu())) {
       const Actions keys = ReadKeyboard();
       if (keys.Any()) menu_draw::UseKeyboardHints(true);
       Merge(actions, keys);
@@ -8641,8 +8672,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   bool still_picture_ = false;  // and it did so by holding its frames, not with Start (portal_menu_still_picture)
   bool choosing_companion_ = false;           // the version list is a companion's
   bool keyboard_controls_ = false;
-  bool mouse_steers_ = true;
-  std::optional<Clock::time_point> alone_since_;  // MenuLeftAlone
+  LeftAlone left_alone_;
   bool software_ = false;
   bool asks_ = false;  // AsksForToys: A asks for the host's toy
   bool revealed_ = true;
@@ -9757,19 +9787,23 @@ std::unique_ptr<PortalCheckDialog> g_check;  // UI thread only
 // cards above a big Portal of Power. A takes the chosen one off at once, without the portal menu,
 // so no Skylander is lifted (a trap taken off through the menu had the game introduce the
 // Skylander again). B or the buttons again close it. Taking off a player's Skylander closes it:
-// the game asks for one, and the portal menu comes up as usual. The game runs on meanwhile.
+// the game asks for one, and the portal menu comes up as usual. The game stands still meanwhile, so
+// it belongs to who opened it, as the portal menu does: nobody else moves, takes off or closes.
 class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
  public:
-  PortalOverviewDialog(rex::ui::ImGuiDrawer* drawer, std::function<void()> on_done)
-      : ImGuiDialog(drawer), on_done_(std::move(on_done)) {
+  PortalOverviewDialog(rex::ui::ImGuiDrawer* drawer, std::function<void()> on_done, DeviceId device, uint32_t user,
+                       bool from_keyboard)
+      : ImGuiDialog(drawer), on_done_(std::move(on_done)), device_(device), user_(user), keyboard_(from_keyboard) {
     menu_input::SetMenuOpen(true);
     menu_input::SetMenuCloser([this] { Close(); });
+    menu_input::SetMenuSteeredBy(user_, device_, keyboard_ || menu_input::KeyboardUser() == user_);
     entries_ = PortalEntries();
     // The game holds still while the overview is open (the owner, 2026-10-25): its next frame
     // waits until the overview closes (rexglue-sdk frame_gate.h).
     held_ = GameMayStop();
     if (held_) HoldGame();
-    REXLOG_INFO("Portal overview: opened, {} figure(s) on the portal, game {}", entries_.size(), held_ ? "paused" : "plays on");
+    REXLOG_INFO("Portal overview: opened by player {}, {} figure(s) on the portal, game {}", PlayerIndexOfUser(user_) + 1,
+                entries_.size(), held_ ? "paused" : "plays on");
   }
 
   ~PortalOverviewDialog() override {
@@ -9794,6 +9828,12 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
  protected:
   void OnDraw(ImGuiIO& io) override {
     if (done_) return;
+    if (!keyboard_ && left_alone_.TooLong(user_, device_)) {
+      REXLOG_INFO("Portal overview: player {}'s controller is gone; it closes for the others", PlayerIndexOfUser(user_) + 1);
+      Close();
+      return;
+    }
+    const QuietMouse quiet_mouse(io, !menu_input::KeyboardSteersMenu());
     SetScale(io.DisplaySize.y / 1080.0f);
     HandleInput(ReadActions());
     if (done_) return;
@@ -9839,11 +9879,11 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
   Actions ReadActions() {
     Actions actions;
     bool released = true;
-    for (const menu_input::ConnectedDevice& device : menu_input::ConnectedDevices()) {
-      if (!device.pollable || device.guest) continue;  // the co-op guest steers none of the host's screens
-      const auto pad = menu_input::ReadPad(device.id);
+    for (const DeviceId id : menu_input::MenuPads(user_, device_)) {
+      if (menu_input::IsDeviceGuest(id)) continue;  // the co-op guest steers none of the host's screens
+      const auto pad = menu_input::ReadPad(id);
       if (!pad) continue;
-      PadReader& reader = pads_[uint64_t(device.id)];
+      PadReader& reader = pads_[uint64_t(id)];
       released = released && reader.Released(*pad);
       const Actions read = reader.Read(*pad);
       if (!waiting_for_release_) Merge(actions, read);
@@ -9852,9 +9892,11 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
       if (released && !ImGui::IsKeyDown(ImGuiKey_F5)) waiting_for_release_ = false;
       return {};
     }
-    Merge(actions, ReadKeyboard());
     // The overview's own buttons again close it: F5, and Y (Back + Y opened it).
-    if (ImGui::IsKeyPressed(ImGuiKey_F5, false)) actions.back = true;
+    if (menu_input::KeyboardSteersMenu()) {
+      Merge(actions, ReadKeyboard());
+      if (ImGui::IsKeyPressed(ImGuiKey_F5, false)) actions.back = true;
+    }
     return actions;
   }
 
@@ -10024,6 +10066,10 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
   size_t cursor_ = 0;
   bool done_ = false;
   bool held_ = false;  // the game stands still for this overview (HoldGame)
+  const DeviceId device_;  // what opened it, and the player (guest user index)
+  const uint32_t user_;
+  const bool keyboard_;  // F5
+  LeftAlone left_alone_;
   bool first_frame_ = true;
   bool waiting_for_release_ = true;
   Clock::time_point open_time_ = Clock::now();
@@ -10038,11 +10084,10 @@ void CloseOverviewIfOpen() {
   g_overview->Close();
 }
 
-void ShowPortalOverview() {
+void ShowPortalOverview(DeviceId device, uint32_t user, bool keyboard) {
   if (g_overview || g_check || g_menu || !g_drawer || menu_input::MenuOpen() || !GetSoftwarePortal()) return;
-  g_overview = std::make_unique<PortalOverviewDialog>(g_drawer, [] {
-    g_app_context->CallInUIThreadDeferred([] { g_overview.reset(); });
-  });
+  g_overview = std::make_unique<PortalOverviewDialog>(
+      g_drawer, [] { g_app_context->CallInUIThreadDeferred([] { g_overview.reset(); }); }, device, user, keyboard);
 }
 
 void ShowToast(std::string text, float seconds, bool whole) {
@@ -11379,8 +11424,8 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
   });
   // Back + Y (portal_item_off_buttons): the portal overview, where the item comes off too
   // (SwapForceRecomp #70).
-  menu_input::SetButtonHandler(menu_input::ButtonAction::kItemOff, [](DeviceId, uint32_t) {
-    if (g_app_context) g_app_context->CallInUIThread(ShowPortalOverview);
+  menu_input::SetButtonHandler(menu_input::ButtonAction::kItemOff, [](DeviceId device, uint32_t user) {
+    if (g_app_context) g_app_context->CallInUIThread([device, user] { ShowPortalOverview(device, user, false); });
   });
   SetRealFigureArrivedHandler([](int slot) {
     if (g_app_context) g_app_context->CallInUIThread([slot] { RealFigureArrived(slot); });
@@ -11403,7 +11448,12 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
                         });
   rex::ui::RegisterBind("bind_portal_item_off", "F5",
                         "The portal overview: take single figures off the portal", [] {
-                          if (!menu_input::MenuOpen()) ShowPortalOverview();
+                          if (menu_input::MenuOpen()) return;
+                          if (auto keyboard = menu_input::KeyboardDevice()) {
+                            ShowPortalOverview(*keyboard, menu_input::UserOf(*keyboard), true);
+                          } else {
+                            ShowPortalOverview(DeviceId::kInvalid, 0, true);
+                          }
                         });
   rex::ui::RegisterBind("bind_portal_menu", "F6",
                         "Open or close the portal menu for the keyboard's player", [] {

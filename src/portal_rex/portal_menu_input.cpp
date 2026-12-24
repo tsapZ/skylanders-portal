@@ -888,7 +888,8 @@ class MenuInputDriver final : public InputDriver {
       }
       // One that plays for nobody opens and swaps nothing for a player who has a controller.
       if (fire && !PlaysLocked(record) && !PadsOfUserLocked(UserOfLocked(record)).empty()) {
-        fire = *action != ButtonAction::kPortalMenu && *action != ButtonAction::kQuickSwap && *action != ButtonAction::kSwapWheel;
+        fire = *action != ButtonAction::kPortalMenu && *action != ButtonAction::kItemOff &&
+               *action != ButtonAction::kQuickSwap && *action != ButtonAction::kSwapWheel;
       }
       record.swallowed |= fired_buttons;
       record.withheld &= uint16_t(~fired_buttons);
@@ -1106,7 +1107,9 @@ std::vector<DeviceId> PadsOfUserLocked(uint32_t user) {
 
 std::vector<DeviceId> MenuPadsLocked(uint32_t user, DeviceId opener) {
   std::vector<DeviceId> pads = PadsOfUserLocked(user);
-  if (pads.empty() && opener != g_keyboard && std::find(g_connected.begin(), g_connected.end(), opener) != g_connected.end()) {
+  const auto it = g_devices.find(uint64_t(opener));
+  if (pads.empty() && opener != g_keyboard && it != g_devices.end() && UserOfLocked(it->second) == user &&
+      std::find(g_connected.begin(), g_connected.end(), opener) != g_connected.end()) {
     pads.push_back(opener);
   }
   return pads;
@@ -1218,7 +1221,10 @@ bool MenuLeftAlone(uint32_t user, DeviceId opener) {
 
 bool KeyboardSteersMenu() {
   std::lock_guard lock(g_mutex);
-  return !g_menu_open.load() || !g_menu_steering || g_menu_steering->keyboard;
+  if (!g_menu_open.load() || !g_menu_steering || g_menu_steering->keyboard) return true;
+  if (!PadsOfUserLocked(g_menu_steering->user).empty()) return false;
+  const auto it = g_keyboard ? g_devices.find(uint64_t(*g_keyboard)) : g_devices.end();
+  return it == g_devices.end() || MenuHidesLocked(it->second);
 }
 
 uint32_t KeyboardUser() {

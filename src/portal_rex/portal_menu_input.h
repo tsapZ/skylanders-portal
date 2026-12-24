@@ -90,15 +90,15 @@ bool MenuOpen();
 void SetMenuOwner(uint32_t user);
 // Who steers the open menu, the others can't: the controllers that play as `user`, else the one that opened it (one in
 // "Not playing"), and with `keyboard` the keyboard and mouse. While it is open nobody else's settings buttons close it
-// either. Right after SetMenuOpen(true); SetMenuOpen(false) ends it. Without it (the player menu, the portal overview)
-// everybody steers.
+// either. Right after SetMenuOpen(true); SetMenuOpen(false) ends it. Without it (the player menu) everybody steers.
 void SetMenuSteeredBy(uint32_t user, rex::input::DeviceId opener, bool keyboard);
 // The controllers that steer a menu of this player's (SetMenuSteeredBy).
 std::vector<rex::input::DeviceId> MenuPads(uint32_t user, rex::input::DeviceId opener);
 // None of them is connected any more and the keyboard isn't this player's, while somebody else on this PC plays: for them
 // the game stands still behind a menu nobody can close.
 bool MenuLeftAlone(uint32_t user, rex::input::DeviceId opener);
-// The keyboard may act on the open menu (F4, F6): no menu, one everybody steers, or one it steers.
+// The keyboard and mouse may act on the open menu: no menu, one everybody steers, one they steer (SetMenuSteeredBy), or
+// one whose player has no controller now. The last not while the keyboard plays on as another player (SetMenuOwner).
 bool KeyboardSteersMenu();
 // The player the keyboard and mouse belong to, also with the keyboard as a controller off (keyboard_player).
 uint32_t KeyboardUser();
