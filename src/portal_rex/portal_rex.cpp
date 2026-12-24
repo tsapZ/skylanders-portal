@@ -1319,6 +1319,10 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path) {
     return false;
   }
   if (REXCVAR_GET(cheat_full_gold)) FillGold(slot, *figure);
+  if (RealPortalHoldsBack(portal::RealPortalBridge::UidOf(*figure))) {
+    REXLOG_WARN("Portal: '{}' not placed: its toy stands on the real portal", name);
+    return false;
+  }
   if (!software->PlaceFigure(slot, *figure, path)) {
     REXLOG_WARN("Portal: '{}' not placed in slot {}: the same file is on another slot, or there is no slot {}", name,
                 slot, slot);
@@ -1424,6 +1428,11 @@ std::vector<uint32_t> RealPortalUids() {
 bool IsRealPortalCopy(int slot) {
   portal::RealPortalBridge* bridge = g_bridge.load();
   return bridge && bridge->IsCopySlot(slot);
+}
+
+bool RealPortalHoldsBack(uint32_t uid) {
+  portal::RealPortalBridge* bridge = g_bridge.load();
+  return bridge && bridge->HoldsBack(uid);
 }
 
 void SetRealFigureArrivedHandler(std::function<void(int slot)> handler) {

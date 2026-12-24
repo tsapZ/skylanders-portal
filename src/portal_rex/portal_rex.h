@@ -157,6 +157,9 @@ float PortalSpeakerLevel();
 // other modes. Any thread.
 std::vector<uint32_t> RealPortalUids();
 bool IsRealPortalCopy(int slot);
+// Whether the toy with this UID stands there but a run's rules keep it from the game. Its file can't be played meanwhile:
+// the toy comes in with its own data once it is allowed.
+bool RealPortalHoldsBack(uint32_t uid);
 // Called on the bridge's thread when a figure from the real portal arrived in an emulated slot,
 // e.g. so the portal menu can give it to a player.
 void SetRealFigureArrivedHandler(std::function<void(int slot)> handler);

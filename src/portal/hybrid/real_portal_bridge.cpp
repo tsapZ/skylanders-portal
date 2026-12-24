@@ -311,6 +311,9 @@ void RealPortalBridge::Handle(const Report& report) {
         if (early && options_.gate_on && options_.gate_on()) {
           s.phase = RealSlot::Phase::kHeld;
           gate_due_ = true;
+          std::lock_guard lock(mu_);
+          uid_[slot] = UidOf(s.data);
+          stands_[slot] = held_[slot] = true;
         } else if (early) {
           Place(slot);
         }
@@ -677,6 +680,10 @@ void RealPortalBridge::TakeOff(int real_slot) {
     // A block on its way is asked for again in Drain: there is no copy to fill with it now.
     if (pending_ && pending_->cmd == 'Q' && pending_->slot == real_slot) pending_.reset();
     s.removed = now;
+    {
+      std::lock_guard lock(mu_);
+      held_[real_slot] = true;
+    }
     if (copy >= 0 && HoldsCopy(copy, s)) emulated_->RemoveFigure(copy);
     return;
   }
@@ -726,6 +733,7 @@ void RealPortalBridge::Drain(int real_slot) {
   {
     std::lock_guard lock(mu_);
     mirrored_[real_slot] = false;
+    stands_[real_slot] = !s.unreadable;
   }
   gate_due_ = true;
   if (s.unreadable) {
@@ -753,6 +761,10 @@ bool RealPortalBridge::HoldsCopy(int emulated_slot, const RealSlot& s) const {
 
 void RealPortalBridge::Place(int real_slot) {
   RealSlot& s = slots_[real_slot];
+  {
+    std::lock_guard lock(mu_);
+    stands_[real_slot] = held_[real_slot] = false;  // until it is on, below: one left out isn't listed
+  }
   s.uid = UidOf(s.data);
   const SkylanderInfo* sky = FindSkylander(ReadFigureId(s.data), ReadFigureVariant(s.data));
   s.name = sky ? std::string(sky->name) : std::string("Unknown figure");
@@ -845,6 +857,7 @@ void RealPortalBridge::Place(int real_slot) {
   {
     std::lock_guard lock(mu_);
     game_wrote_[real_slot].reset();
+    stands_[real_slot] = true;
     copy_slot_[real_slot] = target;
     written_[real_slot] = s.data;  // the blocks not read yet are zero on both sides
     uid_[real_slot] = s.uid;
@@ -920,6 +933,7 @@ void RealPortalBridge::DropCopy(int real_slot) {
     copy = copy_slot_[real_slot];
     copy_slot_[real_slot] = -1;
     mirrored_[real_slot] = false;
+    stands_[real_slot] = false;
     uid_[real_slot] = 0;
     writes_.erase(std::remove_if(writes_.begin(), writes_.end(),
                                  [&](const PendingWrite& w) { return w.real_slot == real_slot; }),
@@ -941,6 +955,8 @@ void RealPortalBridge::ReadMissed(int real_slot, const char* why) {
     s.unreadable = true;  // the game's writes still go onto it
   } else {
     s.phase = RealSlot::Phase::kFailed;
+    std::lock_guard lock(mu_);
+    stands_[real_slot] = false;
   }
   Log("Hybrid portal: could not read the figure in real slot " + std::to_string(real_slot) +
       " (block " + std::to_string(s.reading) + ", " + why + "); lift it off and put it back");
@@ -960,6 +976,7 @@ void RealPortalBridge::Gone(int real_slot, const char* why) {
     dropped = before - writes_.size();
     copy_slot_[real_slot] = -1;
     mirrored_[real_slot] = false;
+    stands_[real_slot] = false;
     uid_[real_slot] = 0;
   }
   if (pending_ && pending_->cmd != 'M' && pending_->slot == real_slot) pending_.reset();
@@ -1180,9 +1197,17 @@ std::vector<uint32_t> RealPortalBridge::RealUids() const {
   std::lock_guard lock(mu_);
   std::vector<uint32_t> uids;
   for (int slot = 0; slot < kMaxFigures; ++slot) {
-    if (mirrored_[slot]) uids.push_back(uid_[slot]);
+    if (stands_[slot]) uids.push_back(uid_[slot]);
   }
   return uids;
+}
+
+bool RealPortalBridge::HoldsBack(uint32_t uid) const {
+  std::lock_guard lock(mu_);
+  for (int slot = 0; slot < kMaxFigures; ++slot) {
+    if (stands_[slot] && held_[slot] && uid_[slot] == uid) return true;
+  }
+  return false;
 }
 
 bool RealPortalBridge::IsCopySlot(int emulated_slot) const {

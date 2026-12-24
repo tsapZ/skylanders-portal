@@ -8554,7 +8554,8 @@ void QuickSwap(DeviceId device, uint32_t user) {
       }
       const std::optional<portal::FigureData> data = portal::LoadFigureFile(path);
       const SkylanderInfo* sky = data ? SkyOfFile(*data, path) : nullptr;
-      if (!sky || !GameTakes(*sky)) {  // a file the catalog doesn't know (ComboName and the log need the figure)
+      if (!sky || !GameTakes(*sky) ||  // a file the catalog doesn't know (ComboName and the log need the figure)
+          RealPortalHoldsBack(portal::RealPortalBridge::UidOf(*data))) {
         usable = false;
         break;
       }
@@ -8719,6 +8720,14 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     if (const auto other = OtherPlayerWith(user_, place.paths, place.figures)) {
       std::snprintf(text, sizeof(text), T(Text::kTaken), PlayerIndexOfUser(*other) + 1);
       ShowToast(text);
+      return Close();
+    }
+    // Its toy stands on the real portal, and the run keeps it out.
+    if (std::any_of(place.paths.begin(), place.paths.end(), [](const std::filesystem::path& path) {
+          const std::optional<portal::FigureData> data = portal::LoadFigureFile(path);
+          return data && RealPortalHoldsBack(portal::RealPortalBridge::UidOf(*data));
+        })) {
+      ShowToast(T(Text::kOnRealPortal));
       return Close();
     }
     std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), ShownComboName(place.figures).c_str());

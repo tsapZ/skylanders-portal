@@ -306,7 +306,6 @@ int main() {
     CHECK(t.real.reads <= 8);  // only its first blocks, not again and again
     CHECK(t.real.portal.Figure(0) == toy);
     CHECK(FilesIn(folder) == 0);
-    CHECK(t.bridge->RealUids().empty());
     t.locked.clear();
     t.RunFor(milliseconds(700));
     CHECK(t.InGame() == std::vector<std::string>{"Chop Chop"});
@@ -470,6 +469,35 @@ int main() {
     t.RunFor(milliseconds(3000));
     CHECK(t.Count() == 0);
     CHECK(HasSave(t.real.portal.Figure(0)));
+  }
+
+  // The menu asks which toys stand there, so their files aren't played a second time: also one held back, and one taken
+  // off the game's portal, at every moment of it.
+  {
+    Table t(dir());
+    const FigureData toy = Toy(*spyro, 64);
+    const uint32_t uid = RealPortalBridge::UidOf(toy);
+    t.locked = {"Spyro"};
+    t.real.portal.PlaceFigure(0, toy);
+    t.RunFor(milliseconds(1000));
+    CHECK(t.bridge->RealUids() == std::vector<uint32_t>{uid});
+    CHECK(t.bridge->HoldsBack(uid));
+    t.locked.clear();
+    t.RunFor(milliseconds(1000));
+    CHECK(t.Count() == 1);
+    CHECK(t.bridge->RealUids() == std::vector<uint32_t>{uid});
+    CHECK(!t.bridge->HoldsBack(uid));
+    t.locked = {"Spyro"};
+    for (int i = 0; i < 4000; ++i) {
+      t.RunFor(milliseconds(1));
+      CHECK(t.bridge->RealUids() == std::vector<uint32_t>{uid});
+      CHECK(t.bridge->HoldsBack(uid) == (t.Count() == 0));
+    }
+    CHECK(t.Count() == 0);
+    t.real.portal.RemoveFigure(0);
+    t.RunFor(milliseconds(200));
+    CHECK(t.bridge->RealUids().empty());
+    CHECK(!t.bridge->HoldsBack(uid));
   }
 
   // An answer from before the run was ended doesn't take the toy off when the next one starts.

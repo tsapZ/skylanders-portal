@@ -126,8 +126,10 @@ class RealPortalBridge {
   // Waiting for the real portal's reply to a command: the caller polls again soon instead of sleeping.
   bool Busy() const { return pending_.has_value() || wake_ != Wake::kActive; }
 
-  // UIDs (the first four bytes of block 0) of the figures read from the real portal now.
+  // UIDs (the first four bytes of block 0) of the figures read from the real portal now, the ones the rules hold back too.
   std::vector<uint32_t> RealUids() const;
+  // Whether the rules hold back the toy with this UID: it stands there, and the game doesn't have it.
+  bool HoldsBack(uint32_t uid) const;
   // Whether this emulated slot holds a copy of a figure on the real portal.
   bool IsCopySlot(int emulated_slot) const;
 
@@ -263,6 +265,8 @@ class RealPortalBridge {
   std::array<uint32_t, kMaxFigures> uid_{};
   std::array<bool, kMaxFigures> mirrored_{};
   std::deque<PendingWrite> writes_;
+  std::array<bool, kMaxFigures> stands_{};                 // RealUids: uid_ is a toy standing there
+  std::array<bool, kMaxFigures> held_{};                   // HoldsBack: and the rules keep it from the game
   std::array<Clock::time_point, kMaxFigures> wrote_at_{};  // the game's last write to the toy
   std::array<std::bitset<kBlockCount>, kMaxFigures> game_wrote_{};  // the blocks of written_ that are the game's
   std::vector<ToyVerdict> answers_;                        // Answer, for the next step
