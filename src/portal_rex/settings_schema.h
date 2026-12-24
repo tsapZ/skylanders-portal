@@ -80,13 +80,10 @@ void UpdateOldSettings(const std::filesystem::path& settings_path);
 // An HD texture pack for the game: <Documents>\Skylanders\Textures\<game> (beside the figure
 // pictures, Pictures\<game>), used when that folder exists and texture_replace_dir isn't set
 // otherwise. A pack is the rexglue-sdk's <hash>.dds files: the textures texture_dump_dir writes,
-// made bigger (e.g. 4x by an AI upscaler) in the same block format. Then the button prompts
+// made bigger (e.g. 4x by an AI upscaler) in the same block format. hd_textures = false in the
+// settings file turns it off; the menus have no row for it. Then the button prompts
 // (button_prompts.h), when they are on. Call from OnPostSetup.
 void UseTexturePack(const std::filesystem::path& user_data_root, std::string_view game);
-
-// The F4 > Grafik row that switches the pack off and on (hd_textures, default on; read at start,
-// so it takes effect when the game starts again). Every game's graphics page has it.
-Setting HdTexturesSetting();
 
 void WriteSettingsSchemaIfRequested(rex::RuntimeConfig& config,
                                     const std::function<std::vector<SettingsPage>()>& pages,

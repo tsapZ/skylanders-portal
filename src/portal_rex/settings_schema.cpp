@@ -300,22 +300,6 @@ void UseTexturePack(const std::filesystem::path& user_data_root, std::string_vie
   UseButtonPrompts(game);
 }
 
-Setting HdTexturesSetting() {
-  Setting s{"hd_textures", "HD textures", "HD-Texturen",
-            "Uses the sharper pictures of an HD texture pack that you have put into "
-            "Documents\\Skylanders\\Textures\\<game>.\n"
-            "Off: the game's own, as on the console.\n"
-            "\n"
-            "Without a pack nothing changes.",
-            "Nimmt die sch\xC3\xA4rferen Bilder eines HD-Texturpakets, das du hier abgelegt hast: "
-            "Dokumente\\Skylanders\\Textures\\<Spiel>.\n"
-            "Aus: die eigenen des Spiels, wie auf der Konsole.\n"
-            "\n"
-            "Ohne Paket \xC3\xA4ndert sich nichts."};
-  s.restart = true;
-  return s;
-}
-
 void WriteSettingsSchemaIfRequested(rex::RuntimeConfig& config,
                                     const std::function<std::vector<SettingsPage>()>& pages,
                                     const std::filesystem::path& config_file) {

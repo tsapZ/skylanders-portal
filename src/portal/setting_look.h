@@ -103,7 +103,6 @@ inline Look LookOf(std::string_view cvar, std::string_view english) {
       {"present_cas_additional_sharpness", {kSliders, kPicture}},
       {"present_dither", {kHills, kPicture}},
       {"anisotropic_override", {kGrid, kPicture}},
-      {"hd_textures", {kGrid, kPicture}},
       {"fxaa_follow_resolution_scale", {kSteps, kEffects}},
       {"swap_post_effect", {kSteps, kEffects}},
       {"bloom_strength", {kSun, kEffects}},
