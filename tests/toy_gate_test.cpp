@@ -89,7 +89,7 @@ struct Table {
       bridge->Answer(verdicts);
     };
     bridge = std::make_unique<RealPortalBridge>(&game, options);
-    game.SetWriteCallback([this](int slot, const FigureData& data, const std::optional<std::filesystem::path>& source) {
+    game.SetWriteCallback([this](int slot, const WrittenFigure& data, const std::optional<std::filesystem::path>& source) {
       bridge->OnEmulatedWrite(slot, data);
       if (source) SaveFigureFileAtomic(*source, data);
     });

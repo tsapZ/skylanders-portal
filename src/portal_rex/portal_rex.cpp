@@ -862,7 +862,7 @@ skylanders::portal::SoftwarePortal* SetUpSoftwarePortal() {
   // The source path each slot's figure was loaded from (if any) is tracked by SoftwarePortal
   // itself, set atomically with the figure's data — see PlaceFigure's doc comment for why that
   // matters. This callback just saves whatever source it is handed.
-  software->SetWriteCallback([](int slot, const skylanders::portal::FigureData& data,
+  software->SetWriteCallback([](int slot, const skylanders::portal::WrittenFigure& data,
                                 const std::optional<std::filesystem::path>& source) {
     // In hybrid mode a copy of a real figure also goes back onto the real one.
     if (skylanders::portal::RealPortalBridge* bridge = g_bridge.load()) {

@@ -16,6 +16,12 @@
 
 namespace skylanders::portal {
 
+// A figure as one of the game's writes left it. `known`: the blocks that are the figure's own; of a copy still being read
+// from a real portal (PlaceLoadingFigure) the others are zeros here, however soon after the write they come in.
+struct WrittenFigure : FigureData {
+  std::bitset<kBlockCount> known;
+};
+
 // A portal implemented in software. Answers the game's command reports, holds up to 16 figures,
 // and can be driven from another thread through PlaceFigure / RemoveFigure.
 class SoftwarePortal : public PortalDevice {
@@ -63,6 +69,8 @@ class SoftwarePortal : public PortalDevice {
   // The block of a loading copy the game has waited for longest, if it waits for one.
   std::optional<int> WantedBlock(int slot) const;
   bool IsLoading(int slot) const;
+  // The loading copy in this slot as it is now, with the blocks it has; nullopt when none is loading there.
+  std::optional<WrittenFigure> Loading(int slot) const;
   // The copy has every block and its source file holds `saved`: the game's writes save to the
   // source again from now on. False (still loading) when a block is missing or the data changed
   // since `saved` (a write came in meanwhile: save that and call again).
@@ -82,7 +90,7 @@ class SoftwarePortal : public PortalDevice {
   // that slot (nullopt if none). Runs on the calling thread (whichever thread called Write()),
   // outside the portal's lock. Pass nullptr to remove it.
   void SetWriteCallback(
-      std::function<void(int slot, const FigureData& data,
+      std::function<void(int slot, const WrittenFigure& data,
                          const std::optional<std::filesystem::path>& source)>
           callback);
 
@@ -150,7 +158,7 @@ class SoftwarePortal : public PortalDevice {
   std::array<Slot, kMaxFigures> slots_{};
   bool active_ = false;
   uint8_t counter_ = 0;
-  std::function<void(int, const FigureData&, const std::optional<std::filesystem::path>&)> on_write_;
+  std::function<void(int, const WrittenFigure&, const std::optional<std::filesystem::path>&)> on_write_;
   std::function<void(const char*, int, int, const uint8_t*, size_t)> research_log_;
 };
 

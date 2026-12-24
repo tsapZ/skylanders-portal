@@ -94,8 +94,9 @@ class RealPortalBridge {
   void Answer(const std::vector<ToyVerdict>& verdicts);
 
   // From the emulated portal's write callback (any thread): queues the blocks of a copy that
-  // changed, for writing to the real figure.
-  void OnEmulatedWrite(int emulated_slot, const FigureData& data);
+  // changed, for writing to the real figure. A block not in `data.known` had not come from the toy yet when the game wrote:
+  // the zeros there are nobody's.
+  void OnEmulatedWrite(int emulated_slot, const WrittenFigure& data);
 
   // The game's light commands ('C', and Trap Team's 'J' and 'L') for the portal: the newest per
   // command and side goes to the real portal once it is active, and again after it is set up anew.
@@ -196,6 +197,9 @@ class RealPortalBridge {
   void Handle(const Report& report);
   void HandleStatus(const Report& report);
   void SendNext();
+  // The last look at a write (`report`, the one in flight) before it leaves: nothing goes onto a toy still being read but
+  // a block its copy has, from the toy or from the game, and as the copy has it now. False: dropped.
+  bool Outgoing(Report& report);
   // The first block of a toy not read yet, -1 if none (a block the game waits for goes first, in
   // SendNext).
   int NextBlock(int real_slot) const;
@@ -264,13 +268,13 @@ class RealPortalBridge {
   mutable std::mutex mu_;
   std::array<int, kMaxFigures> copy_slot_{};  // real slot -> emulated slot, -1 for none
   std::array<FigureData, kMaxFigures> written_{};  // what the real figure holds (or will)
+  std::array<std::bitset<kBlockCount>, kMaxFigures> game_wrote_{};  // the blocks of written_ that are the game's
   std::array<uint32_t, kMaxFigures> uid_{};
   std::array<bool, kMaxFigures> mirrored_{};
   std::deque<PendingWrite> writes_;
   std::array<bool, kMaxFigures> stands_{};                 // RealUids: uid_ is a toy standing there
   std::array<bool, kMaxFigures> held_{};                   // HoldsBack: and the rules keep it from the game
   std::array<Clock::time_point, kMaxFigures> wrote_at_{};  // the game's last write to the toy
-  std::array<std::bitset<kBlockCount>, kMaxFigures> game_wrote_{};  // the blocks of written_ that are the game's
   std::vector<ToyVerdict> answers_;                        // Answer, for the next step
   // The newest light per command and side (C: one, J / L: per side byte), and whether it still has
   // to go out.
