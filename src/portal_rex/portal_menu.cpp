@@ -2732,12 +2732,12 @@ ImTextureID FigureTexture(const SkylanderInfo* sky) {
   return id;
 }
 
-// `small` is the face's picture, `size` how many pixels wide it is drawn: the larger one once it is made, `small` until then.
-ImTextureID LargeFace(const SkylanderInfo& sky, ImTextureID small, float size) {
+// `plain` is the face's picture, `size` how many pixels wide it is drawn: the larger one once it is made, `plain` until then.
+ImTextureID LargeFace(const SkylanderInfo& sky, ImTextureID plain, float size) {
   LargeFaces& large = g_large_faces;
   const uint32_t key = Key(sky);
   const auto width = large.widths.find(key);
-  if (width == large.widths.end() || size < float(width->second) * 1.25f) return small;
+  if (width == large.widths.end() || size < float(width->second) * 1.25f) return plain;
   const int frame = ImGui::GetFrameCount();
   bool busy = false;
   std::optional<LargeFaces::Made> made;
@@ -2756,16 +2756,16 @@ ImTextureID LargeFace(const SkylanderInfo& sky, ImTextureID small, float size) {
                                                        rex::ui::ImmediateTextureFilter::kLinear, false, made->rgba.data());
     }
   }
-  if (const auto held = large.faces.find(key); held != large.faces.end() && held->second.of == small) {
+  if (const auto held = large.faces.find(key); held != large.faces.end() && held->second.of == plain) {
     held->second.used = frame;
-    return held->second.texture ? reinterpret_cast<ImTextureID>(held->second.texture.get()) : small;
+    return held->second.texture ? reinterpret_cast<ImTextureID>(held->second.texture.get()) : plain;
   }
-  if (busy) return small;
+  if (busy) return plain;
   if (large.faces.size() >= LargeFaces::kKept) {
     // Room for one: the one not drawn for the longest time; none while all are on the screen.
     const auto oldest = std::min_element(large.faces.begin(), large.faces.end(),
                                          [](const auto& a, const auto& b) { return a.second.used < b.second.used; });
-    if (frame - oldest->second.used < 5) return small;
+    if (frame - oldest->second.used < 5) return plain;
     large.faces.erase(oldest);
   }
   FigureImageProvider provider;
@@ -2779,21 +2779,21 @@ ImTextureID LargeFace(const SkylanderInfo& sky, ImTextureID small, float size) {
   } else if (provider) {
     image = provider(sky.id, sky.variant);
   }
-  if (!image || image->width != width->second || image->height <= 0) return small;
+  if (!image || image->width != width->second || image->height <= 0) return plain;
   const int factor = std::clamp(int(std::ceil(size / float(image->width))), 2, 4);
   large.Wait();
   {
     std::lock_guard lock(large.mutex);
     large.busy = true;
   }
-  large.thread = std::thread([&large, key, small, image, factor] {
-    LargeFaces::Made out{key, small, image->width * factor, image->height * factor,
+  large.thread = std::thread([&large, key, plain, image, factor] {
+    LargeFaces::Made out{key, plain, image->width * factor, image->height * factor,
                          portal::EnlargePicture(image->rgba, image->width, image->height, factor)};
     std::lock_guard lock(large.mutex);
     large.made = std::move(out);
     large.busy = false;
   });
-  return small;
+  return plain;
 }
 
 // The name the game shows for the figure in its language, else the catalog's.
