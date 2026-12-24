@@ -292,6 +292,39 @@ int main() {
     CHECK(stats->level == 9);
   }
 
+  // An Imaginator goes on above level 20, to 80, with all its XP in the first part; the others stay at 20.
+  {
+    const auto at = [](uint16_t id, uint16_t variant, uint32_t xp, uint16_t hat = 0) {
+      FigureData d = CreateBlankFigure(id, variant, {0x61, 0x62, 0x63, 0x64});
+      Area a = MakeArea(xp, 0, 0, 1);
+      Put16(&a[0x14], hat);
+      WriteArea(d, 0x08, a);
+      FigureBlock creation{};  // a second pair in use, as on a crystal with an Imaginator
+      creation[0x00] = '0';
+      WriteBlock(d, 0x11, creation);
+      return ParseFigureStats(d).value_or(FigureStats{});
+    };
+    struct Step {
+      uint32_t xp;
+      int level;
+      uint32_t from, to;
+    };
+    for (const Step& s : {Step{113699, 15, 96500, 113700}, Step{197500, 20, 197500, 220000}, Step{219999, 20, 197500, 220000},
+                          Step{220000, 21, 220000, 240000}, Step{240000, 22, 240000, 260000}, Step{1100000, 65, 1100000, 1120000},
+                          Step{1399999, 79, 1380000, 1400000}, Step{1400000, 80, 1400000, 0}, Step{0xFFFFFF, 80, 1400000, 0}}) {
+      const FigureStats stats = at(684, 0x5206, s.xp);
+      CHECK(stats.xp == s.xp);
+      CHECK(stats.level == s.level);
+      CHECK(stats.level_xp == s.from);
+      CHECK(stats.next_xp == s.to);
+    }
+    const FigureStats sensei = at(601, 20480, 400000);
+    CHECK(sensei.level == 20);
+    CHECK(sensei.next_xp == 0);
+    CHECK(at(684, 0x5206, 0, 269).hat == 269);  // two bytes, and only there
+    CHECK(at(684, 0x5206, 0).hat == 0);
+  }
+
   // A creation's class in both of the game's forms, with everything round it set: the values are packed bit by bit, so the
   // class shares its byte with the aura and lies right after the secret technique.
   {

@@ -17,11 +17,12 @@ using Block = FigureBlock;
 
 // Offsets from an area's first block; each block is 16 bytes and every fourth block (a sector
 // trailer) holds no save data, so an area spans blocks 0..6 of its start.
-//   +0x00 u24 XP (Spyro's Adventure part, up to 33000)  +0x03 u16 gold  +0x05 u32 play time (s)
+//   +0x00 u24 XP (Spyro's Adventure part, up to 33000; all of it on a creation crystal)
+//   +0x03 u16 gold  +0x05 u32 play time (s)
 //   +0x09 u8 sequence  +0x0E u16 header CRC
 //   +0x10 u24 Flags1: upgrade bits 0-9, then the element collection (on a creation crystal all
 //        fourteen upgrade bits, then the element collection)
-//   +0x13 u8 platforms  +0x14 u8 hat (Spyro's Adventure)
+//   +0x13 u8 platforms  +0x14 u8 hat (Spyro's Adventure; u16 on a creation crystal, any game's)
 //   +0x16 bit 0: the second area pair's XP counts
 //   +0x20, +0x40 nickname, UTF-16LE, 8 characters each (UTF-8 on a creation crystal)
 //   +0x50 last placed: u8 minute, hour, day, month, u16 year  +0x5A u16 hero points
@@ -35,9 +36,7 @@ using Block = FigureBlock;
 //        "Gold Rusher-Zahnradkappe"; minus 255 gave its neighbour 268, SuperChargersRecomp #9)
 //   On a creation crystal the second pair holds its creation, the copy after the main area in use,
 //   from the byte '0' on; empty or without that byte on a blank crystal.
-//   +0x56 u8 a creation crystal's battle class (Imaginators; block +5, byte 6). Found 2026-10-22
-//        from 54 premade crystals with their class in the file name: the one byte that is the
-//        same within each of the ten classes and different between them, in both copies.
+//   Its battle class is seven bits in there (CreationClass below).
 constexpr uint8_t kAreas[2] = {0x08, 0x24};
 constexpr uint8_t kExtraAreas[2] = {0x11, 0x2D};
 
@@ -116,14 +115,28 @@ int Newer(uint8_t sequence0, uint8_t sequence1) {
 
 // The Swap Force level table (supersedes earlier games' lower per-tier caps); total XP is the sum
 // of every generation's part once the figure has been in a game new enough to add it.
-constexpr std::array<uint32_t, 20> kLevelXpTable = {
+constexpr std::array<uint32_t, 20> kFirstLevels = {
     0,      1000,   2200,   3800,   6000,   9000,   13000,  18200,  24800,  33000,
     42700,  53900,  66600,  80800,  96500,  113700, 132400, 152600, 174300, 197500,
 };
 
-uint8_t LevelForXp(uint32_t total_xp) {
+// Imaginators' table goes on to level 80 (_xpRequiredForLevelMap, the same in every character's file, read 2026-12-24):
+// 220000 for level 21, then 20000 more for each, 1400000 for the last. Only an Imaginator gets there. Its most is 15 and one
+// for every Sensei toy in the player's collection, 65 at most (the disc's program at 82F38B50 and 829F2420), so that limit
+// is the save's and not on the crystal; every other Skylander's most is 20. At its most the game cuts the XP to that
+// level's, so the XP on the figure alone always gives the level the game shows.
+constexpr std::array<uint32_t, 80> kLevelXpTable = [] {
+  std::array<uint32_t, 80> table{};
+  for (size_t i = 0; i < table.size(); ++i) {
+    table[i] = i < kFirstLevels.size() ? kFirstLevels[i] : uint32_t(220000 + 20000 * (i - kFirstLevels.size()));
+  }
+  return table;
+}();
+
+// `top`: the kind's highest level, 20 or an Imaginator's 80.
+uint8_t LevelForXp(uint32_t total_xp, size_t top) {
   uint8_t level = 1;
-  for (size_t i = 0; i < kLevelXpTable.size(); ++i) {
+  for (size_t i = 0; i < top; ++i) {
     if (total_xp >= kLevelXpTable[i]) level = static_cast<uint8_t>(i + 1);
   }
   return level;
@@ -266,7 +279,8 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
     if (!crystal && (area[0x16] & 1)) xp += ReadU16LE(&extra[0x03]) + ReadU32LE(&extra[0x08]);
     // The newest game's hat slot that is set wins.
     if (crystal) {
-      // (no hat slot known on a crystal)
+      // One number for every game's hats, where the first game's was (82D64B00).
+      stats.hat = ReadU16LE(&area[0x14]);
     } else if (extra[0x0E]) {
       stats.hat = uint16_t(extra[0x0E] + 256);
     } else if (extra[0x0C]) {
@@ -285,9 +299,10 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
                    : crystal ? uint16_t(flags1 & 0x3FFF)
                              : uint16_t((flags1 & 0x3FF) | ((flags2 & 0xF) << 10));
   stats.xp = xp;
-  stats.level = LevelForXp(xp);
+  const size_t top = crystal ? kLevelXpTable.size() : kFirstLevels.size();
+  stats.level = LevelForXp(xp, top);
   stats.level_xp = kLevelXpTable[stats.level - 1];
-  stats.next_xp = stats.level < kLevelXpTable.size() ? kLevelXpTable[stats.level] : 0;
+  stats.next_xp = stats.level < top ? kLevelXpTable[stats.level] : 0;
   return stats;
 }
 
