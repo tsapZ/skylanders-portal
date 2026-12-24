@@ -1,0 +1,84 @@
+#pragma once
+
+// Shared progress: all versions of one Skylander (Series 1 and 2, LightCore, Legendary, ...) have the same level, gold and
+// upgrade path and the upgrades they have in common. The plain part, figure bytes in and figure bytes out: it opens no
+// file, knows no portal and is not wired into the games yet.
+//
+// Shared, and how two figures come together:
+//   - XP: the higher total. It never goes down in play.
+//   - Gold: the first time the higher amount, after that what each figure gained or spent since the last merge. The higher
+//     amount every time would give back what was just spent.
+//   - Path: the one a figure changed to since the last merge, else the one the versions had.
+//   - Upgrades: every one any of them has, both paths' (the figure has bits for the path not chosen).
+//   - Wow Pow: only between figures of one year, as each year's figure has its own (Spyro's Series 2 "Fireslam", Series 3
+//     "Magical Worm"; read from the games' character files 2026-12-24: twelve characters have two or three).
+// Everything else on a figure stays its own: hat, nickname, owner, play time, dates, Heroic Challenges, hero points, the
+// element collection and the accolade rank.
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+
+#include "portal/portal_device.h"
+
+namespace skylanders::portal {
+
+// The Skylander a toy id shares its progress as: Spyro for his own id, Dark Spyro's and Legendary Spyro's; a Swapper's
+// halves are one each. nullopt for all that is left alone: an id the catalog doesn't know, vehicles (other fields),
+// traps, items, and Imaginators' Senseis and creation crystals (their data is signed). A version with a moveset of its own
+// (Super Shot Stealth Elf) has an id of its own and is another Skylander here.
+std::optional<uint16_t> SharedCharacter(uint16_t id);
+
+struct SharedProgress {
+  uint32_t xp = 0;  // all games' parts together
+  uint16_t gold = 0;
+  uint8_t path = 0;         // 0 none chosen yet, 1 the first, 2 the second
+  uint16_t upgrades = 0;    // the basic ones and the Soul Gem, as the game's upgrade bits
+  std::array<uint8_t, 2> path_upgrades{};  // each path's, from bit 0
+  uint16_t wow_pows = 0;    // bit n: the Wow Pow of the figures of year n (0 Spyro's Adventure, 1 Giants, ...)
+
+  bool operator==(const SharedProgress&) const = default;
+};
+
+enum class SharedState {
+  kOk,
+  kNeverPlayed,   // no save data yet: nothing to give, but it gets the others' progress
+  kNotShared,     // SharedCharacter has none for it, or it isn't the same Skylander as the others
+  kDamaged,       // save data without a whole area by the games' checksums: left alone
+  kCryptoFailed,  // the crypto provider failed: nothing is known about it
+};
+
+// What a figure has of it, from its newest whole save areas; `progress` is only set for kOk.
+SharedState ReadSharedProgress(const FigureData& data, SharedProgress& progress);
+
+struct SharedMember {
+  FigureData data{};
+  // On a portal: what it has counts, but its bytes are never changed. The game writes it from its own memory.
+  bool on_portal = false;
+  // What it had after the last merge; nullopt for a figure that wasn't in one. The caller keeps it between merges.
+  std::optional<SharedProgress> seen;
+
+  // Set by MergeSharedProgress.
+  SharedState state = SharedState::kNotShared;
+  bool changed = false;  // `data` is new and has to be saved
+};
+
+// Brings the versions of one Skylander together. `group`: what the last merge returned, nullopt for the first. `played`: the
+// figure just played (the one taken off), if the caller knows; its path goes first. Returns what they share now, with the
+// members' `data`, `seen`, `state` and `changed` set. nullopt, with nobody's `data` or `seen` changed, when there is nothing
+// to share or the crypto provider fails.
+//
+// A figure whose XP went down since the last merge was reset in the game or restored from a backup. It gives nothing and
+// gets the shared progress back.
+//
+// The values go into every whole save area, the older one too, so whichever the game takes holds them, and all of the
+// area's checksums are made new. An area that isn't whole stays as it is. A figure that needs the second pair of areas
+// (more than Spyro's Adventure's 33000 XP, the other path's upgrades, a Wow Pow) and has none gets its first one, as Giants
+// makes it. A figure that has everything already isn't touched.
+std::optional<SharedProgress> MergeSharedProgress(std::span<SharedMember> members,
+                                                  const std::optional<SharedProgress>& group = std::nullopt,
+                                                  std::optional<size_t> played = std::nullopt);
+
+}  // namespace skylanders::portal
