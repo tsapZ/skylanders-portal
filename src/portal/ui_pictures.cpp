@@ -10,7 +10,10 @@ namespace skylanders::portal {
 namespace {
 
 #include "portal/ui_pictures_giants.inc"
+#include "portal/ui_pictures_imaginators.inc"
 #include "portal/ui_pictures_spyros_adventure.inc"
+#include "portal/ui_pictures_superchargers.inc"
+#include "portal/ui_pictures_swap_force.inc"
 #include "portal/ui_pictures_trap_team.inc"
 
 // Twice as large. The games draw these pictures at 0.9 to 1.8 times their size (1080p to 4K) and sample only the largest level,
@@ -58,7 +61,10 @@ std::vector<uint8_t> Smaller(const std::vector<uint8_t>& from, int from_width, i
 std::span<const UiPicture> UiPicturesOf(std::string_view game) {
   if (game == "Spyro's Adventure") return kSpyrosAdventure;
   if (game == "Giants") return kGiants;
+  if (game == "Swap Force") return kSwapForce;
   if (game == "Trap Team") return kTrapTeam;
+  if (game == "SuperChargers") return kSuperChargers;
+  if (game == "Imaginators") return kImaginators;
   return {};
 }
 

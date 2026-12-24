@@ -59,7 +59,7 @@ void UseSharperPictures(std::string_view game) {
   g_on.store(true);
   for (const portal::UiPicture& picture : pictures) {
     rex::graphics::RegisterTexturePatch(picture.hash, picture.width, picture.height, &PatchPicture,
-                                        const_cast<portal::UiPicture*>(&picture));
+                                        const_cast<portal::UiPicture*>(&picture), /*refresh=*/false);
   }
   REXLOG_INFO("Sharper pictures: {} known, each made larger as it loads", pictures.size());
 }
