@@ -28,7 +28,8 @@ std::optional<UnsavedToy> LoadUnsavedToy(const std::filesystem::path& path);  //
 //   - only finished saves, and only the blocks that differ, one save area after the other, the older one on the toy first;
 //   - an area's body first, its header last, and every block read back and compared before the next one;
 //   - no header after a block that wouldn't take, and nothing in any other area until that one is whole.
-//   - never a block of an Imaginators toy's signature, whatever the game's copy has there.
+//   - never a block of an Imaginators toy's signature, whatever the game's copy has there;
+//   - nothing at all on a toy whose header is wrong (HeaderIsRight): the game's data would have been made with a wrong key.
 // And one thing the games don't do: the toy is looked at again (blocks 0 and 1), so a save can't land on another toy that was
 // put there while the PC was too busy to see the change: before an area is begun, before its header, before a block that is
 // an Imaginators toy's signature on another toy, and after a block that came back wrong.
@@ -56,7 +57,7 @@ class ToySave {
     int block = 0;
     std::array<uint8_t, kBlockSize> bytes{};  // write only
   };
-  enum class Event { kNone, kGaveUp, kSaved, kOtherToy };
+  enum class Event { kNone, kGaveUp, kSaved, kOtherToy, kLocked };  // kLocked: a save for a toy with a wrong header
 
   ToySave() = default;
   ToySave(const FigureData& toy, const Limits& limits);  // `toy`: every block as read from it
@@ -111,6 +112,7 @@ class ToySave {
   std::array<uint32_t, kBlockCount> wrote_{};
   Clock::time_point changed_{};
   bool closing_ = false;
+  bool locked_ = false;  // its header is wrong
 
   SaveAreas toy_areas_, want_areas_;  // as at the last Look
   SaveLayout layout_ = SaveLayout::kUnknown;

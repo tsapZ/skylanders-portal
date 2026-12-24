@@ -83,6 +83,10 @@ SaveAreas ReadSaveAreas(const FigureData& data) {
   return areas;
 }
 
+bool HeaderIsRight(const FigureData& data) {
+  return uint16_t(data[0x1E] | (data[0x1F] << 8)) == FigureCrc16(data.data(), 0x1E);
+}
+
 bool SameToy(const FigureData& a, const FigureData& b) { return std::equal(a.begin(), a.begin() + 2 * kBlockSize, b.begin()); }
 
 bool IsSigned(const FigureData& data) {

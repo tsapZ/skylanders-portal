@@ -72,10 +72,16 @@ std::optional<UnsavedToy> LoadUnsavedToy(const std::filesystem::path& path) {
   return unsaved;
 }
 
-ToySave::ToySave(const FigureData& toy, const Limits& limits) : limits_(limits), toy_(toy), want_(toy) {}
+ToySave::ToySave(const FigureData& toy, const Limits& limits)
+    : limits_(limits), toy_(toy), want_(toy), locked_(!HeaderIsRight(toy)) {}
 
 void ToySave::Want(const FigureData& want, const std::array<uint32_t, kBlockCount>& wrote, Clock::time_point at) {
   if (!SameToy(want, toy_)) return;
+  if (locked_) {
+    if (want != toy_ && !tell_) event_ = Event::kLocked;
+    tell_ = tell_ || want != toy_;
+    return;
+  }
   want_ = want;
   wrote_ = wrote;
   if (IsSigned(toy_)) {

@@ -42,6 +42,10 @@ struct SaveAreas {
 };
 SaveAreas ReadSaveAreas(const FigureData& data);
 
+// Whether the checksum in block 1 over the toy's number and what it is (blocks 0 and 1) is right. It is on every real toy;
+// where it isn't, one of the two was read wrong or the toy is broken, and nothing on it can be read or written.
+bool HeaderIsRight(const FigureData& data);
+
 // Whether both are the same toy: blocks 0 and 1, its number and what it is, are equal. The key of every other block is made
 // from these two, so the data of one toy is unreadable on another.
 bool SameToy(const FigureData& a, const FigureData& b);

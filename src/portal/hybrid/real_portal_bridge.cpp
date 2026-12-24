@@ -30,6 +30,8 @@ constexpr int kReadAttempts = 12;
 // identity and the first sector), so a toy that only touched the portal for a moment, or bounced back
 // on, isn't shown to the game (TheBiemGamer's number, from his portal, Core of Light #62).
 constexpr int kEarlyBlocks = 8;
+// Blocks 0 and 1 whose checksum is wrong are read again this often.
+constexpr int kHeaderTries = 3;
 // The light: at most this often.
 constexpr auto kLightInterval = std::chrono::milliseconds(100);
 // Options::trap_light_like_wiiu: how long the trap light keeps a copied side light after the game's last step. The
@@ -310,6 +312,12 @@ void RealPortalBridge::Handle(const Report& report) {
       if (s.phase == RealSlot::Phase::kReading) {
         bool early = true;
         for (int b = 0; b < kEarlyBlocks; ++b) early = early && s.read.test(size_t(b));
+        if (early && !HeaderIsRight(s.data) && s.header_tries < kHeaderTries) {
+          ++s.header_tries;
+          s.read.reset(0).reset(1);
+          s.retry_at = Now() + options_.read_retry_pause;
+          break;
+        }
         if (early && (!s.unsaved || s.read.all())) Place(slot);
       } else {
         Fill(slot, block);
@@ -410,6 +418,11 @@ void RealPortalBridge::SaveEvents(int real_slot) {
       return;
     case ToySave::Event::kOtherToy:
       Gone(real_slot, "holds another toy now");  // the next status report brings it in
+      return;
+    case ToySave::Event::kLocked:
+      Log("Hybrid portal: the game saved to " + s.name + ", whose header is wrong; the save is only in the backup file");
+      if (!s.told && options_.on_save) options_.on_save(s.name, false);
+      s.told = true;
       return;
     case ToySave::Event::kSaved:
       break;
@@ -697,7 +710,7 @@ void RealPortalBridge::Place(int real_slot) {
   // It went away without its last save: finished now if it is still exactly as it was left, else the toy is what counts
   // (played on a console meanwhile, for one). Read whole first, so the game gets the one or the other.
   FigureData state = s.data;
-  if (!s.source.empty()) {
+  if (!s.source.empty() && HeaderIsRight(s.data)) {
     if (!s.unsaved && !s.read.all()) {
       if (const std::optional<UnsavedToy> kept = LoadUnsavedToy(UnsavedPath(s.source)); kept && UidOf(kept->left) == s.uid) {
         s.unsaved = std::make_unique<UnsavedToy>(*kept);
@@ -817,7 +830,8 @@ void RealPortalBridge::Mirror(int real_slot, const FigureData& state) {
   if (s.recheck) s.save->Recheck();
   s.phase = RealSlot::Phase::kMirrored;
   const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(Now() - s.seen).count();
-  Log("Hybrid portal: " + s.name + " read whole in " + std::to_string(ms) + " ms");
+  Log("Hybrid portal: " + s.name + " read whole in " + std::to_string(ms) + " ms" +
+      (HeaderIsRight(s.data) ? "" : "; its header (blocks 0 and 1) is wrong, so nothing is written to it"));
 }
 
 void RealPortalBridge::Finish(int real_slot) {

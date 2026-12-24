@@ -287,6 +287,10 @@ class Faulty final : public PortalDevice {
       r = answers.front();
       answers.pop_front();
     }
+    if (r[0] == 0x51 && r[2] == misread_block && misreads > 0) {
+      --misreads;
+      r[3 + 5] ^= 0x10;
+    }
     // The new toy's "added" got lost.
     if (swapped && notice != Notice::kAdded && r[0] == 0x53 && (r[1] & 0x03) == 0x03) r[1] ^= 0x02;
     return r;
@@ -322,6 +326,7 @@ class Faulty final : public PortalDevice {
   int swap_at = -1;
   bool swap_after_read = false, swapped = false, dead = false;
   Notice notice = Notice::kNone;
+  int misread_block = -1, misreads = 0;  // so many reads of it come back with a wrong bit
   FigureData after_swap{};
   size_t writes_at_swap = 0;
   std::vector<int> writes;
@@ -934,6 +939,60 @@ int main() {
       CHECK(chain.emulated.Figure(chain.CopySlot()) == other);
       CHECK(chain.real.Toy() == other && chain.real.writes.empty() && chain.told.empty());
     }
+  }
+
+  // Block 0 or 1 comes back wrong: read again, and the game gets the toy as it is. Wrong every time: the game may play with
+  // it, but nothing is ever written to it, and the player hears that the save isn't on it. Read right the next time: as ever.
+  for (const Kind kind : kKinds) {
+    for (const int block : {0, 1}) {
+      for (const int misreads : {1, 1000}) {
+        const auto dir = NewDir();
+        Player game(kind);
+        const FigureData toy = game.figure;
+        FigureData seen = toy;
+        seen[size_t(block) * kBlockSize + 5] ^= 0x10;
+        Chain chain(dir);
+        chain.real.misread_block = block;
+        chain.real.misreads = misreads;
+        chain.PutOn(toy);
+        chain.Run(1500ms);
+        CHECK(chain.emulated.Figure(chain.CopySlot()) == (misreads == 1 ? toy : seen));
+        for (int i = 0; i < 2; ++i) {
+          chain.GameSaves(game.NextSave());
+          chain.Run(5000ms);
+        }
+        if (misreads == 1) {
+          CHECK(chain.real.Toy() == game.figure && chain.told.empty());
+          continue;
+        }
+        CHECK(chain.real.writes.empty() && chain.real.Toy() == toy);
+        CHECK(chain.told == std::vector<bool>{false});
+        chain.real.portal.RemoveFigure(0);
+        chain.Run(300ms);
+        CHECK(UnsavedIn(dir) == 0);
+        chain.real.misreads = 0;
+        Player again(kind);
+        chain.PutOn(toy);
+        chain.GameSaves(again.NextSave());
+        chain.Run(3000ms);
+        CHECK(chain.real.Toy() == again.figure);
+      }
+    }
+  }
+  // A cloned number: block 0 is the same on both, block 1 isn't.
+  for (int at = 0; at < 6; ++at) {
+    Player game(Kind::kMainOnly);
+    const FigureData clone = CreateBlankFigure(31, 0, {0x11, 0x22, 0x33, 0x44});
+    Chain chain(NewDir());
+    chain.PutOn(game.figure);
+    CHECK(std::equal(clone.begin(), clone.begin() + kBlockSize, game.figure.begin()) && !SameToy(clone, game.figure));
+    chain.real.swap_at = at;
+    chain.real.swap = [&](const FigureData&) { return clone; };
+    chain.GameSaves(game.NextSave());
+    chain.Run(3000ms);
+    CHECK(chain.real.Toy() == clone);
+    CHECK(chain.real.writes.size() == size_t(at) + 1);
+    CHECK(chain.emulated.Figure(chain.CopySlot()) == clone);
   }
 
   // The copy's slot holds another figure and the game saves to it twice before the bridge looks again: nothing of that goes

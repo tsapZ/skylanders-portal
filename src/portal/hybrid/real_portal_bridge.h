@@ -155,6 +155,7 @@ class RealPortalBridge {
     std::unique_ptr<ToySave> save;        // kMirrored: the game's saves on their way to it
     bool told = false;             // Options::on_save said that a save isn't on it
     uint8_t state = 0;             // as the last status report had it, 0: none since the portal was set up
+    int header_tries = 0;          // blocks 0 and 1 read again because their checksum was wrong
     bool recheck = false;          // it may have been away unnoticed while it was read (LookAgain)
   };
   struct Command {
