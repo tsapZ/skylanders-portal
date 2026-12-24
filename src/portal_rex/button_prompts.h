@@ -7,7 +7,7 @@
 // SuperChargers, Imaginators) is redrawn from the game's own texels with only the buttons' cells changed. Nothing is
 // written to disk. The default, auto, follows the controller connected at start (PlayStation or Nintendo icons for
 // such a pad, as Core of Light's hints do; the game's own for an Xbox or Steam Input one). The SDK replaces textures
-// with Direct3D 12 only; with Vulkan the game keeps its own prompts.
+// with Direct3D 12 and in its native Vulkan renderer; with the standard Vulkan one the game keeps its own prompts.
 
 #include <string_view>
 

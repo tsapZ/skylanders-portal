@@ -27,7 +27,7 @@
 REXCVAR_DEFINE_STRING(button_prompts, "auto", "Input",
                       "The button prompts the game shows: auto (those of the controller used last: "
                       "PlayStation or Nintendo, else the game's own), xbox (the game's own), playstation or "
-                      "nintendo (our own icons in their place; Direct3D 12 only); read at start");
+                      "nintendo (our own icons in their place; not with the standard Vulkan renderer); read at start");
 
 namespace skylanders {
 namespace {
@@ -228,11 +228,9 @@ void UseButtonPrompts(std::string_view game) {
     if (!g_auto.load()) REXLOG_INFO("Button prompts: none known for {}, the game's own stay", game);
     return;
   }
-  // The games' own setting (gpu_backend: any = Direct3D 12 where there is one, d3d12, vulkan, native): the SDK
-  // replaces textures in its Direct3D 12 texture cache only; the native renderer (settings_schema.h) is Vulkan,
-  // and so is its fallback.
-  if (VulkanRenderer()) {
-    REXLOG_INFO("Button prompts: the Vulkan renderer can't replace textures, the game's own stay");
+  // The SDK replaces textures with Direct3D 12 and in its native renderer, not in the standard one's Vulkan part.
+  if (!TexturePatchesWork()) {
+    REXLOG_INFO("Button prompts: the standard Vulkan renderer can't replace textures, the game's own stay");
     return;
   }
   if (g_auto.load() || g_style.load() == PromptStyle::kPlayStation) UsePlayStationArt();
@@ -256,12 +254,13 @@ void AddButtonPromptsSetting(SettingsPage& page, std::string_view game) {
             "last (a PlayStation or Nintendo one; others, and pads through Steam Input, show Xbox). Nintendo's "
             "go by position: the bottom button is B. The PlayStation icons are by Laytonator2, the others this "
             "project's own. Takes effect when the game "
-            "starts again; with the Vulkan renderer the game keeps its own.",
+            "starts again; with \"Vulkan\" as the graphics interface the game keeps its own (Native Vulkan shows them).",
             "Welche Tasten die Hinweise des Spiels zeigen. Automatisch: die des Controllers, der zuletzt eine "
             "Taste gedr\xC3\xBC" "ckt hat (PlayStation oder Nintendo; andere und Controller \xC3\xBC" "ber Steam Input zeigen "
             "Xbox). Nintendo nach Lage: die untere Taste ist B. Die PlayStation-Symbole sind von Laytonator2, die "
             "anderen eigene dieses Projekts. Wirkt beim "
-            "n\xC3\xA4" "chsten Spielstart; mit dem Vulkan-Renderer bleiben die des Spiels.",
+            "n\xC3\xA4" "chsten Spielstart; mit \"Vulkan\" als Grafikschnittstelle bleiben die des Spiels "
+            "(Natives Vulkan zeigt sie).",
             {{"auto", "Automatic", "Automatisch"},
              {"xbox", "Xbox", "Xbox"},
              {"playstation", "PlayStation", "PlayStation"},
