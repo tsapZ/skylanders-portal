@@ -469,7 +469,7 @@ class AchievementsMenu final : public rex::ui::ImGuiDialog {
     if (gems_->slots.empty()) {
       gem_max_scroll_ = 0;
       Label(dl, BoldFont(), S(24), a, kDim,
-            Tr("No save yet: the Soul Gems show once the game has one.",
+            Tr("No save yet: the Soul Gems show up once the game has one.",
                "Noch kein Spielstand: die Seelensteine erscheinen, sobald das Spiel einen hat."));
       return;
     }

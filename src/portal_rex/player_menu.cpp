@@ -400,8 +400,8 @@ void AddSwapWheelSettings(SettingsPage& page) {
   page.settings.push_back(std::move(button));
   page.settings.push_back(
       {"portal_swap_wheel_place", "Swap wheel position", "Position des Tauschrads",
-       "Above your Skylander, or at your health bar. Where the game doesn't say where your Skylander is, it is the "
-       "health bar.",
+       "Above your Skylander, or at your health bar. If the game doesn't say where your Skylander is, the health "
+       "bar is used.",
        "\xC3\x9C" "ber deinem Skylander oder an deiner Lebensleiste. Wo das Spiel nicht sagt, wo dein Skylander ist, "
        "erscheint es an der Lebensleiste.",
        {{"skylander", "Above the Skylander", "\xC3\x9C" "ber dem Skylander"},

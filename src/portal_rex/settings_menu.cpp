@@ -396,8 +396,8 @@ SettingsPage KeyboardPage() {
     s.cvar = row.cvar;
     s.en = row.en;
     s.de = row.de;
-    s.help_en = "The key that plays this controller button.\n"
-                "A (or a click), then the key you want.\n"
+    s.help_en = "The key for this controller button.\n"
+                "Press A (or click), then the key you want.\n"
                 "Esc: keeps the old one.\n"
                 "Delete: puts the default back.\n"
                 "\n"
@@ -417,7 +417,7 @@ SettingsPage KeyboardPage() {
   Setting reset;
   reset.en = "Reset all keys";
   reset.de = "Alle Tasten zur\xC3\xBC" "cksetzen";
-  reset.help_en = "Every key on this page back to the one it had at first. Y saves, B leaves them as they were.";
+  reset.help_en = "Puts every key on this page back to its default. Y saves, B leaves them as they were.";
   reset.help_de = "Alle Tasten dieser Seite wieder auf die, die sie am Anfang hatten. Y speichert, B l\xC3\xA4sst "
                   "sie, wie sie waren.";
   reset.keep_open = true;
@@ -462,7 +462,7 @@ SettingsPage ControllerPage() {
     s.en = "Button layout";
     s.de = "Tastenbelegung";
     s.help_en = "Xbox: buttons by position, the bottom one confirms (as on an Xbox controller).\n"
-                "Nintendo: on a Nintendo controller the buttons by their labels: the right one (A) confirms, the "
+                "Nintendo: on a Nintendo controller, buttons by their labels: the right one (A) confirms, the "
                 "bottom one (B) goes back, in the game and in these menus. Other controllers stay as they are.\n"
                 "The Nintendo button pictures follow when the game starts again.";
     s.help_de = "Xbox: die Tasten nach ihrer Lage, die untere best\xC3\xA4tigt (wie auf einem Xbox-Controller).\n"
@@ -2101,7 +2101,7 @@ void AddQuitSettings(SettingsPage& page) {
   volume.cvar = "game_volume";
   volume.en = "Volume";
   volume.de = "Lautst\xC3\xA4rke";
-  volume.help_en = "How loud the game is, heard while you change it.\n"
+  volume.help_en = "How loud the game is. You hear the change right away.\n"
                    "\n"
                    "Windows' own volume stays as it is.";
   volume.help_de = "Wie laut das Spiel ist, schon beim Verstellen zu h\xC3\xB6ren.\n"
