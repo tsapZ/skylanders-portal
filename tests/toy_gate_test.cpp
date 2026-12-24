@@ -493,6 +493,32 @@ int main() {
     CHECK(t.real.portal.Figure(0) == toy);
   }
 
+  // The next toy put on right after a fallen one went off gets the same slot of the game's portal: what the game writes to
+  // it is its own at once, whichever of the two stands in the lower slot of the real portal.
+  for (const bool fallen_lower : {false, true}) {
+    const auto folder = dir();
+    Table t(folder);
+    const int fallen = fallen_lower ? 0 : 1, next = 1 - fallen;
+    t.real.portal.PlaceFigure(fallen, Toy(*spyro, 70));
+    t.RunFor(milliseconds(1000));
+    REQUIRE_OR_RETURN(t.arrived.size() == 1);
+    t.locked = {"Spyro"};
+    for (int i = 0; i < 5000 && t.Count() == 1; ++i) t.RunFor(milliseconds(1));
+    CHECK(t.Count() == 0);
+    const auto off = g_now;
+    t.real.portal.PlaceFigure(next, Toy(*gill, 71));
+    for (int i = 0; i < 1000 && t.arrived.size() == 1; ++i) t.RunFor(milliseconds(1));
+    REQUIRE_OR_RETURN(t.arrived.size() == 2);
+    CHECK(t.arrived[1] == t.arrived[0]);
+    CHECK(g_now - off < milliseconds(450));
+    const auto spyro_toy = t.real.portal.Figure(fallen);
+    GameWrite(t.game, t.arrived[1], 8, 0x99);
+    t.RunFor(milliseconds(3000));
+    CHECK(BlockIs(t.real.portal.Figure(next), 8, 0x99));
+    CHECK(t.real.portal.Figure(fallen) == spyro_toy);
+    CHECK(FilesIn(folder) == 2);
+  }
+
   // A game that saves only a moment after the fall still gets it onto the toy.
   {
     Table t(dir());

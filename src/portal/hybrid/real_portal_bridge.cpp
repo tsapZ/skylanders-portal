@@ -864,6 +864,8 @@ void RealPortalBridge::Place(int real_slot) {
     std::lock_guard lock(mu_);
     game_wrote_[real_slot].reset();
     stands_[real_slot] = true;
+    // A toy taken off moments ago still points at the slot its copy had (TakeOff): this one's now.
+    std::replace(copy_slot_.begin(), copy_slot_.end(), target, -1);
     copy_slot_[real_slot] = target;
     written_[real_slot] = s.data;  // the blocks not read yet are zero on both sides
     uid_[real_slot] = s.uid;
