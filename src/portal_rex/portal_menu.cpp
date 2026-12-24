@@ -81,6 +81,7 @@
 #include "portal_rex/settings_file.h"
 #include "portal_rex/soul_gems.h"
 
+REXCVAR_DECLARE(std::string, portal_figure);       // portal_rex.cpp
 REXCVAR_DECLARE(bool, present_use_actual_aspect);  // the presenter in the SDK
 
 REXCVAR_DEFINE_STRING(export_pictures, "", "Launcher",
@@ -3369,6 +3370,18 @@ void CountForTeam(uint32_t user, const std::vector<int>& slots) {
   if (const std::optional<size_t> lead = portal::LeadOf(halves)) run::Placed(user, *figures[*lead]);
 }
 
+// The slots given to `user`, for player 1 the start-up figure's too (portal_figure, slot 0). Not every other figure as
+// PlayerSkylanderSlots: one nobody owns can be a friend's, from their linked copy of the game.
+std::vector<int> OwnSlots(uint32_t user) {
+  std::vector<int> slots = g_player_slots[user];
+  portal::SoftwarePortal* software = GetSoftwarePortal();
+  const std::string start = REXCVAR_GET(portal_figure);
+  if (user != 0 || !software || start.empty() || OwnedByOther(0, user) || std::find(slots.begin(), slots.end(), 0) != slots.end()) return slots;
+  const auto source = software->Source(0);
+  if (source && source->lexically_normal() == Utf8Path(start).lexically_normal()) slots.push_back(0);
+  return slots;
+}
+
 // hybrid: the name of this player's Skylander that stands on the real portal (the emulated portal
 // has its copy), if there is one (an empty name for a figure the catalog doesn't know).
 std::optional<std::string> RealSkylanderOf(uint32_t user) {
@@ -3521,25 +3534,22 @@ void PlaceForPlayer(uint32_t user, const std::vector<std::filesystem::path>& pat
                     const std::vector<int>& preferred) {
   if (!GetSoftwarePortal()) return;
   auto& slots = g_player_slots[user];
-  bool member = false;  // the placement is one member of the level's team, led by its first figure
   for (const auto& path : paths) {
     int slot = FreeSlot(user, preferred, slots);
     if (slot < 0) {
       REXLOG_WARN("Portal menu: no free portal slot for player {}", user + 1);
-      return;
+      break;
     }
     if (PlaceFigureFromFile(slot, path)) {
       slots.push_back(slot);
       if (const SkylanderInfo* sky = FigureIn(slot); sky && g_tired.contains(Key(*sky))) {
         g_tired_checks.push_back({Key(*sky), Clock::now()});
       }
-      // One of this level's team (run_team_size): a swapper's two halves count once.
-      if (const SkylanderInfo* sky = FigureIn(slot); sky && !member) {
-        run::Placed(user, *sky);
-        member = true;
-      }
     }
   }
+  // One of this level's team (run_team_size): a swapper's two halves count once, by the top's name, also with one of them on
+  // the real portal.
+  CountForTeam(user, slots);
 }
 
 void RestoreLifted(uint32_t user, const std::vector<LiftedFigure>& lifted) {
@@ -3978,7 +3988,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       stays_on_ = companion_request_.has_value() || (g_keep_on_open.load() && !REXCVAR_GET(portal_menu_take_off));
       // A quick swap that only asks changes nothing on the portal, so their Skylander plays on.
       if (asks_ && !quick_paths.empty()) stays_on_ = true;
-      CountForTeam(user_, PlayerSkylanderSlots(user_));
+      CountForTeam(user_, OwnSlots(user_));
       if (!stays_on_) lifted_ = LiftPlayer(user_);
       lift_time_ = Clock::now();
       // What this player has on the portal, for the cards' pills: the Skylander just lifted (back on
@@ -6124,11 +6134,13 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         return;
       }
     }
-    if (std::string why; !figures.empty() && figures.front() &&
-                         run::TeamRefuses(user_, *figures.front(), German(), why)) {
+    // A swapper counts by its top, which may be the real one that stands there.
+    const SkylanderInfo* lead = figures.empty() ? nullptr : figures.front();
+    if (lead && real_half && portal::GetSwapperHalf(*real_half) == SwapperHalf::kTop) lead = real_half;
+    if (std::string why; lead && run::TeamRefuses(user_, *lead, German(), why)) {
       ShowToast(why, 3.5f);
       REXLOG_INFO("Portal menu: player {}: {} not placed (the level's team is full)", player_ + 1,
-                  figures.front()->name);
+                  lead->name);
       return;
     }
     if (asks_) {
