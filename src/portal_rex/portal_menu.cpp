@@ -69,6 +69,7 @@
 #include "portal/network_pad_block.h"
 #include "portal/picture_shape.h"
 #include "portal/run_logic.h"
+#include "portal/shared_files.h"
 #include "portal_rex/network_figures.h"
 #include "portal_rex/network_pad.h"
 #include "portal_rex/portal_menu_input.h"
@@ -77,6 +78,7 @@
 #include "portal_rex/no_healing.h"
 #include "portal_rex/run_rules.h"
 #include "portal_rex/settings_file.h"
+#include "portal_rex/shared_progress_play.h"
 #include "portal_rex/soul_gems.h"
 
 REXCVAR_DECLARE(bool, present_use_actual_aspect);  // the presenter in the SDK
@@ -368,6 +370,10 @@ enum class Text {
   kOtherAsks,
   kNoRealToys,
   kNeverReal,
+  kRestoredOwn,
+  kShareAgain,
+  kSharesAgain,
+  kBeforeSharing,
   kCount,
 };
 
@@ -582,6 +588,10 @@ constexpr const char* kEnglish[] = {
     "Another player already asks for %s",
     "No Skylander has been on the real portal yet. Put each one on once, then it stands here.",
     "%s has never been on the real portal",
+    "Restored the backup from %s. The figure keeps it for itself (see Backups).",
+    "Share progress again",
+    "This figure shares its progress again, from the next time you put it on.",
+    "(before sharing)",
 };
 constexpr const char* kGerman[] = {
     "MAGISCHES PORTAL",
@@ -807,6 +817,10 @@ constexpr const char* kGerman[] = {
     "Ein anderer Spieler fragt schon nach %s",
     "Auf dem echten Portal stand noch kein Skylander. Stell jeden einmal drauf, dann steht er hier.",
     "%s stand noch nie auf dem echten Portal",
+    "Sicherung vom %s wiederhergestellt. Die Figur teilt vorerst nicht mehr (siehe Sicherungen).",
+    "Fortschritt wieder teilen",
+    "Diese Figur teilt ihren Fortschritt wieder, ab dem n\xC3\xA4" "chsten Aufstellen.",
+    "(vor dem Teilen)",
 };
 static_assert(std::size(kEnglish) == size_t(Text::kCount));
 static_assert(std::size(kGerman) == size_t(Text::kCount));
@@ -1182,16 +1196,13 @@ struct OwnedFigure {
   const SkylanderInfo* catalog = nullptr;  // the catalog's entry for the file's id and variant
   uint16_t id = 0, variant = 0;            // the file's own (`catalog` may be the plainest of another variant)
   uint32_t uid = 0;                        // the toy's serial number (RealPortalBridge::UidOf)
-  std::optional<portal::FigureStats> stats;
+  std::optional<portal::FigureStats> stats;  // with Shared progress on: as they will be on the portal
+  bool played = false;                       // a game ever kept something on it
   std::optional<portal::TrapContents> trap;  // a trap's villain (TrapTeamRecomp #17)
   std::filesystem::file_time_type mtime{};
 };
 
-// Whether a game ever kept something on it.
-bool EverPlayed(const OwnedFigure& figure) {
-  const auto& s = figure.stats;
-  return s && (s->play_seconds || s->xp || s->gold || s->last_played);
-}
+bool EverPlayed(const OwnedFigure& figure) { return figure.played; }
 
 // Who a trap holds, as its card and the portal overview show it (TrapTeamRecomp #17: two players
 // lost track of which trap held which villain): the villain's name, or "Empty".
@@ -2366,6 +2377,8 @@ class Library {
 
   // A figure file changed on disk (a backup put back from the details view): read again, so the
   // cards, the preview and the details view show what it holds now.
+  // All files anew.
+  void Rescan() { ScanOwned(); }
   void Reload(const std::filesystem::path& path) {
     const std::optional<portal::FigureData> data = portal::LoadFigureFile(path);
     if (!data) return;
@@ -2406,6 +2419,8 @@ class Library {
     figure.sky = figure.catalog;
     figure.uid = portal::RealPortalBridge::UidOf(data);
     figure.stats = portal::ParseFigureStats(data);
+    const auto& s = figure.stats;
+    figure.played = s && (s->play_seconds || s->xp || s->gold || s->last_played);
     figure.trap = portal::ReadTrapVillain(data);
     figure.mtime = std::filesystem::last_write_time(figure.path, ec);
   }
@@ -2413,6 +2428,8 @@ class Library {
   void ScanOwned() {
     const auto start = std::chrono::steady_clock::now();
     std::vector<OwnedFigure> all;
+    const bool shared = SharedProgressOn();
+    std::vector<portal::SharedView> views;  // one for each of `all`
     for (const portal::FigureCatalogEntry& entry : portal::ScanFigureCatalog(FiguresDir())) {
       std::optional<portal::FigureData> data = portal::LoadFigureFileKept(entry.path, entry.mtime, entry.size);
       if (!data) continue;
@@ -2425,6 +2442,12 @@ class Library {
         continue;
       }
       all.push_back(std::move(figure));
+      if (shared) views.push_back({entry.path, *data});
+    }
+    // Shared progress: every version with the level, gold and upgrades it gets as it goes on (ShareBeforePlacing).
+    portal::ShowShared(views, FiguresDir());
+    for (size_t i = 0; i < views.size(); ++i) {
+      if (views[i].changed) all[i].stats = portal::ParseFigureStats(views[i].data);
     }
     storage_ = std::move(all);
     IndexOwned();
@@ -8277,8 +8300,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // while the figure is off the portal: the game would save its own data over it.
 
   struct BackupEntry {
-    std::filesystem::path path;
-    std::string when;  // its date and time as the menu writes them
+    std::filesystem::path path;  // empty: the row that takes a restored figure back into Shared progress
+    std::string when;            // its date and time as the menu writes them
     std::optional<portal::FigureStats> stats;
   };
 
@@ -8306,10 +8329,17 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   void LoadBackups() {
     backups_.clear();
-    for (const auto& path : portal::ListFigureBackups(portal::FigureBackupDir(backups_file_, FiguresDir()))) {
+    std::vector<std::filesystem::path> files = portal::ListFigureBackups(portal::FigureBackupDir(backups_file_, FiguresDir()));
+    // And the one from before Shared progress changed the figure, which is kept for good.
+    const auto first = portal::ListFigureBackups(portal::SharedFirstCopyDir(backups_file_, FiguresDir()));
+    files.insert(files.end(), first.begin(), first.end());
+    std::ranges::stable_sort(files, std::greater{}, [](const std::filesystem::path& p) { return p.filename(); });
+    if (FigureLeftOut(backups_file_)) backups_.push_back({{}, T(Text::kShareAgain), {}});
+    for (const auto& path : files) {
       BackupEntry entry;
       entry.path = path;
       entry.when = BackupTime(path);
+      if (std::ranges::find(first, path) != first.end()) entry.when += std::string(" ") + T(Text::kBeforeSharing);
       if (const auto data = portal::LoadFigureFile(path)) entry.stats = portal::ParseFigureStats(*data);
       backups_.push_back(std::move(entry));
     }
@@ -8339,6 +8369,14 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // A on a backup: the question, unless the figure is on the portal now.
   void AskRestore() {
     if (backup_ >= backups_.size()) return;
+    if (backups_[backup_].path.empty()) {
+      if (!TakeFigureBack(backups_file_)) return;
+      REXLOG_INFO("Portal menu: a restored figure is back in Shared progress");
+      ShowToast(T(Text::kSharesAgain));
+      library_.Rescan();
+      backups_open_ = false;
+      return;
+    }
     if (FileOnPortal(backups_file_)) {
       ShowOnPortalToast();
       return;
@@ -8374,18 +8412,20 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     REXLOG_INFO("Portal menu: player {} restored {} from its backup of {}", player_ + 1,
                 backups_sky_ ? std::string(backups_sky_->name) : std::string("a figure"),
                 PathUtf8(entry.path.stem()));
+    const bool own = KeepRestoredFigure(backups_file_);
     // The details view shows what the file holds now.
     library_.Reload(backups_file_);
     backups_open_ = false;
-    char text[160];
-    std::snprintf(text, sizeof(text), T(Text::kRestored), entry.when.c_str());
-    ShowToast(text);
+    char text[256];
+    std::snprintf(text, sizeof(text), T(own ? Text::kRestoredOwn : Text::kRestored), entry.when.c_str());
+    ShowToast(text, own ? 5.0f : 2.4f);
   }
 
   // One backup as a line: its date and time at the left, the level and gold it holds at the right.
   void DrawBackupLine(ImDrawList* dl, ImVec2 r0, ImVec2 r1, const BackupEntry& entry) {
     const float cy = (r0.y + r1.y) / 2;
-    Label(dl, BoldFont(), S(23), {r0.x + S(20), CapCentredY(cy, S(23))}, kWhite, entry.when);
+    Label(dl, BoldFont(), S(23), {r0.x + S(20), CapCentredY(cy, S(23))}, entry.path.empty() ? kGold : kWhite, entry.when);
+    if (entry.path.empty()) return;
     float x = r1.x - S(20);
     if (!entry.stats) {
       const char* text = T(Text::kNoProgressShort);

@@ -118,8 +118,23 @@ void SoftwarePortal::Write(const Report& in) {
     // Copy the callback out while still locked; invoke it after unlocking below, since it may do
     // file I/O and must never run with the portal's lock held.
     if (written) callback = on_write_;
+    if (written && callback && written->source) saving_.push_back(*written->source);
   }
-  if (written && callback) callback(written->slot, written->data, written->source);
+  if (!written || !callback) return;
+  callback(written->slot, written->data, written->source);
+  if (!written->source) return;
+  std::lock_guard<std::mutex> lock(mu_);
+  if (const auto it = std::find(saving_.begin(), saving_.end(), *written->source); it != saving_.end()) saving_.erase(it);
+}
+
+std::vector<std::filesystem::path> SoftwarePortal::FilesInUse() const {
+  std::lock_guard<std::mutex> lock(mu_);
+  std::vector<std::filesystem::path> files = saving_;
+  for (const Slot& s : slots_) {
+    if (s.present && s.source) files.push_back(*s.source);
+    if (s.swap_pending && s.next_source) files.push_back(*s.next_source);
+  }
+  return files;
 }
 
 Report SoftwarePortal::Read() {

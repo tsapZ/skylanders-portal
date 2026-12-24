@@ -374,6 +374,52 @@ int main() {
     CHECK(ParseFigureStats(m[1].data)->upgrades == (0x003 | 0x020 | 0x080 | (3 << 11)));
   }
 
+  // SharedRules::remakes_are_versions: Super Shot Stealth Elf with Stealth Elf, level and gold only.
+  {
+    constexpr SharedRules kWithRemakes{.remakes_are_versions = true};
+    CHECK(SharedCharacter(3415, kWithRemakes) == std::optional<uint16_t>(26));
+    CHECK(SharedCharacter(3417, kWithRemakes) == std::optional<uint16_t>(3012));
+    CHECK(SharedCharacter(16, kWithRemakes) == std::optional<uint16_t>(16));
+    std::vector<SharedMember> m = {Of(Later(26, 0x1801, {9000, 100, 0x001 | 0x040 | 0x004})),
+                                   Of(Later(3415, 0x4402, {500, 800, 0x003 | 0x008}, 9)),
+                                   Of(CreateBlankFigure(3415, 0x4402, {5, 6, 7, 8}))};
+    std::vector<SharedMember> apart = m;
+    CHECK(MergeSharedProgress(apart).has_value() && !apart[1].changed && apart[1].state == SharedState::kNotShared);
+    const auto shared = MergeSharedProgress(m, std::nullopt, std::nullopt, kWithRemakes);
+    REQUIRE_OR_RETURN(shared.has_value());
+    CHECK(shared->xp == 9000 && shared->gold == 800 && shared->path == 1 && shared->upgrades == 4);
+    CHECK(ParseFigureStats(m[0].data)->upgrades == (0x001 | 0x040 | 0x004) && Read(m[0].data).gold == 800);
+    CHECK(ParseFigureStats(m[1].data)->upgrades == (0x003 | 0x008) && Read(m[1].data).xp == 9000);
+    CHECK(ParseFigureStats(m[2].data)->upgrades == 0 && Read(m[2].data).xp == 9000 && Read(m[2].data).gold == 800);
+    CHECK(MergeSharedProgress(m, shared, std::nullopt, kWithRemakes) == shared);
+    CHECK(!m[0].changed && !m[1].changed && !m[2].changed);
+  }
+
+  // SharedRules::hat_and_nickname: the look changed last goes to all, at first the one of the figure with more XP.
+  {
+    constexpr SharedRules kWithLook{.hat_and_nickname = true};
+    const auto look = [](FigureData d, uint8_t hat, char name) {
+      Main a = Plain<0x70>(d, 0x24);
+      a[0x14] = hat;
+      a[0x20] = uint8_t(name);
+      Put16(&a[0x0C], FigureCrc16(a.data() + 0x10, 0x30));
+      Put16(&a[0x0E], MainHeader(a));
+      Store(d, 0x24, a);
+      return d;
+    };
+    std::vector<SharedMember> m = {Of(look(Old(kSpyro, 0, {5000, 0, 0}), 3, 'B')),
+                                   Of(look(Later(kSpyro, kSeries2, {6000, 0, 0}, 9), 4, 'C'))};
+    auto shared = MergeSharedProgress(m, std::nullopt, std::nullopt, kWithLook);
+    REQUIRE_OR_RETURN(shared.has_value());
+    CHECK(m[0].changed && AllWhole(m[1].data) && MainWhole(m[0].data, 0x24) && ExtraWhole(m[0].data, 0x2D));
+    CHECK(ParseFigureStats(m[0].data)->nickname == "C" && ParseFigureStats(m[0].data)->hat == kExtraHat);
+    CHECK(Plain<0x70>(m[0].data, 0x24)[0x14] == 4);
+    m[0].data = look(m[0].data, 4, 'D');
+    shared = MergeSharedProgress(m, shared, std::nullopt, kWithLook);
+    REQUIRE_OR_RETURN(shared.has_value());
+    CHECK(!m[0].changed && m[1].changed && ParseFigureStats(m[1].data)->nickname == "D");
+  }
+
   // Left alone: an unknown character, another Skylander, a Sensei, a figure without a whole area.
   {
     FigureData damaged = Old(kSpyro, 0, {30000, 30000, 0});

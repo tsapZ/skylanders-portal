@@ -11,6 +11,7 @@
 #include <mutex>
 #include <optional>
 #include <span>
+#include <vector>
 
 #include "portal/portal_device.h"
 
@@ -51,6 +52,9 @@ class SoftwarePortal : public PortalDevice {
                    std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now()) const;
   std::optional<FigureData> Figure(int slot) const;
   std::optional<std::filesystem::path> Source(int slot) const;  // nullopt if empty, out of range, or no source
+  // Every file a write of the game can still go into: the figures' on the slots, both of a pending swap, and one whose write
+  // is on its way through the write callback. Nobody else may change those. Thread-safe.
+  std::vector<std::filesystem::path> FilesInUse() const;
 
   // A copy of a toy still being read from a real portal (the hybrid bridge, portal_mode hybrid):
   // only the blocks in `known` are there yet, the rest come through FillBlock. The game's read of
@@ -158,6 +162,7 @@ class SoftwarePortal : public PortalDevice {
   std::array<Slot, kMaxFigures> slots_{};
   bool active_ = false;
   uint8_t counter_ = 0;
+  std::vector<std::filesystem::path> saving_;  // of the writes in the write callback now
   std::function<void(int, const WrittenFigure&, const std::optional<std::filesystem::path>&)> on_write_;
   std::function<void(const char*, int, int, const uint8_t*, size_t)> research_log_;
 };

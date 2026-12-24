@@ -166,6 +166,7 @@ inline Look LookOf(std::string_view cvar, std::string_view english) {
       {"portal_audio", {kSpeaker, kPortal}},
       {"portal_speaker_*", {kSpeaker, kPortal}},
       {"portal_trap_light", {kSun, kPortal}},
+      {"portal_shared_progress", {kPeople, kPortal}},
       {"portal_menu_open_buttons", {kCards, kButtons}},
       {"portal_menu_animations", {kStar, kPortalMenu}},
       {"portal_menu_owned_only", {kPerson, kPortalMenu}},

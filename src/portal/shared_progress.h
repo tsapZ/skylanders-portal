@@ -12,8 +12,8 @@
 //   - Upgrades: every one any of them has, both paths' (the figure has bits for the path not chosen).
 //   - Wow Pow: only between figures of one year, as each year's figure has its own (Spyro's Series 2 "Fireslam", Series 3
 //     "Magical Worm"; read from the games' character files 2026-12-24: twelve characters have two or three).
-// Everything else on a figure stays its own: hat, nickname, owner, play time, dates, Heroic Challenges, hero points, the
-// element collection and the accolade rank.
+// Everything else on a figure stays its own: hat, nickname (SharedRules), owner, play time, dates, Heroic Challenges, hero
+// points, the element collection and the accolade rank.
 
 #include <array>
 #include <cstddef>
@@ -25,11 +25,30 @@
 
 namespace skylanders::portal {
 
+// Two questions the players may still answer otherwise, one switch each: change the value here, and the help text in
+// portal_rex/shared_progress_play.cpp says what it says.
+struct SharedRules {
+  // SuperChargers' eight remakes with a moveset of their own (Super Shot Stealth Elf, Hurricane Jet-Vac, ...: the table in
+  // the .cpp). false: each is a Skylander of its own. true: a version of the one it remakes, for level and gold only, as
+  // its upgrades are others.
+  bool remakes_are_versions = false;
+  // Hat and nickname. false: each figure keeps its own. true: the one changed last goes to all versions.
+  bool hat_and_nickname = false;
+};
+inline constexpr SharedRules kSharedRules{};
+
 // The Skylander a toy id shares its progress as: Spyro for his own id, Dark Spyro's and Legendary Spyro's; a Swapper's
 // halves are one each. nullopt for all that is left alone: an id the catalog doesn't know, vehicles (other fields),
-// traps, items, and Imaginators' Senseis and creation crystals (their data is signed). A version with a moveset of its own
-// (Super Shot Stealth Elf) has an id of its own and is another Skylander here.
-std::optional<uint16_t> SharedCharacter(uint16_t id);
+// traps, items, and Imaginators' Senseis and creation crystals (their data is signed).
+std::optional<uint16_t> SharedCharacter(uint16_t id, const SharedRules& rules = kSharedRules);
+
+// Only with SharedRules::hat_and_nickname, else empty.
+struct SharedLook {
+  std::array<uint8_t, 4> hats{};  // Spyro's Adventure's, Giants', Swap Force's and SuperChargers' place on the figure
+  std::array<uint8_t, 0x20> nickname{};
+
+  bool operator==(const SharedLook&) const = default;
+};
 
 struct SharedProgress {
   uint32_t xp = 0;  // all games' parts together
@@ -38,6 +57,7 @@ struct SharedProgress {
   uint16_t upgrades = 0;    // the basic ones and the Soul Gem, as the game's upgrade bits
   std::array<uint8_t, 2> path_upgrades{};  // each path's, from bit 0
   uint16_t wow_pows = 0;    // bit n: the Wow Pow of the figures of year n (0 Spyro's Adventure, 1 Giants, ...)
+  SharedLook look;
 
   bool operator==(const SharedProgress&) const = default;
 };
@@ -51,7 +71,8 @@ enum class SharedState {
 };
 
 // What a figure has of it, from its newest whole save areas; `progress` is only set for kOk.
-SharedState ReadSharedProgress(const FigureData& data, SharedProgress& progress);
+SharedState ReadSharedProgress(const FigureData& data, SharedProgress& progress,
+                               const SharedRules& rules = kSharedRules);
 
 struct SharedMember {
   FigureData data{};
@@ -79,6 +100,7 @@ struct SharedMember {
 // makes it. A figure that has everything already isn't touched.
 std::optional<SharedProgress> MergeSharedProgress(std::span<SharedMember> members,
                                                   const std::optional<SharedProgress>& group = std::nullopt,
-                                                  std::optional<size_t> played = std::nullopt);
+                                                  std::optional<size_t> played = std::nullopt,
+                                                  const SharedRules& rules = kSharedRules);
 
 }  // namespace skylanders::portal
