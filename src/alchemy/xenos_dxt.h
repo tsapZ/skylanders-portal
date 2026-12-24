@@ -23,6 +23,9 @@ struct RgbaImage {
 std::optional<RgbaImage> DecodeXenosDxt(const uint8_t* data, size_t size, int width, int height,
                                         Dxt kind, bool tiled);
 
+// The same from blocks as a DDS has them: little-endian, row after row without padding (the SDK's texture patches).
+std::optional<RgbaImage> DecodeDxt(const uint8_t* data, size_t size, int width, int height, Dxt kind);
+
 // The other way: `image` as DXT5 the way the GPU reads it (16-bit words big-endian, tiled or linear, rows padded to
 // 32 blocks, a tiled picture's height too), the top level only. Empty for an empty picture or a width or height that
 // isn't a multiple of 4. For a texture made at run time in place of a game's own (Spyro's Adventure's player 3 ring).

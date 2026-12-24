@@ -183,6 +183,11 @@ if(SKYLANDERS_PORTAL_TESTS)
             target_link_libraries(skylanders_${t} PRIVATE skylanders_alchemy)
             add_test(NAME skylanders_${t} COMMAND skylanders_${t})
         endforeach()
+        # Between the two libraries: the games compile it into skylanders_portal_rex.
+        add_executable(skylanders_ui_pictures_test tests/ui_pictures_test.cpp src/portal/ui_pictures.cpp)
+        target_include_directories(skylanders_ui_pictures_test PRIVATE tests)
+        target_link_libraries(skylanders_ui_pictures_test PRIVATE skylanders_portal_core skylanders_alchemy)
+        add_test(NAME skylanders_ui_pictures_test COMMAND skylanders_ui_pictures_test)
     endif()
 endif()
 
@@ -216,6 +221,8 @@ if(TARGET rex::runtime)
         src/portal_rex/settings_menu.cpp
         src/portal_rex/settings_schema.cpp
         src/portal_rex/button_prompts.cpp
+        src/portal_rex/sharper_pictures.cpp
+        src/portal/ui_pictures.cpp
         src/portal_rex/title_music.cpp
         src/portal_rex/title_icon.cpp
         src/portal_rex/png_file.cpp
@@ -286,6 +293,8 @@ if(TARGET rex::runtime)
         set(_skylanders_hidapi hidapi::hidapi)
     endif()
     target_link_libraries(skylanders_portal_rex PUBLIC skylanders_portal_core rex::runtime ${_skylanders_hidapi} SDL3::SDL3)
+    # ui_pictures.cpp reads a texture's blocks (Core of Light #282).
+    target_link_libraries(skylanders_portal_rex PRIVATE skylanders_alchemy)
     # The SDK's FFmpeg decodes the title music from the disc (title_music.cpp).
     target_link_libraries(skylanders_portal_rex PRIVATE libavcodec libavutil)
     if(WIN32)

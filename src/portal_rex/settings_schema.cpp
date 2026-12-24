@@ -16,6 +16,7 @@
 
 #include "portal/data_folder.h"
 #include "portal_rex/button_prompts.h"
+#include "portal_rex/sharper_pictures.h"
 #include "portal_rex/settings_file.h"
 
 REXCVAR_DEFINE_STRING(settings_schema, "", "Launcher",
@@ -253,6 +254,7 @@ static void UseHdPack(const std::filesystem::path& user_data_root, std::string_v
 
 void UseTexturePack(const std::filesystem::path& user_data_root, std::string_view game) {
   UseHdPack(user_data_root, game);
+  UseSharperPictures(game);
   // The button prompts (button_prompts.h): texture patches, which win over a pack's file of the same texture.
   UseButtonPrompts(game);
 }

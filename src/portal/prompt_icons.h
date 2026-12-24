@@ -35,6 +35,8 @@ void SetNintendoLettersByLabel(bool by_label);
 // A DXT5 DDS file of an RGBA picture (`size` x `size`, a power of two) with its whole mip chain; empty when the size
 // isn't a power of two or doesn't match the picture.
 std::vector<uint8_t> EncodeDdsDxt5(const std::vector<uint8_t>& rgba, int size);
+// The same for a picture of any sides that are multiples of 4.
+std::vector<uint8_t> EncodeDdsDxt5(const std::vector<uint8_t>& rgba, int width, int height);
 
 // One button in a game's atlas: its box in the atlas's texels.
 struct AtlasCell {

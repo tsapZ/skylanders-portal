@@ -1,0 +1,56 @@
+#include "portal/ui_pictures.h"
+
+#include <cstdint>
+#include <cstring>
+#include <set>
+#include <vector>
+
+#include "test_util.h"
+
+using skylanders::portal::SharperDds;
+using skylanders::portal::UiPicture;
+using skylanders::portal::UiPicturesOf;
+
+namespace {
+
+uint32_t At32(const std::vector<uint8_t>& v, size_t at) {
+  uint32_t x = 0;
+  std::memcpy(&x, &v[at], 4);
+  return x;
+}
+
+}  // namespace
+
+int main() {
+  CHECK(UiPicturesOf("Giants").size() > 100);
+  CHECK(UiPicturesOf("another game").empty());
+  std::set<uint64_t> seen;
+  for (const UiPicture& p : UiPicturesOf("Giants")) {
+    CHECK(seen.insert(p.hash).second);
+    CHECK(p.width >= 32 && p.height >= 32 && p.width <= 256 && p.height <= 256);
+  }
+
+  // One solid opaque red block: alpha 255 throughout, colour 0xF800.
+  const uint8_t red[16] = {255, 255, 0, 0, 0, 0, 0, 0, 0x00, 0xF8, 0x00, 0xF8, 0, 0, 0, 0};
+  // 33 x 32 texels are 9 x 8 blocks (the last column's texels past the edge don't count).
+  std::vector<uint8_t> blocks;
+  for (int i = 0; i < 9 * 8; ++i) blocks.insert(blocks.end(), red, red + 16);
+  const std::vector<uint8_t> dds = SharperDds(blocks.data(), blocks.size(), 33, 32);
+  CHECK(dds.size() > 128);
+  CHECK(std::memcmp(dds.data(), "DDS ", 4) == 0);
+  CHECK(At32(dds, 12) == 128);  // height
+  CHECK(At32(dds, 16) == 132);  // width
+  CHECK(std::memcmp(&dds[84], "DXT5", 4) == 0);
+  // Every level is there: 132x128, 66x64, 33x32, 16x16, 8x8, 4x4, 2x2, 1x1.
+  CHECK(At32(dds, 28) == 8);
+  const size_t expected = size_t(33 * 32 + 17 * 16 + 9 * 8 + 4 * 4 + 2 * 2 + 1 + 1 + 1) * 16;
+  CHECK(dds.size() == 128 + expected);
+  // The first block is still opaque red.
+  CHECK(dds[128] == 255);
+  CHECK(dds[136] == 0x00 && dds[137] == 0xF8);
+
+  // Too little data, too large.
+  CHECK(SharperDds(blocks.data(), blocks.size() - 1, 33, 32).empty());
+  CHECK(SharperDds(blocks.data(), blocks.size(), 300, 32).empty());
+  return Finish("ui_pictures");
+}

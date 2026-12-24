@@ -165,6 +165,30 @@ std::vector<uint8_t> EncodeXenosDxt5(const RgbaImage& image, bool tiled) {
   return out;
 }
 
+std::optional<RgbaImage> DecodeDxt(const uint8_t* data, size_t size, int width, int height, Dxt kind) {
+  if (width <= 0 || height <= 0) return std::nullopt;
+  const size_t bpb = kind == Dxt::kDxt1 ? 8 : 16;
+  const size_t bw = (size_t(width) + 3) / 4, bh = (size_t(height) + 3) / 4;
+  if (size < bw * bh * bpb) return std::nullopt;
+  RgbaImage img;
+  img.width = width;
+  img.height = height;
+  img.pixels.assign(size_t(width) * height * 4, 0);
+  for (size_t by = 0; by < bh; ++by) {
+    for (size_t bx = 0; bx < bw; ++bx) {
+      const uint8_t* block = data + (by * bw + bx) * bpb;
+      const int x0 = int(bx * 4), y0 = int(by * 4);
+      if (kind == Dxt::kDxt1) {
+        DecodeColorBlock(block, true, img, x0, y0);
+      } else {
+        DecodeColorBlock(block + 8, false, img, x0, y0);
+        DecodeAlphaBlock(block, kind, img, x0, y0);
+      }
+    }
+  }
+  return img;
+}
+
 void FlipVertically(RgbaImage& image) {
   const size_t row = size_t(image.width) * 4;
   for (int y = 0; y < image.height / 2; ++y) {
