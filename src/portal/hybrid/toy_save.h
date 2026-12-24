@@ -61,7 +61,7 @@ class ToySave {
   ToySave(const FigureData& toy, const Limits& limits);  // `toy`: every block as read from it
 
   // The figure as the game has it now. `wrote`: for each block a number that grows with every change of the game's, 0 for
-  // none; `at`: when the last one was. Only after a change.
+  // none; `at`: when the last one was. Only after a change. Ignored when it is another figure's data (SameToy).
   void Want(const FigureData& want, const std::array<uint32_t, kBlockCount>& wrote, Clock::time_point at);
   // Event::kSaved once the toy has every finished save, also without a failure before.
   void TellWhenSaved() { tell_ = true; }

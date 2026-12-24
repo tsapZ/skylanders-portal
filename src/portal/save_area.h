@@ -42,6 +42,10 @@ struct SaveAreas {
 };
 SaveAreas ReadSaveAreas(const FigureData& data);
 
+// Whether both are the same toy: blocks 0 and 1, its number and what it is, are equal. The key of every other block is made
+// from these two, so the data of one toy is unreadable on another.
+bool SameToy(const FigureData& a, const FigureData& b);
+
 // Imaginators' own toys have a signature over blocks 0 and 1 in these four, and the game refuses a toy whose signature
 // isn't right. Nobody but the maker can make a new one, so nothing may ever be written there. None of the four is in a save
 // of such a toy. On all other toys blocks 2 and 4 are zero (521 figure files, 2026-12-24), and 34 and 62 may be save data (a

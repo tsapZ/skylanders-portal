@@ -141,6 +141,20 @@ class WritesBehind final : public SoftwarePortal {
   int block = -1;
 };
 
+// The emulated portal whose slot gets another real toy's copy (still loading) right after the last block of the first one's.
+class SwapsBehind final : public SoftwarePortal {
+ public:
+  bool FillBlock(int slot, int filled, std::span<const uint8_t> bytes) override {
+    const bool taken = SoftwarePortal::FillBlock(slot, filled, bytes);
+    if (taken && filled == int(kBlockCount) - 1) {
+      RemoveFigure(slot);
+      PlaceLoadingFigure(slot, other, std::bitset<kBlockCount>{}.set().reset(63), std::nullopt);
+    }
+    return taken;
+  }
+  FigureData other{};
+};
+
 // Steps for a while of the bridge's time, for its time-based rules: a step every quarter of a millisecond.
 constexpr std::chrono::microseconds kStep{250};
 
@@ -198,8 +212,13 @@ int main() {
     CHECK(on_real && !BlockIs(*on_real, 1, 0xEE));
     CHECK(on_real && !BlockIs(*on_real, 11, 0xEE));
 
-    // The portal menu lifts the copy and puts it back into another slot: writes follow it.
-    const FigureData copy_data = *emulated.Figure(copy);
+    // The portal menu lifts the copy and puts it back into another slot: writes follow it. With its own identity again: since
+    // the write to block 1 the game reads it as another toy, and nothing of that one goes onto this one.
+    GameWrite(emulated, copy, 13, 0x5C);
+    RunFor(bridge, &real, kSaved);
+    CHECK(real.Figure(0) && !BlockIs(*real.Figure(0), 13, 0x5C));
+    FigureData copy_data = *emulated.Figure(copy);
+    std::copy_n(chop.begin(), 2 * kBlockSize, copy_data.begin());
     emulated.RemoveFigure(copy);
     Run(bridge, &real, 20);
     CHECK(!bridge.IsCopySlot(copy));
@@ -1347,6 +1366,22 @@ int main() {
     CHECK(std::count_if(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'W'; }) == 1);
   }
 
+  // Another figure gets into the copy's slot just as the toy was read whole: none of its data goes onto the toy or into the
+  // toy's backup file.
+  {
+    SoftwarePortal inner;
+    SwapsBehind emulated;
+    emulated.other = CreateBlankFigure(31, 0, {0x55, 0x66, 0x77, 0x88});
+    std::fill_n(emulated.other.begin() + 9 * kBlockSize, kBlockSize, uint8_t(0x5E));
+    Habits real(&inner);
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
+    inner.PlaceFigure(0, chop);
+    RunFor(bridge, &real, kSaved * 6);
+    CHECK(inner.Figure(0) == chop);
+    CHECK(std::none_of(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'W'; }));
+    CHECK(LoadFigureFile(chop_backup) == chop);
+  }
+
   // Given up or lifted while its copy loads, with a write of the game not yet on it: that goes into its backup file, if the
   // file is the toy as far as it was read. Another file stays as it is, and none is made of a toy known only in part.
   for (const bool lifted : {false, true}) {
@@ -1490,7 +1525,7 @@ int main() {
       bridge.OnEmulatedWrite(slot, data);
     });
     GameWrite(emulated, copy, 8, 0xA1);
-    slow_steps(6);
+    slow_steps(16);  // the toy is looked at again between the writes
     CHECK(std::count_if(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'W'; }) == 1);
     const auto on_real = inner.Figure(0);
     CHECK(on_real && BlockIs(*on_real, 8, 0xA1));

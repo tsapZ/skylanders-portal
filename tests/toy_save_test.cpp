@@ -781,6 +781,24 @@ int main() {
     }
   }
 
+  // The copy's slot holds another figure and the game saves to it twice before the bridge looks again: nothing of that goes
+  // onto the toy.
+  for (const Kind kind : kKinds) {
+    Player game(kind), other(kind, {0x55, 0x66, 0x77, 0x88});
+    Chain chain(NewDir());
+    chain.PutOn(game.figure);
+    const int slot = chain.CopySlot();
+    CHECK(chain.emulated.RemoveFigure(slot) && chain.emulated.PlaceFigure(slot, other.figure));
+    chain.GameWrites(slot, other.NextSave());
+    chain.GameWrites(slot, other.NextSave());
+    chain.Run(5000ms);
+    CHECK(chain.real.writes.empty());
+    CHECK(chain.real.Toy() == game.figure);
+    ToySave save(game.figure, ToySave::Limits{});
+    save.Want(other.figure, {}, g_now);
+    CHECK(!save.Next(g_now + 10s) && !save.Rest());
+  }
+
   // Another toy stands there and nothing said so: nothing is written, and the owner hears of it.
   {
     Player game(Kind::kMainOnly);
@@ -825,6 +843,8 @@ int main() {
     CHECK(SaveFigureFileAtomic(dir / "b.unsaved", game.figure));
     CHECK(!LoadUnsavedToy(dir / "b.unsaved"));
     CHECK(!LoadUnsavedToy(dir / "none.unsaved"));
+    unsaved.want[17] ^= 0x01;  // another figure's
+    CHECK(SaveUnsavedToy(dir / "a.unsaved", unsaved) && !LoadUnsavedToy(dir / "a.unsaved"));
   }
 
   std::error_code ec;

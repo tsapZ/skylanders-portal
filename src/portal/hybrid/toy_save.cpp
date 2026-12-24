@@ -64,6 +64,7 @@ std::optional<UnsavedToy> LoadUnsavedToy(const std::filesystem::path& path) {
   file.read(reinterpret_cast<char*>(unsaved.left.data()), std::streamsize(unsaved.left.size()));
   file.read(reinterpret_cast<char*>(unsaved.want.data()), std::streamsize(unsaved.want.size()));
   if (!file || magic != kMagic || file.peek() != std::ifstream::traits_type::eof()) return std::nullopt;
+  if (!SameToy(unsaved.left, unsaved.want)) return std::nullopt;
   unsaved.unsure = block < kBlockCount ? int(block) : -1;
   return unsaved;
 }
@@ -71,6 +72,7 @@ std::optional<UnsavedToy> LoadUnsavedToy(const std::filesystem::path& path) {
 ToySave::ToySave(const FigureData& toy, const Limits& limits) : limits_(limits), toy_(toy), want_(toy) {}
 
 void ToySave::Want(const FigureData& want, const std::array<uint32_t, kBlockCount>& wrote, Clock::time_point at) {
+  if (!SameToy(want, toy_)) return;
   want_ = want;
   wrote_ = wrote;
   if (IsSigned(toy_)) {

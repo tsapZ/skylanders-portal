@@ -83,6 +83,8 @@ SaveAreas ReadSaveAreas(const FigureData& data) {
   return areas;
 }
 
+bool SameToy(const FigureData& a, const FigureData& b) { return std::equal(a.begin(), a.begin() + 2 * kBlockSize, b.begin()); }
+
 bool IsSigned(const FigureData& data) {
   const auto filled = [&](int block) {
     const auto at = data.begin() + size_t(block) * kBlockSize;

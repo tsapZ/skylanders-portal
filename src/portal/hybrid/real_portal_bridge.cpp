@@ -782,13 +782,14 @@ void RealPortalBridge::Finish(int real_slot) {
   RealSlot& s = slots_[real_slot];
   KeepOldBackup(s, s.data);
   const int copy = CopyOf(real_slot);
-  if (copy < 0 || !emulated_->IsLoading(copy)) {
-    // The copy isn't on the emulated portal (taken off meanwhile): the backup gets the toy as read.
+  // The copy isn't on the emulated portal (taken off meanwhile): the backup gets the toy as read.
+  const auto without_copy = [&] {
     if (!s.source.empty() && !SaveFigureFileAtomic(s.source, s.data)) {
       Log("Hybrid portal: could not save the backup of " + s.name);
     }
-    return Mirror(real_slot, s.data);
-  }
+    Mirror(real_slot, s.data);
+  };
+  if (copy < 0 || !emulated_->IsLoading(copy)) return without_copy();
   // The copy as it is now (with the game's writes) into the backup file, then the copy is whole;
   // a write that came in between makes FinishLoading refuse, and the newer state is saved.
   for (int attempt = 0; attempt < 3; ++attempt) {
@@ -798,7 +799,8 @@ void RealPortalBridge::Finish(int real_slot) {
     };
     const uint32_t before = changes();
     const std::optional<FigureData> now = emulated_->Figure(copy);
-    if (!now) return Mirror(real_slot, s.data);
+    // Another figure came into the copy's slot since it was looked up: nothing of it is this toy's.
+    if (!now || !SameToy(*now, s.data)) return without_copy();
     if (!s.source.empty() && !SaveFigureFileAtomic(s.source, *now)) {
       Log("Hybrid portal: could not save the backup of " + s.name);
     }
@@ -923,6 +925,9 @@ void RealPortalBridge::OnEmulatedWrite(int emulated_slot, const WrittenFigure& d
   std::lock_guard lock(mu_);
   for (int slot = 0; slot < kMaxFigures; ++slot) {
     if (!mirrored_[slot] || copy_slot_[slot] != emulated_slot) continue;
+    // copy_slot_ is only as new as the last step: the slot may hold another figure by now, or the copy was made another one
+    // with a tool. Its data on this toy would leave both save areas unreadable.
+    if (!data.known[0] || !data.known[1] || !SameToy(data, written_[slot])) return;
     for (int block = 0; block < int(kBlockCount); ++block) {
       const auto begin = data.begin() + block * kBlockSize;
       const auto old_begin = written_[slot].begin() + block * kBlockSize;
