@@ -518,7 +518,10 @@ ModeValues ChangeMode(ModeValues values, Mode to) {
   };
   set("run_soul_gems", to == Mode::kSoulGems ? "true" : "false");
   set("run_nuzlocke", to == Mode::kNuzlocke ? "true" : "false");
-  if (to == Mode::kNormal && from != Mode::kNormal) set("run_team_size", "0");
+  if (to == Mode::kNormal && from != Mode::kNormal) {
+    set("run_team_size", "0");
+    set("run_no_healing", "false");
+  }
   return values;
 }
 

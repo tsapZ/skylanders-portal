@@ -134,26 +134,31 @@ void TestModeFile() {
 
 // Going to another game mode: normal has no limit of its own, a run keeps the player's.
 void TestChangeMode() {
-  const ModeValues normal = {{"run_soul_gems", "false"}, {"run_shop", "true"}, {"run_nuzlocke", "false"}, {"run_team_size", "2"}};
+  const ModeValues normal = {{"run_soul_gems", "false"}, {"run_shop", "true"}, {"run_nuzlocke", "false"}, {"run_team_size", "2"},
+                             {"run_no_healing", "true"}};
   CHECK(ModeOf({}) == Mode::kNormal && ModeOf(normal) == Mode::kNormal);
   CHECK(ModeOf({{"run_soul_gems", "true"}}) == Mode::kSoulGems);
   CHECK(ModeOf({{"run_soul_gems", "true"}, {"run_nuzlocke", "true"}}) == Mode::kNuzlocke);
 
-  // Into a run: the limit stays, and so does everything else, in its order.
+  // Into a run: the limit and no healing stay, and so does everything else, in its order.
   const ModeValues gems = ChangeMode(normal, Mode::kSoulGems);
-  CHECK(gems == ModeValues({{"run_soul_gems", "true"}, {"run_shop", "true"}, {"run_nuzlocke", "false"}, {"run_team_size", "2"}}));
+  CHECK(gems == ModeValues({{"run_soul_gems", "true"}, {"run_shop", "true"}, {"run_nuzlocke", "false"}, {"run_team_size", "2"},
+                             {"run_no_healing", "true"}}));
   const ModeValues nuzlocke = ChangeMode(gems, Mode::kNuzlocke);
-  CHECK(nuzlocke == ModeValues({{"run_soul_gems", "false"}, {"run_shop", "true"}, {"run_nuzlocke", "true"}, {"run_team_size", "2"}}));
+  CHECK(nuzlocke == ModeValues({{"run_soul_gems", "false"}, {"run_shop", "true"}, {"run_nuzlocke", "true"}, {"run_team_size", "2"},
+                             {"run_no_healing", "true"}}));
 
-  // Back to normal, from either: no limit. One the player sets there stays, also when normal is chosen once more.
-  const ModeValues back = {{"run_soul_gems", "false"}, {"run_shop", "true"}, {"run_nuzlocke", "false"}, {"run_team_size", "0"}};
+  // Back to normal, from either: no limit, and healing again. What the player sets there stays, also when normal is chosen once more.
+  const ModeValues back = {{"run_soul_gems", "false"}, {"run_shop", "true"}, {"run_nuzlocke", "false"}, {"run_team_size", "0"},
+                           {"run_no_healing", "false"}};
   CHECK(ChangeMode(gems, Mode::kNormal) == back && ChangeMode(nuzlocke, Mode::kNormal) == back);
   CHECK(ChangeMode(normal, Mode::kNormal) == normal);
 
   // From a file that lacks them.
   CHECK(ChangeMode({}, Mode::kNuzlocke) == ModeValues({{"run_soul_gems", "false"}, {"run_nuzlocke", "true"}}));
   CHECK(ChangeMode({{"run_soul_gems", "true"}}, Mode::kNormal) ==
-        ModeValues({{"run_soul_gems", "false"}, {"run_nuzlocke", "false"}, {"run_team_size", "0"}}));
+        ModeValues({{"run_soul_gems", "false"}, {"run_nuzlocke", "false"}, {"run_team_size", "0"},
+                           {"run_no_healing", "false"}}));
 }
 
 // Core of Light #284: choosing after a level, coins, the shop.

@@ -185,8 +185,8 @@ enum class Mode { kNormal, kSoulGems, kNuzlocke };
 using ModeValues = std::vector<std::pair<std::string, std::string>>;  // names of kModeSettings with their values
 Mode ModeOf(const ModeValues& values);
 // `values` once the player went over to mode `to`: run_soul_gems and run_nuzlocke say it. From a run to the normal game
-// run_team_size becomes 0, since normal has no rules of its own; the player can still set one there afterwards, and
-// `to` normal on the normal game leaves it. Every other value stays, a name that is missing is added at the end. For the
+// run_team_size becomes 0 and run_no_healing false, since normal has no rules of its own; the player can still set them
+// there afterwards, and `to` normal on the normal game leaves them. Every other value stays, a name that is missing is added at the end. For the
 // portal menu and the launcher alike (the owner, 2026-12-24: a limit of 2 stood in the normal game, nobody knew why).
 ModeValues ChangeMode(ModeValues values, Mode to);
 

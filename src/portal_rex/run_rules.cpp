@@ -351,13 +351,13 @@ bool StoreMode(std::string_view name, const std::string& value) {
 
 void StoreGameMode(logic::Mode mode) {
   logic::ModeValues before;
-  for (const std::string_view name : {"run_soul_gems", "run_nuzlocke", "run_team_size"}) {
+  for (const std::string_view name : {"run_soul_gems", "run_nuzlocke", "run_team_size", "run_no_healing"}) {
     before.emplace_back(name, rex::cvar::GetFlagByName(name));
   }
   // Which run it is always goes into the file, the rest where it changed.
   for (const auto& [name, value] : logic::ChangeMode(before, mode)) {
     const bool same = std::find(before.begin(), before.end(), std::pair(name, value)) != before.end();
-    if (!same || name != "run_team_size") StoreMode(name, value);
+    if (!same || name == "run_soul_gems" || name == "run_nuzlocke") StoreMode(name, value);
   }
 }
 
