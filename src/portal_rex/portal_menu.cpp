@@ -2339,6 +2339,9 @@ class Library {
     IndexOwned();
   }
 
+  // The files other players have on, for the next Build.
+  void SetOthersFiles(std::vector<std::filesystem::path> files) { others_files_ = std::move(files); }
+
   // A figure without a file here: a co-op guest's.
   static OwnedFigure FromData(const portal::FigureData& data) {
     OwnedFigure figure;
@@ -2347,6 +2350,10 @@ class Library {
   }
 
  private:
+  bool OthersHave(const std::filesystem::path& path) const {
+    return std::find(others_files_.begin(), others_files_.end(), path) != others_files_.end();
+  }
+
   static void Read(OwnedFigure& figure, const portal::FigureData& data) {
     std::error_code ec;
     figure.id = portal::ReadFigureId(data);
@@ -2387,14 +2394,19 @@ class Library {
     for (const OwnedFigure& figure : storage_) {
       by_path_[PathUtf8(figure.path)] = &figure;
       if (!figure.sky) continue;
-      // With several files for one figure, the one played last stands for it.
+      // With several files for one figure, the one played last stands for it; one that another player has on only when
+      // there is no other.
+      const auto better = [this](const OwnedFigure& a, const OwnedFigure& b) {
+        const bool a_free = !OthersHave(a.path), b_free = !OthersHave(b.path);
+        return a_free != b_free ? a_free : a.mtime > b.mtime;
+      };
       if (figure.sky != figure.catalog) {
         auto it = split_owned_.find(figure.sky);
-        if (it == split_owned_.end() || figure.mtime > it->second.mtime) split_owned_[figure.sky] = figure;
+        if (it == split_owned_.end() || better(figure, it->second)) split_owned_[figure.sky] = figure;
         continue;
       }
       auto it = owned_.find(Key(*figure.sky));
-      if (it == owned_.end() || figure.mtime > it->second.mtime) owned_[Key(*figure.sky)] = figure;
+      if (it == owned_.end() || better(figure, it->second)) owned_[Key(*figure.sky)] = figure;
     }
     g_imaginator_names.clear();
     g_imaginator_pictures.clear();
@@ -2470,6 +2482,7 @@ class Library {
   }
 
   std::vector<OwnedFigure> storage_;
+  std::vector<std::filesystem::path> others_files_;
   std::unordered_map<uint32_t, OwnedFigure> owned_;
   std::unordered_map<const SkylanderInfo*, OwnedFigure> split_owned_;  // the split-off toys' files
   // The toys split off each catalog entry in this scan, in file order (SplitToys).
@@ -3107,7 +3120,12 @@ std::optional<uint32_t> OtherPlayerWith(uint32_t user, const std::vector<std::fi
   for (const OtherFigure& other : OtherPlayersFigures(user)) {
     const auto source = software ? software->Source(other.slot) : std::nullopt;
     for (const auto& path : paths) {
-      if (source && source->lexically_normal() == path.lexically_normal()) return other.owner;
+      // The same file under another spelling too (a start-up figure's or a script's path): SoftwarePortal refuses it as well,
+      // and then this player's own Skylander would be off already.
+      std::error_code ec;
+      if (source && (source->lexically_normal() == path.lexically_normal() || std::filesystem::equivalent(*source, path, ec))) {
+        return other.owner;
+      }
     }
   }
   return std::nullopt;
@@ -3718,6 +3736,15 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     software_ = GetSoftwarePortal() != nullptr;
     companion_request_ = CompanionRequest();
     if (software_) {
+      std::vector<std::filesystem::path> others_files;
+      for (const OtherFigure& other : OtherPlayersFigures(user_)) {
+        // A real toy's copy or a friend's figure from their own PC has no file here, so it takes none.
+        const auto source = GetSoftwarePortal()->Source(other.slot);
+        if (!source) continue;
+        taken_.emplace_back(source->lexically_normal(), other.owner);
+        others_files.push_back(source->lexically_normal());
+      }
+      library_.SetOthersFiles(std::move(others_files));
       library_.Build(user_);
       // Asked for a trap or a vehicle: the Skylander stays on (lifting it made the game forget the
       // request); it comes off only if the player picks another Skylander after all. The same in a
@@ -3737,11 +3764,6 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
               .insert(library_.CharacterOf(*sky, GetSoftwarePortal() ? GetSoftwarePortal()->Figure(slot)
                                                                      : std::optional<portal::FigureData>()));
         }
-      }
-      for (const OtherFigure& other : OtherPlayersFigures(user_)) {
-        // A real toy's copy or a friend's figure from their own PC has no file here, so it takes none.
-        const auto source = GetSoftwarePortal() ? GetSoftwarePortal()->Source(other.slot) : std::nullopt;
-        if (source) taken_.emplace_back(source->lexically_normal(), other.owner);
       }
       current_item_ = PortalItem();
       current_sidekick_ = PortalSidekick(user_);
