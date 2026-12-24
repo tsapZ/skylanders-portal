@@ -58,13 +58,14 @@ REXCVAR_DEFINE_STRING(portal_audio, "auto", "Portal",
                       "speakers with the menu and in hybrid mode), 'pc' (always the PC's speakers, "
                       "also with a real portal in usb mode) or 'off'")
     .allowed({"auto", "pc", "off"});
-// Core of Light #153: a Trap Team portal's trap light. The Xbox 360 game lights it full white while a trap sits in it
-// and flashes the side lights when the villain is summoned or talks; the Wii U and Xbox One versions keep the trap dark
-// and flash the trap itself. 'wiiu' does that with the 360 game's own flashes (RealPortalBridge, hybrid mode).
+// Core of Light #153: a Trap Team portal's trap light. On an Xbox 360 it is on while the villain talks and dark otherwise:
+// the game sets it white once and lets the portal light it by the sound ('V', RealPortalBridge::OnLightModulation). The
+// Wii U and Xbox One versions fade it in and out and also flash it when the villain is summoned; 'wiiu' does that with
+// the voice and the 360 game's own side light flashes (RealPortalBridge, hybrid mode).
 REXCVAR_DEFINE_STRING(portal_trap_light, "x360", "Portal",
-                      "A real Trap Team portal's trap light (Automatic mode): 'x360' as the Xbox 360 game "
-                      "lights it, 'wiiu' dark while the trap just sits there and flashing with the villain, as "
-                      "on the Wii U and Xbox One")
+                      "A real Trap Team portal's trap light (Automatic mode): 'x360' on while the villain "
+                      "talks, as on an Xbox 360, 'wiiu' fading in and out with his voice and flashing when he is "
+                      "summoned, as on the Wii U and Xbox One")
     .allowed({"x360", "wiiu"});
 REXCVAR_DEFINE_DOUBLE(portal_speaker_volume, 1.0, "Portal",
                       "Volume of the portal speaker audio, 0.0 to 1.0: on the PC's speakers (taken when "
@@ -196,6 +197,18 @@ void WritePortalAudioAtVolume(skylanders::portal::PortalDevice& portal, std::spa
 // the game's speaker sound to the real portal when it has a speaker. True when it took the sound.
 bool RouteHybridSpeakerPcm(std::span<const int16_t> pcm);
 bool RouteHybridSpeakerFrame(std::span<const uint8_t> frame);
+// Whether portal_trap_light = wiiu needs the voice now, and a decoded piece of it for that.
+bool HybridTrapLightFollowsVoice();
+void HybridVoice(std::span<const int16_t> pcm);
+
+// Hears the voice in the speaker frames that go to a real Xbox 360 portal as they are (HybridVoice); plays nothing.
+class VoiceEar final : public skylanders::portal::PortalDevice {
+ public:
+  void Write(const skylanders::portal::Report& report) override { (void)report; }
+  void WriteAudio(std::span<const int16_t> pcm) override { HybridVoice(pcm); }
+  skylanders::portal::Report Read() override { return skylanders::portal::Report{}; }
+};
+VoiceEar g_voice_ear;
 
 // Forwards the game's XamInputNonControllerGetRaw/SetRaw(Ex) calls (through the SDK's handler
 // hook) to whichever portal is active right now. g_portal is re-read on every call, so a live
@@ -233,6 +246,10 @@ class XamPortalHandler final : public rex::kernel::xam::NonControllerHandler {
     // Hybrid mode with a real Xbox 360 portal that has a speaker (portal_audio "auto"): the game's
     // speaker frames go to it as they are (TrapTeamRecomp #22), as in usb mode, not to the PC.
     if (buffer.size() > 2 && buffer[0] == 0x0B && buffer[1] == 0x17 && RouteHybridSpeakerFrame(buffer)) {
+      // Decoded only for portal_trap_light = wiiu: without it the light had just the game's side light steps to go by,
+      // and those come in the last third of a second of a line, so it came on after the talking (Core of Light #153, an
+      // Xbox 360 portal).
+      if (HybridTrapLightFollowsVoice()) bridge_.Write(&g_voice_ear, buffer);
       return skylanders::portal::kXamSuccess;
     }
     // With clean PCM from a game hook, the software portal plays that instead of the encoded
@@ -658,6 +675,7 @@ class HybridPortal final : public skylanders::portal::PortalDevice {
   void Write(const skylanders::portal::Report& report) override {
     software_->Write(report);
     if (report[0] == 'C' || report[0] == 'J' || report[0] == 'L') bridge_->OnLight(report);
+    if (report[0] == 'V') bridge_->OnLightModulation(report);  // the trap light by the sound (Core of Light #153)
     // The speaker switch also goes to the real portal: its answer says whether it has a speaker.
     if (report[0] == 'M') bridge_->OnSpeakerSwitch(report);
   }
@@ -762,15 +780,22 @@ static bool VoiceAudible(std::span<const int16_t> pcm) {
   return peak > std::max(1500, 4 * floor);
 }
 
+bool HybridTrapLightFollowsVoice() {
+  skylanders::portal::RealPortalBridge* bridge = g_bridge.load();
+  return bridge && bridge->TrapLightFollowsVoice();
+}
+
+// The villain's voice for the Wii U style trap light (RealPortalBridge::OnVoice, Core of Light #153).
+void HybridVoice(std::span<const int16_t> pcm) {
+  if (HybridTrapLightFollowsVoice() && VoiceAudible(pcm)) g_bridge.load()->OnVoice(true);
+}
+
 // Decoded (or a game hook's) speaker PCM: to the bridge's HID portal at portal_speaker_volume. For
 // an Xbox 360 portal it is taken but not played: that one gets the game's own frames instead.
 bool RouteHybridSpeakerPcm(std::span<const int16_t> pcm) {
-  // The villain's voice for the Wii U style trap light (RealPortalBridge::OnVoice, Core of Light #153): every decoded
-  // piece, whether it plays on the PC or a HID portal's speaker. An Xbox 360 portal gets the game's own frames
-  // (RouteHybridSpeakerFrame), nothing decoded: there the light follows the game's side light flashes as before.
-  if (skylanders::portal::RealPortalBridge* bridge = g_bridge.load(); bridge && bridge->TrapLightFollowsVoice()) {
-    if (VoiceAudible(pcm)) bridge->OnVoice(true);
-  }
+  // Every decoded piece, whether it plays on the PC or a HID portal's speaker. An Xbox 360 portal gets the game's own
+  // frames (RouteHybridSpeakerFrame): g_voice_ear hears those.
+  HybridVoice(pcm);
   if (!HybridSpeakerToPortal()) return false;
   if (skylanders::portal::UsbPortal* usb = g_usb_portal.load()) {
     // The portal's speaker took no sound (Core of Light #102): the usual way, the software portal's
@@ -1007,6 +1032,10 @@ void SwitchPortalMode(std::string_view mode_text) {
     options.on_backup_in_use = [](const std::string& name) { skylanders::NoteRealToyLeftOut(name); };
     options.on_save = [](const std::string& name, bool saved) { skylanders::NoteRealToySave(name, saved); };
     options.trap_light_like_wiiu = [] { return REXCVAR_GET(portal_trap_light) == "wiiu"; };
+    options.sound_on_portal = [] {
+      skylanders::portal::UsbPortal* usb = g_usb_portal.load();
+      return HybridSpeakerToPortal() && !(usb && usb->SpeakerGaveUp());
+    };
     options.on_arrived = [](int slot) {
       std::function<void(int)> handler;
       {

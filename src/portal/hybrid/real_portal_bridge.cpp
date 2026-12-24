@@ -71,6 +71,9 @@ constexpr int kReportsPerStep = 16;
 constexpr auto kStall = std::chrono::milliseconds(250);
 constexpr auto kSlept = std::chrono::milliseconds(1000);
 
+// Of a light with a side byte (J, L): not dark.
+bool Lit(const Report& light) { return light[2] || light[3] || light[4]; }
+
 Report Make(std::initializer_list<uint8_t> bytes) {
   Report r{};
   std::copy(bytes.begin(), bytes.end(), r.begin());
@@ -147,6 +150,9 @@ void RealPortalBridge::Step(PortalDevice* real) {
     real_speaker_.store(false);
     speaker_known_ = -1;
     speaker_misses_ = 0;
+    speaker_sent_on_ = false;
+    trap_sent_lit_ = false;
+    modulation_sent_.reset();
     {
       std::lock_guard lock(mu_);
       if (speaker_switch_) speaker_switch_due_ = true;
@@ -257,6 +263,7 @@ void RealPortalBridge::Handle(const Report& report) {
       last_alive_ = Now();
       if (wake_ == Wake::kActivate && report[1] != 0) {
         wake_ = Wake::kActive;
+        modulation_sent_.reset();  // Trap Team sends its V again after each R as well
         std::lock_guard lock(mu_);
         for (auto& [key, light] : lights_) light.second = true;
         if (speaker_switch_) speaker_switch_due_ = true;
@@ -502,10 +509,16 @@ void RealPortalBridge::SendNext() {
   // figure was being read, so a trap's light, which Trap Team pulses while it reads the trap, stayed
   // as it was for the 10 s of a whole read and then jumped to the last state (Core of Light #153).
   // A light has no answer, so the next read follows right after it.
-  std::optional<Report> light;
+  std::optional<Report> light, modulation;
   {
     std::lock_guard lock(mu_);
-    light = TakeLight(now);
+    modulation = TakeModulation();
+    if (!modulation) light = TakeLight(now);
+  }
+  if (modulation) {
+    Log(std::string("Hybrid portal: the portal lights the trap by the sound: ") + ((*modulation)[2] ? "on" : "off"));
+    real_->Write(*modulation);  // no reply
+    return;
   }
   if (light) {
     last_light_ = now;
@@ -529,6 +542,7 @@ void RealPortalBridge::SendNext() {
       }
     }
     if (!speaker) return false;
+    speaker_sent_on_ = (*speaker)[1] != 0;
     pending_ = Command{'M', -1, 0, now};
     real_->Write(*speaker);
     return true;
@@ -552,6 +566,37 @@ void RealPortalBridge::SendNext() {
   }
   // A portal without a speaker: the switch after the reads.
   speaker_switch();
+}
+
+std::optional<Report> RealPortalBridge::TakeModulation() {
+  // Only a Trap Team portal knows the command and has a trap light: it answered the speaker switch.
+  if (speaker_known_ != 1) return std::nullopt;
+  // Not heard from the game (Automatic was chosen while it ran): what Trap Team always sends. Only for a game that uses
+  // the trap light.
+  if (!game_modulation_ && !game_trap_) return std::nullopt;
+  Report wanted{};
+  wanted[0] = 'V';
+  wanted[2] = 0x01;
+  wanted[3] = 0x3F;
+  if (game_modulation_) wanted = *game_modulation_;
+  // Off, said and not only left out (a portal keeps its lights from one game to the next): with trap_light_like_wiiu the
+  // bridge makes the fades itself, and by a sound that plays on the PC the portal would keep the trap dark.
+  const bool here = !options_.sound_on_portal || options_.sound_on_portal();
+  if (TrapLightFollowsVoice() || !here) wanted[2] = 0;
+  if (modulation_sent_ && *modulation_sent_ == wanted) return std::nullopt;
+  modulation_sent_ = wanted;
+  // The game sends its trap light again after each V, so the portal gets it again here too, a lit one at once.
+  trap_sent_lit_ = false;
+  if (const auto trap = lights_.find(kTrapKey); trap != lights_.end()) trap->second.second = true;
+  return wanted;
+}
+
+bool RealPortalBridge::TrapTalks() const {
+  // The game wants no modulation, or uses neither command: its light as it is.
+  if (game_modulation_ ? (*game_modulation_)[2] == 0 : !speaker_switch_) return true;
+  // From the game's speaker on, so the light goes out ahead of that switch, until its speaker off has gone out to the
+  // portal: dark right after it. A portal without a speaker gets the switch late (SendNext): there the game's counts.
+  return (speaker_switch_ && (*speaker_switch_)[1] != 0) || (speaker_sent_on_ && speaker_known_ != 0);
 }
 
 std::optional<Report> RealPortalBridge::TakeLight(Clock::time_point now) {
@@ -597,6 +642,20 @@ std::optional<Report> RealPortalBridge::TakeLight(Clock::time_point now) {
       held = {light, true};
     }
   }
+  if (!wiiu && game_trap_) {
+    // As on an Xbox 360 (OnLightModulation): the game's own trap light while the villain talks, else dark. Going on or
+    // off doesn't wait for kLightInterval or its turn: twice per line, so nothing is held up, and a line's gaps are as
+    // short as 0.15 s (a player's log).
+    Report light = *game_trap_;
+    if (!TrapTalks()) light[2] = light[3] = light[4] = 0;
+    auto& held = lights_[kTrapKey];
+    if (held.first != light) held = {light, true};
+    if (held.second && Lit(light) != trap_sent_lit_) {
+      held.second = false;
+      trap_sent_lit_ = Lit(light);
+      return light;
+    }
+  }
   if (now - last_light_ < kLightInterval) return std::nullopt;
   // The trap light ahead of the others while its flash is on: in turn it waited behind every side light the game fades
   // at the same time, a kLightInterval each, and came on that much after the voice (Core of Light #153, 2026-12-15). It
@@ -604,6 +663,7 @@ std::optional<Report> RealPortalBridge::TakeLight(Clock::time_point now) {
   if (trap_flash_until_ && now < *trap_flash_until_) {
     if (const auto trap = lights_.find(kTrapKey); trap != lights_.end() && trap->second.second) {
       trap->second.second = false;
+      trap_sent_lit_ = Lit(trap->second.first);
       return trap->second.first;
     }
   }
@@ -626,6 +686,7 @@ std::optional<Report> RealPortalBridge::TakeLight(Clock::time_point now) {
   if (due == lights_.end()) return std::nullopt;
   due->second.second = false;
   last_light_key_ = due->first;
+  if (due->first == kTrapKey) trap_sent_lit_ = Lit(due->second.first);
   return due->second.first;
 }
 
@@ -1070,6 +1131,17 @@ void RealPortalBridge::OnLight(const Report& report) {
     if (trap && old != lights_.end()) before = old->second;
     lights_[key] = {report, true};
     if (trap) game_trap_ = report;
+    // An older command for the same light that still waits for its turn is out of date. When the villain starts talking,
+    // the game darkens the whole ring with one C; a side's fade (J) from just before it went out after it and lit the
+    // side again (Core of Light #153: the ring is dark during a line on a real Xbox 360).
+    const auto outdated = [&](char command, uint8_t side) {
+      const auto it = lights_.find(uint16_t(command << 8) | side);
+      if (it != lights_.end()) it->second.second = false;
+    };
+    for (const uint8_t side : {uint8_t(0), uint8_t(2)}) {
+      if (report[0] == 'C' || (report[0] == 'L' && report[1] == side)) outdated('J', side);
+      if (report[0] == 'C' || (report[0] == 'J' && report[1] == side)) outdated('L', side);
+    }
     // The trap light like the Wii U / Xbox One (Options::trap_light_like_wiiu, Core of Light #153).
     if (report[0] == 'L' && options_.trap_light_like_wiiu && options_.trap_light_like_wiiu()) {
       trap_overridden_ = true;
@@ -1111,6 +1183,12 @@ void RealPortalBridge::OnLight(const Report& report) {
   if (!line.empty()) Log(line);
 }
 
+void RealPortalBridge::OnLightModulation(const Report& report) {
+  if (report[0] != 'V') return;
+  std::lock_guard lock(mu_);
+  game_modulation_ = report;
+}
+
 void RealPortalBridge::TrapFlash(Clock::time_point now, Clock::duration hold, bool exact) {
   const bool flashing = trap_flash_until_ && now < *trap_flash_until_;
   const bool fading = trap_flash_until_ && !flashing && now < *trap_flash_until_ + kTrapFadeOut;
@@ -1144,6 +1222,7 @@ void RealPortalBridge::DropLights() {
   trap_lit_since_.reset();
   voice_heard_.reset();
   game_trap_.reset();
+  game_modulation_.reset();
   trap_overridden_ = false;
 }
 
