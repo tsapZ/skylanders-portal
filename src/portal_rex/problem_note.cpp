@@ -71,7 +71,7 @@ constexpr Kind kSince[] = {
 };
 constexpr Kind kAgain[] = {
     {"Not tried", "Nicht probiert"},
-    {"Yes, it is back every time", "Ja, es kommt jedes Mal wieder"},
+    {"Yes, it comes back every time", "Ja, es kommt jedes Mal wieder"},
     {"No, it was gone", "Nein, dann war es weg"},
 };
 
@@ -440,7 +440,7 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
     if (!place.empty()) REXLOG_INFO("Where (problem note): {}", place);
     if (report.empty()) {
       REXLOG_WARN("Problem report not written: {}", report_error);
-      ShowPortalToast(Tr("Noted. Report a problem in Core of Light sends it along.",
+      ShowPortalToast(Tr("Noted. \"Report a problem\" in Core of Light includes it.",
                          "Notiert. \xE2\x80\x9EProblem melden\xE2\x80\x9C in Core of Light schickt es mit."));
     } else {
 #if defined(_WIN32)
@@ -517,8 +517,8 @@ void QuickProblemNote() {
   const std::string name = SaveNote(std::move(note));
   REXLOG_WARN("Problem noted by the player: quick note ({}.txt)", name);
   if (!place.empty()) REXLOG_INFO("Where (problem note): {}", place);
-  ShowPortalToast(Tr("Noted: the picture, the place and the settings. Report a problem in Core of "
-                     "Light sends it along.",
+  ShowPortalToast(Tr("Noted: the picture, the place and the settings. \"Report a problem\" in Core of "
+                     "Light includes them.",
                      "Notiert: Bild, Ort und Einstellungen. \xE2\x80\x9EProblem melden\xE2\x80\x9C in "
                      "Core of Light schickt es mit."));
 }

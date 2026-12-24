@@ -430,7 +430,7 @@ constexpr const char* kEnglish[] = {
     "Price: %u gold",
     "No upgrades bought yet",
     "MAX",
-    "No progress saved yet: the game writes it onto the figure once it has played with it.",
+    "No progress saved yet: the game writes it to the figure once you have played with it.",
     "A sidekick goes on the portal next to the Skylanders and tags along. The game takes one "
     "at a time: a new one replaces the one there. It earns no experience and saves nothing on "
     "the figure.",
@@ -474,7 +474,7 @@ constexpr const char* kEnglish[] = {
     "Crystals",
     "Terrain",
     "On the portal",
-    "Take single figures off without the portal menu: your Skylander stays where it is.",
+    "Take figures off one by one without the portal menu: your Skylander stays where it is.",
     "Nothing is on the portal.",
     "%s taken off",
     "Trap",
@@ -483,9 +483,9 @@ constexpr const char* kEnglish[] = {
     "Empty",
     "Holds %s",
     "The game wants %s back on the portal first: it is in the middle of something with that "
-    "Skylander (a shop, a talk). Swap after that.",
+    "Skylander (a shop, a dialogue). Swap after that.",
     "The game wants the Skylander you just took off back on the portal first: it is in the middle "
-    "of something with it (a shop, a talk). Swap after that.",
+    "of something with it (a shop, a dialogue). Swap after that.",
     "Put back",
     "Backups",
     "No backups of this figure yet: the first one is made when the game first saves it.",
@@ -511,7 +511,7 @@ constexpr const char* kEnglish[] = {
     "SOUL GEM",
     "Soul Gem found: %s joins the run!",
     "Soul Gem run",
-    "Starters first; Soul Gems and first level finishes free the rest (all six games)",
+    "Starters first; Soul Gems and newly finished levels free the rest (all six games)",
     "Team size per level",
     "No limit",
     "No healing",
@@ -544,7 +544,7 @@ constexpr const char* kEnglish[] = {
     "Normal game",
     "Every figure is there from the start",
     "Nuzlocke",
-    "One Skylander at first, a new one per level; one that falls is gone (all six games)",
+    "One Skylander at first, a new one per level; if one falls, it's gone (all six games)",
     "Draw the elements again",
     "Never",
     "Your first Skylander",
@@ -557,7 +557,7 @@ constexpr const char* kEnglish[] = {
     "Gone until you start a new run.",
     "In %s. Gone for this run.",
     "In %s, at level %u. Gone for this run.",
-    "Everyone fell, the run is over. Options > Game mode > New run starts again.",
+    "Everyone fell: the run is over. Options > Game mode > New run starts again.",
     "Three new elements: everyone in the run is gone, in all six games",
     "Your run is deleted, and all six games start again with three elements. This can't be undone.",
     "New run: choose your first Skylander.",
@@ -924,7 +924,6 @@ ImU32 ElementColor(Element element, float brightness = 1.0f, int alpha = 255) {
 
 std::string_view GameShortName(std::string_view game) {
   if (game == "Spyro's Adventure") return "SSA";
-  if (game == "Swap Force") return "SWAP Force";
   return game;
 }
 
@@ -9764,7 +9763,7 @@ void NoteFigureSave(const std::filesystem::path& file, portal::SaveFailure failu
         why = german ? "Windows l\xC3\xA4sst das Spiel nicht in den Ordner schreiben (Ransomware-Schutz?)"
                      : "Windows doesn't let the game write into its folder (ransomware protection?)";
 #else
-        why = german ? "das Spiel darf nicht in den Ordner schreiben" : "the game may not write into its folder";
+        why = german ? "das Spiel darf nicht in den Ordner schreiben" : "the game isn't allowed to write into its folder";
 #endif
         break;
     }

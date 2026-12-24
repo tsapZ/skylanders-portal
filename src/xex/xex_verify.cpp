@@ -286,7 +286,7 @@ std::string DescribeMissingRomFile(const std::filesystem::path& rom, std::string
   const bool any_folder = shown.find('*') != std::string::npos;
   return "The " + std::string(game) + " disc in " + Utf8(rom) + " is incomplete: " +
          (any_folder ? "no " + shown + " (* is a language folder such as eng)." : shown + " is missing.") +
-         "\nSome extract tools leave out the folders inside the disc's folders."
+         "\nSome extraction tools leave out the folders inside the disc's folders."
          "\nSet the disc up again from the ISO: run the game's setup again and pick it, or use Core of Light.";
 }
 

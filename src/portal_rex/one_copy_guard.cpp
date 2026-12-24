@@ -143,7 +143,7 @@ void SayAlreadyRunning(std::string_view game, bool denied) {
                    name + L" läuft schon als Administrator. Beende es zuerst, oder starte dieses auch als "
                           L"Administrator."
              :
-      name + L" is already running. If its window doesn't show up, it may hang: end it in Task Manager, then start "
+      name + L" is already running. If its window doesn't show up, it may be frozen: end it in Task Manager, then start "
              L"the game again.\n\n" +
       name + L" l\u00e4uft schon. Zeigt sich sein Fenster nicht, h\u00e4ngt es vielleicht: beende es im Task-Manager und "
              L"starte das Spiel dann noch einmal.";

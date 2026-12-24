@@ -155,7 +155,7 @@ void FitPagesToSystem([[maybe_unused]] std::vector<SettingsPage>& pages) {
           "How the game talks to the graphics card.\n"
           "Vulkan: the tested one.\n"
           "Native Vulkan (experimental): a different renderer, faster on weak graphics cards and "
-          "handhelds. Not every effect may be right yet.";
+          "handhelds. Some effects may not be right yet.";
       s.help_de =
           "Wie das Spiel mit der Grafikkarte spricht.\n"
           "Vulkan: getestet.\n"
