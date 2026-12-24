@@ -65,6 +65,16 @@ void SetPickedVersion(std::vector<std::string>& lines, std::string_view characte
   lines.push_back(std::move(line));
 }
 
+bool OffersVersion(const SkylanderInfo& version, bool has_file, std::string_view running_game, bool later_games) {
+  if (later_games || has_file || running_game.empty() || version.game == running_game) return true;
+  // The catalog is in release order: the earlier of the two games comes first in it.
+  for (const SkylanderInfo& sky : AllSkylanders()) {
+    if (sky.game == version.game) return true;
+    if (sky.game == running_game) return false;
+  }
+  return false;
+}
+
 int SeriesOf(std::string_view name) {
   constexpr std::string_view kMark = "(Series ";
   const size_t at = name.find(kMark);

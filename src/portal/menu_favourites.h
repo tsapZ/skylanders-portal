@@ -35,6 +35,11 @@ std::string PickedVersion(const std::vector<std::string>& lines, std::string_vie
 // Sets or replaces it.
 void SetPickedVersion(std::vector<std::string>& lines, std::string_view character, std::string_view version);
 
+// Whether a character's card offers this version in `running_game`'s portal menu: one released with the game or before it,
+// a later one only when the player has a figure file for it, or with the later games' figures on
+// (portal_menu_later_versions). Without a running game every version.
+bool OffersVersion(const SkylanderInfo& version, bool has_file, std::string_view running_game, bool later_games);
+
 // The series in a figure's catalog name: 3 for "Mega Ram Spyro (Series 3)", 1 for one without a number.
 int SeriesOf(std::string_view name);
 
