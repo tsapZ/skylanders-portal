@@ -55,6 +55,12 @@ int main() {
   // The last texel column is red as well.
   CHECK(dds[128 + 16 * 16] == 255 && dds[128 + 16 * 16 + 9] == 0xF8);
 
+  // Fully transparent, but red: the colour stays, it mixes into the edge next to it.
+  std::vector<uint8_t> clear = blocks;
+  for (size_t i = 0; i < clear.size(); i += 16) clear[i] = clear[i + 1] = 0;
+  const std::vector<uint8_t> unseen = SharperDds(clear.data(), clear.size(), 33, 32);
+  CHECK(unseen.size() > 144 && unseen[128] == 0 && unseen[137] == 0xF8);
+
   // Too little data, too large.
   CHECK(SharperDds(blocks.data(), blocks.size() - 1, 33, 32).empty());
   CHECK(SharperDds(blocks.data(), blocks.size(), 300, 32).empty());

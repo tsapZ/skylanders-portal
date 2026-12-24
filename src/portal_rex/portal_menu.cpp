@@ -2649,7 +2649,6 @@ static struct LargeFaces {
     std::unique_ptr<rex::ui::ImmediateTexture> texture;
     ImTextureID of{};  // the picture it was made from: another game's gives way to the game's own
     int used = 0;      // the last frame it was drawn in
-    int factor = 0;    // how many times as large: a card needs less than the face over the portal
   };
   struct Made {
     uint32_t key = 0;
@@ -2658,7 +2657,10 @@ static struct LargeFaces {
     std::vector<uint8_t> rgba;
     int factor = 0;
   };
-  std::unordered_map<uint32_t, Face> faces;
+  // By figure and how many times as large: a card needs less than the face over the portal, and a picture made smaller again
+  // by half and more has stairs too.
+  static uint64_t FaceKey(uint32_t key, int factor) { return uint64_t(key) << 3 | uint64_t(factor); }
+  std::unordered_map<uint64_t, Face> faces;
   std::unordered_map<uint32_t, int> widths;  // of the pictures in g_textures
   std::mutex mutex;
   std::optional<Made> made;
@@ -2742,7 +2744,7 @@ ImTextureID LargeFace(const SkylanderInfo& sky, ImTextureID plain, float size) {
   if (width == large.widths.end() || size < float(width->second) * 1.25f) return plain;
   const int frame = ImGui::GetFrameCount();
   const int factor = std::clamp(int(std::ceil(size / float(width->second))), 2, 4);
-  const ImTextureID from = plain;
+  const uint64_t face_key = LargeFaces::FaceKey(key, factor);
   bool busy = false;
   std::optional<LargeFaces::Made> made;
   {
@@ -2751,22 +2753,22 @@ ImTextureID LargeFace(const SkylanderInfo& sky, ImTextureID plain, float size) {
     busy = large.busy;
   }
   if (made) {
-    LargeFaces::Face& face = large.faces[made->key];
+    LargeFaces::Face& face = large.faces[LargeFaces::FaceKey(made->key, made->factor)];
+    std::erase_if(g_replaced_textures, [frame](const auto& old) { return frame - old.first > 4; });
     if (face.texture) g_replaced_textures.emplace_back(frame, std::move(face.texture));
-    face = {nullptr, made->of, frame, made->factor};
+    face = {nullptr, made->of, frame};
     // Without one (nothing came out) it isn't tried again.
     if (!made->rgba.empty()) {
       face.texture = g_immediate_drawer->CreateTexture(uint32_t(made->width), uint32_t(made->height),
                                                        rex::ui::ImmediateTextureFilter::kLinear, false, made->rgba.data());
     }
   }
-  if (const auto held = large.faces.find(key); held != large.faces.end() && held->second.of == from) {
+  if (const auto held = large.faces.find(face_key); held != large.faces.end() && held->second.of == plain) {
     held->second.used = frame;
-    if (held->second.texture) plain = reinterpret_cast<ImTextureID>(held->second.texture.get());
-    if (held->second.factor >= factor) return plain;
+    return held->second.texture ? reinterpret_cast<ImTextureID>(held->second.texture.get()) : plain;
   }
   if (busy) return plain;
-  if (!large.faces.contains(key) && large.faces.size() >= LargeFaces::kKept) {
+  if (!large.faces.contains(face_key) && large.faces.size() >= LargeFaces::kKept) {
     // Room for one: the one not drawn for the longest time; none while all are on the screen.
     const auto oldest = std::min_element(large.faces.begin(), large.faces.end(),
                                          [](const auto& a, const auto& b) { return a.second.used < b.second.used; });
@@ -2790,8 +2792,8 @@ ImTextureID LargeFace(const SkylanderInfo& sky, ImTextureID plain, float size) {
     std::lock_guard lock(large.mutex);
     large.busy = true;
   }
-  large.thread = std::thread([&large, key, from, image, factor] {
-    LargeFaces::Made out{key, from, image->width * factor, image->height * factor,
+  large.thread = std::thread([&large, key, plain, image, factor] {
+    LargeFaces::Made out{key, plain, image->width * factor, image->height * factor,
                          portal::EnlargePicture(image->rgba, image->width, image->height, factor), factor};
     std::lock_guard lock(large.mutex);
     large.made = std::move(out);

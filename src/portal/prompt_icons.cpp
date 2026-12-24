@@ -585,8 +585,10 @@ void EncodeBlock(const uint8_t (&px)[16][4], uint8_t* out) {
   for (int i = 0; i < 6; ++i) out[2 + i] = uint8_t(alpha_bits >> (8 * i));
 
   int hi = -1, lo = -1, hi_l = -1, lo_l = 1 << 30;
+  // Colours nobody sees don't count, unless the whole block is like that: then they still mix into its neighbours' edge.
+  const bool unseen = a0 <= 8;
   for (int i = 0; i < 16; ++i) {
-    if (px[i][3] <= 8) continue;
+    if (px[i][3] <= 8 && !unseen) continue;
     const int l = 2 * px[i][0] + 4 * px[i][1] + px[i][2];
     if (l > hi_l) hi_l = l, hi = i;
     if (l < lo_l) lo_l = l, lo = i;

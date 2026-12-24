@@ -235,26 +235,27 @@ void ApplyGraphicsDefaults() {
   }
 }
 
-static void UseHdPack(const std::filesystem::path& user_data_root, std::string_view game) {
-  if (rex::cvar::HasNonDefaultValue("texture_replace_dir")) return;
+// True when a texture pack is in use.
+static bool UseHdPack(const std::filesystem::path& user_data_root, std::string_view game) {
+  if (rex::cvar::HasNonDefaultValue("texture_replace_dir")) return true;
   // Where SharedPicturesDir (portal_menu.h) puts the pictures, with Textures for Pictures.
   const std::filesystem::path dir =
       SharedBase(user_data_root) / "Textures" / std::filesystem::path(std::u8string(game.begin(), game.end()));
   std::error_code ec;
-  if (!std::filesystem::is_directory(dir, ec)) return;
+  if (!std::filesystem::is_directory(dir, ec)) return false;
   const std::u8string u8 = dir.u8string();
   if (!REXCVAR_GET(hd_textures)) {
     REXLOG_INFO("HD textures off (hd_textures = false): the game's own, not {}", std::string(u8.begin(), u8.end()));
-    return;
+    return false;
   }
-  if (rex::cvar::SetFlagAsProgramDefault("texture_replace_dir", std::string(u8.begin(), u8.end()))) {
-    REXLOG_INFO("HD textures from {}", std::string(u8.begin(), u8.end()));
-  }
+  if (!rex::cvar::SetFlagAsProgramDefault("texture_replace_dir", std::string(u8.begin(), u8.end()))) return false;
+  REXLOG_INFO("HD textures from {}", std::string(u8.begin(), u8.end()));
+  return true;
 }
 
 void UseTexturePack(const std::filesystem::path& user_data_root, std::string_view game) {
-  UseHdPack(user_data_root, game);
-  UseSharperPictures(game);
+  // A texture patch wins over a pack's file of the same texture: with a pack in use the pictures stay the pack's.
+  if (!UseHdPack(user_data_root, game)) UseSharperPictures(game);
   // The button prompts (button_prompts.h): texture patches, which win over a pack's file of the same texture.
   UseButtonPrompts(game);
 }
