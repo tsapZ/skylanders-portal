@@ -57,6 +57,9 @@ bool AnyRule();
 // (at the start, when the menu opens, when the Game mode page stored it); without the file each game's own settings file
 // counts, as before. UI thread.
 void FollowMode();
+// A limit from before there was a Challenge (run_logic.h ChallengeUntold): what to tell the player now, once for the
+// profile; empty when there is nothing to tell, or when the file can't keep that it was told. UI thread.
+std::string TellChallenge(bool german);
 // The game mode (run_logic.h Mode) the rules go by now.
 portal::run::Mode CurrentMode();
 

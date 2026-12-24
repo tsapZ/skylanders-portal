@@ -581,6 +581,18 @@ std::string TeamFullText(int size, bool german) {
   return "At most " + most + (size == 1 ? " Skylander" : " different Skylanders") + " per level." + WhereToChange(false);
 }
 
+bool ChallengeUntold(const ModeValues& values, std::string_view text) {
+  if (ModeOf(values) != Mode::kChallenge || TeamSizeOf(values) == 0) return false;
+  const std::string line = std::string(kChallengeTold) + "=";
+  return !text.starts_with(line) && text.find("\n" + line) == std::string_view::npos;
+}
+
+std::string ChallengeText(int size, bool german) {
+  const std::string most = std::to_string(size);
+  if (german) return "Herausforderung ist an: h\xC3\xB6" "chstens " + most + " Skylander pro Level." + WhereToChange(true);
+  return "Challenge is on: at most " + most + (size == 1 ? " Skylander" : " Skylanders") + " per level." + WhereToChange(false);
+}
+
 bool ModePage::On(std::string_view name) const { return ValueOf(now_, name) == "true"; }
 
 int ModePage::Number(std::string_view name) const { return int(run::Number(ValueOf(now_, name))); }
@@ -608,7 +620,7 @@ std::string ModePage::FileText(std::string_view before) const {
   const ModeValues changes = Changes();
   std::string text(before);
   if (changes.empty()) return text;
-  for (const auto& [name, value] : before.empty() ? now_ : changes) text = SetModeLine(text, name, value);
+  for (const auto& [name, value] : ParseModeFile(before).empty() ? now_ : changes) text = SetModeLine(text, name, value);
   return text;
 }
 

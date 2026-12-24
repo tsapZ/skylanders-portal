@@ -310,16 +310,20 @@ bool InThisGame(const portal::SkylanderInfo& sky) {
   return keys.empty() || keys.contains(logic::NameKey(portal::CharacterName(RunFigure(sky))));
 }
 
+namespace {
+// The mode file as FollowMode saw it last. UI thread.
+std::filesystem::path g_mode_path;
+std::string g_mode_text;
+}  // namespace
+
 void FollowMode() {
-  static std::filesystem::path last_path;
-  static std::string last_text;
   const std::filesystem::path path = ProfileFile("game_mode.txt");
   if (path.empty()) return;
   const std::string text = ReadAll(path).value_or(std::string());
   // Only what changed since the last look: a setting changed in the F4 settings stays until the file says otherwise.
-  if (path == last_path && text == last_text) return;
-  last_path = path;
-  last_text = text;
+  if (path == g_mode_path && text == g_mode_text) return;
+  g_mode_path = path;
+  g_mode_text = text;
   for (const auto& [name, value] : logic::ParseModeFile(text)) {
     if (rex::cvar::GetFlagByName(name) != value) StoreSetting({}, name, value);
   }
@@ -349,12 +353,29 @@ bool WriteModePage(const logic::ModePage& page) {
     return false;
   }
   const std::string text = page.FileText(before.value_or(std::string()));
-  return text == before.value_or(std::string()) || Replace(path, text);
+  if (text == before.value_or(std::string())) return true;
+  return Replace(path, logic::SetModeLine(text, logic::kChallengeTold, "true"));  // whoever chose here knows the page
 }
 
 }  // namespace
 
 logic::Mode CurrentMode() { return logic::ModeOf(NowValues()); }
+
+std::string TellChallenge(bool german) {
+  std::lock_guard page_lock(g_page_mutex);
+  const std::filesystem::path path = ProfileFile("game_mode.txt");
+  if (path.empty()) return {};
+  std::error_code ec;
+  const std::optional<std::string> before = ReadAll(path);
+  if (!before && std::filesystem::exists(path, ec)) return {};  // not readable right now: at the next start
+  const std::string text = before.value_or(std::string());
+  if (!logic::ChallengeUntold(NowValues(), text)) return {};
+  const std::string told = logic::SetModeLine(text, logic::kChallengeTold, "true");
+  if (!Replace(path, told)) return {};  // or it would say it at every start
+  if (path == g_mode_path && text == g_mode_text) g_mode_text = told;  // nothing in it for FollowMode
+  REXLOG_INFO("Run: a limit of {} from before makes this a Challenge, the player is told once", REXCVAR_GET(run_team_size));
+  return logic::ChallengeText(REXCVAR_GET(run_team_size), german);
+}
 
 void OpenModePage() {
   std::lock_guard page_lock(g_page_mutex);

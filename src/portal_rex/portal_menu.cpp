@@ -9273,6 +9273,12 @@ class SwapRowOverlay final : public rex::ui::ImGuiDialog {
 
  protected:
   void OnDraw(ImGuiIO& io) override {
+    // This window is there from the start on, in every frame: once the first level has its player, a Challenge from before
+    // is told (run_rules.h TellChallenge), looked at once a session.
+    if (!challenge_looked_ && dev::HasPlayer()) {
+      challenge_looked_ = true;
+      if (std::string line = run::TellChallenge(German()); !line.empty()) ShowToast(std::move(line), 8.0f, true);
+    }
     const std::string when = REXCVAR_GET(portal_swap_row);
     if (when.empty() || !GetSoftwarePortal()) return;
     SetScale(io.DisplaySize.y / 1080.0f);
@@ -9370,6 +9376,7 @@ class SwapRowOverlay final : public rex::ui::ImGuiDialog {
 
   std::array<Row, rex::input::kMaxGuestUsers> rows_;
   Clock::time_point looked_{};
+  bool challenge_looked_ = false;
 };
 
 std::unique_ptr<SwapRowOverlay> g_swap_row;  // UI thread only

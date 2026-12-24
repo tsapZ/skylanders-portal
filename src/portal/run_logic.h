@@ -204,6 +204,12 @@ int NextTeamSize(const ModeValues& values, int step);
 ModeValues SetNoHealing(ModeValues values, bool on);
 // What a player reads whose team has its `size` Skylanders in this level, in the words of the page "Game mode".
 std::string TeamFullText(int size, bool german);
+// A limit stored before there was a Challenge (the normal game had one then) makes the game a Challenge nobody chose. Said
+// once: true while `values` are a Challenge with a limit and the mode file `text` has no line kChallengeTold, which is
+// written with the message, and whenever the menu's page stores something.
+inline constexpr std::string_view kChallengeTold = "challenge_told";
+bool ChallengeUntold(const ModeValues& values, std::string_view text);
+std::string ChallengeText(int size, bool german);
 
 // The page "Game mode" while it is open: a copy of the settings, so a step through the modes changes nothing yet (each
 // one counted at once until 2026-12-24: with a real toy standing there, going past a run threw it off the game's portal).
@@ -229,8 +235,8 @@ class ModePage {
   ModeValues Changes() const;
   // On now, and off when the page was opened.
   bool TurnsOn(std::string_view name) const;
-  // The mode file's text with the changes, to be written once; without a change the text as it is, to the byte. An empty
-  // file gets every setting, so the other games play by the same rules and not by their own settings files.
+  // The mode file's text with the changes, to be written once; without a change the text as it is, to the byte. A file
+  // with none of the settings gets every one, so the other games play by the same rules and not by their own settings files.
   std::string FileText(std::string_view before) const;
 
  private:

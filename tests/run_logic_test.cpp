@@ -229,6 +229,24 @@ void TestLimitTexts() {
   CHECK(TeamFullText(3, false) == "At most 3 different Skylanders per level. Change it: Options > Game mode.");
   CHECK(TeamFullText(1, true) == "H\xC3\xB6" "chstens 1 Skylander pro Level. \xC3\x84ndern: Optionen > Spielmodus.");
   CHECK(TeamFullText(3, true) == "H\xC3\xB6" "chstens 3 verschiedene Skylander pro Level. \xC3\x84ndern: Optionen > Spielmodus.");
+
+  CHECK(ChallengeText(1, false) == "Challenge is on: at most 1 Skylander per level. Change it: Options > Game mode.");
+  CHECK(ChallengeText(2, false) == "Challenge is on: at most 2 Skylanders per level. Change it: Options > Game mode.");
+  CHECK(ChallengeText(1, true) ==
+        "Herausforderung ist an: h\xC3\xB6" "chstens 1 Skylander pro Level. \xC3\x84ndern: Optionen > Spielmodus.");
+
+  // A limit from before next to the normal game: said until the line is there.
+  const std::string old_file = "run_soul_gems=false\r\nrun_team_size=1\r\n";
+  const ModeValues limit = Settings("false", "false", "1", "false");
+  CHECK(ChallengeUntold(limit, old_file) && ChallengeUntold(limit, ""));
+  for (const std::string& before : {old_file, std::string()}) {
+    const std::string told = SetModeLine(before, kChallengeTold, "true");
+    CHECK(!ChallengeUntold(limit, told) && ParseModeFile(told) == ParseModeFile(before));
+  }
+  CHECK(ChallengeUntold(limit, "not_challenge_told=true\n"));
+  // Not in a run, without a limit, or in the normal game.
+  CHECK(!ChallengeUntold(Settings("true", "false", "1", "false"), "") && !ChallengeUntold(Settings("false", "true", "1", "false"), ""));
+  CHECK(!ChallengeUntold(Settings("false", "false", "0", "true"), "") && !ChallengeUntold(Settings("false", "false", "0", "false"), ""));
 }
 
 // The page "Game mode": a copy, stored in one go.
@@ -276,6 +294,7 @@ void TestModePage() {
   CHECK(shop.On("run_shop") && shop.Number("run_redraw") == 0);
   CHECK(shop.FileText("run_level_pick=true\n") == "run_level_pick=true\nrun_shop=true\nrun_redraw=0\n");
   CHECK(shop.FileText("") == "run_soul_gems=true\nrun_nuzlocke=false\nrun_shop=true\nrun_redraw=0\n");
+  CHECK(shop.FileText("challenge_told=true\n") == "challenge_told=true\n" + shop.FileText(""));
   shop.Switch("run_shop");
   CHECK(shop.Changes() == ModeValues({{"run_redraw", "0"}}));
 }
