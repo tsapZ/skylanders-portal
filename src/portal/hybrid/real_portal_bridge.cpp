@@ -703,6 +703,11 @@ void RealPortalBridge::TakeOff(int real_slot) {
   {
     std::lock_guard lock(mu_);
     copy_slot_[real_slot] = -1;  // still mirrored_: its writes go on
+    // What was read while the menu had the copy off is not in written_ (Fill).
+    for (int block = 0; block < int(kBlockCount); ++block) {
+      if (!s.read[size_t(block)] || game_wrote_[real_slot][size_t(block)]) continue;
+      std::copy_n(s.data.begin() + block * kBlockSize, kBlockSize, written_[real_slot].begin() + block * kBlockSize);
+    }
     s.read |= game_wrote_[real_slot];
   }
   Log("Hybrid portal: " + s.name + " is off the game's portal, the run's rules keep it out");
@@ -724,6 +729,7 @@ void RealPortalBridge::Drain(int real_slot) {
     s.save_tried = true;
     s.saved = LoadFigureFile(s.source) == data;
     if (!s.saved) {
+      s.backup_checked = false;  // looked at when the toy was read whole; changed since then, it is kept too
       KeepOldBackup(s);
       s.saved = SaveFigureFileAtomic(s.source, data);
       if (!s.saved) Log("Hybrid portal: could not save the backup of " + s.name);

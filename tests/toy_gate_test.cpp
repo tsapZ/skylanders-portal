@@ -454,6 +454,45 @@ int main() {
     CHECK(FilesIn(folder) == 1);
   }
 
+  // Refused while the menu has its copy off, lifted before the toy was read whole: what is read of it after that is in the
+  // file and in the copy that comes back too. A file changed meanwhile is kept under another name.
+  for (const bool changed : {false, true}) {
+    const auto folder = dir();
+    Table t(folder);
+    t.real.latency = milliseconds(20);
+    FigureData toy = Toy(*spyro, 68);
+    t.real.portal.PlaceFigure(0, toy);
+    for (int i = 0; i < 3000 && t.arrived.empty(); ++i) t.RunFor(milliseconds(1));
+    REQUIRE_OR_RETURN(t.arrived.size() == 1);
+    CHECK(t.game.IsLoading(t.arrived[0]));
+    const auto file = t.game.Source(t.arrived[0]);
+    REQUIRE_OR_RETURN(file.has_value());
+    GameWrite(t.game, t.arrived[0], 8, 0x77);
+    std::fill_n(toy.begin() + 8 * kBlockSize, kBlockSize, uint8_t(0x77));
+    t.RunFor(milliseconds(50));
+    t.game.RemoveFigure(t.arrived[0]);
+    t.RunFor(milliseconds(3000));
+    FigureData edited = toy;
+    edited[20 * kBlockSize] ^= 0xFF;
+    if (changed) CHECK(SaveFigureFileAtomic(*file, edited));
+    t.locked = {"Spyro"};
+    t.RunFor(milliseconds(4000));
+    CHECK(t.real.portal.Figure(0) == toy);
+    CHECK(LoadFigureFile(*file) == toy);
+    if (changed) {
+      bool kept = false;
+      for (const auto& entry : std::filesystem::directory_iterator(folder)) {
+        kept = kept || LoadFigureFile(entry.path()) == edited;
+      }
+      CHECK(kept);
+    }
+    t.locked.clear();
+    t.RunFor(milliseconds(2000));
+    REQUIRE_OR_RETURN(t.arrived.size() == 2);
+    CHECK(t.game.Figure(t.arrived[1]) == toy);
+    CHECK(t.real.portal.Figure(0) == toy);
+  }
+
   // A game that saves only a moment after the fall still gets it onto the toy.
   {
     Table t(dir());
