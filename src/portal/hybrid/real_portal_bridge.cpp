@@ -657,6 +657,7 @@ void RealPortalBridge::Fill(int real_slot, int block) {
   const std::span<const uint8_t> bytes(s.data.data() + size_t(block) * kBlockSize, kBlockSize);
   if (copy < 0 || !emulated_->FillBlock(copy, block, bytes)) return;  // the game's own version stays
   std::lock_guard lock(mu_);
+  if (game_wrote_[real_slot][size_t(block)]) return;  // the game wrote it since: its version is the newer one
   std::copy(bytes.begin(), bytes.end(), written_[real_slot].begin() + size_t(block) * kBlockSize);
 }
 
