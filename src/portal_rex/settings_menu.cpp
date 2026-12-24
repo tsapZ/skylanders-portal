@@ -50,6 +50,7 @@
 #include "portal_rex/portal_menu_input.h"
 #include "portal_rex/problem_note.h"
 #include "portal_rex/settings_file.h"
+#include "portal_rex/settings_schema.h"
 
 // The game's volume, 0-100 % (SwapForceRecomp #68: only Windows' mixer could turn a game down): the
 // SDK's output gain (rexglue-sdk downmix.h SetOutputGain, which nothing else sets), applied at the
@@ -1894,6 +1895,7 @@ void RegisterSettingsMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppCont
   g_app_context = app_context;
   RegisterProblemNote(drawer, app_context);
   g_state.pages = std::move(pages);
+  FitPagesToSystem(g_state.pages);
   g_state.config_path = std::move(config_path);
   // The volume and the frame rate display as saved (the launcher writes them too).
   ApplyGameVolume(REXCVAR_GET(game_volume));

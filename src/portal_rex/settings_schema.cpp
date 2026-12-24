@@ -132,9 +132,49 @@ bool NativeChosen() {
 
 bool NativeRenderer() { return NativeChosen() && !g_native_fell_back.load(std::memory_order_relaxed); }
 
-bool VulkanRenderer() { return rex::cvar::GetFlagByName("gpu_backend") == "vulkan" || NativeChosen(); }
+bool VulkanRenderer() {
+#if defined(_WIN32)
+  return rex::cvar::GetFlagByName("gpu_backend") == "vulkan" || NativeChosen();
+#else
+  return true;  // no D3D12 here, whatever the settings file says
+#endif
+}
+
+void FitPagesToSystem([[maybe_unused]] std::vector<SettingsPage>& pages) {
+#if !defined(_WIN32)
+  for (SettingsPage& page : pages) {
+    for (Setting& s : page.settings) {
+      if (s.cvar != "gpu_backend") continue;
+      std::erase_if(s.options, [](const SettingOption& o) { return o.value == "d3d12"; });
+      for (SettingOption& o : s.options) {
+        if (o.value != "any") continue;
+        o.en = "Automatic (Vulkan)";
+        o.de = "Automatisch (Vulkan)";
+      }
+      s.help_en =
+          "How the game talks to the graphics card.\n"
+          "Vulkan: the tested one.\n"
+          "Native Vulkan (experimental): a different renderer, faster on weak graphics cards and "
+          "handhelds. Not every effect may be right yet.";
+      s.help_de =
+          "Wie das Spiel mit der Grafikkarte spricht.\n"
+          "Vulkan: getestet.\n"
+          "Natives Vulkan (experimentell): ein anderer Renderer, schneller auf schwachen Grafikkarten "
+          "und Handhelds. Vielleicht stimmt noch nicht jeder Effekt.";
+    }
+  }
+#endif
+}
 
 void LoadChosenGpuPlugin(rex::RuntimeConfig& config) {
+#if !defined(_WIN32)
+  // A settings file from Windows, or from before the choice went away on Linux: the plugin would refuse it with an
+  // error in the log and the SDK take Vulkan after all. "any" is what it means here, also in the menu.
+  if (rex::cvar::GetFlagByName("gpu_backend") == "d3d12") {
+    REXLOG_INFO("Renderer: D3D12 is chosen, but there is none on this system: Vulkan");
+    rex::cvar::SetFlagByName("gpu_backend", "any");
+  }
+#endif
   if (NativeRenderer()) config.gpu_plugin = "native";
   if (config.gpu_plugin.empty()) config.gpu_plugin = "xenos";
   if (config.graphics) return;
@@ -285,7 +325,9 @@ void WriteSettingsSchemaIfRequested(rex::RuntimeConfig& config,
   std::string out = "{\"version\": 1, \"config_file\": " + Json(std::string(file.begin(), file.end())) +
                     ", \"pages\": [";
   bool first_page = true;
-  for (const SettingsPage& page : pages()) {
+  std::vector<SettingsPage> all = pages();
+  FitPagesToSystem(all);
+  for (const SettingsPage& page : all) {
     std::string settings;
     for (const Setting& s : page.settings) {
       const std::string json = SettingJson(s);

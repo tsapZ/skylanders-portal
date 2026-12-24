@@ -57,6 +57,10 @@ bool NativeRenderer();
 // and so does its fallback). Textures are replaced in the D3D12 cache only.
 bool VulkanRenderer();
 
+// Fits a game's pages to this system: without D3D12 (Linux) "Graphics interface" doesn't offer it and says that
+// Automatic is Vulkan (SSARecomp #80). The settings menu and the launcher's schema both call it.
+void FitPagesToSystem(std::vector<SettingsPage>& pages);
+
 // Loads the GPU plugin for that choice into config.graphics, unless one is there: the native one on Vulkan, else
 // config.gpu_plugin ("xenos" when empty) on gpu_backend. When the native one can't be loaded (its DLL missing),
 // the Xenos one on Vulkan instead, with a line in the log, not the SDK's fatal message. Call in OnPreSetup, so the
