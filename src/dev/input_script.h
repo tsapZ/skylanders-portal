@@ -78,6 +78,9 @@
 //   quit                     ends the game
 //   <name> [<args>]          a command the game registered (RegisterScriptCommand), e.g. a
 //                            developer build's level loading; the timeline waits while it runs
+// INPUT_SCRIPT_REAL_PADS=1 in the environment: the scripted controllers count as real ones, in connection order
+// (players 1 and 2 are controllers 1 and 2, nothing is set for them), for what only real ones go through
+// (portal/twin_pads.h). With `also`, two can press together: as 1; also tap a; as 2; tap a
 // Buttons: a b x y start back guide up down left right lb rb ls rs lt rt, or several pressed
 // together joined with + (tap back+y)
 
