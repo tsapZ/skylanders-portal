@@ -23,7 +23,7 @@
 #include "portal_rex/settings_file.h"
 
 REXCVAR_DEFINE_BOOL(run_soul_gems, false, "Portal",
-                    "Soul Gem run: the portal menu puts on only the starters and the Skylanders freed in this run "
+                    "Soul Gem run: only the starters and the Skylanders freed in this run come into the game "
                     "(Soul Gems found, levels finished), one run for all six games (soul_gem_run.txt in the "
                     "figures folder)");
 REXCVAR_DEFINE_BOOL(run_level_random, true, "Portal",
@@ -45,8 +45,8 @@ REXCVAR_DEFINE_BOOL(run_nuzlocke_offered, true, "Portal",
 REXCVAR_DEFINE_INT32(run_redraw, 1, "Portal", "Nuzlocke run: how often the three packs can be drawn again")
     .range(0, 3);
 REXCVAR_DEFINE_INT32(run_team_size, 0, "Portal",
-                     "In a level, each player puts on at most this many different Skylanders through "
-                     "the portal menu (0: no limit; the hubs don't count)")
+                     "In a level, each player puts on at most this many different Skylanders "
+                     "(0: no limit; the hubs don't count)")
     .range(0, 6);
 REXCVAR_DECLARE(std::string, portal_menu_games);
 
@@ -295,6 +295,18 @@ void SetStoryLevels(std::vector<std::string> levels) {
 
 bool Nuzlocke() { return REXCVAR_GET(run_nuzlocke); }
 bool Active() { return Nuzlocke() || REXCVAR_GET(run_soul_gems); }
+bool AnyRule() { return Active() || REXCVAR_GET(run_team_size) > 0; }
+
+bool InThisGame(const portal::SkylanderInfo& sky) {
+  static std::string known;  // whose characters `keys` has
+  static std::unordered_set<std::string> keys;
+  if (const std::string game = ThisGame(); game != known) {
+    known = game;
+    keys.clear();
+    for (const std::string& name : logic::NuzlockeCandidates(game)) keys.insert(logic::NameKey(name));
+  }
+  return keys.empty() || keys.contains(logic::NameKey(portal::CharacterName(RunFigure(sky))));
+}
 
 void FollowMode() {
   static std::filesystem::path last_path;

@@ -13,6 +13,7 @@
 
 #include "portal/figure_catalog.h"  // for portal::SkylanderInfo
 #include "portal/figure_file.h"     // for portal::SaveFailure
+#include "portal/hybrid/toy_gate.h"  // for portal::RealToy
 #include "portal/trap_villain.h"   // for portal::TrapVillain
 #include "portal/usb/usb_portal.h"  // for portal::FigureData
 
@@ -159,6 +160,10 @@ bool IsRealPortalCopy(int slot);
 // Called on the bridge's thread when a figure from the real portal arrived in an emulated slot,
 // e.g. so the portal menu can give it to a player.
 void SetRealFigureArrivedHandler(std::function<void(int slot)> handler);
+// The rules for the toys on the real portal (RealPortalBridge::Options gate_on and on_toys, both on the bridge's thread),
+// and what they say (any thread).
+void SetRealToyRules(std::function<bool()> on, std::function<void(const std::vector<portal::RealToy>& toys)> judge);
+void AnswerRealToys(const std::vector<portal::ToyVerdict>& verdicts);
 
 // The active USB portal, for read-only status queries (FigurePresent/DetectedIdVariant) from the
 // overlay. nullptr if portal_mode is not "usb" or no device was found.
