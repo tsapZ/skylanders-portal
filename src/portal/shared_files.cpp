@@ -553,6 +553,15 @@ bool LeaveOutOfSharedProgress(const std::filesystem::path& file, FiguresFolderUs
   return SetLeftOut(file, use, figures_dir, true, also_first);
 }
 
+bool LeaveOutOfSharedProgress(std::span<const std::filesystem::path> files, const std::filesystem::path& figures_dir) {
+  std::error_code ec;
+  if (files.empty() || !std::filesystem::exists(SharedNotesFile(figures_dir), ec)) return true;
+  FiguresFolderUse use(figures_dir);
+  bool all = true;
+  for (const std::filesystem::path& file : files) all = SetLeftOut(file, use, figures_dir, true) && all;
+  return all;
+}
+
 bool TakeBackIntoSharedProgress(const std::filesystem::path& file, FiguresFolderUse& use,
                                 const std::filesystem::path& figures_dir) {
   return SetLeftOut(file, use, figures_dir, false);

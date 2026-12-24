@@ -106,6 +106,10 @@ ShareReport ShareInto(const std::filesystem::path& file, FiguresFolderUse& use, 
 // the figure would else get the others' progress the first time).
 bool LeaveOutOfSharedProgress(const std::filesystem::path& file, FiguresFolderUse& use,
                               const std::filesystem::path& figures_dir, bool also_first = false);
+// The same for a program that isn't a game (the launcher): `files` of one figures folder, right after it put back, reset or
+// replaced them. It takes a place in the folder only for that long, and makes nothing in a folder without notes. False: at
+// least one of them couldn't be left out.
+bool LeaveOutOfSharedProgress(std::span<const std::filesystem::path> files, const std::filesystem::path& figures_dir);
 bool TakeBackIntoSharedProgress(const std::filesystem::path& file, FiguresFolderUse& use,
                                 const std::filesystem::path& figures_dir);
 bool IsLeftOutOfSharedProgress(const std::filesystem::path& file, const std::filesystem::path& figures_dir);
