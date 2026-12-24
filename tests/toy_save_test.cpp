@@ -399,9 +399,17 @@ struct Chain {
     RealPortalBridge::Options options;
     options.backup_dir = dir;
     options.now = [] { return g_now; };
-    options.on_save = [this](const std::string&, bool saved) { told.push_back(saved); };
+    options.on_save = [this](const std::string&, bool saved) {
+      told.push_back(saved);
+      told_too_early = told_too_early || waited_for;
+    };
+    options.on_arrived = [this](int) {
+      ++arrived;
+      told_too_early = told_too_early || waited_for;
+    };
     options.gate_on = [this] { return rules; };
     options.on_toys = [this](const std::vector<RealToy>& toys) {
+      told_too_early = told_too_early || waited_for;
       std::vector<ToyVerdict> verdicts;
       for (const RealToy& toy : toys) {
         if (toy.ready) verdicts.push_back({toy.real_slot, toy.placing, refused ? ToyAnswer::kOut : ToyAnswer::kIn});
@@ -465,6 +473,9 @@ struct Chain {
   Faulty& real = *real_store;
   std::unique_ptr<RealPortalBridge> bridge;
   std::vector<bool> told;
+  int arrived = 0;
+  bool waited_for = false;      // the window's thread waits for Close
+  bool told_too_early = false;  // something was told meanwhile
   std::filesystem::path last_source;
   bool rules = false, refused = false;  // a run is on, and its rules keep the toy out
 };
@@ -1041,6 +1052,54 @@ int main() {
       CHECK(UnsavedIn(dir) == 0);
     }
   }
+  // While the window's thread waits for Close nothing is told: these calls go to that thread, and one that had to wait for
+  // it would never let the save through. Here a second toy is put on, at any moment of the first one's save.
+  int held = 0;
+  for (int steps = 0; steps < 400; steps += 5) {
+    Player game(Kind::kMainOnly), other(Kind::kMainOnly, {0x55, 0x66, 0x77, 0x88});
+    const FigureData before = game.figure;
+    Chain chain(NewDir());
+    chain.PutOn(game.figure);
+    CHECK(chain.arrived == 1);
+    chain.real.portal.PlaceFigure(1, other.figure);
+    for (int i = 0; i < steps; ++i, g_now += 100us) chain.bridge->Step(&chain.real);
+    chain.GameWrites(kMaxFigures - 1, game.NextSave());
+    for (int i = 0; i < 6; ++i, g_now += 100us) chain.bridge->Step(&chain.real);
+    const int arrived = chain.arrived;
+    chain.bridge->Close(3000ms);
+    chain.waited_for = true;
+    const auto from = g_now;
+    for (; !chain.bridge->Closed() && g_now - from < 4000ms; g_now += 100us) chain.bridge->Step(&chain.real);
+    chain.waited_for = false;
+    CHECK(chain.bridge->Closed() && g_now - from < 200ms);
+    CHECK(!chain.told_too_early);
+    CHECK(KeepsASave(before, chain.real.Toy(), game));
+    chain.bridge->Step(&chain.real);
+    held += chain.arrived > arrived;  // told now
+  }
+  CHECK(held > 0);
+
+  // A slow portal: the whole half of a trap needs more than the limit, and gets it while its blocks still arrive, but not
+  // without `longest`, and never more than that.
+  for (const int longest : {0, 7000, 4000}) {
+    Player game = Player::SavedOnce(Kind::kTrap);
+    const FigureData before = game.figure;
+    Chain chain(NewDir());
+    chain.PutOn(game.figure);
+    chain.real.latency = longest == 4000 ? 150ms : 100ms;
+    chain.GameSaves(game.NextSave());
+    chain.Run(700ms);
+    CHECK(!chain.real.writes.empty());
+    chain.bridge->Close(3000ms, std::chrono::milliseconds(longest));
+    const auto from = g_now;
+    for (; !chain.bridge->Closed() && g_now - from < 9000ms; g_now += 1ms) chain.bridge->Step(&chain.real);
+    const auto took = g_now - from;
+    CHECK(chain.bridge->Closed());
+    CHECK((chain.real.Toy() == game.figure) == (longest == 7000));
+    CHECK(took > (longest == 4000 ? 3900ms : longest ? 3100ms : 2900ms) && took <= std::chrono::milliseconds(longest ? longest : 3000) + 10ms);
+    CHECK(KeepsASave(before, chain.real.Toy(), game));
+  }
+
   // A block that won't take while the game closes: no longer than the limit, and what is missing is kept.
   {
     const auto dir = NewDir();

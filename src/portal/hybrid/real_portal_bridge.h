@@ -106,12 +106,15 @@ class RealPortalBridge {
   void OnEmulatedWrite(int emulated_slot, const WrittenFigure& data);
 
   // Before the game closes or the portal's mode changes: a save area being written is finished first, at most `limit`
-  // from the next step on; nothing else is written to a toy from then on. What a toy goes without is kept beside its
-  // backup file and finished the next time it is put on, if it is unchanged then (UnsavedToy).
-  void Close(std::chrono::milliseconds limit);
+  // from the next step on, or up to `longest` as long as its blocks still arrive (a slow portal); nothing else is written
+  // to a toy from then on. What a toy goes without is kept beside its backup file and finished the next time it is put
+  // on, if it is unchanged then (UnsavedToy).
+  // Until that is done none of the Options' calls that tell something is made (on_arrived, on_save, on_backup_in_use):
+  // they go to the window's thread, and that one is waiting for this. They come right after.
+  void Close(std::chrono::milliseconds limit, std::chrono::milliseconds longest = {});
   bool Closed() const { return closed_.load(); }
-  // Close, and waits until that is done (another thread keeps stepping). false: it took longer than `limit`.
-  bool CloseAndWait(std::chrono::milliseconds limit);
+  // Close, and waits until that is done (another thread keeps stepping). false: it took longer than that.
+  bool CloseAndWait(std::chrono::milliseconds limit, std::chrono::milliseconds longest = {});
 
   // The game's light commands ('C', and Trap Team's 'J' and 'L') for the portal: the newest per
   // command and side goes to the real portal once it is active, and again after it is set up anew.
@@ -277,12 +280,19 @@ class RealPortalBridge {
   SoftwarePortal* emulated_;
   Options options_;
 
+  // Makes a call that tells something, now or, while Close is waited for, after it.
+  void Tell(std::function<void()> say);
+
   // Bridge thread only.
   PortalDevice* real_ = nullptr;
   std::array<RealSlot, kMaxFigures> slots_{};
   std::optional<Command> pending_;
   Clock::time_point last_light_{};
-  std::optional<Clock::time_point> close_at_;  // Close: not later than this
+  std::optional<Clock::time_point> close_at_;  // Close: not later than this,
+  Clock::time_point close_longest_{};          // or than this while blocks still arrive: the last one at close_moved_
+  Clock::time_point close_moved_{};
+  int close_arrived_ = 0;
+  std::vector<std::function<void()>> later_;   // told once closed (Tell)
   uint16_t last_light_key_ = 0;  // TakeLight's turn: the key of the light sent last
   Wake wake_ = Wake::kActive;
   Clock::time_point last_alive_{};  // the last sign of an active real portal
@@ -321,7 +331,7 @@ class RealPortalBridge {
   // Close: the time it may take, from the first step that sees it (bridge thread).
   std::atomic<bool> closing_{false};
   std::atomic<bool> closed_{false};
-  std::chrono::milliseconds close_limit_{};
+  std::chrono::milliseconds close_limit_{}, close_longest_limit_{};
   std::condition_variable closed_cv_;
   // The newest light per command and side (C: one, J / L: per side byte), and whether it still has
   // to go out.

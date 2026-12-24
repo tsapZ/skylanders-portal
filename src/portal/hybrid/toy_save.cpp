@@ -326,7 +326,11 @@ void ToySave::BlockRead(int block, const uint8_t* bytes, Clock::time_point now) 
   unsure_.reset(size_t(block));
   std::copy_n(bytes, kBlockSize, toy_.begin() + size_t(block) * kBlockSize);
   reads_ = 0;
-  if (!area_ || !area_->Has(block) || SameBlock(save_, toy_, block)) return;
+  if (!area_ || !area_->Has(block)) return;
+  if (SameBlock(save_, toy_, block)) {
+    ++arrived_;
+    return;
+  }
   CheckToy();
   wrong_ = block;
   if (++tries_ >= limits_.tries) return GiveUp(block, now);

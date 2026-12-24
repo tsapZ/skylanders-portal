@@ -104,6 +104,7 @@ class ToySave {
     if (area_) return waiting_ && round_ >= limits_.rounds;
     return !again_ || now - changed_ > limits_.quiet_wrong + std::chrono::milliseconds(100);  // one the game never finished
   }
+  int arrived() const { return arrived_; }  // blocks read back as written, so far
   const FigureData& toy() const { return toy_; }
   int failed_block() const { return failed_block_; }
   // What happened since the last call.
@@ -148,6 +149,7 @@ class ToySave {
   int wrong_ = -1;                  // a block that came back wrong, until the toy was looked at again
   int block_ = -1;                  // the block of the last write or read back
   int tries_ = 0, reads_ = 0, round_ = 0;
+  int arrived_ = 0;
   bool waiting_ = false;  // given up, until pause_
   Clock::time_point pause_{};
   int failed_block_ = -1;
