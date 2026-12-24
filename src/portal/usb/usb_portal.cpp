@@ -139,7 +139,17 @@ UsbPortal::UsbPortal() : traffic_("usb", [](const std::string& line) { REXLOG_IN
   if (list_devices) LogPortalDrivers();
 #endif
   if (hid_init() != 0) return;
+  // Taken before the open: two games on one HID portal would write to the same toy by turns (portal_claim.h). Only the
+  // third refusal in a row is worth a line: another game that looks for a portal has the claim for a moment, too.
+  static std::atomic<int> refused{0};
+  const bool ours = claim_.Take();
+  if (ours) {
+    refused.store(0);
+  } else if (refused.fetch_add(1) == 2) {
+    REXLOG_WARN("Portal (usb): another game is using the real portal; this one leaves it alone until that one is closed");
+  }
   for (const auto& [vendor_id, product_id] : kKnownPortals) {
+    if (!ours) break;
     device_ = hid_open(vendor_id, product_id, nullptr);
     if (device_ != nullptr) {
       vendor_id_ = vendor_id;
@@ -147,6 +157,7 @@ UsbPortal::UsbPortal() : traffic_("usb", [](const std::string& line) { REXLOG_IN
       break;
     }
   }
+  if (device_ == nullptr) claim_.Release();
   // No HID portal: a PS3 / Wii / Wii U one may have the WinUSB driver instead (Zadig, for Dolphin's or
   // Cemu's passthrough; Device Manager calls it "Spyro Porta" then, Core of Light #58).
   if (device_ == nullptr) {
@@ -188,6 +199,7 @@ UsbPortal::~UsbPortal() {
 
 void UsbPortal::CloseDevice() {
   if (winusb_) winusb_->Close();
+  claim_.Release();
 }
 
 void UsbPortal::SendRaw(const Report& report) {
@@ -293,6 +305,7 @@ void UsbPortal::Write(const Report& report) {
   // reaching real hardware (see DumpFigure's comment).
   if (dumping_slot_.load() >= 0) return;
   if (IsOpen()) traffic_.OnCommand(report);
+  if (report[0] == 'M') speaker_switch_.Sent(report, std::chrono::steady_clock::now());
   if (report[0] == 'C' || report[0] == 'J' || report[0] == 'L') {
     const std::pair<uint8_t, uint8_t> light{report[0], report[0] == 'C' ? 0 : report[1]};
     auto it = std::find(lights_used_.begin(), lights_used_.end(), light);
@@ -426,9 +439,19 @@ Report UsbPortal::Read() {
   } else {
     return report;  // nothing queued
   }
+  if (report[0] == 0x4D) speaker_switch_.Answer();
   ObserveReply(report);
   traffic_.OnReply(report);
   return report;
+}
+
+void UsbPortal::RepeatSpeakerSwitch() {
+  std::lock_guard<std::mutex> lock(io_mutex_);
+  if (dumping_slot_.load() >= 0) return;
+  if (const std::optional<Report> again = speaker_switch_.Again(std::chrono::steady_clock::now())) {
+    traffic_.OnCommand(*again);
+    SendRaw(*again);
+  }
 }
 
 bool UsbPortal::FigurePresent() const {
@@ -585,7 +608,7 @@ std::optional<FigureData> UsbPortal::CachedFigureData(int slot) const {
 
 void UsbPortal::WriteAudio(std::span<const int16_t> pcm) {
   if (!IsOpen()) return;
-  if (SpeakerGaveUp()) return;
+  if (SpeakerGaveUp() || !SpeakerAnswered()) return;
   std::call_once(audio_thread_started_,
                  [this] { audio_thread_ = std::thread([this] { AudioWriterLoop(); }); });
   // Never blocks the game thread: full packets go to the writer thread's bounded queue.

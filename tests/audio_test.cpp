@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "portal/audio.h"
+#include "portal/speaker_switch.h"
 #include "test_util.h"
 
 using namespace skylanders::portal;
@@ -60,6 +61,30 @@ int main() {
     CHECK(!health.Note(false));  // not again
     CHECK(!health.Note(true));   // a later success doesn't undo it
     CHECK(health.GaveUp());
+  }
+
+  // No sound before the portal has answered the speaker switch; a switch left unanswered goes out again three times.
+  {
+    using namespace std::chrono_literals;
+    SpeakerSwitch speaker;
+    const SpeakerSwitch::Clock::time_point start{1h};
+    CHECK(!speaker.Answered() && !speaker.Again(start + 10s));  // the game hasn't sent one
+    Report on{};
+    on[0] = 'M';
+    on[1] = 1;
+    speaker.Sent(on, start);
+    CHECK(!speaker.Answered());
+    CHECK(!speaker.Again(start + 499ms));
+    CHECK(speaker.Again(start + 500ms) == on);
+    CHECK(!speaker.Again(start + 999ms));
+    CHECK(speaker.Again(start + 1000ms) == on && speaker.Again(start + 1500ms) == on);
+    CHECK(!speaker.Again(start + 1min));  // no speaker, then
+    speaker.Sent(on, start + 2min);       // the game asks again
+    CHECK(speaker.Again(start + 2min + 500ms) == on);
+    speaker.Answer();
+    CHECK(speaker.Answered() && !speaker.Again(start + 5min));
+    speaker.Sent(on, start + 6min);
+    CHECK(speaker.Answered() && !speaker.Again(start + 7min));  // it has one, whatever gets lost later
   }
 
   // A 65-byte speaker write on Windows' HID driver that took 33 bytes (report ID + the first half) switches the

@@ -318,7 +318,7 @@ int main() {
     CHECK(t.said.size() == 1);
     // And it is played as every toy: the game's writes go onto it.
     GameWrite(t.game, t.arrived[0], 8, 0xAB);
-    t.RunFor(milliseconds(200));
+    t.RunFor(milliseconds(2000));  // once the game went quiet (ToySave::Limits::quiet)
     CHECK(BlockIs(t.real.portal.Figure(0), 8, 0xAB));
     // Off and on again: another placing. Locked again meanwhile (a new run): said again.
     t.real.portal.RemoveFigure(0);
@@ -405,7 +405,7 @@ int main() {
       CHECK(HasSave(toy) || HasSave(LoadFigureFile(*file)));
       continue;
     }
-    reader.RunFor(milliseconds(25000));
+    reader.RunFor(milliseconds(60000));
     CHECK(t.InGame() == std::vector<std::string>{"Gill Grunt"});
     CHECK(HasSave(t.real.portal.Figure(0)));
     CHECK(HasSave(LoadFigureFile(*file)));
@@ -418,8 +418,9 @@ int main() {
   }
 
   // It falls while it is still being read itself: the game's writes are in no file then. The rest of the toy is read, and
-  // both have the whole save; a block the portal refuses is in the file and in the copy that comes back.
-  for (const int refused : {-1, 21}) {
+  // both have the whole save; a block the portal refuses is in the file and in the copy that comes back, and a second file
+  // says what the toy goes without.
+  for (const int refused : {-1, 61}) {
     const auto folder = dir();
     Table t(folder);
     t.real.latency = milliseconds(140);
@@ -439,7 +440,7 @@ int main() {
     CHECK(std::none_of(t.log.begin(), t.log.end(), [](const std::string& line) {
       return line.find("they are in the backup") != std::string::npos || line.find("is in the backup") != std::string::npos;
     }));
-    t.RunFor(milliseconds(20000));
+    t.RunFor(milliseconds(70000));
     CHECK(HasSave(t.real.portal.Figure(0)) == (refused < 0));
     CHECK(HasSave(LoadFigureFile(*file)));
     const auto saved = LoadFigureFile(*file);
@@ -451,7 +452,46 @@ int main() {
     t.RunFor(milliseconds(2000));
     REQUIRE_OR_RETURN(t.arrived.size() == 2);
     CHECK(HasSave(t.game.Figure(t.arrived[1])));
+    CHECK(FilesIn(folder) == (refused < 0 ? 1u : 2u));
+    // The portal takes the block now: the toy gets the rest of the save.
+    t.real.refuse_write = -1;
+    t.RunFor(milliseconds(30000));
+    CHECK(HasSave(t.real.portal.Figure(0)));
     CHECK(FilesIn(folder) == 1);
+  }
+
+  // Lifted without its last save and put on again during a run: read whole before it comes in, also when it was locked at
+  // first, and its save is finished.
+  for (const bool locked : {false, true}) {
+    const auto folder = dir();
+    Table t(folder);
+    t.real.refuse_write = 61;
+    t.real.portal.PlaceFigure(0, Toy(*spyro, 73));
+    t.RunFor(milliseconds(1000));
+    REQUIRE_OR_RETURN(t.arrived.size() == 1);
+    Save(t.game, t.arrived[0]);
+    t.RunFor(milliseconds(4000));
+    const auto toy = t.real.portal.Figure(0);
+    REQUIRE_OR_RETURN(toy && !HasSave(toy));
+    t.real.portal.RemoveFigure(0);
+    t.RunFor(milliseconds(500));
+    CHECK(FilesIn(folder) == 2);
+    t.real.refuse_write = -1;
+    if (locked) t.locked = {"Spyro"};
+    t.real.portal.PlaceFigure(0, *toy);
+    t.RunFor(milliseconds(3000));
+    if (locked) {
+      CHECK(t.Count() == 0);
+      CHECK(t.real.portal.Figure(0) == toy);
+      t.locked.clear();
+      t.RunFor(milliseconds(3000));
+    }
+    REQUIRE_OR_RETURN(t.arrived.size() == 2);
+    CHECK(HasSave(t.game.Figure(t.arrived[1])));
+    t.RunFor(milliseconds(5000));
+    CHECK(HasSave(t.real.portal.Figure(0)));
+    CHECK(FilesIn(folder) == 1);
+    CHECK(t.said.size() == (locked ? 1u : 0u));
   }
 
   // Refused while the menu has its copy off, lifted before the toy was read whole: what is read of it after that is in the

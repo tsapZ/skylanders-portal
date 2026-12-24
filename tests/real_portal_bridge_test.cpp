@@ -141,12 +141,30 @@ class WritesBehind final : public SoftwarePortal {
   int block = -1;
 };
 
+// The emulated portal whose slot gets another real toy's copy (still loading) right after the last block of the first one's.
+class SwapsBehind final : public SoftwarePortal {
+ public:
+  bool FillBlock(int slot, int filled, std::span<const uint8_t> bytes) override {
+    const bool taken = SoftwarePortal::FillBlock(slot, filled, bytes);
+    if (taken && filled == int(kBlockCount) - 1) {
+      RemoveFigure(slot);
+      PlaceLoadingFigure(slot, other, std::bitset<kBlockCount>{}.set().reset(63), std::nullopt);
+    }
+    return taken;
+  }
+  FigureData other{};
+};
+
 // Steps for a while of the bridge's time, for its time-based rules: a step every quarter of a millisecond.
 constexpr std::chrono::microseconds kStep{250};
 
 void RunFor(RealPortalBridge& bridge, PortalDevice* real, std::chrono::milliseconds total) {
   for (const auto end = g_now + total; g_now < end; Wait(kStep)) bridge.Step(real);
 }
+
+// The figures here have no save areas with checksums: their saves count as finished after half a second without a write of
+// the game's (toy_save.h). Whole saves, and what goes wrong with them, are in toy_save_test.cpp.
+constexpr std::chrono::milliseconds kSaved{700};
 
 }  // namespace
 
@@ -187,15 +205,20 @@ int main() {
     GameWrite(emulated, copy, 9, 0xCD);
     GameWrite(emulated, copy, 1, 0xEE);   // identity
     GameWrite(emulated, copy, 11, 0xEE);  // sector trailer
-    Run(bridge, &real);
+    RunFor(bridge, &real, kSaved);
     const auto on_real = real.Figure(0);
     CHECK(on_real && BlockIs(*on_real, 8, 0xAB));
     CHECK(on_real && BlockIs(*on_real, 9, 0xCD));
     CHECK(on_real && !BlockIs(*on_real, 1, 0xEE));
     CHECK(on_real && !BlockIs(*on_real, 11, 0xEE));
 
-    // The portal menu lifts the copy and puts it back into another slot: writes follow it.
-    const FigureData copy_data = *emulated.Figure(copy);
+    // The portal menu lifts the copy and puts it back into another slot: writes follow it. With its own identity again: since
+    // the write to block 1 the game reads it as another toy, and nothing of that one goes onto this one.
+    GameWrite(emulated, copy, 13, 0x5C);
+    RunFor(bridge, &real, kSaved);
+    CHECK(real.Figure(0) && !BlockIs(*real.Figure(0), 13, 0x5C));
+    FigureData copy_data = *emulated.Figure(copy);
+    std::copy_n(chop.begin(), 2 * kBlockSize, copy_data.begin());
     emulated.RemoveFigure(copy);
     Run(bridge, &real, 20);
     CHECK(!bridge.IsCopySlot(copy));
@@ -203,7 +226,7 @@ int main() {
     Run(bridge, &real, 20);
     CHECK(bridge.IsCopySlot(3));
     GameWrite(emulated, 3, 12, 0x5A);
-    Run(bridge, &real);
+    RunFor(bridge, &real, kSaved);
     CHECK(real.Figure(0) && BlockIs(*real.Figure(0), 12, 0x5A));
 
     // Lifted off the real portal: the copy goes, other figures stay.
@@ -766,13 +789,13 @@ int main() {
 
   // A write the real portal refuses a few times in a row is sent again after a pause until it is
   // taken (the owner's test 2026-11-12: three quick tries were used up within a moment); one it
-  // never takes is given up with a log line, and the writes behind it still go out.
+  // never takes is given up with a log line, and nothing behind it goes out.
   {
     SoftwarePortal inner, emulated;
     Habits real(&inner);
     std::vector<std::string> lines;
     RealPortalBridge::Options options{dir, [&](const std::string& l) { lines.push_back(l); }, nullptr};
-    options.write_retry_pause = std::chrono::milliseconds(5);
+    options.save.pause = std::chrono::milliseconds(5);
     RealPortalBridge bridge(&emulated, Timed(options));
     inner.PlaceFigure(0, chop);
     RunFor(bridge, &real, std::chrono::milliseconds(300));
@@ -782,9 +805,9 @@ int main() {
                                   const std::optional<std::filesystem::path>&) {
       bridge.OnEmulatedWrite(slot, data);
     });
-    real.refuse_writes = 4;  // more than the old three tries, fewer than six
+    real.refuse_writes = 4;  // more than the old three tries, and the fifth is the last
     GameWrite(emulated, copy, 8, 0xA1);
-    RunFor(bridge, &real, std::chrono::milliseconds(300));
+    RunFor(bridge, &real, kSaved);
     CHECK(real.refuse_writes == 0);
     auto on_real = inner.Figure(0);
     CHECK(on_real && BlockIs(*on_real, 8, 0xA1));
@@ -796,26 +819,26 @@ int main() {
     real.refuse_write_block = 9;  // never taken
     GameWrite(emulated, copy, 9, 0xB2);
     GameWrite(emulated, copy, 10, 0xC3);
-    RunFor(bridge, &real, std::chrono::milliseconds(300));
+    RunFor(bridge, &real, kSaved);
     CHECK(std::any_of(lines.begin(), lines.end(), [](const std::string& l) {
-      return l.find("refused block 9") != std::string::npos;
+      return l.find("block 9 of Chop Chop could not be written and read back") != std::string::npos;
     }));
     CHECK(std::count_if(real.sent.begin(), real.sent.end(),
-                        [](const Report& r) { return r[0] == 'W' && r[2] == 9; }) == 6);
+                        [](const Report& r) { return r[0] == 'W' && r[2] == 9; }) == 5);
     on_real = inner.Figure(0);
     CHECK(on_real && !BlockIs(*on_real, 9, 0xB2));
-    CHECK(on_real && BlockIs(*on_real, 10, 0xC3));  // the write behind it still went out
+    CHECK(on_real && !BlockIs(*on_real, 10, 0xC3));  // nothing more of a save with a hole in it
   }
 
-  // A refused write waits out the whole pause before it goes out again, and a newer version of its
-  // block the game writes meanwhile takes its place: the stale bytes don't go out again.
+  // A refused write waits out the whole pause before it goes out again; a newer version of its block the game writes
+  // meanwhile gets there too.
   {
     const std::filesystem::path sub = dir / "retry_pause";
     std::filesystem::create_directories(sub);
     SoftwarePortal inner, emulated;
     Habits real(&inner);
     RealPortalBridge::Options options{sub, nullptr, nullptr};
-    options.write_retry_pause = std::chrono::milliseconds(150);
+    options.save.pause = std::chrono::milliseconds(150);
     RealPortalBridge bridge(&emulated, Timed(options));
     inner.PlaceFigure(0, chop);
     RunFor(bridge, &real, std::chrono::milliseconds(300));
@@ -831,12 +854,14 @@ int main() {
     };
     real.refuse_writes = 1;
     GameWrite(emulated, copy, 8, 0xA1);
-    RunFor(bridge, &real, std::chrono::milliseconds(50));
+    RunFor(bridge, &real, std::chrono::milliseconds(550));
     CHECK(real.refuse_writes == 0);
     CHECK(writes_of(8) == 1);  // refused, and not sent again within the pause
     GameWrite(emulated, copy, 8, 0xD4);
-    RunFor(bridge, &real, std::chrono::milliseconds(400));
-    CHECK(writes_of(8) == 2);  // the refused one, then the newer version (not the stale one again)
+    RunFor(bridge, &real, std::chrono::milliseconds(80));
+    CHECK(writes_of(8) == 1);  // still within the pause
+    RunFor(bridge, &real, kSaved);
+    CHECK(writes_of(8) == 3);  // the refused one again, then the newer version
     const auto on_real = inner.Figure(0);
     CHECK(on_real && BlockIs(*on_real, 8, 0xD4));
   }
@@ -849,7 +874,7 @@ int main() {
     SoftwarePortal inner, emulated;
     Habits real(&inner);
     RealPortalBridge::Options options{sub, nullptr, nullptr};
-    options.write_retry_pause = std::chrono::milliseconds(150);
+    options.save.pause = std::chrono::milliseconds(150);
     RealPortalBridge bridge(&emulated, Timed(options));
     const FigureData second = CreateBlankFigure(14, 0, {0x05, 0x06, 0x07, 0x08});
     inner.PlaceFigure(0, chop);
@@ -871,7 +896,7 @@ int main() {
     real.refuse_write_slot = 0;  // only the toy in real slot 0
     GameWrite(emulated, copy_chop, 9, 0xB2);
     GameWrite(emulated, copy_second, 10, 0xC3);
-    RunFor(bridge, &real, std::chrono::milliseconds(60));  // shorter than one pause
+    RunFor(bridge, &real, std::chrono::milliseconds(560));  // shorter than one pause after the first try
     const auto second_on_real = inner.Figure(1);
     CHECK(second_on_real && BlockIs(*second_on_real, 10, 0xC3));
     const auto chop_on_real = inner.Figure(0);
@@ -1231,7 +1256,7 @@ int main() {
     const int copy = place_early(bridge, &real, emulated);
     REQUIRE_OR_RETURN(copy >= 0 && emulated.IsLoading(copy));
     GameWrite(emulated, copy, 50, 0x77);
-    Run(bridge, &real);
+    RunFor(bridge, &real, kSaved);
     CHECK(saved_with_source.size() == 1 && !saved_with_source[0]);
     CHECK(emulated.Figure(copy) && BlockIs(*emulated.Figure(copy), 50, 0x77));
     CHECK(inner.Figure(0) && BlockIs(*inner.Figure(0), 50, 0x77));
@@ -1265,7 +1290,7 @@ int main() {
     steps = 6;
     GameWrite(emulated, copy, 50, 0x77);
     CHECK(reads(real).size() >= before + 2);  // blocks came in meanwhile
-    Run(bridge, &real);
+    RunFor(bridge, &real, kSaved);
     std::fill_n(toy.begin() + 50 * kBlockSize, kBlockSize, uint8_t(0x77));
     CHECK(inner.Figure(0) == toy);
     CHECK(emulated.Figure(copy) == toy);
@@ -1273,14 +1298,13 @@ int main() {
     CHECK(std::count_if(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'W'; }) == 1);
   }
 
-  // The last look before a write leaves for a toy still being read (Outgoing), here with a figure that wrongly claims to
-  // know every block: one that hasn't come from the toy and that the game didn't write stays here, and one that has come
-  // goes out as it is on the game's portal.
+  // Nothing goes onto a toy before it is read whole, and then the copy as it is on the game's portal, here after a figure
+  // that wrongly claims to know every block: what it brought for one that hasn't come from the toy yet, and what it changed
+  // though the game didn't write it, stay off the toy.
   {
     SoftwarePortal inner, emulated;
     Habits real(&inner);
-    std::vector<std::string> log;
-    RealPortalBridge bridge(&emulated, Timed({dir, [&](const std::string& line) { log.push_back(line); }, nullptr}));
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
     inner.PlaceFigure(0, chop);
     const int copy = place_early(bridge, &real, emulated);
     REQUIRE_OR_RETURN(copy >= 0 && emulated.IsLoading(copy));
@@ -1288,11 +1312,10 @@ int main() {
     std::fill_n(wrong.begin() + 60 * kBlockSize, kBlockSize, uint8_t(0xEE));
     std::fill_n(wrong.begin() + 4 * kBlockSize, kBlockSize, uint8_t(0xEE));
     bridge.OnEmulatedWrite(copy, wrong);
-    Run(bridge, &real);
+    RunFor(bridge, &real, kSaved);
     CHECK(inner.Figure(0) == chop);
     CHECK(emulated.Figure(copy) == chop);
-    CHECK(std::none_of(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'W' && r[2] == 60; }));
-    CHECK(std::any_of(log.begin(), log.end(), [](const std::string& l) { return l.find("block 60") != std::string::npos; }));
+    CHECK(std::none_of(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'W'; }));
   }
 
   // The game writes a block in the moment the toy's own one comes in: the game's stays, also in the backup file of a toy
@@ -1335,12 +1358,28 @@ int main() {
     const int copy = place_early(bridge, &real, emulated);
     REQUIRE_OR_RETURN(copy >= 0 && emulated.IsLoading(copy));
     GameWrite(emulated, copy, 50, 0);
-    Run(bridge, &real);
+    RunFor(bridge, &real, kSaved);
     std::fill_n(toy.begin() + 50 * kBlockSize, kBlockSize, uint8_t(0));
     CHECK(inner.Figure(0) == toy);
     CHECK(emulated.Figure(copy) == toy);
     CHECK(LoadFigureFile(chop_backup) == toy);
     CHECK(std::count_if(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'W'; }) == 1);
+  }
+
+  // Another figure gets into the copy's slot just as the toy was read whole: none of its data goes onto the toy or into the
+  // toy's backup file.
+  {
+    SoftwarePortal inner;
+    SwapsBehind emulated;
+    emulated.other = CreateBlankFigure(31, 0, {0x55, 0x66, 0x77, 0x88});
+    std::fill_n(emulated.other.begin() + 9 * kBlockSize, kBlockSize, uint8_t(0x5E));
+    Habits real(&inner);
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
+    inner.PlaceFigure(0, chop);
+    RunFor(bridge, &real, kSaved * 6);
+    CHECK(inner.Figure(0) == chop);
+    CHECK(std::none_of(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'W'; }));
+    CHECK(LoadFigureFile(chop_backup) == chop);
   }
 
   // Given up or lifted while its copy loads, with a write of the game not yet on it: that goes into its backup file, if the
@@ -1486,7 +1525,7 @@ int main() {
       bridge.OnEmulatedWrite(slot, data);
     });
     GameWrite(emulated, copy, 8, 0xA1);
-    slow_steps(4);
+    slow_steps(16);  // the toy is looked at again between the writes
     CHECK(std::count_if(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'W'; }) == 1);
     const auto on_real = inner.Figure(0);
     CHECK(on_real && BlockIs(*on_real, 8, 0xA1));
