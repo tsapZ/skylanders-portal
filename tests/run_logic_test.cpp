@@ -635,6 +635,25 @@ int main() {
     CHECK(PickReward(names, "Bash;Chop Chop", 1) == "Eruptor");
   }
 
+  // Who would join from each gem (GemJoiners) is who OpenGem then brings, for every gem opened next.
+  for (const std::string_view game : {"Spyro's Adventure", "Giants", "Swap Force"}) {
+    const Random one = [] { return 77u; };
+    RunState state;
+    const std::vector<std::string> gems = GemSkylanders(game);
+    CHECK(GemJoiners(state, game)[1].empty());  // no seed yet
+    SeedGems(state, one);
+    CHECK(state.seed == 77);
+    for (size_t i = 0; i < gems.size(); ++i) {
+      const std::vector<std::string> told = GemJoiners(state, game);
+      for (const size_t other : {i, gems.size() - 1}) {
+        RunState copy = state;
+        CHECK(told[other] == OpenGem(copy, game, gems[other], true, one));
+      }
+      OpenGem(state, game, gems[i], true, one);
+      CHECK(GemJoiners(state, game)[i].empty());
+    }
+  }
+
   // An empty candidate list gives an empty name.
   {
     CHECK(PickReward({}, "", 0).empty());

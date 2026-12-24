@@ -393,6 +393,39 @@ GemDeal DealGems(uint32_t seed, std::string_view game) {
   return out;
 }
 
+void SeedGems(RunState& state, const Random& draw) {
+  while (state.seed == 0) {
+    state.seed = draw();
+    if (state.seed == 0) continue;
+    // The switch came on in the middle of a run: who is in it by a Soul Gem came out of the own one.
+    for (const std::string_view g : kGameOrder) {
+      for (const std::string& name : SplitList(state.open)) {
+        if (HasSoulGem(g, name) && !IsStarter(g, name)) state.gems = ListAdd(state.gems, LevelKey(g, name));
+      }
+    }
+  }
+}
+
+std::vector<std::string> GemJoiners(const RunState& state, std::string_view game) {
+  const std::vector<std::string> gems = GemSkylanders(game);
+  std::vector<std::string> out(gems.size());
+  if (state.seed == 0) return out;
+  const GemDeal deal = DealGems(state.seed, game);
+  const auto free = [&](const std::string& name) {
+    return !name.empty() && !IsStarter(game, name) && !ListHas(state.open, name);
+  };
+  const auto next = std::find_if(deal.spare.begin(), deal.spare.end(), free);
+  for (size_t i = 0; i < gems.size(); ++i) {
+    if (ListHas(state.gems, LevelKey(game, gems[i]))) continue;
+    if (free(deal.of_gem[i])) {
+      out[i] = deal.of_gem[i];
+    } else if (next != deal.spare.end()) {
+      out[i] = *next;
+    }
+  }
+  return out;
+}
+
 std::string OpenGem(RunState& state, std::string_view game, std::string_view gem, bool random, const Random& draw) {
   const std::vector<std::string> gems = GemSkylanders(game);
   const auto place = std::find_if(gems.begin(), gems.end(), [&](const std::string& n) { return NameKey(n) == NameKey(gem); });
@@ -402,16 +435,7 @@ std::string OpenGem(RunState& state, std::string_view game, std::string_view gem
     if (IsStarter(game, gem) || ListHas(state.open, gem)) return {};
     joins = std::string(gem);
   } else {
-    while (state.seed == 0) {
-      state.seed = draw();
-      if (state.seed == 0) continue;
-      // The switch came on in the middle of a run: who is in it by a Soul Gem came out of the own one.
-      for (const std::string_view g : kGameOrder) {
-        for (const std::string& name : SplitList(state.open)) {
-          if (HasSoulGem(g, name) && !IsStarter(g, name)) state.gems = ListAdd(state.gems, LevelKey(g, name));
-        }
-      }
-    }
+    SeedGems(state, draw);
     const std::string key = LevelKey(game, *place);
     // One gem can tell twice: its movie and the save, or a second save slot.
     if (ListHas(state.gems, key)) return {};

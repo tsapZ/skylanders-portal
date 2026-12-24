@@ -206,6 +206,12 @@ GemDeal DealGems(uint32_t seed, std::string_view game);
 // opened before in this run, or nobody left). Changes `state`. `random` false: the gem's own Skylander, and for a run
 // that never had the switch on `state` stays as it always was (no seed, no list of gems).
 std::string OpenGem(RunState& state, std::string_view game, std::string_view gem, bool random, const Random& draw);
+// Draws the seed of a run that has none yet; OpenGem does it too. Who is in the run by a Soul Gem already came out of
+// the own one.
+void SeedGems(RunState& state, const Random& draw);
+// Who would join from each gem of the game if it were the next one opened with `random` on, by GemSkylanders' order; ""
+// for a gem opened before, when nobody is left, and everywhere without a seed.
+std::vector<std::string> GemJoiners(const RunState& state, std::string_view game);
 // Whether a figure is one of the run's Skylanders (a character, a Mini or a version of one), not a
 // sidekick figure, vehicle, trap, item, creation crystal or one of the Nintendo-only two.
 bool IsRunCharacter(const SkylanderInfo& sky);

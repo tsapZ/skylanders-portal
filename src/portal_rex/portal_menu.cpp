@@ -10275,6 +10275,40 @@ static void RunSoulGemFound(const std::string& skylander, bool from_save) {
   });
 }
 
+std::string GemJoiner(std::string_view gem) {
+  using Clock = std::chrono::steady_clock;
+  struct Known {
+    std::mutex mutex;
+    std::vector<run::GemContent> gems;
+    uint32_t seed = 0;
+    Clock::time_point asked{};
+  };
+  static Known known;
+  if (!g_app_context || !run::GemsAreRandom()) return {};
+  std::lock_guard lock(known.mutex);
+  if (const Clock::time_point now = Clock::now(); now - known.asked >= std::chrono::seconds(1)) {
+    known.asked = now;
+    g_app_context->CallInUIThreadDeferred([] {
+      static uint64_t generation = 0;
+      uint32_t seed = 0;
+      std::vector<run::GemContent> gems = run::GemContents(generation, seed);
+      if (gems.empty()) return;
+      std::lock_guard inner(known.mutex);
+      // A gem found meanwhile: who came out of it stays the answer, in this run.
+      for (size_t i = 0; seed == known.seed && i < gems.size() && i < known.gems.size(); ++i) {
+        if (gems[i].opened && gems[i].joins.empty()) gems[i].joins = std::move(known.gems[i].joins);
+      }
+      known.gems = std::move(gems);
+      known.seed = seed;
+    });
+  }
+  const std::string key = portal::run::NameKey(gem);
+  for (const run::GemContent& content : known.gems) {
+    if (portal::run::NameKey(content.gem) == key) return content.joins;
+  }
+  return {};
+}
+
 void KeepSkylanderOnWhileMenuOpen(bool keep) { g_keep_on_open.store(keep); }
 
 void PauseGameWhileMenuOpen(bool pause) { g_pause_with_menu.store(pause); }

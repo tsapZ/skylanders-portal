@@ -143,6 +143,17 @@ void Placed(uint32_t user, const portal::SkylanderInfo& lead);
 // question mark instead of their own Skylander. Any thread.
 bool GemsAreRandom();
 
+// Who comes out of this game's Soul Gems with run_gem_random, by the gem's own Skylander (its catalog name): who would
+// join if that gem were the next one, or "" (nobody). `opened`: found before in this run. Draws the run's seed when it has
+// none, so what a gem says before it is found is what it brings. Nothing when the switch is off, the run file can't be
+// read right now or `generation` (in and out, 0 at first) says nothing changed since the last call. UI thread.
+struct GemContent {
+  std::string gem;
+  std::string joins;
+  bool opened = false;
+};
+std::vector<GemContent> GemContents(uint64_t& generation, uint32_t& seed);
+
 // A Skylander's Soul Gem was found (its catalog or game name): the Skylander that frees now, its own or with
 // run_gem_random the one the run's seed put there; "" when it brings nobody (a starter's, one opened before, one in a hub
 // unless the find came from the save). Writes the run file.

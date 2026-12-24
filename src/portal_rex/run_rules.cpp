@@ -525,6 +525,31 @@ void Placed(uint32_t user, const portal::SkylanderInfo& lead) {
 
 bool GemsAreRandom() { return !Nuzlocke() && REXCVAR_GET(run_soul_gems) && REXCVAR_GET(run_gem_random); }
 
+std::vector<GemContent> GemContents(uint64_t& generation, uint32_t& seed) {
+  std::vector<GemContent> out;
+  if (!GemsAreRandom()) return out;
+  const std::string game = ThisGame();
+  std::lock_guard lock(g_mutex);
+  const logic::RunState& now = State();
+  if (game.empty() || !g_file.readable) return out;
+  if (now.seed == 0) {
+    logic::RunState state = now;
+    logic::SeedGems(state, Draw());
+    Write(state);
+    REXLOG_INFO("Run: who is in which Soul Gem is drawn");
+  } else if (generation == g_file.generation) {
+    return out;
+  }
+  generation = g_file.generation;
+  seed = g_file.state.seed;
+  const std::vector<std::string> gems = logic::GemSkylanders(game);
+  std::vector<std::string> joins = logic::GemJoiners(g_file.state, game);
+  for (size_t i = 0; i < gems.size(); ++i) {
+    out.push_back({gems[i], std::move(joins[i]), logic::ListHas(g_file.state.gems, logic::LevelKey(game, gems[i]))});
+  }
+  return out;
+}
+
 std::string SoulGemFound(std::string_view skylander, bool from_save) {
   // A Nuzlocke run gets nobody from a Soul Gem.
   if (Nuzlocke() || !REXCVAR_GET(run_soul_gems) || logic::NameKey(skylander).empty()) return {};
