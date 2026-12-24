@@ -375,6 +375,7 @@ enum class Text {
   kNoRealToys,
   kNeverReal,
   kModeNotSaved,
+  kModeChanged,
   kCount,
 };
 
@@ -594,6 +595,7 @@ constexpr const char* kEnglish[] = {
     "No Skylander has been on the real portal yet. Put each one on once, then it stands here.",
     "%s has never been on the real portal",
     "The game mode couldn't be saved.",
+    "The game mode was changed meanwhile. Nothing was deleted.",
 };
 constexpr const char* kGerman[] = {
     "MAGISCHES PORTAL",
@@ -823,6 +825,7 @@ constexpr const char* kGerman[] = {
     "Auf dem echten Portal stand noch kein Skylander. Stell jeden einmal drauf, dann steht er hier.",
     "%s stand noch nie auf dem echten Portal",
     "Der Spielmodus konnte nicht gespeichert werden.",
+    "Der Spielmodus wurde inzwischen ge\xC3\xA4ndert. Es wurde nichts gel\xC3\xB6scht.",
 };
 static_assert(std::size(kEnglish) == size_t(Text::kCount));
 static_assert(std::size(kGerman) == size_t(Text::kCount));
@@ -5607,8 +5610,18 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   void ChooseNewRun(int choice) {
     new_run_ask_ = false;
     if (choice != 0) return;
-    StoreModePage(false);  // the run on the page, which may be another than the one until now
+    // The run on the page, which may be another than the one until now.
+    const portal::run::Mode asked = run::Page() ? run::Page()->mode() : run::CurrentMode();
+    StoreModePage(false);
     run::OpenModePage();
+    if (run::CurrentMode() != asked) {
+      // Core of Light wrote another mode while the page was open, and storing took it over: the answer was for this run,
+      // not for that one.
+      REXLOG_WARN("Portal menu: no new run, the game mode is {} by now, not {}", ModeName(run::CurrentMode()), ModeName(asked));
+      ShowToast(T(Text::kModeChanged), 3.5f);
+      RebuildLibrary();
+      return;
+    }
     run::NewRun();
     ShowToast(T(run::Nuzlocke() ? Text::kNewNuzlockeDone : Text::kNewRunDone), 3.5f);
     run_offer_shown_ = false;  // a Nuzlocke run: its packs come up when the options close
