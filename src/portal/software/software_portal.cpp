@@ -266,6 +266,14 @@ bool SoftwarePortal::IsLoading(int slot) const {
   return slots_[slot].present && slots_[slot].loading;
 }
 
+std::optional<WrittenFigure> SoftwarePortal::Loading(int slot) const {
+  if (slot < 0 || slot >= kMaxFigures) return std::nullopt;
+  std::lock_guard<std::mutex> lock(mu_);
+  const Slot& s = slots_[slot];
+  if (!s.present || !s.loading) return std::nullopt;
+  return WrittenFigure{s.data, s.known};
+}
+
 bool SoftwarePortal::FinishLoading(int slot, const FigureData& saved) {
   if (slot < 0 || slot >= kMaxFigures) return false;
   std::lock_guard<std::mutex> lock(mu_);

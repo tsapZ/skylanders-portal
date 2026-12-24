@@ -335,6 +335,29 @@ void RealPortalBridge::HandleStatus(const Report& report) {
   }
 }
 
+bool RealPortalBridge::Outgoing(Report& report) {
+  const int slot = report[1], block = report[2];
+  const std::optional<WrittenFigure> copy = emulated_->Loading(CopyOf(slot));
+  if (!copy || UidOf(*copy) != slots_[size_t(slot)].uid) return true;
+  const auto now = copy->begin() + block * kBlockSize;
+  const bool known = copy->known[size_t(block)];
+  if (known && std::equal(now, now + kBlockSize, report.begin() + 3)) return true;
+  std::copy_n(now, kBlockSize, report.begin() + 3);
+  {
+    std::lock_guard lock(mu_);
+    std::copy_n(now, kBlockSize, written_[size_t(slot)].begin() + block * kBlockSize);
+    if (const auto it = InFlightWrite(); it != writes_.end()) {
+      std::copy_n(now, kBlockSize, it->bytes.begin());
+      if (!known) writes_.erase(it);
+    }
+  }
+  if (known) return true;
+  pending_.reset();
+  Log("Hybrid portal: block " + std::to_string(block) + " of real slot " + std::to_string(slot) +
+      " not written: it hasn't been read from the toy yet");
+  return false;
+}
+
 void RealPortalBridge::SendNext() {
   if (wake_ != Wake::kActive) return;  // nothing goes out before the portal is on
   const Clock::time_point now = Now();
@@ -378,7 +401,7 @@ void RealPortalBridge::SendNext() {
     }
   }
   if (write) {
-    real_->Write(*write);
+    if (Outgoing(*write)) real_->Write(*write);
     return;
   }
   // The game's lights before the reads, at most one per kLightInterval: they used to wait until no
