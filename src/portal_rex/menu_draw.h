@@ -6,11 +6,16 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include <imgui.h>
+
+namespace skylanders {
+struct FigureImage;  // portal_menu.h
+}  // namespace skylanders
 
 namespace skylanders::menu_draw {
 
@@ -86,6 +91,8 @@ int DrawTabRow(ImDrawList* dl, ImVec2 a, float right, const std::vector<std::str
 // The game's picture for an art key (portal_menu.h SetArtImageProvider) as a texture, kept once
 // made; a null id while there is none (yet). Lives in portal_menu.cpp, which owns the textures.
 ImTextureID GameArtTexture(const std::string& key);
+// The picture itself, to measure it; null while there is none (yet).
+std::shared_ptr<const FigureImage> GameArtImage(const std::string& key);
 
 // A figure's picture (portal_menu.h SetFigureImageProvider) by its id and variant as a texture, the same one the
 // menus show; a null id while there is none (yet). Lives in portal_menu.cpp too.

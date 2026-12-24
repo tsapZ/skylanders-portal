@@ -6,9 +6,11 @@
 #include <cstdio>
 
 #include "portal/figure_info.h"
+#include "portal/soul_gem_frame.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/menu_parts.h"
 #include "portal_rex/portal_look.h"
+#include "portal_rex/portal_menu.h"
 
 namespace skylanders::menu_draw {
 namespace {
@@ -43,6 +45,17 @@ std::string With(const char* format, uint32_t number) {
   char text[200];
   std::snprintf(text, sizeof(text), format, unsigned(number));
   return text;
+}
+
+// How far the game's frame is open, measured once when it is there; 0 when it can't be used.
+float GemHole() {
+  static float hole = -1;  // UI thread
+  if (hole < 0) {
+    const auto frame = GameArtImage("soulgem:frame");
+    if (!frame) return 0;
+    hole = portal::SoulGemHole(*frame);
+  }
+  return hole;
 }
 
 void DrawCard(ImDrawList* dl, ImVec2 c, float k, const std::string& name, bool sold, bool chosen, const ShopLook& look) {
@@ -84,7 +97,8 @@ void DrawCard(ImDrawList* dl, ImVec2 c, float k, const std::string& name, bool s
 void DrawSoulGem(ImDrawList* dl, ImVec2 c, float r, const portal::SkylanderInfo* sky, bool chosen) {
   const ImU32 violet = Rgba(94, 42, 138);  // the gems' own, behind the Skylander
   const ImTextureID frame = GameArtTexture("soulgem:frame");
-  if (!frame) {
+  const float open = frame ? GemHole() : 0;
+  if (open <= 0) {
     const float face = r * 0.86f;
     if (chosen) dl->AddCircleFilled(c, face + S(6), kGold, 64);
     dl->AddCircleFilled(c, face, violet, 64);
@@ -92,7 +106,7 @@ void DrawSoulGem(ImDrawList* dl, ImVec2 c, float r, const portal::SkylanderInfo*
     return;
   }
   // The frame's rim lies over the edge of the picture.
-  const float hole = r * (kGemHole + 0.03f);
+  const float hole = r * (open + 0.03f);
   dl->AddCircleFilled(c, hole, violet, 64);
   const ImTextureID inside = sky ? GameArtTexture("soulgem:" + std::to_string(sky->id)) : ImTextureID{};
   if (inside) {

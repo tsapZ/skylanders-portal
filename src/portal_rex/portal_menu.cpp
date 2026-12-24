@@ -9770,6 +9770,15 @@ void NoteFigureSave(const std::filesystem::path& file, portal::SaveFailure failu
 
 ImTextureID menu_draw::GameArtTexture(const std::string& key) { return ArtTexture(key); }
 
+std::shared_ptr<const FigureImage> menu_draw::GameArtImage(const std::string& key) {
+  ArtImageProvider provider;
+  {
+    std::lock_guard lock(g_provider_mutex);
+    provider = g_art_provider;
+  }
+  return provider ? provider(key) : nullptr;
+}
+
 // menu_parts.h
 std::string_view menu_draw::ElementWord(portal::Element element) { return ElementLabel(element); }
 

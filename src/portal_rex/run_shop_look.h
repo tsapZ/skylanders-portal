@@ -31,9 +31,9 @@ struct ShopHit {
 ShopHit DrawShopPage(ImDrawList* dl, ImVec2 display, const ShopLook& look);
 
 // A Soul Gem of the game with the Skylander in it, its points at `r` from `c`. The game's pictures by art key
-// (portal_menu.h SetArtImageProvider): "soulgem:frame", its middle open to kGemHole of the half width, without which it is the
-// menu's round picture; and "soulgem:<toy id>", without which it is the figure's own picture.
-inline constexpr float kGemHole = 0.69f;
+// (portal_menu.h SetArtImageProvider): "soulgem:frame", square, its points at the edge and its middle open (portal/
+// soul_gem_frame.h), without which it is the menu's round picture; and "soulgem:<toy id>", without which it is the figure's own
+// picture.
 void DrawSoulGem(ImDrawList* dl, ImVec2 c, float r, const portal::SkylanderInfo* sky, bool chosen);
 
 }  // namespace skylanders::menu_draw
