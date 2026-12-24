@@ -3262,7 +3262,8 @@ std::string BackupTime(const std::filesystem::path& backup) {
   return German() ? day + "." + month + "." + year + ", " + time : year + "-" + month + "-" + day + ", " + time;
 }
 
-void ShowToast(std::string text, float seconds = 2.4f);
+// `whole`: stays its whole time, the next message waits for it; any other one goes when the next comes.
+void ShowToast(std::string text, float seconds = 2.4f, bool whole = false);
 
 // The player whose figure is in a slot. Figures placed some other way (start-up figure, the
 // developer tools) belong to player 1.
@@ -5212,7 +5213,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const portal::run::Mode before = run::CurrentMode();
     const run::PageStored stored = run::CloseModePage();
     if (stored == run::PageStored::kUnchanged) return;
-    if (stored == run::PageStored::kNotKept) ShowToast(T(Text::kModeNotSaved), 3.5f);
+    if (stored == run::PageStored::kNotKept) ShowToast(T(Text::kModeNotSaved), 3.5f, true);
     const portal::run::Mode now = run::CurrentMode();
     REXLOG_INFO("Portal menu: game mode stored: {} ({} in the run){}", ModeName(now), run::FoundCount(),
                 stored == run::PageStored::kNotKept ? ", for this session only" : "");
@@ -9349,6 +9350,13 @@ class SwapRowOverlay final : public rex::ui::ImGuiDialog {
 std::unique_ptr<SwapRowOverlay> g_swap_row;  // UI thread only
 
 std::unique_ptr<Toast> g_toast;  // UI thread only
+bool g_toast_whole = false;      // the one there stays its whole time
+struct WaitingToast {
+  std::string text;
+  float seconds;
+  bool whole;
+};
+std::vector<WaitingToast> g_toasts_waiting;  // UI thread only
 
 // --- Portal check -------------------------------------------------------------------------------
 
@@ -9988,10 +9996,24 @@ void ShowPortalOverview() {
   });
 }
 
-void ShowToast(std::string text, float seconds) {
+void ShowToast(std::string text, float seconds, bool whole) {
   if (!g_drawer || !g_app_context) return;
+  if (g_toast && g_toast_whole) {
+    // Behind it only the newest of the others, as on the screen.
+    std::erase_if(g_toasts_waiting, [](const WaitingToast& waiting) { return !waiting.whole; });
+    g_toasts_waiting.push_back({std::move(text), seconds, whole});
+    return;
+  }
+  g_toast_whole = whole;
   g_toast = std::make_unique<Toast>(g_drawer, std::move(text), [] {
-    g_app_context->CallInUIThreadDeferred([] { g_toast.reset(); });
+    g_app_context->CallInUIThreadDeferred([toast = g_toast.get()] {
+      if (g_toast.get() != toast) return;  // another one is there already
+      g_toast.reset();
+      if (g_toasts_waiting.empty()) return;
+      WaitingToast next = std::move(g_toasts_waiting.front());
+      g_toasts_waiting.erase(g_toasts_waiting.begin());
+      ShowToast(std::move(next.text), next.seconds, next.whole);
+    });
   }, seconds);
 }
 
@@ -10345,7 +10367,7 @@ void PlayerSkylanderTired(uint32_t user, std::chrono::milliseconds on_for) {
         char line[256];
         std::snprintf(line, sizeof(line), T(Text::kFell), std::string(portal::CharacterName(*sky)).c_str());
         const bool lost = run::CurrentStanding().lost;
-        ShowToast(lost ? std::string(line) + "\n" + T(Text::kRunLost) : std::string(line), lost ? 9.0f : 5.0f);
+        ShowToast(lost ? std::string(line) + "\n" + T(Text::kRunLost) : std::string(line), lost ? 9.0f : 5.0f, lost);
       }
     }
   });
@@ -10772,6 +10794,7 @@ void ShutdownPortalMenu() {
   for (auto& wheel : g_wheels) wheel.reset();
   g_menu.reset();
   g_check.reset();
+  g_toasts_waiting.clear();
   g_toast.reset();
   g_textures.clear();
   g_large_faces.Clear();
