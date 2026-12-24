@@ -472,6 +472,22 @@ int main() {
     CHECK(HasSave(t.real.portal.Figure(0)));
   }
 
+  // An answer from before the run was ended doesn't take the toy off when the next one starts.
+  {
+    Table t(dir());
+    t.real.portal.PlaceFigure(0, Toy(*spyro, 67));
+    t.RunFor(milliseconds(1000));
+    REQUIRE_OR_RETURN(t.last_toys.size() == 1);
+    t.on = t.answers = false;
+    t.RunFor(milliseconds(600));
+    t.bridge->Answer({{0, t.last_toys[0].placing, ToyAnswer::kOut}});
+    t.RunFor(milliseconds(600));
+    t.bridge->Answer({{0, t.last_toys[0].placing, ToyAnswer::kOut}});
+    t.on = true;
+    t.RunFor(milliseconds(5000));
+    CHECK(t.Count() == 1);
+  }
+
   // Both halves of a Swapper are one Skylander.
   {
     Table t(dir());

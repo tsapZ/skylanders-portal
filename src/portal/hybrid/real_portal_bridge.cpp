@@ -593,7 +593,11 @@ void RealPortalBridge::Gate() {
   if (gate_due_ || now >= gate_look_) {
     gate_due_ = false;
     gate_look_ = now + kGateLook;
-    gate_on_ = options_.gate_on();
+    const bool was_on = std::exchange(gate_on_, options_.gate_on());
+    if (!gate_on_ || !was_on) {  // no answer from before the rules were off counts later
+      std::lock_guard lock(mu_);
+      answers_.clear();
+    }
     if (!gate_on_) {
       for (int slot = 0; slot < kMaxFigures; ++slot) {
         if (!slots_[slot].removed) slots_[slot].leaves.reset();
