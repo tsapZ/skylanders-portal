@@ -64,8 +64,8 @@ class SoftwarePortal : public PortalDevice {
                           std::optional<std::filesystem::path> source);
   // One more block (16 bytes) of a loading copy; answers the game's reads waiting for it. Not taken
   // (false) when the slot holds no loading copy or has the block already: the game wrote it
-  // meanwhile, and the game's data wins. Thread-safe.
-  bool FillBlock(int slot, int block, std::span<const uint8_t> bytes);
+  // meanwhile, and the game's data wins. Thread-safe. Virtual for the bridge's test, which writes right behind it.
+  virtual bool FillBlock(int slot, int block, std::span<const uint8_t> bytes);
   // The block of a loading copy the game has waited for longest, if it waits for one.
   std::optional<int> WantedBlock(int slot) const;
   bool IsLoading(int slot) const;
