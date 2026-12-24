@@ -10,6 +10,17 @@
 
 namespace skylanders::portal {
 
+// What a game finishes, in this order: the toy being written first, as it is the one that is only half there; then the
+// health of "No healing", so what was lost while the toy was waited for is in it; the portal's lights last.
+struct ClosingWork {
+  std::function<void()> toys, health, lights;
+  void operator()() const {
+    toys();
+    health();
+    lights();
+  }
+};
+
 class FinishOnce {
  public:
   // The first call does `work` on a thread of its own; every call, that one too, waits for it, at most `limit`. True once

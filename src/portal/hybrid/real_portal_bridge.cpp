@@ -17,6 +17,8 @@ namespace skylanders::portal {
 namespace {
 
 // How long the real portal gets to answer a block read or write before it is asked again.
+// Close: a save whose last block arrived less than this ago is on its way (two tries of one block fit in).
+constexpr std::chrono::milliseconds kStillArriving{1000};
 constexpr auto kReplyTimeout = std::chrono::milliseconds(250);
 // Speaker switches in a row a portal that answered one before may leave unanswered before it counts as speakerless.
 constexpr int kSpeakerMissesAllowed = 3;
@@ -152,6 +154,9 @@ void RealPortalBridge::LookAfterStall() {
 }
 
 void RealPortalBridge::Step(PortalDevice* real) {
+  if (closed_.load()) {
+    for (const auto& say : std::exchange(later_, {})) say();
+  }
   LookAfterStall();
   if (real != real_) {
     for (int slot = 0; slot < kMaxFigures; ++slot) {
@@ -182,14 +187,19 @@ void RealPortalBridge::Step(PortalDevice* real) {
     if (!close_at_) {
       std::lock_guard lock(mu_);
       close_at_ = Now() + close_limit_;
+      close_longest_ = Now() + close_longest_limit_;
     }
     bool writing = false;
+    int arrived = 0;
     for (RealSlot& s : slots_) {
       if (!s.save) continue;
       s.save->Close();
       writing = writing || s.save->Writing();
+      arrived += s.save->arrived();
     }
-    if (writing && Now() < *close_at_) return;
+    if (arrived > close_arrived_) close_moved_ = Now();
+    close_arrived_ = arrived;
+    if (writing && (Now() < *close_at_ || (Now() < close_longest_ && Now() - close_moved_ < kStillArriving))) return;
     for (int slot = 0; slot < kMaxFigures; ++slot) {
       if (slots_[slot].save) KeepUnsaved(slot);
     }
@@ -461,7 +471,7 @@ void RealPortalBridge::SaveEvents(int real_slot) {
       Log("Hybrid portal: block " + std::to_string(s.save->failed_block()) + " of " + s.name + " could not be written and read back; " +
           "its other save area stays as it is, and the backup file has the save");
       KeepUnsaved(real_slot);
-      if (!s.told && options_.on_save) options_.on_save(s.name, false);
+      if (!s.told && options_.on_save) Tell([this, name = s.name] { options_.on_save(name, false); });
       s.told = true;
       return;
     case ToySave::Event::kOtherToy:
@@ -469,7 +479,7 @@ void RealPortalBridge::SaveEvents(int real_slot) {
       return;
     case ToySave::Event::kLocked:
       Log("Hybrid portal: the game saved to " + s.name + ", whose header is wrong; the save is only in the backup file");
-      if (!s.told && options_.on_save) options_.on_save(s.name, false);
+      if (!s.told && options_.on_save) Tell([this, name = s.name] { options_.on_save(name, false); });
       s.told = true;
       return;
     case ToySave::Event::kSaved:
@@ -477,7 +487,7 @@ void RealPortalBridge::SaveEvents(int real_slot) {
   }
   Log("Hybrid portal: " + s.name + " has its last save now");
   KeepUnsaved(real_slot);
-  if (s.told && options_.on_save) options_.on_save(s.name, true);
+  if (s.told && options_.on_save) Tell([this, name = s.name] { options_.on_save(name, true); });
   s.told = false;
 }
 
@@ -506,17 +516,26 @@ bool RealPortalBridge::KeepUnsaved(int real_slot, bool ahead) {
   return rest.has_value();
 }
 
-void RealPortalBridge::Close(std::chrono::milliseconds limit) {
+void RealPortalBridge::Tell(std::function<void()> say) {
+  if (closing_.load() && !closed_.load()) {
+    later_.push_back(std::move(say));
+  } else {
+    say();
+  }
+}
+
+void RealPortalBridge::Close(std::chrono::milliseconds limit, std::chrono::milliseconds longest) {
   std::lock_guard lock(mu_);
   close_limit_ = limit;
+  close_longest_limit_ = std::max(limit, longest);
   closing_.store(true);
 }
 
-bool RealPortalBridge::CloseAndWait(std::chrono::milliseconds limit) {
-  Close(limit);
+bool RealPortalBridge::CloseAndWait(std::chrono::milliseconds limit, std::chrono::milliseconds longest) {
+  Close(limit, longest);
   std::unique_lock lock(mu_);
   // A little longer than the bridge gives itself, so it can keep what is missing.
-  return closed_cv_.wait_for(lock, limit + std::chrono::milliseconds(500), [&] { return closed_.load(); });
+  return closed_cv_.wait_for(lock, std::max(limit, longest) + std::chrono::milliseconds(500), [&] { return closed_.load(); });
 }
 
 void RealPortalBridge::SendNext() {
@@ -763,6 +782,7 @@ void RealPortalBridge::Answer(const std::vector<ToyVerdict>& verdicts) {
 
 void RealPortalBridge::Gate() {
   if (!options_.gate_on) return;
+  if (closing_.load() && !closed_.load()) return;  // on_toys goes to the window's thread, which waits for Close
   const Clock::time_point now = Now();
   if (gate_due_ || now >= gate_look_) {
     gate_due_ = false;
@@ -1000,7 +1020,7 @@ void RealPortalBridge::Place(int real_slot) {
         s.source.clear();
         Log("Hybrid portal: " + s.name + "'s backup file is on the portal through the menu; the toy is "
             "left out until that is taken off and the toy put on again");
-        if (options_.on_backup_in_use) options_.on_backup_in_use(s.name);
+        if (options_.on_backup_in_use) Tell([this, name = s.name] { options_.on_backup_in_use(name); });
         return;
       }
     }
@@ -1077,7 +1097,9 @@ void RealPortalBridge::Place(int real_slot) {
     if (state == s.data) {
       std::filesystem::remove(UnsavedPath(s.source), ec);
       // The last write had arrived after all, only its read back was missing.
-      if (s.unsaved->want == s.data && s.unsaved->area < 0 && options_.on_save) options_.on_save(s.name, true);
+      if (s.unsaved->want == s.data && s.unsaved->area < 0 && options_.on_save) {
+        Tell([this, name = s.name] { options_.on_save(name, true); });
+      }
     } else {
       s.told = true;
       std::lock_guard lock(mu_);
@@ -1096,7 +1118,7 @@ void RealPortalBridge::Place(int real_slot) {
     Mirror(real_slot, state);
     if (s.told) s.save->TellWhenSaved();
   }
-  if (options_.on_arrived) options_.on_arrived(target);
+  if (options_.on_arrived) Tell([this, target] { options_.on_arrived(target); });
 }
 
 void RealPortalBridge::Fill(int real_slot, int block) {
@@ -1261,7 +1283,7 @@ void RealPortalBridge::Gone(int real_slot, const char* why) {
                        (s.source.empty() ? "" : ", which is finished when it is put on again unchanged")
          : kept  ? "; the game's last writes are in the backup"
                  : std::string()));
-    if (unsaved && !s.told && options_.on_save) options_.on_save(s.name, false);
+    if (unsaved && !s.told && options_.on_save) Tell([this, name = s.name] { options_.on_save(name, false); });
   }
   s = RealSlot{};
   gate_due_ = true;  // a Swapper's other half may be let in now
