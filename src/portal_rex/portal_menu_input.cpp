@@ -11,6 +11,7 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -31,7 +32,9 @@
 
 #include "dev/input_script.h"
 #include "dev/where.h"
+#include "portal/gone_pads.h"
 #include "portal/player_columns.h"
+#include "portal/twin_pads.h"
 #include "portal_rex/input_pictures.h"
 #include "portal_rex/player_menu.h"
 #include "portal_rex/remapper_check.h"
@@ -40,9 +43,9 @@ REXCVAR_DEFINE_BOOL(controller_in_background, false, "Input",
                     "Controllers keep working while the game window is in the background (another window or "
                     "screen in front); the keyboard only works with the game in front");
 REXCVAR_DEFINE_BOOL(controller_hide_remapped, true, "Input",
-                    "While DS4Windows or DualSenseX runs, leave out the real PlayStation "
-                    "controller: they also show it as a virtual Xbox controller, and every press "
-                    "would count for two players");
+                    "Leave out the second entry of a controller that shows up twice, else every press counts for "
+                    "two players: the real PlayStation controller while DS4Windows or DualSenseX runs, and of two "
+                    "entries whose buttons always go down and up together the later one");
 REXCVAR_DEFINE_STRING(portal_menu_open_buttons, "guide,back+start,hold_back", "Portal",
                       "Controller buttons that open the portal menu, comma-separated: a button "
                       "(guide, back, start, a, b, x, y, lb, rb, ls, rs, up, down, left, right), a "
@@ -136,8 +139,16 @@ struct DeviceRecord {
   bool synthetic = false;
   bool keyboard = false;  // the keyboard/mouse emulation, plays as keyboard_player
   bool remapped_twin = false;  // a real controller a remapper also shows as a virtual one: left out
+  // The controller this one is a second entry of (portal/twin_pads.h), 0 for none. The game still sees it connected, but
+  // untouched, so nobody's controller goes missing in the middle of a level.
+  uint64_t copy_of = 0;
   std::string name;
+  std::string guid;    // SDL's: bus, vendor and product
+  uint32_t order = 0;  // connection order; `ordinal` is the slot it plays from (portal::PlacePads)
+  bool in_play = false;  // has pressed something while the game had a player in a level: it keeps its slot
   std::optional<uint32_t> forced_user;  // set by SetDevicePlayer
+  bool by_hand = false;  // forced_user is somebody's choice, not FirstPadIsPlayerOne's or a reconnect's
+  bool by_first_press = false;  // FirstPadIsPlayerOne made it player 1
   bool not_playing = false;  // put into "Not playing" by hand (SetDevicePlayer, NotPlayingLocked)
   bool motors_on = false;  // the last vibration it got wasn't zero
   bool pressed = false;  // has pressed a button since the game started (FirstPadIsPlayerOne)
@@ -244,7 +255,9 @@ void MuteGuestLocked(DeviceRecord& record, X_INPUT_GAMEPAD& pad) {
 std::function<void()> g_menu_closer;  // UI thread only
 std::atomic<bool> g_menu_closable{false};
 std::optional<DeviceId> g_keyboard;
-std::vector<DeviceId> g_connected;  // the devices the input system has now
+std::vector<DeviceId> g_connected;  // the devices the input system has now, without the ones left out
+std::vector<DeviceInfo> g_devices_now;  // all of them, as OnDevicesChanged got them last
+portal::TwinPads g_twins;  // which controllers are one that shows up twice; guarded by g_mutex
 // Another connected controller plays for somebody. Not the keyboard and no guest's pad: whoever holds this one may have
 // neither. A script's pad only counts beside another script's.
 bool OtherPadPlaysLocked(const DeviceRecord& record) {
@@ -261,6 +274,7 @@ bool OtherPadPlaysLocked(const DeviceRecord& record) {
 bool NotPlayingLocked(const DeviceRecord& record) {
   return record.not_playing && SilentForGame(UserOfLocked(record), true, OtherPadPlaysLocked(record));
 }
+portal::GonePads g_gone_pads;  // what was chosen for the ones that are gone; guarded by g_mutex
 
 struct OpenEntry {
   uint16_t buttons = 0;
@@ -632,12 +646,137 @@ void FirstPadIsPlayerOne(uint64_t id, DeviceRecord& record) {
     if (other_id == id || other.keyboard || other.synthetic || !other.driver) continue;
     if (UserOfLocked(other) == 0) {
       other.forced_user = user;
+      other.by_hand = false;
       other.swapped_for = id;
     }
   }
   record.forced_user = 0;
+  record.by_first_press = true;
   g_player_one_pressed = true;
   REXLOG_INFO("Input: {} pressed first while player 1's controller was idle: it plays as player 1 now", record.name);
+}
+
+// A real controller of this PC, one that can be there twice.
+bool RealPadLocked(const DeviceRecord& record) {
+  return !record.synthetic && !record.keyboard && !record.guest && !record.remapped_twin;
+}
+
+// The controllers for the log and a problem report's summary: name, USB id, how it is connected (never a serial number),
+// and which are left out.
+void LogControllersLocked() {
+  std::string text;
+  for (const DeviceInfo& info : g_devices_now) {
+    const DeviceRecord& record = g_devices[uint64_t(info.id)];
+    if (info.synthetic || record.keyboard || record.guest) continue;
+    text += (text.empty() ? "" : "; ") + std::to_string(info.ordinal + 1) + ". " +
+            (info.name.empty() ? "controller" : info.name) + " (" + portal::PadIdText(info.guid) + ")";
+    if (record.remapped_twin) {
+      text += ", left out: a remapper also shows it as a virtual controller";
+    } else if (record.copy_of) {
+      text += ", left out: the same controller as " + std::to_string(g_devices[record.copy_of].order + 1);
+    }
+  }
+  REXLOG_INFO("Input: controllers: {}", text.empty() ? "none" : text);
+}
+
+// Settles which controllers are left out as a second entry of another, which slots the rest play from, and the list the
+// menus see. The ones newly left out go to `left_out`: their motors have to be stopped, without g_mutex.
+void PlaceDevicesLocked(std::vector<DeviceId>* left_out = nullptr) {
+  std::vector<uint64_t> pads;
+  for (const DeviceInfo& info : g_devices_now) {
+    if (RealPadLocked(g_devices[uint64_t(info.id)])) pads.push_back(uint64_t(info.id));
+  }
+  // Kept: the one that was kept, plays, plays as the first player, came first. `pads` is in connection order.
+  std::vector<uint64_t> ranked = pads;
+  const auto rank = [](uint64_t id) {
+    const DeviceRecord& record = g_devices[id];
+    return std::tuple(record.copy_of != 0, record.not_playing, UserOfLocked(record));
+  };
+  std::stable_sort(ranked.begin(), ranked.end(), [&](uint64_t a, uint64_t b) { return rank(a) < rank(b); });
+  g_twins.Settle(ranked);
+  for (const uint64_t id : pads) {
+    DeviceRecord& record = g_devices[id];
+    const uint64_t copy_of = g_twins.CopyOf(id);
+    if (copy_of && !record.copy_of) {
+      record.in_play = false;
+      if (left_out) left_out->push_back(DeviceId(id));
+      REXLOG_INFO("Input: controllers {} and {} always press the same buttons at the same time: one controller that shows "
+                  "up twice, the second one is left out",
+                  g_devices[copy_of].order + 1, record.order + 1);
+    } else if (!copy_of && record.copy_of) {
+      REXLOG_INFO("Input: controller {} is no longer left out", record.order + 1);
+    }
+    record.copy_of = copy_of;
+  }
+  std::vector<portal::PadPlace> places;
+  std::vector<DeviceRecord*> records;
+  g_connected.clear();
+  for (const DeviceInfo& info : g_devices_now) {
+    DeviceRecord& record = g_devices[uint64_t(info.id)];
+    const bool out = record.remapped_twin || record.copy_of;
+    if (!out) g_connected.push_back(info.id);
+    if (info.synthetic) {
+      record.ordinal = info.ordinal;  // parked behind every slot
+      continue;
+    }
+    places.push_back({record.order, record.ordinal, out, record.in_play});
+    records.push_back(&record);
+  }
+  portal::PlacePads(places);
+  for (size_t i = 0; i < places.size(); ++i) records[i]->ordinal = places[i].slot;
+}
+
+// The guest user of a controller's own slot.
+uint32_t SlotUserOfLocked(const DeviceRecord& record) {
+  DeviceRecord unmoved = record;
+  unmoved.forced_user.reset();
+  return UserOfLocked(unmoved);
+}
+
+int64_t NowMs() {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count();
+}
+
+// A controller that just connected: it gets back what was chosen for it, else its slot decides (portal/gone_pads.h).
+void PlaceNewPadLocked(const DeviceInfo& info) {
+  DeviceRecord& record = g_devices[uint64_t(info.id)];
+  std::vector<uint32_t> taken;
+  std::vector<portal::PlayingPad> others;
+  std::optional<uint64_t> presser;
+  for (const DeviceId id : g_connected) {
+    const DeviceRecord& other = g_devices[uint64_t(id)];
+    if (&other == &record || !RealPadLocked(other) || other.not_playing) continue;
+    if (!other.forced_user && other.ordinal >= rex::input::kMaxGuestUsers) continue;  // a fifth one plays for nobody
+    if (other.by_first_press) presser = uint64_t(id);
+    const uint32_t user = UserOfLocked(other);
+    taken.push_back(user);
+    others.push_back({user, SlotUserOfLocked(other), other.by_first_press});
+  }
+  if (const auto choice = g_gone_pads.Back(info.guid, info.ordinal, NowMs(), taken)) {
+    record.forced_user = choice->user;
+    record.by_hand = choice->user.has_value();
+    record.not_playing = choice->not_playing;
+    REXLOG_INFO("Input: {} is back, {}", info.name,
+                record.not_playing ? "still not playing"
+                                   : "it plays as guest user " + std::to_string(UserOfLocked(record)) + " again");
+  } else if (const auto user = portal::UserForNewPad(UserOfLocked(record), others)) {
+    record.forced_user = user;
+    if (*user == 0) {
+      // The one that pressed first is back, or another in its place: whoever made room for it goes by this one now.
+      record.by_first_press = true;
+      for (const DeviceId id : g_connected) {
+        DeviceRecord& other = g_devices[uint64_t(id)];
+        if (other.swapped_for && std::none_of(g_connected.begin(), g_connected.end(), [&](DeviceId connected) {
+              return uint64_t(connected) == *other.swapped_for;
+            })) {
+          other.swapped_for = uint64_t(info.id);
+        }
+      }
+    } else {
+      record.swapped_for = presser;
+    }
+    REXLOG_INFO("Input: {} plays as guest user {}, its slot's player has a controller", info.name, *user);
+  }
 }
 
 class MenuInputDriver final : public InputDriver {
@@ -674,9 +813,19 @@ class MenuInputDriver final : public InputDriver {
     if (result != X_ERROR_SUCCESS) {
       return result;
     }
+    WatchTwins(id, state.gamepad);
     {
-      std::lock_guard lock(g_mutex);
+      std::unique_lock lock(g_mutex);
       DeviceRecord& record = g_devices[uint64_t(id)];
+      if (record.copy_of) {
+        // The second entry of a controller that shows up twice: connected, but untouched. The other one is read too, so a
+        // press of its own brings it back.
+        lock.unlock();
+        WatchOtherDevices(id);
+        std::memset(&state.gamepad, 0, sizeof(state.gamepad));
+        if (out_state) *out_state = state;
+        return result;
+      }
       NintendoLayout(record, state.gamepad);
       // A co-op guest is mute for the game outside play (GuestMuted) and until its player may join.
       MuteGuestLocked(record, state.gamepad);
@@ -707,7 +856,10 @@ class MenuInputDriver final : public InputDriver {
       std::lock_guard lock(g_mutex);
       DeviceRecord& record = g_devices[uint64_t(id)];
       if (!NotPlayingLocked(record)) NoteLastPadLocked(uint64_t(id), record, state.gamepad.buttons);
-      if (state.gamepad.buttons) FirstPadIsPlayerOne(uint64_t(id), record);
+      if (state.gamepad.buttons) {
+        FirstPadIsPlayerOne(uint64_t(id), record);
+        if (!record.in_play && !record.not_playing && skylanders::dev::HasPlayer()) record.in_play = true;
+      }
     }
     uint16_t visible = state.gamepad.buttons;
     if (Observe(id, state.gamepad, &hide, &visible)) {
@@ -775,7 +927,7 @@ class MenuInputDriver final : public InputDriver {
     {
       std::lock_guard lock(g_mutex);
       DeviceRecord& record = g_devices[uint64_t(id)];
-      silent = NotPlayingLocked(record);
+      silent = record.copy_of || NotPlayingLocked(record);
       shaking = std::exchange(record.motors_on,
                               !silent && (uint16_t(vibration->left_motor_speed) || uint16_t(vibration->right_motor_speed)));
       user = UserOfLocked(record);
@@ -815,7 +967,7 @@ class MenuInputDriver final : public InputDriver {
       const DeviceRecord& record = g_devices[uint64_t(id)];
       if (MenuHidesLocked(record)) return X_ERROR_EMPTY;
       muted = GuestMutedLocked(record) || UserHiddenLocked(record);  // see GuestMuted, SetGuestHomesLive
-      silent = NotPlayingLocked(record);
+      silent = record.copy_of || NotPlayingLocked(record);
       until_release = record.hidden_until_release;
     }
     if (until_release && !silent && !muted) {
@@ -845,6 +997,34 @@ class MenuInputDriver final : public InputDriver {
   }
 
  private:
+  // Every read of a real controller, as it came: is it the second entry of another one (portal/twin_pads.h)?
+  void WatchTwins(DeviceId id, const X_INPUT_GAMEPAD& pad) {
+    if (keyboard_) return;
+    std::vector<DeviceId> left_out;
+    {
+      std::lock_guard lock(g_mutex);
+      if (!RealPadLocked(g_devices[uint64_t(id)])) return;
+      if (!REXCVAR_GET(controller_hide_remapped)) {
+        const bool any = g_twins.AnyLeftOut();
+        g_twins.Clear();
+        if (!any) return;
+        PlaceDevicesLocked();
+        LogControllersLocked();
+        return;
+      }
+      const portal::TwinPads::State state{uint16_t(pad.buttons),  int16_t(pad.thumb_lx), int16_t(pad.thumb_ly),
+                                          int16_t(pad.thumb_rx),  int16_t(pad.thumb_ry), uint8_t(pad.left_trigger),
+                                          uint8_t(pad.right_trigger)};
+      if (!g_twins.Read(uint64_t(id), state, NowMs())) return;
+      PlaceDevicesLocked(&left_out);
+      LogControllersLocked();
+    }
+    for (const DeviceId pad_out : left_out) {
+      rex::input::X_INPUT_VIBRATION off{};
+      inner_->SetDeviceVibration(pad_out, &off);
+    }
+  }
+
   // Updates the button-entry state of a device; calls the action's handler and returns true when
   // an entry fired. `hide` is set while the device must stay hidden after the menu closed,
   // `visible` to the buttons the game may see.
@@ -856,7 +1036,7 @@ class MenuInputDriver final : public InputDriver {
       std::lock_guard lock(g_mutex);
       DeviceRecord& record = g_devices[uint64_t(id)];
       record.driver = this;
-      if (record.remapped_twin) {
+      if (record.remapped_twin || record.copy_of) {
         return false;
       }
       const uint16_t previous = record.last_buttons;
@@ -927,6 +1107,7 @@ class MenuInputDriver final : public InputDriver {
     for (DeviceId other : others) {
       X_INPUT_STATE state{};
       if (inner_->GetDeviceState(other, &state) == X_ERROR_SUCCESS) {
+        WatchTwins(other, state.gamepad);
         // As Poll and GetDeviceState see it: else a Nintendo pad's record gets the label-wise and the
         // position-wise buttons in turn, and a held button makes new presses (code review 2026-11-18).
         {
@@ -952,6 +1133,20 @@ class MenuInputDriver final : public InputDriver {
     X_INPUT_STATE state{};
     if (inner_->GetDeviceState(id, &state) != X_ERROR_SUCCESS) {
       return std::nullopt;
+    }
+    WatchTwins(id, state.gamepad);
+    // The menus don't read the ones left out: read along with the one they are a copy of, so one that does something of
+    // its own comes back while the game stands still too.
+    std::vector<DeviceId> copies;
+    {
+      std::lock_guard lock(g_mutex);
+      for (const DeviceId other : devices_) {
+        if (g_devices[uint64_t(other)].copy_of == uint64_t(id)) copies.push_back(other);
+      }
+    }
+    for (const DeviceId other : copies) {
+      X_INPUT_STATE copy{};
+      if (inner_->GetDeviceState(other, &copy) == X_ERROR_SUCCESS) WatchTwins(other, copy.gamepad);
     }
     {
       std::lock_guard lock(g_mutex);
@@ -1010,10 +1205,14 @@ class TrackingAssignment final : public rex::input::DeviceAssignment {
                                        std::any_of(devices.begin(), devices.end(), IsXboxPad) &&
                                        skylanders::ControllerRemapperRunning();
     std::lock_guard lock(g_mutex);
+    const std::vector<DeviceInfo> before = std::exchange(g_devices_now, devices);
+    const auto has = [](const std::vector<DeviceInfo>& list, uint64_t id) {
+      return std::any_of(list.begin(), list.end(), [id](const DeviceInfo& info) { return uint64_t(info.id) == id; });
+    };
     devices_.clear();
-    g_connected.clear();
-    uint32_t left_out = 0;
+    std::vector<uint64_t> ids;
     for (const DeviceInfo& info : devices) {
+      ids.push_back(uint64_t(info.id));
       DeviceRecord& record = g_devices[uint64_t(info.id)];
       const bool twin = leave_out_playstation && IsPlayStationPad(info);
       if (twin && !record.remapped_twin) {
@@ -1022,16 +1221,47 @@ class TrackingAssignment final : public rex::input::DeviceAssignment {
       record.remapped_twin = twin;
       record.synthetic = info.synthetic;
       record.name = info.name;
-      if (twin) {
-        ++left_out;
-        continue;
-      }
-      // The ones after it move up, so the virtual controller plays as player 1. The list is in
-      // ordinal order; synthetic devices share a parked ordinal.
-      record.ordinal = info.synthetic ? info.ordinal : info.ordinal - left_out;
-      devices_.push_back(info.id);
-      g_connected.push_back(info.id);
+      record.guid = info.guid;
+      record.order = info.ordinal;
+      if (!twin) devices_.push_back(info.id);
     }
+    // A controller that went away: a second entry of it takes its place, with what the player chose for it (the cable
+    // pulled out, Bluetooth goes on). Else its choice waits for it to come back.
+    std::vector<uint64_t> heirs;
+    for (const DeviceInfo& info : before) {
+      const uint64_t id = uint64_t(info.id);
+      if (has(devices, id)) continue;
+      const DeviceRecord& gone = g_devices[id];
+      if (!RealPadLocked(gone) || gone.copy_of) continue;
+      const auto heir = std::find_if(ids.begin(), ids.end(), [id](uint64_t other) { return g_devices[other].copy_of == id; });
+      if (heir != ids.end()) {
+        DeviceRecord& record = g_devices[*heir];
+        record.forced_user = UserOfLocked(gone);
+        record.by_hand = gone.by_hand;
+        record.by_first_press = gone.by_first_press;
+        record.swapped_for = gone.swapped_for;
+        record.not_playing = gone.not_playing;
+        record.in_play = gone.in_play;
+        record.pressed = gone.pressed;
+        for (auto& [other_id, other] : g_devices) {
+          if (other.swapped_for == id) other.swapped_for = *heir;
+        }
+        heirs.push_back(*heir);
+      } else {
+        g_gone_pads.Gone(info.guid, info.ordinal, {gone.by_hand ? gone.forced_user : std::nullopt, gone.not_playing}, NowMs());
+      }
+    }
+    g_twins.Connected(ids);
+    PlaceDevicesLocked();
+    for (const uint64_t id : heirs) {
+      // Its own slot's user anyway: nothing to force.
+      if (g_devices[id].forced_user == SlotUserOfLocked(g_devices[id])) g_devices[id].forced_user.reset();
+    }
+    for (const DeviceInfo& info : devices) {
+      const DeviceRecord& record = g_devices[uint64_t(info.id)];
+      if (!has(before, uint64_t(info.id)) && RealPadLocked(record) && !record.forced_user) PlaceNewPadLocked(info);
+    }
+    LogControllersLocked();
   }
 
   void DevicesForUser(uint32_t user_index, std::vector<DeviceId>& out) const override {
@@ -1243,7 +1473,7 @@ void RumbleTest(uint32_t user, int percent) {
   {
     std::lock_guard lock(g_mutex);
     for (auto& [key, record] : g_devices) {
-      if (!record.driver || record.driver->keyboard() || UserOfLocked(record) != user) continue;
+      if (!record.driver || record.driver->keyboard() || record.copy_of || UserOfLocked(record) != user) continue;
       targets.emplace_back(record.driver, DeviceId(key));
     }
   }
@@ -1356,6 +1586,8 @@ void SetDevicePlayer(DeviceId device, std::optional<uint32_t> user, bool not_pla
   // (with the host on keyboard only it would be player 1; lib review 2026-11-29).
   if (!user && record.guest) user = record.guest_home;
   record.forced_user = user;
+  record.by_hand = user.has_value();
+  record.by_first_press = false;
   record.swapped_for.reset();  // placed by hand now
   record.not_playing = not_playing && !record.guest;  // a guest there is mute already (GuestMutedLocked)
   MenuInputDriver* const driver = record.not_playing && record.motors_on ? record.driver : nullptr;

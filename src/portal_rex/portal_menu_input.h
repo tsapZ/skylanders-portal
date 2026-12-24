@@ -213,7 +213,8 @@ struct ConnectedDevice {
   // portal menu, never the host's settings (co-op security review 2026-12-13).
   bool guest = false;
 };
-// Controllers, the keyboard and other wrapped devices (a test script), in connection order.
+// Controllers, the keyboard and other wrapped devices (a test script), in connection order. Without the ones left out as
+// a second entry of another controller (portal/twin_pads.h, controller_hide_remapped).
 std::vector<ConnectedDevice> ConnectedDevices();
 
 // The name of the controller that pressed a button last ("PS4 Controller"), empty before any: the
