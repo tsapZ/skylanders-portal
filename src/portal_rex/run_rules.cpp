@@ -556,8 +556,7 @@ bool TeamRefuses(uint32_t user, const portal::SkylanderInfo& lead, bool german, 
   std::lock_guard lock(g_mutex);
   g_teams.Follow(dev::CurrentLevel());
   if (!g_teams.Refuses(user, key, size_t(size))) return false;
-  why = german ? fmt::format("Dein Team ist voll (h\xC3\xB6" "chstens {}): Spiel einen von ihnen.", size)
-               : fmt::format("Your team is full (at most {}): play one of them.", size);
+  why = logic::TeamFullText(size, german);
   return true;
 }
 

@@ -202,6 +202,8 @@ ModeValues ChangeMode(ModeValues values, Mode to);
 int NextTeamSize(const ModeValues& values, int step);
 // `values` with no healing on or off. Off in a challenge without a limit: kChallengeLimit, so it stays one.
 ModeValues SetNoHealing(ModeValues values, bool on);
+// What a player reads whose team has its `size` Skylanders in this level, in the words of the page "Game mode".
+std::string TeamFullText(int size, bool german);
 
 // The page "Game mode" while it is open: a copy of the settings, so a step through the modes changes nothing yet (each
 // one counted at once until 2026-12-24: with a real toy standing there, going past a run threw it off the game's portal).

@@ -567,6 +567,20 @@ ModeValues SetNoHealing(ModeValues values, bool on) {
   return values;
 }
 
+namespace {
+
+std::string WhereToChange(bool german) {
+  return german ? " \xC3\x84ndern: Optionen > Spielmodus." : " Change it: Options > Game mode.";
+}
+
+}  // namespace
+
+std::string TeamFullText(int size, bool german) {
+  const std::string most = std::to_string(size);
+  if (german) return "H\xC3\xB6" "chstens " + most + (size == 1 ? "" : " verschiedene") + " Skylander pro Level." + WhereToChange(true);
+  return "At most " + most + (size == 1 ? " Skylander" : " different Skylanders") + " per level." + WhereToChange(false);
+}
+
 bool ModePage::On(std::string_view name) const { return ValueOf(now_, name) == "true"; }
 
 int ModePage::Number(std::string_view name) const { return int(run::Number(ValueOf(now_, name))); }

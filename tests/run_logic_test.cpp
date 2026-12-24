@@ -223,6 +223,14 @@ void TestChallengeRules() {
   CHECK(SetNoHealing(Settings("true", "false", "0", "true"), false) == Settings("true", "false", "0", "false"));
 }
 
+// What the player reads about a limit.
+void TestLimitTexts() {
+  CHECK(TeamFullText(1, false) == "At most 1 Skylander per level. Change it: Options > Game mode.");
+  CHECK(TeamFullText(3, false) == "At most 3 different Skylanders per level. Change it: Options > Game mode.");
+  CHECK(TeamFullText(1, true) == "H\xC3\xB6" "chstens 1 Skylander pro Level. \xC3\x84ndern: Optionen > Spielmodus.");
+  CHECK(TeamFullText(3, true) == "H\xC3\xB6" "chstens 3 verschiedene Skylander pro Level. \xC3\x84ndern: Optionen > Spielmodus.");
+}
+
 // The page "Game mode": a copy, stored in one go.
 void TestModePage() {
   using enum Mode;
@@ -386,6 +394,7 @@ int main() {
   TestModeFile();
   TestChangeMode();
   TestChallengeRules();
+  TestLimitTexts();
   TestModePage();
   // Names compare by their letters and digits only.
   CHECK(NameKey("Jet-Vac") == "jetvac");
