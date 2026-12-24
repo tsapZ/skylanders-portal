@@ -28,8 +28,9 @@ bool HasFavourite(const std::vector<std::string>& names, std::string_view name);
 // Adds `name` at the end, or removes it; true if it was added.
 bool ToggleFavourite(std::vector<std::string>& names, std::string_view name);
 
-// The version of a character the player picked (portal_menu_ask_version = false), kept in a file like the favourites',
-// one "<character>\t<version's catalog name>" per line. Empty when none was picked.
+// The version of a character its card in the portal menu shows (portal_menu_ask_version = false), kept in a file like the
+// favourites', one "<character>\t<version's catalog name>" per line. Empty when none was picked. `character` is
+// "<character> @ <game>" where each game's tab counts its own versions (portal_menu_later_versions).
 std::string PickedVersion(const std::vector<std::string>& lines, std::string_view character);
 // Sets or replaces it.
 void SetPickedVersion(std::vector<std::string>& lines, std::string_view character, std::string_view version);
