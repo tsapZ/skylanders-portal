@@ -1284,6 +1284,45 @@ int main() {
     CHECK(std::any_of(log.begin(), log.end(), [](const std::string& l) { return l.find("block 60") != std::string::npos; }));
   }
 
+  // Given up or lifted while its copy loads, with a write of the game not yet on it: that goes into its backup file, if the
+  // file is the toy as far as it was read. Another file stays as it is, and none is made of a toy known only in part.
+  for (const bool lifted : {false, true}) {
+    for (const int file_is : {0, 1, 2}) {  // the toy's, another state, not there
+      SoftwarePortal inner, emulated;
+      Habits real(&inner);
+      RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
+      emulated.SetWriteCallback([&](int slot, const WrittenFigure& data, const std::optional<std::filesystem::path>&) {
+        bridge.OnEmulatedWrite(slot, data);
+      });
+      FigureData other = chop;
+      other[5 * kBlockSize] ^= 0xFF;
+      std::filesystem::remove(chop_backup);
+      if (file_is < 2) CHECK(SaveFigureFileAtomic(chop_backup, file_is == 0 ? chop : other));
+      const auto files = [&] {
+        return std::distance(std::filesystem::directory_iterator(dir), std::filesystem::directory_iterator());
+      };
+      const auto files_before = files();
+      inner.PlaceFigure(0, chop);
+      const int copy = place_early(bridge, &real, emulated);
+      REQUIRE_OR_RETURN(copy >= 0 && emulated.IsLoading(copy));
+      real.refuse_reads = real.refuse_writes = 1000;
+      GameWrite(emulated, copy, 50, 0x77);
+      if (lifted) {
+        inner.RemoveFigure(0);
+        Run(bridge, &real, 20);
+      } else {
+        RunFor(bridge, &real, std::chrono::milliseconds(4000));
+      }
+      CHECK(!emulated.HasFigure(copy));
+      FigureData after = chop;
+      std::fill_n(after.begin() + 50 * kBlockSize, kBlockSize, uint8_t(0x77));
+      if (file_is == 0) CHECK(LoadFigureFile(chop_backup) == after);
+      if (file_is == 1) CHECK(LoadFigureFile(chop_backup) == other);
+      if (file_is == 2) CHECK(!std::filesystem::exists(chop_backup));
+      CHECK(files() == files_before);
+    }
+  }
+
   // Lifted off while its copy loads: the copy goes, and the game's waiting read is answered as one
   // that found no figure.
   {
