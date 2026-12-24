@@ -1262,6 +1262,28 @@ int main() {
     CHECK(std::count_if(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'W'; }) == 1);
   }
 
+  // The last look before a write leaves for a toy still being read (Outgoing), here with a figure that wrongly claims to
+  // know every block: one that hasn't come from the toy and that the game didn't write stays here, and one that has come
+  // goes out as it is on the game's portal.
+  {
+    SoftwarePortal inner, emulated;
+    Habits real(&inner);
+    std::vector<std::string> log;
+    RealPortalBridge bridge(&emulated, Timed({dir, [&](const std::string& line) { log.push_back(line); }, nullptr}));
+    inner.PlaceFigure(0, chop);
+    const int copy = place_early(bridge, &real, emulated);
+    REQUIRE_OR_RETURN(copy >= 0 && emulated.IsLoading(copy));
+    WrittenFigure wrong{*emulated.Figure(copy), std::bitset<kBlockCount>{}.set()};
+    std::fill_n(wrong.begin() + 60 * kBlockSize, kBlockSize, uint8_t(0xEE));
+    std::fill_n(wrong.begin() + 4 * kBlockSize, kBlockSize, uint8_t(0xEE));
+    bridge.OnEmulatedWrite(copy, wrong);
+    Run(bridge, &real);
+    CHECK(inner.Figure(0) == chop);
+    CHECK(emulated.Figure(copy) == chop);
+    CHECK(std::none_of(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'W' && r[2] == 60; }));
+    CHECK(std::any_of(log.begin(), log.end(), [](const std::string& l) { return l.find("block 60") != std::string::npos; }));
+  }
+
   // Lifted off while its copy loads: the copy goes, and the game's waiting read is answered as one
   // that found no figure.
   {

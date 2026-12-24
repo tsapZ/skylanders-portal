@@ -69,6 +69,8 @@ class SoftwarePortal : public PortalDevice {
   // The block of a loading copy the game has waited for longest, if it waits for one.
   std::optional<int> WantedBlock(int slot) const;
   bool IsLoading(int slot) const;
+  // The loading copy in this slot as it is now, with the blocks it has; nullopt when none is loading there.
+  std::optional<WrittenFigure> Loading(int slot) const;
   // The copy has every block and its source file holds `saved`: the game's writes save to the
   // source again from now on. False (still loading) when a block is missing or the data changed
   // since `saved` (a write came in meanwhile: save that and call again).

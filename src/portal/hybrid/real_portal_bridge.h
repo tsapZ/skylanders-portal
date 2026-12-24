@@ -170,6 +170,9 @@ class RealPortalBridge {
   void Handle(const Report& report);
   void HandleStatus(const Report& report);
   void SendNext();
+  // The last look at a write (`report`, the one in flight) before it leaves: nothing goes onto a toy still being read but
+  // a block its copy has, from the toy or from the game, and as the copy has it now. False: dropped.
+  bool Outgoing(Report& report);
   // The first block of a toy not read yet, -1 if none (a block the game waits for goes first, in
   // SendNext).
   int NextBlock(int real_slot) const;
