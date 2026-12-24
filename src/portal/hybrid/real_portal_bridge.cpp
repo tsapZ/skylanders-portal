@@ -19,10 +19,8 @@ namespace {
 constexpr auto kReplyTimeout = std::chrono::milliseconds(250);
 // Speaker switches in a row a portal that answered one before may leave unanswered before it counts as speakerless.
 constexpr int kSpeakerMissesAllowed = 3;
-// A block write, refused or unanswered, is tried this often (Options::write_retry_pause apart) before
-// the block is given up (it stays in the backup file). Three tries in a row were all used up within
-// a moment of an older portal not taking writes (the owner's test 2026-11-12).
-constexpr int kWriteAttempts = 6;
+// After a light the games wait so long before the next command for a toy ("LED settle time" in their portal settings).
+constexpr auto kLightSettles = std::chrono::milliseconds(40);
 // A block read, refused or unanswered, is tried this often (Options::read_retry_pause apart) before
 // the figure is given up: a figure just put on, or one not lying flat, can't be read for a moment.
 // With 3 quick tries a figure put back after a swap was given up at once and then ignored until it
@@ -99,35 +97,7 @@ void RealPortalBridge::Log(const std::string& text) const {
   if (options_.log) options_.log(text);
 }
 
-void RealPortalBridge::DropPending() {
-  pending_.reset();
-  std::lock_guard lock(mu_);
-  for (PendingWrite& w : writes_) w.in_flight = false;
-}
-
-std::deque<RealPortalBridge::PendingWrite>::iterator RealPortalBridge::InFlightWrite() {
-  return std::find_if(writes_.begin(), writes_.end(),
-                      [](const PendingWrite& w) { return w.in_flight; });
-}
-
-void RealPortalBridge::WriteMissed(std::deque<PendingWrite>::iterator it,
-                                   const std::string& given_up) {
-  it->in_flight = false;
-  const int slot = it->real_slot;
-  const int block = it->block;
-  if (std::any_of(std::next(it), writes_.end(), [&](const PendingWrite& w) {
-        return w.real_slot == slot && w.block == block;
-      })) {
-    writes_.erase(it);  // the game wrote the block again meanwhile: only that version goes out
-    return;
-  }
-  if (++it->attempts >= kWriteAttempts) {
-    Log(given_up);
-    writes_.erase(it);
-    return;
-  }
-  it->retry_at = Now() + options_.write_retry_pause;
-}
+void RealPortalBridge::DropPending() { pending_.reset(); }
 
 // Ready first; activate once the ready is answered (Handle): a portal just plugged in can miss an A
 // sent right after the R (Core of Light #62, TheBiemGamer), and then stays switched off.
@@ -160,7 +130,30 @@ void RealPortalBridge::Step(PortalDevice* real) {
       Log("Hybrid portal: real portal connected");
     }
   }
-  if (!real_) return;
+  const auto close = [&] {
+    if (!closing_.load() || closed_.load()) return;
+    if (!close_at_) {
+      std::lock_guard lock(mu_);
+      close_at_ = Now() + close_limit_;
+    }
+    bool writing = false;
+    for (RealSlot& s : slots_) {
+      if (s.phase != RealSlot::Phase::kMirrored) continue;
+      s.save->Close();
+      writing = writing || s.save->Writing();
+    }
+    if (writing && Now() < *close_at_) return;
+    for (int slot = 0; slot < kMaxFigures; ++slot) {
+      if (slots_[slot].phase == RealSlot::Phase::kMirrored) KeepUnsaved(slot);
+    }
+    {
+      std::lock_guard lock(mu_);
+      closed_.store(true);
+    }
+    closed_cv_.notify_all();
+  };
+  close();
+  if (!real_ || closed_.load()) return;
   for (int i = 0; i < kReportsPerStep; ++i) {
     const Report report = real_->Read();
     if (report[0] == 0) break;
@@ -179,16 +172,12 @@ void RealPortalBridge::Step(PortalDevice* real) {
   if (pending_ && Now() - pending_->sent > kReplyTimeout) {
     const Command timed_out = *pending_;
     pending_.reset();
-    if (timed_out.cmd == 'Q') {
+    if (timed_out.saving) {
+      SaveRead(timed_out.slot, timed_out.block, nullptr);
+    } else if (timed_out.cmd == 'Q') {
       const RealSlot::Phase phase = slots_[timed_out.slot].phase;
       if (phase == RealSlot::Phase::kReading || phase == RealSlot::Phase::kLoading) {
         ReadMissed(timed_out.slot, "no answer");
-      }
-    } else if (timed_out.cmd == 'W') {
-      std::lock_guard lock(mu_);
-      if (const auto it = InFlightWrite(); it != writes_.end()) {
-        WriteMissed(it, "Hybrid portal: block " + std::to_string(it->block) +
-                            " could not be written to the real figure; it is in the backup file");
       }
     } else if (timed_out.cmd == 'M') {
       // A portal from before Trap Team doesn't know the command: no speaker. One that answered it before keeps its
@@ -271,8 +260,13 @@ void RealPortalBridge::Handle(const Report& report) {
       const int slot = report[1] & 0x0F;
       const int block = report[2];
       if (slot != pending_->slot || block != pending_->block) break;
+      const bool saving = pending_->saving;
       pending_.reset();
       RealSlot& s = slots_[slot];
+      if (saving) {
+        SaveRead(slot, block, (report[1] & 0x10) ? report.data() + 3 : nullptr);
+        break;
+      }
       if (s.phase != RealSlot::Phase::kReading && s.phase != RealSlot::Phase::kLoading) break;
       if (block >= int(kBlockCount) || s.read.test(size_t(block))) break;
       if (!(report[1] & 0x10)) {
@@ -285,7 +279,7 @@ void RealPortalBridge::Handle(const Report& report) {
       if (s.phase == RealSlot::Phase::kReading) {
         bool early = true;
         for (int b = 0; b < kEarlyBlocks; ++b) early = early && s.read.test(size_t(b));
-        if (early) Place(slot);
+        if (early && (!s.unsaved || s.read.all())) Place(slot);
       } else {
         Fill(slot, block);
       }
@@ -295,24 +289,13 @@ void RealPortalBridge::Handle(const Report& report) {
       }
       break;
     }
-    case 0x57: {  // a block write: 57, slot | 10 if it was written, block
+    case 0x57:  // a block write: 57, slot | 10 if it was written, block
       last_alive_ = Now();
-      if (!pending_ || pending_->cmd != 'W') break;
-      const int slot = report[1] & 0x0F;
-      const int block = report[2];
-      if (slot != pending_->slot || block != pending_->block) break;
-      pending_.reset();
-      std::lock_guard lock(mu_);
-      const auto it = InFlightWrite();
-      if (it == writes_.end() || it->real_slot != slot || it->block != block) break;
-      if (report[1] & 0x10) {
-        writes_.erase(it);
-      } else {
-        WriteMissed(it, "Hybrid portal: the real portal refused block " + std::to_string(block) +
-                            "; it is in the backup file");
+      // Whatever it says: the games don't look at the flag either, the block is read back next.
+      if (pending_ && pending_->cmd == 'W' && pending_->slot == (report[1] & 0x0F) && pending_->block == report[2]) {
+        pending_.reset();
       }
       break;
-    }
     default:
       break;  // ready / activate replies and anything else
   }
@@ -335,35 +318,106 @@ void RealPortalBridge::HandleStatus(const Report& report) {
   }
 }
 
-bool RealPortalBridge::Outgoing(Report& report) {
-  const int slot = report[1], block = report[2];
-  const std::optional<WrittenFigure> copy = emulated_->Loading(CopyOf(slot));
-  if (!copy || UidOf(*copy) != slots_[size_t(slot)].uid) return true;
-  const auto now = copy->begin() + block * kBlockSize;
-  const bool known = copy->known[size_t(block)];
-  if (known && std::equal(now, now + kBlockSize, report.begin() + 3)) return true;
-  std::copy_n(now, kBlockSize, report.begin() + 3);
-  {
-    std::lock_guard lock(mu_);
-    std::copy_n(now, kBlockSize, written_[size_t(slot)].begin() + block * kBlockSize);
-    if (const auto it = InFlightWrite(); it != writes_.end()) {
-      std::copy_n(now, kBlockSize, it->bytes.begin());
-      if (!known) writes_.erase(it);
+bool RealPortalBridge::SendSave(Clock::time_point now) {
+  if (now - last_light_ < kLightSettles) return false;
+  for (int slot = 0; slot < kMaxFigures; ++slot) {
+    RealSlot& s = slots_[slot];
+    if (s.phase != RealSlot::Phase::kMirrored) continue;
+    {
+      std::lock_guard lock(mu_);
+      if (changed_[slot]) {
+        changed_[slot] = false;
+        s.save->Want(written_[slot], wrote_[slot], changed_at_[slot]);
+      }
     }
-    if (!known) {
-      game_wrote_[size_t(slot)].reset(size_t(block));
-      have_[size_t(slot)].reset(size_t(block));
-    }
+    const std::optional<ToySave::Command> next = s.save->Next(now);
+    SaveEvents(slot);
+    if (!next) continue;
+    // Never the identity blocks or a sector trailer, whatever the save says.
+    if (next->write && !Writable(next->block)) continue;
+    Report report = Make({uint8_t(next->write ? 'W' : 'Q'), uint8_t(slot), uint8_t(next->block)});
+    if (next->write) std::copy(next->bytes.begin(), next->bytes.end(), report.begin() + 3);
+    pending_ = Command{report[0], slot, next->block, now, !next->write};
+    real_->Write(report);
+    return true;
   }
-  if (known) return true;
-  pending_.reset();
-  Log("Hybrid portal: block " + std::to_string(block) + " of real slot " + std::to_string(slot) +
-      " not written: it hasn't been read from the toy yet");
   return false;
 }
 
+void RealPortalBridge::SaveRead(int real_slot, int block, const uint8_t* bytes) {
+  RealSlot& s = slots_[real_slot];
+  if (s.phase != RealSlot::Phase::kMirrored) return;
+  if (bytes) {
+    s.save->BlockRead(block, bytes, Now());
+  } else {
+    s.save->ReadMissed(Now());
+  }
+  SaveEvents(real_slot);
+}
+
+void RealPortalBridge::SaveEvents(int real_slot) {
+  RealSlot& s = slots_[real_slot];
+  switch (s.save->TakeEvent()) {
+    case ToySave::Event::kNone:
+      return;
+    case ToySave::Event::kGaveUp:
+      Log("Hybrid portal: block " + std::to_string(s.save->failed_block()) + " of " + s.name + " could not be written and read back; " +
+          "its other save area stays as it is, and the backup file has the save");
+      KeepUnsaved(real_slot);
+      if (!s.told && options_.on_save) options_.on_save(s.name, false);
+      s.told = true;
+      return;
+    case ToySave::Event::kOtherToy:
+      Gone(real_slot, "holds another toy now");  // the next status report brings it in
+      return;
+    case ToySave::Event::kSaved:
+      break;
+  }
+  Log("Hybrid portal: " + s.name + " has its last save now");
+  KeepUnsaved(real_slot);
+  if (s.told && options_.on_save) options_.on_save(s.name, true);
+  s.told = false;
+}
+
+std::filesystem::path RealPortalBridge::UnsavedPath(const std::filesystem::path& source) {
+  std::filesystem::path path = source;
+  return path.replace_extension(".unsaved");  // no figure file to the menu and the launcher
+}
+
+bool RealPortalBridge::KeepUnsaved(int real_slot) {
+  const RealSlot& s = slots_[real_slot];
+  if (s.phase != RealSlot::Phase::kMirrored) return false;
+  ToySave save = *s.save;
+  {
+    std::lock_guard lock(mu_);
+    if (changed_[real_slot]) save.Want(written_[real_slot], wrote_[real_slot], changed_at_[real_slot]);
+  }
+  const std::optional<UnsavedToy> rest = save.Rest();
+  if (s.source.empty()) return rest.has_value();
+  std::error_code ec;
+  if (!rest) {
+    std::filesystem::remove(UnsavedPath(s.source), ec);
+  } else if (!SaveUnsavedToy(UnsavedPath(s.source), *rest)) {
+    Log("Hybrid portal: could not keep what " + s.name + " goes without");
+  }
+  return rest.has_value();
+}
+
+void RealPortalBridge::Close(std::chrono::milliseconds limit) {
+  std::lock_guard lock(mu_);
+  close_limit_ = limit;
+  closing_.store(true);
+}
+
+bool RealPortalBridge::CloseAndWait(std::chrono::milliseconds limit) {
+  Close(limit);
+  std::unique_lock lock(mu_);
+  // A little longer than the bridge gives itself, so it can keep what is missing.
+  return closed_cv_.wait_for(lock, limit + std::chrono::milliseconds(500), [&] { return closed_.load(); });
+}
+
 void RealPortalBridge::SendNext() {
-  if (wake_ != Wake::kActive) return;  // nothing goes out before the portal is on
+  if (wake_ != Wake::kActive || closed_.load()) return;  // nothing goes out before the portal is on, or after Close
   const Clock::time_point now = Now();
   const auto read = [&](int slot, int block) {
     switch_since_read_ = false;
@@ -383,31 +437,9 @@ void RealPortalBridge::SendNext() {
       return;
     }
   }
-  // Writes next, so the real figure keeps up with the game; then figures still being read. The
-  // write goes out after the lock is released: the game's thread takes it for OnEmulatedWrite.
-  std::optional<Report> write;
-  {
-    std::lock_guard lock(mu_);
-    while (!writes_.empty() && !mirrored_[writes_.front().real_slot]) writes_.pop_front();
-    // Each figure's writes go out in their order (a toy's save is several blocks). One waiting out
-    // its pause after a refusal holds up only the writes of its own figure; the other figures',
-    // reads and lights go on meanwhile.
-    std::array<bool, kMaxFigures> held{};
-    for (PendingWrite& w : writes_) {
-      if (held[size_t(w.real_slot)]) continue;
-      held[size_t(w.real_slot)] = true;
-      if (!mirrored_[size_t(w.real_slot)] || now < w.retry_at) continue;
-      write = Make({'W', uint8_t(w.real_slot), uint8_t(w.block)});
-      std::copy(w.bytes.begin(), w.bytes.end(), write->begin() + 3);
-      w.in_flight = true;
-      pending_ = Command{'W', w.real_slot, w.block, Now()};
-      break;
-    }
-  }
-  if (write) {
-    if (Outgoing(*write)) real_->Write(*write);
-    return;
-  }
+  // Writes next, so the real figure keeps up with the game; then figures still being read. A toy's save waiting out a
+  // pause holds up only itself.
+  if (SendSave(now)) return;
   // The game's lights before the reads, at most one per kLightInterval: they used to wait until no
   // figure was being read, so a trap's light, which Trap Team pulses while it reads the trap, stayed
   // as it was for the 10 s of a whole read and then jumped to the last state (Core of Light #153).
@@ -621,6 +653,23 @@ void RealPortalBridge::Place(int real_slot) {
       }
     }
   }
+  // It went away without its last save: finished now if it is still exactly as it was left, else the toy is what counts
+  // (played on a console meanwhile, for one). Read whole first, so the game gets the one or the other.
+  FigureData state = s.data;
+  if (!s.source.empty()) {
+    if (!s.unsaved && !s.read.all()) {
+      if (const std::optional<UnsavedToy> kept = LoadUnsavedToy(UnsavedPath(s.source)); kept && UidOf(kept->left) == s.uid) {
+        s.unsaved = std::make_unique<UnsavedToy>(*kept);
+        return;  // still kReading; again once every block is there
+      }
+    }
+    if (s.unsaved) {
+      const bool left = s.unsaved->IsLeft(s.data);
+      Log("Hybrid portal: " + s.name + (left ? " is as it was left without its last save; that is finished now"
+                                             : " went without its last save and has changed since; it stays as it is"));
+      if (left) state = s.unsaved->want;
+    }
+  }
   // Copies fill the emulated portal from the top, the portal menu from the bottom.
   int target = -1;
   for (int slot = kMaxFigures - 1; slot >= 0; --slot) {
@@ -629,10 +678,14 @@ void RealPortalBridge::Place(int real_slot) {
       break;
     }
   }
+  if (s.unsaved && target >= 0) {
+    KeepOldBackup(s, state);
+    if (!SaveFigureFileAtomic(s.source, state)) Log("Hybrid portal: could not save the backup of " + s.name);
+  }
   // Loading: the blocks still to come are read while the game reads the copy. The backup file is
   // written once the copy is whole (Finish); the source marks the file as in use meanwhile.
   if (target < 0 ||
-      !emulated_->PlaceLoadingFigure(target, s.data, s.read,
+      !emulated_->PlaceLoadingFigure(target, state, s.read,
                                      s.source.empty() ? std::nullopt
                                                       : std::optional<std::filesystem::path>(s.source))) {
     s.phase = RealSlot::Phase::kFailed;
@@ -646,12 +699,39 @@ void RealPortalBridge::Place(int real_slot) {
     game_wrote_[real_slot].reset();
     have_[real_slot] = s.read;
     copy_slot_[real_slot] = target;
-    written_[real_slot] = s.data;  // the blocks not read yet are zero on both sides
+    written_[real_slot] = state;  // the blocks not read yet are zero on both sides
+    wrote_[real_slot] = {};
+    changes_[real_slot] = 0;
+    changed_[real_slot] = false;
     uid_[real_slot] = s.uid;
     mirrored_[real_slot] = true;   // the game's writes go to the toy from now on
   }
   Log("Hybrid portal: " + s.name + " from real slot " + std::to_string(real_slot) +
       " is in emulated slot " + std::to_string(target));
+  if (s.unsaved) {
+    std::error_code ec;
+    if (state == s.data) {
+      std::filesystem::remove(UnsavedPath(s.source), ec);
+      // The last write had arrived after all, only its read back was missing.
+      if (s.unsaved->want == s.data && options_.on_save) options_.on_save(s.name, true);
+    } else {
+      s.told = true;
+      std::lock_guard lock(mu_);
+      // As the games write them: the bodies, then the extra areas' headers, then the main ones'.
+      for (int block = 0; block < int(kBlockCount); ++block) {
+        const auto at = size_t(block) * kBlockSize;
+        if (!Writable(block) || std::equal(state.begin() + at, state.begin() + at + kBlockSize, s.data.begin() + at)) continue;
+        const bool main = block == kMainAreas[0].header || block == kMainAreas[1].header;
+        const bool extra = block == kExtraAreas[0].header || block == kExtraAreas[1].header;
+        wrote_[real_slot][size_t(block)] = std::max(wrote_[real_slot][size_t(block)], main ? 3u : extra ? 2u : 1u);
+      }
+      changes_[real_slot] += 3;
+      changed_[real_slot] = true;
+      changed_at_[real_slot] = Now();
+    }
+    Mirror(real_slot, state);
+    if (s.told) s.save->TellWhenSaved();
+  }
   if (options_.on_arrived) options_.on_arrived(target);
 }
 
@@ -666,46 +746,68 @@ void RealPortalBridge::Fill(int real_slot, int block) {
   have_[real_slot].set(size_t(block));
 }
 
-void RealPortalBridge::Finish(int real_slot) {
-  RealSlot& s = slots_[real_slot];
+void RealPortalBridge::KeepOldBackup(RealSlot& s, const FigureData& state) {
   // A backup with other data than the toy's (played from the portal menu meanwhile, or an older
   // state) is kept under another name rather than overwritten. Once, before the copy is saved there.
-  if (!s.source.empty() && !s.backup_checked) {
-    s.backup_checked = true;
-    std::error_code ec;
-    if (std::filesystem::exists(s.source, ec)) {
-      const std::optional<FigureData> old = LoadFigureFile(s.source);
-      if (!old || *old != s.data) {
-        const std::filesystem::path kept =
-            UniqueFigurePath(options_.backup_dir, s.name + " " + Hex(s.uid) + " before");
-        std::filesystem::rename(s.source, kept, ec);
-        Log("Hybrid portal: the backup of " + s.name + " had other data; kept as " +
-            Utf8Path(kept.filename()));
-      }
+  if (s.source.empty() || s.backup_checked) return;
+  s.backup_checked = true;
+  std::error_code ec;
+  if (!std::filesystem::exists(s.source, ec)) return;
+  const std::optional<FigureData> old = LoadFigureFile(s.source);
+  if (old && *old == state) return;
+  const std::filesystem::path kept = UniqueFigurePath(options_.backup_dir, s.name + " " + Hex(s.uid) + " before");
+  std::filesystem::rename(s.source, kept, ec);
+  Log("Hybrid portal: the backup of " + s.name + " had other data; kept as " + Utf8Path(kept.filename()));
+}
+
+void RealPortalBridge::Mirror(int real_slot, const FigureData& state) {
+  RealSlot& s = slots_[real_slot];
+  {
+    std::lock_guard lock(mu_);
+    for (int block = 0; block < int(kBlockCount); ++block) {
+      if (have_[real_slot][size_t(block)]) continue;
+      std::copy_n(state.begin() + size_t(block) * kBlockSize, kBlockSize,
+                  written_[real_slot].begin() + size_t(block) * kBlockSize);
     }
+    have_[real_slot].set();
+    if (written_[real_slot] != s.data) changed_[real_slot] = true;
   }
-  const auto done = [&] {
-    s.phase = RealSlot::Phase::kMirrored;
-    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(Now() - s.seen).count();
-    Log("Hybrid portal: " + s.name + " read whole in " + std::to_string(ms) + " ms");
-  };
+  s.save = std::make_unique<ToySave>(s.data, options_.save);
+  s.phase = RealSlot::Phase::kMirrored;
+  const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(Now() - s.seen).count();
+  Log("Hybrid portal: " + s.name + " read whole in " + std::to_string(ms) + " ms");
+}
+
+void RealPortalBridge::Finish(int real_slot) {
+  RealSlot& s = slots_[real_slot];
+  KeepOldBackup(s, s.data);
   const int copy = CopyOf(real_slot);
   if (copy < 0 || !emulated_->IsLoading(copy)) {
     // The copy isn't on the emulated portal (taken off meanwhile): the backup gets the toy as read.
     if (!s.source.empty() && !SaveFigureFileAtomic(s.source, s.data)) {
       Log("Hybrid portal: could not save the backup of " + s.name);
     }
-    return done();
+    return Mirror(real_slot, s.data);
   }
   // The copy as it is now (with the game's writes) into the backup file, then the copy is whole;
   // a write that came in between makes FinishLoading refuse, and the newer state is saved.
   for (int attempt = 0; attempt < 3; ++attempt) {
+    const auto changes = [&] {
+      std::lock_guard lock(mu_);
+      return changes_[real_slot];
+    };
+    const uint32_t before = changes();
     const std::optional<FigureData> now = emulated_->Figure(copy);
-    if (!now) return done();
+    if (!now) return Mirror(real_slot, s.data);
     if (!s.source.empty() && !SaveFigureFileAtomic(s.source, *now)) {
       Log("Hybrid portal: could not save the backup of " + s.name);
     }
-    if (emulated_->FinishLoading(copy, *now)) return done();
+    {
+      // What goes onto the toy is the copy as it is, whatever was handed in before it was whole.
+      std::lock_guard lock(mu_);
+      if (changes_[real_slot] == before) written_[real_slot] = *now;
+    }
+    if (emulated_->FinishLoading(copy, *now)) return Mirror(real_slot, *now);
   }
   // The game kept writing: again on the next step (kFinishing).
 }
@@ -742,9 +844,6 @@ void RealPortalBridge::DropCopy(int real_slot) {
     copy_slot_[real_slot] = -1;
     mirrored_[real_slot] = false;
     uid_[real_slot] = 0;
-    writes_.erase(std::remove_if(writes_.begin(), writes_.end(),
-                                 [&](const PendingWrite& w) { return w.real_slot == real_slot; }),
-                  writes_.end());
   }
   if (copy >= 0 && emulated_->IsLoading(copy) &&
       (s.source.empty() || emulated_->Source(copy) == s.source)) {
@@ -766,16 +865,11 @@ void RealPortalBridge::ReadMissed(int real_slot, const char* why) {
 
 void RealPortalBridge::Gone(int real_slot, const char* why) {
   RealSlot& s = slots_[real_slot];
-  size_t dropped = 0;
+  const bool unsaved = KeepUnsaved(real_slot);
   int copy = -1;
   {
     std::lock_guard lock(mu_);
     copy = copy_slot_[real_slot];
-    const auto before = writes_.size();
-    writes_.erase(std::remove_if(writes_.begin(), writes_.end(),
-                                 [&](const PendingWrite& w) { return w.real_slot == real_slot; }),
-                  writes_.end());
-    dropped = before - writes_.size();
     copy_slot_[real_slot] = -1;
     mirrored_[real_slot] = false;
     uid_[real_slot] = 0;
@@ -789,11 +883,14 @@ void RealPortalBridge::Gone(int real_slot, const char* why) {
   }
   if (s.phase == RealSlot::Phase::kMirrored || s.phase == RealSlot::Phase::kLoading ||
       s.phase == RealSlot::Phase::kFinishing) {
-    const bool kept = !s.source.empty() && (s.phase == RealSlot::Phase::kMirrored || SaveOverBackup(s, real_slot));
+    const bool mirrored = s.phase == RealSlot::Phase::kMirrored;
+    const bool kept = !mirrored && SaveOverBackup(s, real_slot);
     Log(std::string("Hybrid portal: real slot ") + std::to_string(real_slot) + " " + why +
-        (dropped ? "; " + std::to_string(dropped) + " blocks not written, " +
-                       (kept ? "they are in the backup" : "the toy has only a part of the game's last save")
+        (unsaved ? "; " + s.name + " goes without its last save" +
+                       (s.source.empty() ? "" : ", which is finished when it is put on again unchanged")
+         : kept  ? "; the game's last writes are in the backup"
                  : std::string()));
+    if (unsaved && !s.told && options_.on_save) options_.on_save(s.name, false);
   }
   s = RealSlot{};
 }
@@ -835,20 +932,9 @@ void RealPortalBridge::OnEmulatedWrite(int emulated_slot, const WrittenFigure& d
       std::copy_n(begin, kBlockSize, old_begin);
       game_wrote_[slot].set(size_t(block));
       if (!Writable(block)) continue;
-      PendingWrite w;
-      w.real_slot = slot;
-      w.block = block;
-      std::copy_n(begin, kBlockSize, w.bytes.begin());
-      // A block queued again replaces its older version that hasn't gone out yet, also one waiting
-      // out its pause after a refusal; one sent and not answered yet stays, the new one goes behind.
-      auto queued = std::find_if(writes_.begin(), writes_.end(), [&](const PendingWrite& p) {
-        return !p.in_flight && p.real_slot == slot && p.block == block;
-      });
-      if (queued != writes_.end()) {
-        queued->bytes = w.bytes;
-      } else {
-        writes_.push_back(w);
-      }
+      wrote_[slot][size_t(block)] = ++changes_[slot];
+      changed_[slot] = true;
+      changed_at_[slot] = Now();
     }
     return;
   }

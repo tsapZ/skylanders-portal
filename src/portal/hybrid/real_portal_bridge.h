@@ -22,16 +22,18 @@
 #include <atomic>
 #include <bitset>
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
-#include <deque>
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "portal/hybrid/toy_save.h"
 #include "portal/portal_device.h"
 #include "portal/software/software_portal.h"
 
@@ -55,10 +57,11 @@ class RealPortalBridge {
     // A block the real portal couldn't read (or didn't answer for) is asked for again after this
     // pause, up to 12 times a block, before the figure is given up (TrapTeamRecomp #22).
     std::chrono::milliseconds read_retry_pause{150};
-    // A block write the real portal refused (or didn't answer) goes out again after this pause, up
-    // to kWriteAttempts times; three tries in a row came and went within a moment of an older
-    // portal not taking writes (the owner's test 2026-11-12, a Legendary Trigger Happy block).
-    std::chrono::milliseconds write_retry_pause{150};
+    // How a save goes onto a toy: the pauses, tries and rounds (toy_save.h).
+    ToySave::Limits save;
+    // A toy's last save isn't on it (its name): a block wouldn't take, or it was lifted too early; `saved`: it is now,
+    // after all. Called on the bridge's thread. Optional.
+    std::function<void(const std::string& name, bool saved)> on_save;
     // The trap light as on the Wii U and the Xbox One (Core of Light #153, asked per light so the
     // setting can change while the game runs; null or false: as the Xbox 360 game sends it). The
     // Xbox 360 Trap Team lights the trap full white once when it reads the trap and sends its
@@ -82,6 +85,14 @@ class RealPortalBridge {
   // changed, for writing to the real figure. A block not in `data.known` had not come from the toy yet when the game wrote:
   // the zeros there are nobody's.
   void OnEmulatedWrite(int emulated_slot, const WrittenFigure& data);
+
+  // Before the game closes or the portal's mode changes: a save area being written is finished first, at most `limit`
+  // from the next step on; nothing else is written to a toy from then on. What a toy goes without is kept beside its
+  // backup file and finished the next time it is put on, if it is unchanged then (UnsavedToy).
+  void Close(std::chrono::milliseconds limit);
+  bool Closed() const { return closed_.load(); }
+  // Close, and waits until that is done (another thread keeps stepping). false: it took longer than `limit`.
+  bool CloseAndWait(std::chrono::milliseconds limit);
 
   // The game's light commands ('C', and Trap Team's 'J' and 'L') for the portal: the newest per
   // command and side goes to the real portal once it is active, and again after it is set up anew.
@@ -139,40 +150,38 @@ class RealPortalBridge {
     uint32_t uid = 0;
     std::string name;
     std::filesystem::path source;  // the backup file, the copy's identity
-    bool backup_checked = false;   // an older backup with other data was kept aside (Finish)
-  };
-  struct PendingWrite {
-    int real_slot = 0;
-    int block = 0;
-    std::array<uint8_t, kBlockSize> bytes{};
-    int attempts = 0;
-    std::chrono::steady_clock::time_point retry_at{};  // not sent again before this
-    bool in_flight = false;  // sent, the real portal's answer not in yet
+    bool backup_checked = false;   // an older backup with other data was kept aside (KeepOldBackup)
+    std::unique_ptr<UnsavedToy> unsaved;  // what it went away without last time: read whole before the game sees it
+    std::unique_ptr<ToySave> save;        // kMirrored: the game's saves on their way to it
+    bool told = false;             // Options::on_save said that a save isn't on it
   };
   struct Command {
     uint8_t cmd = 0;
     int slot = 0;
     int block = 0;
     Clock::time_point sent;
+    bool saving = false;  // a 'Q' that reads back a written block
   };
 
   void Log(const std::string& text) const;
-  // Forgets the command waiting for its answer (the portal is set up anew or replaced); a write it
-  // was goes out again.
+  // Forgets the command waiting for its answer (the portal is set up anew or replaced).
   void DropPending();
-  // Under mu_: the write sent last, its answer not in yet, or writes_.end().
-  std::deque<PendingWrite>::iterator InFlightWrite();
-  // Under mu_: the write `it` was refused or not answered. A newer version of its block queued
-  // behind it takes its place; otherwise it goes out again after the pause, and after kWriteAttempts
-  // tries it is given up with `given_up` in the log (the backup file has it).
-  void WriteMissed(std::deque<PendingWrite>::iterator it, const std::string& given_up);
   void SetUpPortal();
   void Handle(const Report& report);
   void HandleStatus(const Report& report);
   void SendNext();
-  // The last look at a write (`report`, the one in flight) before it leaves: nothing goes onto a toy still being read but
-  // a block its copy has, from the toy or from the game, and as the copy has it now. False: dropped.
-  bool Outgoing(Report& report);
+  // The next command of a save on its way to a toy; false: none is due.
+  bool SendSave(Clock::time_point now);
+  // The read back of a written block came (`bytes`) or not (null).
+  void SaveRead(int real_slot, int block, const uint8_t* bytes);
+  void SaveEvents(int real_slot);
+  // What the toy goes without now, into the file beside its backup, or that file away. True: something is missing.
+  bool KeepUnsaved(int real_slot);
+  static std::filesystem::path UnsavedPath(const std::filesystem::path& source);
+  // The toy is whole: `state` is the figure as the game has it.
+  void Mirror(int real_slot, const FigureData& state);
+  // A backup with other data than `state` is kept under another name. Once per toy put on.
+  void KeepOldBackup(RealSlot& s, const FigureData& state);
   // The first block of a toy not read yet, -1 if none (a block the game waits for goes first, in
   // SendNext).
   int NextBlock(int real_slot) const;
@@ -210,6 +219,7 @@ class RealPortalBridge {
   std::array<RealSlot, kMaxFigures> slots_{};
   std::optional<Command> pending_;
   Clock::time_point last_light_{};
+  std::optional<Clock::time_point> close_at_;  // Close: not later than this
   uint16_t last_light_key_ = 0;  // TakeLight's turn: the key of the light sent last
   Wake wake_ = Wake::kActive;
   Clock::time_point last_alive_{};  // the last sign of an active real portal
@@ -226,7 +236,17 @@ class RealPortalBridge {
   std::array<std::bitset<kBlockCount>, kMaxFigures> have_{};  // the blocks of written_ from the toy or the game
   std::array<uint32_t, kMaxFigures> uid_{};
   std::array<bool, kMaxFigures> mirrored_{};
-  std::deque<PendingWrite> writes_;
+  // The game's changes to written_: a number per block that grows with each one, when the last one was, and whether the
+  // toy's save has seen it.
+  std::array<std::array<uint32_t, kBlockCount>, kMaxFigures> wrote_{};
+  std::array<uint32_t, kMaxFigures> changes_{};
+  std::array<Clock::time_point, kMaxFigures> changed_at_{};
+  std::array<bool, kMaxFigures> changed_{};
+  // Close: the time it may take, from the first step that sees it (bridge thread).
+  std::atomic<bool> closing_{false};
+  std::atomic<bool> closed_{false};
+  std::chrono::milliseconds close_limit_{};
+  std::condition_variable closed_cv_;
   // The newest light per command and side (C: one, J / L: per side byte), and whether it still has
   // to go out.
   std::map<uint16_t, std::pair<Report, bool>> lights_;

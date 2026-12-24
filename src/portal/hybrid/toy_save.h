@@ -1,0 +1,121 @@
+#pragma once
+
+#include <array>
+#include <bitset>
+#include <chrono>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+
+#include "portal/portal_device.h"
+#include "portal/save_area.h"
+
+namespace skylanders::portal {
+
+// The part of the last save a toy went away without, kept beside its backup file.
+struct UnsavedToy {
+  FigureData left{};  // the toy as the last write left it
+  FigureData want{};  // as it should be: finished saves only
+  int unsure = -1;    // a block written last and not read back: the toy may hold anything there
+  // Whether `toy`, just read, is still exactly as it was left.
+  bool IsLeft(const FigureData& toy) const;
+};
+bool SaveUnsavedToy(const std::filesystem::path& path, const UnsavedToy& unsaved);
+std::optional<UnsavedToy> LoadUnsavedToy(const std::filesystem::path& path);  // nullopt: none, or not one
+
+// Brings a game's saves onto one real toy the way the games do it on a console (read in Spyro's Adventure's and Imaginators'
+// code, 2026-12-24), so the toy keeps one whole save area whatever happens:
+//   - only finished saves, and only the blocks that differ, one save area after the other, the older one on the toy first;
+//   - an area's body first, its header last, and every block read back and compared before the next one;
+//   - no header after a block that wouldn't take, and nothing in any other area until that one is whole.
+// And one thing the games don't do: before an area is begun the toy's number (block 0) is read again, so a save can't land
+// on another toy that was put there while the PC was too busy to see the change.
+// The game itself sees every write to the emulated copy succeed at once and goes on to its other area, so it can't do this.
+// No portal and no threads in here: the owner sends what Next gives and says what came back.
+class ToySave {
+ public:
+  using Clock = std::chrono::steady_clock;
+  struct Limits {
+    std::chrono::milliseconds pause{150};  // before a block is written or read again
+    int tries = 5;                         // writes of one block that read back wrong (the games' number)
+    int reads = 5;                         // unanswered or refused read backs after one write
+    // After a round that failed the next one comes by itself after this, `rounds` times, or at the game's next save.
+    std::chrono::milliseconds round_pause{5000};
+    int rounds = 3;
+    // A figure whose save areas this doesn't know: its save counts as finished when the game has written nothing for so long.
+    std::chrono::milliseconds quiet{500};
+    // Known areas whose checksums stay wrong though the header was written last (nothing seen does that).
+    std::chrono::milliseconds quiet_wrong{3000};
+  };
+  // The next command for the toy. The toy is taken to hold neither the old nor the new block from a write on until it is
+  // read back.
+  struct Command {
+    bool write = false;
+    int block = 0;
+    std::array<uint8_t, kBlockSize> bytes{};  // write only
+  };
+  enum class Event { kNone, kGaveUp, kSaved, kOtherToy };
+
+  ToySave() = default;
+  ToySave(const FigureData& toy, const Limits& limits);  // `toy`: every block as read from it
+
+  // The figure as the game has it now. `wrote`: for each block a number that grows with every change of the game's, 0 for
+  // none; `at`: when the last one was. Only after a change.
+  void Want(const FigureData& want, const std::array<uint32_t, kBlockCount>& wrote, Clock::time_point at);
+  // Event::kSaved once the toy has every finished save, also without a failure before.
+  void TellWhenSaved() { tell_ = true; }
+  // From now on only the area it is at is finished, no other one is begun.
+  void Close() { closing_ = true; }
+
+  std::optional<Command> Next(Clock::time_point now);
+  void BlockRead(int block, const uint8_t* bytes, Clock::time_point now);  // the answer to a read
+  void ReadMissed(Clock::time_point now);                                  // a read refused or unanswered
+  // A write needs no answer here: refused, unanswered or taken, the read back that comes next decides.
+
+  // An area is begun and not whole, and is worked on (not waiting for its next round).
+  bool Writing() const { return area_ && !waiting_; }
+  // What the toy would go without if it were lifted now; nullopt when it has every finished save.
+  std::optional<UnsavedToy> Rest() const;
+  const FigureData& toy() const { return toy_; }
+  int failed_block() const { return failed_block_; }
+  // What happened since the last call.
+  Event TakeEvent();
+
+ private:
+  bool Differs(const SaveArea& area) const;
+  // The area's save is finished in want_: its checksums are right, or for one without known ones the game went quiet.
+  bool Finished(const SaveArea& area, const SaveArea* other, Clock::time_point now) const;
+  bool HeaderLast(const SaveArea& area) const;
+  uint32_t LastWrote(const SaveArea& area) const;
+  void Look(Clock::time_point now);  // refreshes the area being written, or picks the next one
+  void Take(const SaveArea& area);
+  int NextBlock() const;
+  void GiveUp(int block, Clock::time_point now);
+
+  Limits limits_;
+  FigureData toy_{};
+  std::bitset<kBlockCount> unsure_;
+  FigureData want_{};
+  std::array<uint32_t, kBlockCount> wrote_{};
+  Clock::time_point changed_{};
+  bool closing_ = false;
+
+  SaveAreas toy_areas_, want_areas_;  // as at the last Look
+  SaveLayout layout_ = SaveLayout::kUnknown;
+  bool look_ = false;                       // want_ or the toy changed since the last Look
+  std::optional<Clock::time_point> again_;  // Look again then: a save isn't finished yet
+
+  std::optional<SaveArea> area_;  // being written
+  FigureData save_{};             // what it gets: only the area's blocks count
+  bool begun_ = false;            // a write of it went out
+  bool same_toy_ = false;         // block 0 was read again for this round
+  int block_ = -1;                // the block of the last command
+  int tries_ = 0, reads_ = 0, round_ = 0;
+  bool waiting_ = false;  // given up, until pause_
+  Clock::time_point pause_{};
+  int failed_block_ = -1;
+  bool tell_ = false;  // kGaveUp was the last news, or TellWhenSaved
+  Event event_ = Event::kNone;
+};
+
+}  // namespace skylanders::portal
