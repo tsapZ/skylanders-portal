@@ -79,6 +79,7 @@ void PauseGameWhileMenuOpen(bool pause);
 void SetPortalMenuConfigPath(std::filesystem::path config_path);
 
 // Frees the menu's textures; call before the immediate drawer goes away (ReXApp::OnShutdown).
+// A window that is closed never comes here: closing.h.
 void ShutdownPortalMenu();
 
 // A figure's picture.

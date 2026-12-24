@@ -30,6 +30,7 @@
 #include "portal/figure_catalog.h"
 #include "portal/figure_file.h"
 #include "portal/figure_stats.h"
+#include "portal_rex/closing.h"
 #include "portal_rex/network_figures.h"
 #include "portal_rex/one_copy_guard.h"
 #include "portal_rex/settings_menu.h"
@@ -1236,6 +1237,7 @@ void InstallPortal(const std::filesystem::path& default_figures_dir) {
   }
 
   SwitchPortalMode(REXCVAR_GET(portal_mode));
+  WatchForWindowsShutdown();
   // portal_audio = "pc": the PC's speaker stream opens now, as the software portal's does, not on the
   // game's thread at the first word a trapped villain says (opening an audio device takes a moment).
   if (REXCVAR_GET(portal_audio) == "pc") PcSpeakerSink();

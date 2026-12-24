@@ -1,0 +1,63 @@
+// finish_once: the work before the end of the program is done once, and the end waits for it only so long.
+#include <atomic>
+#include <chrono>
+#include <memory>
+#include <thread>
+
+#include "portal/finish_once.h"
+#include "test_util.h"
+
+using skylanders::portal::FinishOnce;
+using namespace std::chrono_literals;
+
+int main() {
+  const auto now = [] { return std::chrono::steady_clock::now(); };
+  {
+    // Nothing to do: quick. Once, however often the program ends (the window's X, then the teardown).
+    FinishOnce once;
+    std::atomic<int> runs{0};
+    const auto begin = now();
+    CHECK(once.Run([&] { ++runs; }, 5000ms));
+    CHECK(once.Run([&] { ++runs; }, 5000ms));
+    CHECK(now() - begin < 1000ms);
+    CHECK(runs == 1);
+  }
+  {
+    // A second call while the first one works waits for the same work (Windows shuts down while the window closes).
+    FinishOnce once;
+    std::atomic<int> runs{0};
+    std::atomic<bool> through{false};
+    std::thread other([&] {
+      once.Run([&] {
+        ++runs;
+        std::this_thread::sleep_for(200ms);
+        through = true;
+      }, 5000ms);
+    });
+    while (runs == 0) std::this_thread::yield();
+    CHECK(once.Run([&] { ++runs; }, 5000ms));
+    CHECK(through);
+    CHECK(runs == 1);
+    other.join();
+  }
+  {
+    // Work that hangs holds nobody up, and may outlive the object.
+    auto stop = std::make_shared<std::atomic<bool>>(false);
+    auto ended = std::make_shared<std::atomic<bool>>(false);
+    const auto begin = now();
+    {
+      FinishOnce once;
+      CHECK(!once.Run([stop, ended] {
+        while (!*stop) std::this_thread::sleep_for(1ms);
+        *ended = true;
+      }, 100ms));
+      CHECK(!once.Run([] {}, 0ms));
+    }
+    CHECK(now() - begin >= 100ms);
+    CHECK(now() - begin < 3000ms);
+    *stop = true;
+    while (!*ended) std::this_thread::sleep_for(1ms);
+    std::this_thread::sleep_for(50ms);  // its last lines, on the state it shares
+  }
+  return Finish("finish_once");
+}

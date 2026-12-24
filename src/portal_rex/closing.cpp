@@ -1,0 +1,86 @@
+#include "portal_rex/closing.h"
+
+#include <atomic>
+#include <chrono>
+#include <thread>
+
+#include <rex/logging.h>
+
+#include "portal/finish_once.h"
+#include "portal_rex/no_healing.h"
+#include "portal_rex/portal_rex.h"
+
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
+namespace skylanders {
+
+namespace {
+
+// The toy's save has its own three seconds in it (portal_rex.cpp kToySaveLimit). Windows gives a program five when it
+// shuts down, and calls a window that is quiet for five not responding.
+constexpr std::chrono::milliseconds kClosingLimit{4500};
+
+
+#if defined(_WIN32)
+LRESULT CALLBACK ShutdownWindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
+  if (message == WM_QUERYENDSESSION) return TRUE;
+  if (message == WM_ENDSESSION) {
+    if (wparam) FinishBeforeClosing("Windows shuts down");
+    return 0;
+  }
+  return DefWindowProcW(window, message, wparam, lparam);
+}
+#endif
+
+}  // namespace
+
+void FinishBeforeClosing(const char* why) {
+  static portal::FinishOnce once;
+  static std::atomic<bool> said{false};
+  const auto begin = std::chrono::steady_clock::now();
+  const bool through = once.Run(
+      [] {
+        run::KeepHealth();
+        TurnRealPortalLightsOff();
+      },
+      kClosingLimit);
+  if (said.exchange(true)) return;
+  const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - begin);
+  if (through) {
+    REXLOG_INFO("Closing ({}): the real portal and the health finished after {} ms", why, took.count());
+  } else {
+    REXLOG_WARN("Closing ({}): not finished after {} ms, closing all the same", why, took.count());
+  }
+}
+
+void WatchForWindowsShutdown() {
+#if defined(_WIN32)
+  static std::atomic<bool> started{false};
+  if (started.exchange(true)) return;
+  // SDL answers neither message, so a hidden window of its own; on a thread of its own, as the game's may be busy.
+  std::thread([] {
+    WNDCLASSEXW window_class{sizeof(window_class)};
+    window_class.lpfnWndProc = ShutdownWindowProc;
+    window_class.hInstance = GetModuleHandleW(nullptr);
+    window_class.lpszClassName = L"SkylandersShutdownWatch";
+    if (!RegisterClassExW(&window_class) ||
+        !CreateWindowExW(WS_EX_TOOLWINDOW, window_class.lpszClassName, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
+                         window_class.hInstance, nullptr)) {
+      REXLOG_WARN("Closing: a shutdown of Windows can't be seen (error {})", GetLastError());
+      return;
+    }
+    MSG message;
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) DispatchMessageW(&message);
+  }).detach();
+#endif
+}
+
+}  // namespace skylanders
