@@ -58,10 +58,7 @@ void FinishBeforeClosing(const char* why) {
   static std::atomic<bool> said{false};
   const auto begin = std::chrono::steady_clock::now();
   const bool through = once.Run(
-      [] {
-        run::KeepHealth();
-        TurnRealPortalLightsOff();
-      },
+      portal::ClosingWork{&FinishRealToySaves, &run::KeepHealth, &TurnRealPortalLightsOff},
       kClosingLimit);
   if (said.exchange(true)) return;
   const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - begin);

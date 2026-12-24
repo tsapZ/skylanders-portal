@@ -2,6 +2,7 @@
 #include <atomic>
 #include <chrono>
 #include <memory>
+#include <string>
 #include <thread>
 
 #include "portal/finish_once.h"
@@ -11,6 +12,14 @@ using skylanders::portal::FinishOnce;
 using namespace std::chrono_literals;
 
 int main() {
+  {
+    // The toy first; the health kept is the one after the wait for it.
+    std::string order;
+    int health = 100, kept = 0;
+    skylanders::portal::ClosingWork{[&] { order += 't', health = 60; }, [&] { order += 'h', kept = health; }, [&] { order += 'l'; }}();
+    CHECK(order == "thl");
+    CHECK(kept == 60);
+  }
   const auto now = [] { return std::chrono::steady_clock::now(); };
   {
     // Nothing to do: quick. Once, however often the program ends (the window's X, then the teardown).

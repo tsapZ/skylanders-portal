@@ -1344,15 +1344,16 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path) {
   return true;
 }
 
+void FinishRealToySaves() {
+  portal::RealPortalBridge* bridge = g_bridge.load();
+  if (bridge && g_bridge_has_real.load() && !bridge->CloseAndWait(kToySaveLimit)) {
+    REXLOG_WARN("Hybrid portal: closing without waiting any longer for the toy's save");
+  }
+}
+
 void TurnRealPortalLightsOff() {
   // Automatic: the bridge forgets the game's lights first, so none it still holds goes out after.
-  if (portal::RealPortalBridge* bridge = g_bridge.load()) {
-    // A toy being written gets that save area whole first: closing in the middle left half of one on it.
-    if (g_bridge_has_real.load() && !bridge->CloseAndWait(kToySaveLimit)) {
-      REXLOG_WARN("Hybrid portal: closing without waiting any longer for the toy's save");
-    }
-    bridge->DropLights();
-  }
+  if (portal::RealPortalBridge* bridge = g_bridge.load()) bridge->DropLights();
   portal::UsbPortal* usb = g_usb_portal.load();
   if (!usb) return;
   if (const int lights = usb->LightsOff(); lights > 0) {
