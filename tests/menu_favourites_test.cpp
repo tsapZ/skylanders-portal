@@ -1,8 +1,11 @@
 // menu_favourites: the favourites file and the characters it picks (SkylandersCoreOfLight #93).
 
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "portal/figure_catalog.h"
@@ -98,7 +101,22 @@ int main() {
   CHECK(PickedVersion(versions, "Spy") == "Spy (Series 2)");
   CHECK(PickedVersion(versions, "Sp").empty() && PickedVersion({}, "Spyro").empty());
 
-  CHECK(SeriesOf("Spyro") == 1 && SeriesOf("Spyro (Series 2)") == 2);
+  // One per tab too ("Spyro @ Giants"), apart from the character's own.
+  SetPickedVersion(versions, "Spyro @ Giants", "Spyro (Series 2)");
+  SetPickedVersion(versions, "Spyro", "Dark Spyro");
+  CHECK(PickedVersion(versions, "Spyro @ Giants") == "Spyro (Series 2)" && PickedVersion(versions, "Spyro") == "Dark Spyro");
+
+  // The portal menu keeps a card's version by its catalog name and steps on from there: with two of the same name on one
+  // card it would never get past the first.
+  std::set<std::pair<std::string, std::string>> on_cards;
+  for (const SkylanderInfo& sky : AllSkylanders()) {
+    if (sky.category == "Items" || sky.category == "Creation Crystals" || GetSwapperHalf(sky) == SwapperHalf::kBottom) continue;
+    const bool is_new = on_cards.emplace(FavouriteName(sky), std::string(sky.name)).second;
+    if (!is_new) std::printf("twice on one card: %s\n", std::string(sky.name).c_str());
+    CHECK(is_new);
+  }
+
+  CHECK(SeriesOf("Spyro") == 1 &&SeriesOf("Spyro (Series 2)") == 2);
   CHECK(SeriesOf("Tidal Wave Gill Grunt (Series 4)") == 4 && SeriesOf("Broken (Series ") == 1);
 
   fs::remove_all(dir, ec);
