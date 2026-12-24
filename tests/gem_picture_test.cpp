@@ -40,6 +40,38 @@ int main() {
     CHECK(ShapePicture(page, 100, 30, 30, 20, 40, 64, 0.5f, {200, 100, 50}, {1, 2, 3})[(32 * 64 + 32) * 4] == 1);
   }
 
+  // The same letter cut out: its colour everywhere, only the letter covers.
+  {
+    std::vector<uint8_t> page(100 * 60, 0);
+    for (int y = 10; y < 50; ++y) std::fill_n(page.begin() + y * 100 + 40, 20, uint8_t(255));
+    std::vector<uint8_t> out = ShapePicture(page, 100, 40, 10, 20, 40, 64, 0.5f, {255, 255, 255}, {0, 0, 0});
+    CutOut(out, {200, 100, 50});
+    const auto at = [&](int x, int y) { return &out[(size_t(y) * 64 + size_t(x)) * 4]; };
+    CHECK(at(32, 32)[0] == 200 && at(32, 32)[2] == 50 && at(32, 32)[3] == 255);
+    CHECK(at(0, 0)[0] == 200 && at(0, 0)[3] == 0);
+  }
+
+  // A picture on a round plate: a 20 x 40 bar in a see-through 100 x 60 picture, half the side high.
+  {
+    std::vector<uint8_t> mark(100 * 60 * 4, 0);
+    for (int y = 5; y < 45; ++y) {
+      for (int x = 70; x < 90; ++x) {
+        uint8_t* p = &mark[(size_t(y) * 100 + size_t(x)) * 4];
+        p[0] = 200, p[1] = 100, p[2] = 50, p[3] = 255;
+      }
+    }
+    const std::vector<uint8_t> out = PlatePicture(mark, 100, 60, 64, 0.5f, {1, 2, 3});
+    const auto at = [&](int x, int y) { return &out[(size_t(y) * 64 + size_t(x)) * 4]; };
+    CHECK(out.size() == 64 * 64 * 4);
+    CHECK(at(32, 17)[0] == 200 && at(32, 46)[0] == 200 && at(32, 14)[0] == 1 && at(32, 49)[0] == 1);
+    CHECK(at(25, 32)[1] == 100 && at(38, 32)[1] == 100 && at(22, 32)[1] == 2 && at(41, 32)[1] == 2);
+    CHECK(at(32, 32)[3] == 255 && at(2, 32)[3] == 255 && at(32, 61)[3] == 255);  // the plate reaches the sides
+    CHECK(at(0, 0)[3] == 0 && at(63, 63)[3] == 0 && at(5, 5)[3] == 0);           // but not the corners
+    // Nothing visible, or fewer bytes than the size says: the empty plate.
+    CHECK(PlatePicture(std::vector<uint8_t>(100 * 60 * 4, 0), 100, 60, 64, 0.5f, {1, 2, 3})[(32 * 64 + 32) * 4] == 1);
+    CHECK(PlatePicture({1, 2, 3}, 100, 60, 64, 0.5f, {1, 2, 3})[(32 * 64 + 32) * 4 + 3] == 255);
+  }
+
   // A tiled 128 x 128 DXT5 texture with smaller levels, as Giants' gems have them, made to show a 256 x 256 picture.
   {
     const FetchWords was = {0x80000002u | (4u << 22) | (2u << 10) | (2u << 13), 0x0829F054u, 127u | (127u << 13),

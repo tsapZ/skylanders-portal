@@ -12,7 +12,7 @@
 
 namespace skylanders::portal {
 
-// Turns the rows of an RGBA picture upside down: the gems' portraits in Giants and Swap Force are stored that way.
+// Turns the rows of an RGBA picture upside down: the gems' portraits from Giants on are stored that way.
 inline void FlipRows(std::vector<uint8_t>& rgba, int width) {
   const size_t row = size_t(width) * 4, rows = row ? rgba.size() / row : 0;
   for (size_t y = 0; y < rows / 2; ++y) {
@@ -57,6 +57,57 @@ inline std::vector<uint8_t> ShapePicture(const std::vector<uint8_t>& page, int s
       const int cover = sum / (kSteps * kSteps);
       uint8_t* at = &out[(size_t(py) * side + px) * 4];
       for (int c = 0; c < 3; ++c) at[c] = uint8_t((ink[c] * cover + background[c] * (255 - cover)) / 255);
+    }
+  }
+  return out;
+}
+
+// `rgba`, white on black (ShapePicture's), as a picture of `ink` alone with nothing around it, for the games whose portraits
+// are cut out.
+inline void CutOut(std::vector<uint8_t>& rgba, std::array<uint8_t, 3> ink) {
+  for (size_t p = 0; p + 3 < rgba.size(); p += 4) {
+    rgba[p + 3] = rgba[p];
+    for (int c = 0; c < 3; ++c) rgba[p + c] = ink[c];
+  }
+}
+
+// A picture (RGBA, `width` x `height`, see-through around what it shows) in the middle of a round plate of the colour
+// `plate` that fills `side` x `side`, what is visible of it `fill` of the side high (or wide, if that is the longer one).
+// The corners are see-through, as SuperChargers' and Imaginators' round portraits. RGBA, top row first.
+inline std::vector<uint8_t> PlatePicture(const std::vector<uint8_t>& mark, int width, int height, int side, float fill,
+                                         std::array<uint8_t, 3> plate) {
+  std::vector<uint8_t> out(size_t(side) * side * 4);
+  int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+  if (width > 0 && height > 0 && mark.size() >= size_t(width) * height * 4) {
+    constexpr uint8_t kVisible = 24;
+    x0 = width, y0 = height;
+    for (int y = 0; y < height; ++y) {
+      for (int x = 0; x < width; ++x) {
+        if (mark[(size_t(y) * width + x) * 4 + 3] < kVisible) continue;
+        x0 = std::min(x0, x), x1 = std::max(x1, x + 1), y0 = std::min(y0, y), y1 = std::max(y1, y + 1);
+      }
+    }
+  }
+  const float w = float(x1 - x0), h = float(y1 - y0), scale = std::max(w, h) / (float(side) * fill);
+  const float left = (w - float(side) * scale) / 2, top = (h - float(side) * scale) / 2, middle = float(side) / 2;
+  constexpr int kSteps = 4;  // looks per pixel and direction
+  for (int py = 0; py < side; ++py) {
+    for (int px = 0; px < side; ++px) {
+      int sum[3] = {}, inside = 0;
+      for (int s = 0; s < kSteps * kSteps; ++s) {
+        const float fx = float(px) + (float(s % kSteps) + 0.5f) / kSteps, fy = float(py) + (float(s / kSteps) + 0.5f) / kSteps;
+        if ((fx - middle) * (fx - middle) + (fy - middle) * (fy - middle) > (middle - 0.5f) * (middle - 0.5f)) continue;
+        ++inside;
+        const float sx = left + fx * scale, sy = top + fy * scale;
+        const uint8_t* from = sx < 0 || sy < 0 || sx >= w || sy >= h
+                                  ? nullptr
+                                  : &mark[(size_t(y0 + int(sy)) * width + size_t(x0 + int(sx))) * 4];
+        const int cover = from ? from[3] : 0;
+        for (int c = 0; c < 3; ++c) sum[c] += ((from ? from[c] : 0) * cover + plate[c] * (255 - cover)) / 255;
+      }
+      uint8_t* at = &out[(size_t(py) * side + px) * 4];
+      for (int c = 0; c < 3; ++c) at[c] = inside ? uint8_t(sum[c] / inside) : plate[c];
+      at[3] = uint8_t(255 * inside / (kSteps * kSteps));
     }
   }
   return out;
