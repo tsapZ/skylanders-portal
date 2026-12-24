@@ -22,6 +22,7 @@
 #include "portal_rex/png_file.h"
 #include "portal_rex/portal_menu_input.h"
 #include "portal_rex/settings_schema.h"
+#include "portal_rex/sharper_pictures.h"
 
 REXCVAR_DEFINE_STRING(button_prompts, "auto", "Input",
                       "The button prompts the game shows: auto (those of the controller used last: "
@@ -184,12 +185,12 @@ std::optional<PromptStyle> StyleNow() {
 
 // The SDK's texture patches (rex/graphics/texture_patch.h): `user` is the table entry. They run on a replacement
 // worker.
-bool PatchTexture(uint64_t, uint32_t width, uint32_t height, const uint8_t*, size_t, std::vector<uint8_t>& dds,
+bool PatchTexture(uint64_t, uint32_t width, uint32_t height, const uint8_t* data, size_t size, std::vector<uint8_t>& dds,
                   void* user) {
   const PromptTexture& t = *static_cast<const PromptTexture*>(user);
   if (width != t.width || height != t.height) return false;
   const std::optional<PromptStyle> style = StyleNow();
-  if (!style) return false;
+  if (!style) return MakeSharper(width, height, data, size, dds);  // the game's own, with smooth edges
   dds = portal::EncodeDdsDxt5(portal::DrawPromptIcon(*style, t.button, kIconSize, t.flipped), kIconSize);
   return !dds.empty();
 }

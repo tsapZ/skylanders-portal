@@ -21,12 +21,19 @@ namespace skylanders {
 namespace {
 
 std::atomic<uint32_t> g_made{0};
+std::atomic<bool> g_on{false};
 
 // Runs on a replacement worker of the SDK.
 bool PatchPicture(uint64_t, uint32_t width, uint32_t height, const uint8_t* data, size_t size, std::vector<uint8_t>& dds,
                   void* user) {
   const portal::UiPicture& picture = *static_cast<const portal::UiPicture*>(user);
-  if (width != picture.width || height != picture.height) return false;
+  return width == picture.width && height == picture.height && MakeSharper(width, height, data, size, dds);
+}
+
+}  // namespace
+
+bool MakeSharper(uint32_t width, uint32_t height, const uint8_t* data, size_t size, std::vector<uint8_t>& dds) {
+  if (!g_on.load()) return false;
   const auto start = std::chrono::steady_clock::now();
   dds = portal::SharperDds(data, size, int(width), int(height));
   if (dds.empty()) return false;
@@ -37,8 +44,6 @@ bool PatchPicture(uint64_t, uint32_t width, uint32_t height, const uint8_t* data
   }
   return true;
 }
-
-}  // namespace
 
 void UseSharperPictures(std::string_view game) {
   const std::span<const portal::UiPicture> pictures = portal::UiPicturesOf(game);
@@ -51,6 +56,7 @@ void UseSharperPictures(std::string_view game) {
     REXLOG_INFO("Sharper pictures: the Vulkan renderer can't replace textures, the game's own stay");
     return;
   }
+  g_on.store(true);
   for (const portal::UiPicture& picture : pictures) {
     rex::graphics::RegisterTexturePatch(picture.hash, picture.width, picture.height, &PatchPicture,
                                         const_cast<portal::UiPicture*>(&picture));

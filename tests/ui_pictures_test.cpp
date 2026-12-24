@@ -25,7 +25,7 @@ int main() {
   CHECK(UiPicturesOf("Giants").size() > 100);
   CHECK(UiPicturesOf("another game").empty());
   CHECK(UiPicturesOf("Trap Team").size() > 100);
-  for (const char* game : {"Giants", "Trap Team"}) {
+  for (const char* game : {"Spyro's Adventure", "Giants", "Trap Team"}) {
     std::set<uint64_t> seen;
     for (const UiPicture& p : UiPicturesOf(game)) {
       CHECK(seen.insert(p.hash).second);

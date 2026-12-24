@@ -8,6 +8,7 @@ namespace skylanders::portal {
 namespace {
 
 #include "portal/ui_pictures_giants.inc"
+#include "portal/ui_pictures_spyros_adventure.inc"
 #include "portal/ui_pictures_trap_team.inc"
 
 // 4: a side that isn't a multiple of 4 (Giants' faces are 201 texels wide) becomes one, which a DXT5 texture needs.
@@ -17,6 +18,7 @@ constexpr int kLargest = 256;
 }  // namespace
 
 std::span<const UiPicture> UiPicturesOf(std::string_view game) {
+  if (game == "Spyro's Adventure") return kSpyrosAdventure;
   if (game == "Giants") return kGiants;
   if (game == "Trap Team") return kTrapTeam;
   return {};
