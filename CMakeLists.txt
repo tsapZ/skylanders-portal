@@ -46,7 +46,8 @@ endif()
 # skylanders_portal_figures: only the figure files (catalog, names, elements, stats), for programs
 # without the SDK such as the Core of Light launcher. On Windows it needs no SDK tree: AES and MD5
 # come from Windows (CNG). Built whenever REXSDK_DIR isn't set. one_copy.cpp: the launcher looks up a
-# game that runs already on a data folder (FindDataFolderHolder).
+# game that runs already on a data folder (FindDataFolderHolder). shared_files.cpp and what it needs: a figure the
+# launcher resets or replaces keeps out of the games' Shared progress (LeaveOutOfSharedProgress).
 set(SKYLANDERS_PORTAL_FIGURE_SOURCES
     src/portal/data_folder.cpp
     src/portal/figure_catalog.cpp
@@ -54,8 +55,12 @@ set(SKYLANDERS_PORTAL_FIGURE_SOURCES
     src/portal/figure_file.cpp
     src/portal/figure_info.cpp
     src/portal/figure_stats.cpp
+    src/portal/figure_wish.cpp
+    src/portal/figures_folder_use.cpp
     src/portal/menu_favourites.cpp
     src/portal/one_copy.cpp
+    src/portal/shared_files.cpp
+    src/portal/shared_progress.cpp
     src/portal/soul_gem_cache.cpp
     src/portal/soul_gem_view.cpp
     src/portal/trap_villain.cpp

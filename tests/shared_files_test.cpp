@@ -363,6 +363,35 @@ int main() {
     CHECK(Xp(p.series1) == 9500 && Gold(p.series1) == 2500);
   }
 
+  // The launcher puts figures back, with no place in the folder of its own: nothing is made where nobody shares, and then
+  // both figures are out and stay as they are, one that begins anew too. Also while a game runs on the folder.
+  {
+    const Profile p(base, "launcher");
+    Put(p.series1, Made(kSpyro, 0, 1, 5000, 1000));
+    Put(p.series2, Made(kSpyro, kSeries2, 2, 9000, 2000));
+    Put(p.legendary, Made(kLegendarySpyro, 0, 3, 100, 10));
+    const std::vector<fs::path> back = {p.series1, p.legendary};
+    CHECK(LeaveOutOfSharedProgress(back, p.figures) && FilesUnder(p.figures) == 3);
+    FiguresFolderUse use(p.figures);
+    CHECK(ShareInto(p.series1, use, p.Options()).result == ShareResult::kChanged);
+    CHECK(ShareInto(p.legendary, use, p.Options()).result == ShareResult::kChanged);
+    Put(p.series1, Made(kSpyro, 0, 1, 300, 30));
+    Put(p.legendary, CreateBlankFigure(kLegendarySpyro, 0, {3, 0x22, 0x33, 0xAB}));
+    const FigureData old = *LoadFigureFile(p.series1), fresh = *LoadFigureFile(p.legendary);
+    CHECK(LeaveOutOfSharedProgress(back, p.figures));
+    CHECK(IsLeftOutOfSharedProgress(p.series1, p.figures) && IsLeftOutOfSharedProgress(p.legendary, p.figures));
+    CHECK(!IsLeftOutOfSharedProgress(p.series2, p.figures));
+    for (const fs::path& file : back) CHECK(ShareInto(file, use, p.Options()).result == ShareResult::kLeftOut);
+    CHECK(LoadFigureFile(p.series1) == old && LoadFigureFile(p.legendary) == fresh);
+    CHECK(ShareInto(p.series2, use, p.Options()).result == ShareResult::kUpToDate);  // the folder's locks are free again
+    CHECK(TakeBackIntoSharedProgress(p.legendary, use, p.figures));
+    CHECK(ShareInto(p.legendary, use, p.Options()).result == ShareResult::kChanged && Xp(p.legendary) == 9000);
+    // Notes of a newer version stay as they are, and the launcher hears of it.
+    const std::string newer = "shared progress 2\n";
+    Write(p.Notes(), newer);
+    CHECK(!LeaveOutOfSharedProgress(back, p.figures) && Text(p.Notes()) == newer);
+  }
+
   // The remakes' switch reaches the files.
   {
     const Profile p(base, "remakes");
