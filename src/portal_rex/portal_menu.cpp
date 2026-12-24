@@ -10546,6 +10546,39 @@ static struct TiredCommand {
   }
 } g_tired_command;
 
+// For tests: `mouse <x> <y> [click]` moves the menus' mouse there (0 to 1 across the window) and clicks, without the real
+// one: only the menus see it. From a little beside it, so the menus take it as moved.
+static struct MouseCommand {
+  MouseCommand() {
+    dev::RegisterScriptCommand("mouse", [](const std::string& args) {
+      std::istringstream words(args);
+      float x = -1, y = -1;
+      std::string click;
+      if (!(words >> x >> y) || x < 0 || x > 1 || y < 0 || y > 1 || !g_app_context) {
+        REXLOG_ERROR("Input script: mouse {}: two numbers from 0 to 1", args);
+        return;
+      }
+      words >> click;
+      const auto step = [](float to_x, float to_y, bool down) {
+        g_app_context->CallInUIThread([to_x, to_y, down] {
+          if (!g_drawer) return;
+          ImGuiIO& io = g_drawer->GetIO();
+          io.MousePos = {to_x * io.DisplaySize.x, to_y * io.DisplaySize.y};
+          io.MouseDown[0] = down;
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(120));
+      };
+      step(x + (x > 0.5f ? -0.03f : 0.03f), y, false);
+      step(x, y, false);
+      if (click == "click") {
+        step(x, y, true);
+        step(x, y, false);
+      }
+      REXLOG_INFO("Input script: mouse {}", args);
+    });
+  }
+} g_mouse_command;
+
 void CompanionRequestNoticed() {
   std::lock_guard lock(g_request_mutex);
   if (g_companion_request) return;

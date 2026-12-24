@@ -77,6 +77,7 @@
 //                            time not needed, so what follows starts at the event, not the clock
 //   quit                     ends the program at once, as a crash would: nothing is finished or saved
 //   close                    closes the game's window as the player does (portal_rex/closing.cpp)
+//   mouse <x> <y> [click]    the menus' mouse, 0 to 1 across the window, e.g. mouse 0.2 0.45 click
 //   <name> [<args>]          a command the game registered (RegisterScriptCommand), e.g. a
 //                            developer build's level loading; the timeline waits while it runs
 // Buttons: a b x y start back guide up down left right lb rb ls rs lt rt, or several pressed
