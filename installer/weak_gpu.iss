@@ -1,5 +1,5 @@
 // weak_gpu.iss: [Code] for the six games' setups (#include it inside [Code]). Whether this PC's graphics
-// card runs the games slowly at 2x, so the setup's "Internal resolution" field starts at 1 instead of 2
+// card runs the games slowly at 2x, so the setup's "Resolution" field starts at 1 instead of 2
 // (the owner's wish, 2026-11-05: weak cards get 1x). The same list as Core of Light's src/gpu_tier.cpp,
 // which passes /SCALE=1 for them: at 2x the games are limited by the graphics card even on fast ones
 // (Swap Force, Trap Team and Imaginators about 66-70 FPS in their levels on an RX 6800 XT), so a card

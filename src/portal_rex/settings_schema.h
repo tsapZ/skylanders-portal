@@ -48,7 +48,7 @@ bool SettingsSchemaRequested();
 void ApplyGraphicsDefaults();
 
 // The SDK's native Vulkan renderer (rexgpu-native, rexglue-sdk PR #4) in place of the Xenos one: the games'
-// "Graphics API" choice gpu_backend = "native", or gpu_plugin = "native" by hand. Vulkan only; it has none
+// "DirectX or Vulkan" choice gpu_backend = "native", or gpu_plugin = "native" by hand. Vulkan only; it has none
 // of the Xenos renderer's own settings (native surfaces) and replaces no textures (button prompts, texture packs).
 // False again once LoadChosenGpuPlugin had to fall back to the Xenos one (rexgpu-native.dll missing).
 bool NativeRenderer();

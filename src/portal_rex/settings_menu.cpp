@@ -480,15 +480,15 @@ SettingsPage ControllerPage() {
     s.en = row.en;
     s.de = row.de;
     s.help_en = "What this button does in the game.\n"
-                "As printed: its own job.\n"
+                "Normal: its own job.\n"
                 "Another button: that button's job, e.g. RB on B for the ability; B keeps its own.\n"
                 "Nothing: the button does nothing.";
     s.help_de = "Was diese Taste im Spiel macht.\n"
-                "Wie aufgedruckt: ihre eigene Aufgabe.\n"
-                "Eine andere Taste: deren Aufgabe, z. B. RB auf B f\xC3\xBCr die F\xC3\xA4higkeit; B "
-                "beh\xC3\xA4lt seine eigene.\n"
+                "Normal: ihre eigene Aufgabe.\n"
+                "Eine andere Taste: deren Aufgabe, z. B. RB auf B f\xC3\xBCr die F\xC3\xA4higkeit; B beh\xC3\xA4lt "
+                "seine eigene.\n"
                 "Nichts: Die Taste macht nichts.";
-    s.options = {{"", "As printed", "Wie aufgedruckt"}, {"a", "A", "A"}, {"b", "B", "B"},
+    s.options = {{"", "Normal", "Normal"}, {"a", "A", "A"}, {"b", "B", "B"},
                  {"x", "X", "X"}, {"y", "Y", "Y"}, {"lb", "LB", "LB"}, {"rb", "RB", "RB"},
                  {"lt", "LT", "LT"}, {"rt", "RT", "RT"}, {"ls", "L3", "L3"}, {"rs", "R3", "R3"},
                  {"off", "Nothing", "Nichts"}};
@@ -1665,8 +1665,8 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         if (!mouse.empty()) lines.emplace_back(kGameKeyColour, Tr("Mouse: ", "Maus: ") + mouse);
       } else {
         lines.emplace_back(kGameKeyColour,
-                           Tr("Playing with the keyboard is off (mnk_mode)",
-                              "Spielen mit der Tastatur ist aus (mnk_mode)"));
+                           Tr("Playing with the keyboard is off (Keyboard and mouse)",
+                              "Spielen mit der Tastatur ist aus (Tastatur und Maus)"));
       }
     } else {
       add_menu_key(s);
@@ -2120,17 +2120,12 @@ void AddQuitSettings(SettingsPage& page) {
   output.cvar = "audio_channels";
   output.en = "Sound output";
   output.de = "Tonausgabe";
-  output.help_en = "Stereo (the default) mixes the sound down to two channels, so no voices are lost "
-                   "with headphones or two speakers, whatever Windows has the output set up as.\n"
-                   "\n"
-                   "Automatic plays surround sound when Windows has the output set up for it: pick it "
-                   "for real surround speakers. Takes effect after a restart.";
-  output.help_de = "Stereo (Standard) mischt den Ton auf zwei Kan\xC3\xA4le herunter, so fehlen mit "
-                   "Kopfh\xC3\xB6rern oder zwei Lautsprechern keine Stimmen, egal wie Windows den "
-                   "Ausgang eingerichtet hat.\n"
-                   "\n"
-                   "Automatisch spielt Raumklang, wenn Windows den Ausgang daf\xC3\xBCr eingerichtet hat: "
-                   "das Richtige f\xC3\xBCr echte Raumklang-Boxen. Wirkt nach einem Neustart.";
+  output.help_en = "Stereo (recommended): you hear every voice with headphones or two speakers, whatever Windows is "
+                   "set to.\n"
+                   "Automatic: surround sound, for real surround speakers that are set up in Windows.";
+  output.help_de = "Stereo (empfohlen): Mit Kopfh\xC3\xB6rern oder zwei Lautsprechern h\xC3\xB6rst du jede Stimme, "
+                   "egal was in Windows eingestellt ist.\n"
+                   "Automatisch: Raumklang, f\xC3\xBCr echte Raumklang-Boxen, die in Windows eingerichtet sind.";
   output.options = {{"auto", "Automatic", "Automatisch"}, {"stereo", "Stereo", "Stereo"}};
   page.settings.push_back(std::move(output));
   // Problem melden (problem_note.h): the picture of this moment, the kind of problem, a few words.

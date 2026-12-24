@@ -22,7 +22,7 @@ bool HasButtonPrompts(std::string_view game);
 // UseTexturePack (settings_schema.h), before the GPU loads any texture.
 void UseButtonPrompts(std::string_view game);
 
-// F4 > Steuerung's "Button prompts: Automatic / Xbox / PlayStation / Nintendo" (from the next start), for a game whose
+// F4 > Steuerung's "Button icons: Automatic / Xbox / PlayStation / Nintendo" (from the next start), for a game whose
 // prompts are known; nothing for another.
 void AddButtonPromptsSetting(SettingsPage& page, std::string_view game);
 

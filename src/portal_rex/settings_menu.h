@@ -66,7 +66,7 @@ struct Setting {
   // the next key pressed, which becomes the value; Esc gives up, Delete puts the default back.
   bool key_bind = false;
   // With an action: it runs with the menu left open, and what it changes is saved with Y like the
-  // other rows (F4 > Tastatur's "put every key back").
+  // other rows (F4 > Keyboard's "Reset all keys").
   bool keep_open = false;
   // Started from Core of Light: a start-up setting the launcher changes, shown greyed with a note
   // saying so (the portal mode, Core of Light #58).
