@@ -789,7 +789,7 @@ void UpdateCheatHold() {
       if (CheatOn(cheat)) on += (on.empty() ? "" : ", ") + cheat.cvar;
     }
   }
-  // Cheats pause achievements off: they unlock with cheats on too (CheatsPauseAchievementsSetting).
+  // "No achievements with cheats" off: they unlock with cheats on too (CheatsPauseAchievementsSetting).
   const bool hold = !on.empty() && REXCVAR_GET(cheats_pause_achievements);
   if (rex::system::AchievementManager* manager = g_manager()) {
     manager->SetUnlocksHeld(hold, hold ? "cheats on: " + on : std::string());
@@ -799,9 +799,14 @@ void UpdateCheatHold() {
 }  // namespace
 
 Setting CheatSetting(Setting setting) {
-  setting.help_en += "\n\nWhile this is on, achievements don't unlock (unless Cheats pause achievements is off).";
+  setting.help_en += "\n"
+                     "\n"
+                     "While this is on, achievements don't unlock (unless \"No achievements with cheats\" is off).";
   setting.help_de +=
-      "\n\nSolange das an ist, werden keine Erfolge freigeschaltet (au\xC3\x9F" "er Cheats pausieren Erfolge ist aus).";
+      "\n"
+      "\n"
+      "Solange das an ist, werden keine Erfolge freigeschaltet (au\xC3\x9F" "er \xE2\x80\x9EKeine Erfolge mit "
+      "Cheats\xE2\x80\x9C ist aus).";
   // Behind show_cheats: greyed as soon as it goes off, gone from the page the next time the menu
   // opens.
   setting.shown_by = "show_cheats";
@@ -841,11 +846,15 @@ Setting CheatsPauseAchievementsSetting() {
     rex::cvar::RegisterChangeCallback("cheats_pause_achievements",
                                       [](std::string_view, std::string_view) { UpdateCheatHold(); });
   }
-  Setting setting{"cheats_pause_achievements", "Cheats pause achievements", "Cheats pausieren Erfolge",
-                  "On, achievements don't unlock while a cheat is on. Off, they unlock with cheats on too; "
-                  "they are only on this PC either way.",
-                  "An: Solange ein Cheat an ist, werden keine Erfolge freigeschaltet. Aus: Sie werden auch mit "
-                  "Cheats freigeschaltet; sie bleiben so oder so nur auf diesem PC."};
+  Setting setting{"cheats_pause_achievements", "No achievements with cheats", "Keine Erfolge mit Cheats",
+                  "On: while a cheat is on, achievements don't unlock.\n"
+                  "Off: they unlock with cheats too.\n"
+                  "\n"
+                  "Your achievements are only on this PC either way.",
+                  "An: Solange ein Cheat an ist, werden keine Erfolge freigeschaltet.\n"
+                  "Aus: Sie werden auch mit Cheats freigeschaltet.\n"
+                  "\n"
+                  "Deine Erfolge bleiben so oder so nur auf diesem PC."};
   setting.shown_by = "show_cheats";
   setting.enabled_by = "show_cheats";
   return setting;

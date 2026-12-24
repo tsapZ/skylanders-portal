@@ -22,7 +22,7 @@ each in the upper row and 48 in the lower one (`portal_menu.cpp`, DrawSymbol). N
 
 ## The settings' example picture
 
-`setting_resolution.png` shows what the steps of *Internal resolution* do (F4 > Graphics): a corner of morpheus284's
+`setting_resolution.png` shows what the steps of *Resolution* do (F4 > Graphics): a corner of morpheus284's
 background from Core of Light (`assets/ui/morpheus284/background.jpg` there, CC BY 4.0) at 1x to 4x, two by two. It is
 not a picture of a game.
 

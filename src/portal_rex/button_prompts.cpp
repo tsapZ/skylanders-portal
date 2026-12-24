@@ -251,17 +251,19 @@ void UseButtonPrompts(std::string_view game) {
 
 void AddButtonPromptsSetting(SettingsPage& page, std::string_view game) {
   if (!HasButtonPrompts(game)) return;
-  Setting s{"button_prompts", "Button prompts", "Tastensymbole",
-            "Which buttons the game's prompts show. Automatic: those of the controller that pressed a button "
-            "last (a PlayStation or Nintendo one; others, and pads through Steam Input, show Xbox). Nintendo's "
-            "go by position: the bottom button is B. The PlayStation icons are by Laytonator2, the others this "
-            "project's own. Takes effect when the game "
-            "starts again; with the Vulkan renderer the game keeps its own.",
-            "Welche Tasten die Hinweise des Spiels zeigen. Automatisch: die des Controllers, der zuletzt eine "
-            "Taste gedr\xC3\xBC" "ckt hat (PlayStation oder Nintendo; andere und Controller \xC3\xBC" "ber Steam Input zeigen "
-            "Xbox). Nintendo nach Lage: die untere Taste ist B. Die PlayStation-Symbole sind von Laytonator2, die "
-            "anderen eigene dieses Projekts. Wirkt beim "
-            "n\xC3\xA4" "chsten Spielstart; mit dem Vulkan-Renderer bleiben die des Spiels.",
+  Setting s{"button_prompts", "Button icons", "Tastensymbole",
+            "Which buttons the game shows in its hints.\n"
+            "Automatic: those of the controller you used last. PlayStation and Nintendo controllers get their own "
+            "icons, all others show Xbox, also controllers through Steam Input.\n"
+            "Nintendo: by position, the bottom button is B.\n"
+            "\n"
+            "With Vulkan the game keeps its own icons. The PlayStation icons are by Laytonator2.",
+            "Welche Tasten das Spiel in seinen Hinweisen zeigt.\n"
+            "Automatisch: die des Controllers, den du zuletzt benutzt hast. PlayStation- und Nintendo-Controller "
+            "haben eigene Symbole, alle anderen zeigen Xbox, auch Controller \xC3\xBC" "ber Steam Input.\n"
+            "Nintendo: nach Lage, die untere Taste ist B.\n"
+            "\n"
+            "Mit Vulkan beh\xC3\xA4lt das Spiel seine eigenen Symbole. Die PlayStation-Symbole sind von Laytonator2.",
             {{"auto", "Automatic", "Automatisch"},
              {"xbox", "Xbox", "Xbox"},
              {"playstation", "PlayStation", "PlayStation"},

@@ -262,12 +262,16 @@ void UseTexturePack(const std::filesystem::path& user_data_root, std::string_vie
 
 Setting HdTexturesSetting() {
   Setting s{"hd_textures", "HD textures", "HD-Texturen",
-            "With an HD texture pack installed (Documents\\Skylanders\\Textures\\<game>): on, the "
-            "game uses its sharper textures; off, the game's own, as on the console. Without a "
-            "pack nothing changes. Takes effect when the game starts again.",
-            "Mit einem installierten HD-Texturpaket (Dokumente\\Skylanders\\Textures\\<Spiel>): an, "
-            "das Spiel nimmt die sch\xC3\xA4rferen Texturen; aus, die eigenen wie auf der Konsole. "
-            "Ohne Paket \xC3\xA4ndert sich nichts. Wirkt beim n\xC3\xA4" "chsten Spielstart."};
+            "Uses the sharper pictures of an HD texture pack that you have put into "
+            "Documents\\Skylanders\\Textures\\<game>.\n"
+            "Off: the game's own, as on the console.\n"
+            "\n"
+            "Without a pack nothing changes.",
+            "Nimmt die sch\xC3\xA4rferen Bilder eines HD-Texturpakets, das du hier abgelegt hast: "
+            "Dokumente\\Skylanders\\Textures\\<Spiel>.\n"
+            "Aus: die eigenen des Spiels, wie auf der Konsole.\n"
+            "\n"
+            "Ohne Paket \xC3\xA4ndert sich nichts."};
   s.restart = true;
   return s;
 }
