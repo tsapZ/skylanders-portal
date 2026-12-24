@@ -7,7 +7,9 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <thread>
@@ -60,6 +62,7 @@ struct Kind {
   const char* en;
   const char* de;
 };
+constexpr int kPictureKind = 0;  // the kind whose picture goes next to the report
 constexpr Kind kKinds[] = {
     {"Picture or graphics", "Grafikfehler"},
     {"Sound", "Ton"},
@@ -196,8 +199,14 @@ constexpr int kMaxPicturesPacking = 2;
 // taken) and its picture as .png beside it. The text is written here and now, which also takes the
 // name: a crash or a closed window right after it keeps the note (the game exits without tidying
 // up). The picture is packed on a thread, as a 2x picture takes a moment that would hold up the
-// screen. UI thread. Returns the note's file name without extension.
-std::string SaveNote(Note note) {
+// screen. UI thread.
+struct SavedNote {
+  std::string name;      // the note's file name without extension
+  bool picture = false;  // it is being packed as <name>.png
+  // Asked for with `second_picture`, and only with a picture: set it to where a copy goes once it is packed, or to nothing.
+  std::optional<std::promise<std::filesystem::path>> copy_to;
+};
+SavedNote SaveNote(Note note, bool second_picture = false) {
   std::error_code ec;
   const std::filesystem::path dir = std::filesystem::current_path(ec) / "logs";
   std::filesystem::create_directories(dir, ec);
@@ -236,14 +245,23 @@ std::string SaveNote(Note note) {
                                                        : std::string("none"))
         << "\n";
   }
+  SavedNote saved{name, packing, std::nullopt};
   if (packing) {
+    std::optional<std::future<std::filesystem::path>> copy_to;
+    if (second_picture) copy_to = saved.copy_to.emplace().get_future();
     std::thread([png = WithExtension(base, ".png"), w = note.picture_w, h = note.picture_h,
-                 rgba = std::move(note.picture)] {
-      WritePng(png, w, h, rgba.data());
+                 rgba = std::move(note.picture), copy_to = std::move(copy_to)]() mutable {
+      const bool written = WritePng(png, w, h, rgba.data());
       g_pictures_packing.fetch_sub(1);
+      if (!copy_to) return;
+      const std::filesystem::path copy = copy_to->get();
+      if (copy.empty()) return;
+      std::error_code copy_error;
+      if (written) std::filesystem::copy_file(png, copy, std::filesystem::copy_options::overwrite_existing, copy_error);
+      if (!written || copy_error) REXLOG_WARN("Problem report: the picture could not be put next to it ({})", copy_error.message());
     }).detach();
   }
-  return name;
+  return saved;
 }
 
 // Edges for one controller: up / down with repeat, A, B.
@@ -439,16 +457,25 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
     note_.since = kSince[chosen_[1]].en;
     note_.again = kAgain[chosen_[2]].en;
     const std::string place = note_.place;
-    const bool picture = note_.has_picture;
-    const std::string name = SaveNote(std::move(note_));
+    SavedNote saved = SaveNote(std::move(note_), chosen_[0] == kPictureKind);
+    const std::string& name = saved.name;
     std::string report_error;
     const std::filesystem::path report = WriteGameProblemReport(ProgramName(), report_error);
     REXLOG_WARN("Problem noted by the player: {}{}{} ({}.txt)", kind, words_[0] ? ": " : "",
                 words_, name);
+    // About the picture: it goes along, with the report's name and .png (the owner, 2026-12-24).
+    const bool with_picture = saved.copy_to && !report.empty();
+    if (saved.copy_to) {
+      std::filesystem::path beside = report;
+      saved.copy_to->set_value(with_picture ? beside.replace_extension(".png") : std::filesystem::path());
+    }
     // The files' names are for the log, the message on the screen only says where to look (the owner, 2026-12-24: it was
     // one line wider than the screen).
     if (!report.empty()) {
-      REXLOG_INFO("Problem report: {}, picture {}", Utf8Path(report.filename()), picture ? name + ".png in the logs folder" : "none");
+      REXLOG_INFO("Problem report: {}, picture {}", Utf8Path(report.filename()),
+                  with_picture    ? "next to it"
+                  : saved.picture ? name + ".png in the logs folder"
+                                  : std::string("none"));
     }
     if (!place.empty()) REXLOG_INFO("Where (problem note): {}", place);
     if (report.empty()) {
@@ -456,17 +483,16 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
       ShowPortalToast(NotedText());
     } else {
 #if defined(_WIN32)
-      ShowPortalToast(Tr("Report saved on your desktop.\n"
-                         "Drop it into your Discord post or GitHub issue.",
-                         "Der Bericht liegt auf deinem Desktop.\n"
-                         "H\xC3\xA4ng ihn auf Discord oder an dein GitHub-Issue an."));
+      const char* where = with_picture ? Tr("Report and picture are on your desktop.", "Bericht und Bild liegen auf deinem Desktop.")
+                                       : Tr("Report saved on your desktop.", "Der Bericht liegt auf deinem Desktop.");
 #else
       // Linux puts it in ~/Documents (problem_report.cpp ReportFolder), not on the desktop (CoL #135).
-      ShowPortalToast(Tr("Report saved in your Documents folder.\n"
-                         "Drop it into your Discord post or GitHub issue.",
-                         "Der Bericht liegt im Ordner Dokumente.\n"
-                         "H\xC3\xA4ng ihn auf Discord oder an dein GitHub-Issue an."));
+      const char* where = with_picture ? Tr("Report and picture are in your Documents folder.", "Bericht und Bild liegen im Ordner Dokumente.")
+                                       : Tr("Report saved in your Documents folder.", "Der Bericht liegt im Ordner Dokumente.");
 #endif
+      ShowPortalToast(std::string(where) + "\n" +
+                      Tr("Drop it into your Discord post or GitHub issue.",
+                         "H\xC3\xA4ng ihn auf Discord oder an dein GitHub-Issue an."));
     }
     Close();
   }
@@ -524,7 +550,7 @@ void QuickProblemNote() {
   if (repeat || !g_drawer || g_dialog || menu_input::MenuOpen()) return;
   Note note = TakeNote("Picture or graphics (quick note, " + QuickProblemNoteKey() + ")");
   const std::string place = note.place;
-  const std::string name = SaveNote(std::move(note));
+  const std::string name = SaveNote(std::move(note)).name;
   REXLOG_WARN("Problem noted by the player: quick note ({}.txt)", name);
   if (!place.empty()) REXLOG_INFO("Where (problem note): {}", place);
   ShowPortalToast(NotedText());

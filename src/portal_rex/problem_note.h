@@ -6,7 +6,8 @@
 // Sonstiges) and a few words typed on the keyboard if there is one go into the game's logs folder,
 // problem-<date>.txt and .png, with the game, how long it ran, the figures on the portal, the place
 // and the settings that matter for the picture; the log gets a line at that moment. The Core of
-// Light launcher's Problem melden takes the newest of them along.
+// Light launcher's Problem melden takes the newest of them along. The report goes on the desktop
+// (problem_report.h), for the first kind with the picture beside it.
 
 #include <string>
 
