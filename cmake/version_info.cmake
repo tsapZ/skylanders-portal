@@ -142,7 +142,7 @@ function(skylanders_sdk_version_info sdk_dir)
     skylanders_git_commit("${sdk_dir}" commit)
     foreach(entry "rexruntime|ReXGlue runtime, Skylanders fork"
                   "rexgpu-xenos|ReXGlue Xenos graphics plugin, Skylanders fork"
-                  "rexgpu-native|ReXGlue native Vulkan graphics plugin, Skylanders fork")
+                  "rexgpu-native|Native Vulkan renderer by mitch030504, later work by tsapZ (ReXGlue plugin)")
         string(REPLACE "|" ";" entry "${entry}")
         list(GET entry 0 target)
         list(GET entry 1 description)
@@ -150,15 +150,15 @@ function(skylanders_sdk_version_info sdk_dir)
             continue()
         endif()
         get_target_property(imported ${target} IMPORTED)
-        # The native renderer is mitch030504's work, taken into the fork: the file says so.
-        set(renderer "")
+        # The native renderer is mitch030504's work, taken into the fork: it is named first, our later work after it.
+        set(copyright "Copyright (c) 2026 Tom Clay, (c) 2022 Ben Vanik and Xenia project contributors, fork changes (c) 2026 tsapZ and contributors")
         if(target STREQUAL "rexgpu-native")
-            set(renderer "native renderer by mitch030504, ")
+            set(copyright "Native renderer (c) 2026 mitch030504, later work (c) 2026 tsapZ and contributors, ReXGlue SDK (c) 2026 Tom Clay, (c) 2022 Ben Vanik and Xenia project contributors")
         endif()
         if(NOT imported)
             skylanders_version_info(${target} DESCRIPTION "${description}" VERSION "${version} (build ${commit})"
                 REPOSITORY rexglue-sdk
-                COPYRIGHT "Copyright (c) 2026 Tom Clay, (c) 2022 Ben Vanik and Xenia project contributors, ${renderer}fork changes (c) 2026 tsapZ and contributors, BSD 3-Clause License")
+                COPYRIGHT "${copyright}, BSD 3-Clause License")
         endif()
     endforeach()
 endfunction()

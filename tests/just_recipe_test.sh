@@ -49,6 +49,36 @@ else
   fail "an unsupported Linux arch is rejected with a clear message"
 fi
 
+# package-release takes the game's license and the third-party ones along, and stops without them. The build itself is
+# a stand-in: a cmake that does nothing and a program that is a text file.
+pkg="$work/pkg"
+licenses="$pkg/thirdparty/skylanders-portal/installer/THIRD-PARTY-LICENSES.txt"
+triple="$(just --justfile "$work/justfile" show)"
+case "$triple" in win-*) suffix=.exe ;; *) suffix= ;; esac
+mkdir -p "$work/bin" "$pkg/out/build/$triple-release" "$(dirname "$licenses")"
+printf '#!/bin/sh\nexit 0\n' > "$work/bin/cmake"
+chmod +x "$work/bin/cmake"
+cp "$work/justfile" "$pkg/justfile"
+touch "$pkg/out/build/$triple-release/build.ninja" "$pkg/ssarecomp.toml.example"
+echo program > "$pkg/out/build/$triple-release/ssarecompiled$suffix"
+echo own > "$pkg/LICENSE"
+echo others > "$licenses"
+package() { PATH="$work/bin:$PATH" just --justfile "$pkg/justfile" package-release >"$work/out" 2>&1; }
+
+dist="$pkg/dist/ssarecomp-$triple-release"
+if package && [ "$(cat "$dist/LICENSE")" = own ] && [ "$(cat "$dist/THIRD-PARTY-LICENSES.txt")" = others ]; then
+  pass "the package carries both license files"
+else
+  fail "the package carries both license files"
+  cat "$work/out" >&2
+fi
+rm "$licenses"
+if package; then
+  fail "no package without the third-party licenses"
+else
+  pass "no package without the third-party licenses"
+fi
+
 if [ "$failures" -ne 0 ]; then
   echo "$failures check(s) failed" >&2
   exit 1
