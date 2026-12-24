@@ -108,9 +108,9 @@ REXCVAR_DEFINE_BOOL(portal_menu_ask_version, true, "Portal",
                     "before the first change it is the highest series there is a figure file for");
 REXCVAR_DEFINE_BOOL(portal_menu_later_versions, false, "Portal",
                     "The portal menu also shows the tabs of later games that have figures of the "
-                    "characters this game knows (those figures, Series 2 Spyro in Spyro's "
-                    "Adventure, are among each character's versions anyway; the game plays them as "
-                    "its own). A card then counts only the open tab's versions");
+                    "characters this game knows (Series 2 Spyro in Spyro's Adventure; the game plays "
+                    "them as its own). A card then counts only the open tab's versions. Off: a card has "
+                    "the versions up to this game, and a later one only with a figure file for it");
 REXCVAR_DEFINE_BOOL(portal_menu_take_off, false, "Portal",
                     "Opening the portal menu during play takes the player's Skylander off the portal, and the game "
                     "shows its own portal screen; B puts it back. Off: the Skylander stays on and the game pauses. Not "
@@ -1687,10 +1687,9 @@ class Library {
     // games count too when they carry the id of a character this game knows: the game goes by
     // the id, so "Eon's Elite Chop Chop" (id 30) plays as Chop Chop in Swap Force, while a
     // SuperChargers driver (own id) or a character new in a later game is unknown to it. They are
-    // always among a character's versions (Y: Spyro in Spyro's Adventure with Series 2 and 3,
-    // LightCore, Eon's Elite; the owner's wish, 2026-10-24), while the tabs stay the game's own
-    // unless portal_menu_later_versions adds the later games' (the menu looks like the game's own
-    // by default, 2026-10-21).
+    // among a character's versions when the player has a file of them, or all of them with
+    // portal_menu_later_versions, which adds their games' tabs too (portal::OffersVersion: "Version
+    // 3 of 8" read as if Spyro's Adventure had eight Spyros; tne5 and the owner, 2026-12-24).
     const bool later_versions = REXCVAR_GET(portal_menu_later_versions);
     std::unordered_map<std::string, size_t> index;
     std::unordered_map<std::string, std::string> debut;  // character -> first game, unfiltered
@@ -1788,6 +1787,7 @@ class Library {
       const bool in_run = !real_toys_only_ && run::Nuzlocke() && portal::run::IsRunCharacter(sky) && !run::Hidden(sky);
       if (in_run ? !possible(version.sky) : !listed(version.sky, version.bottom)) continue;
       if (run::Hidden(sky)) continue;  // a Nuzlocke run shows only who is or was in it (the owner, 2026-12-22)
+      if (!portal::OffersVersion(sky, Owned(version.sky) || Owned(version.bottom), running_game, later_versions)) continue;
       auto [it, inserted] = index.emplace(name, characters_.size());
       if (inserted) {
         Character character;
@@ -4666,7 +4666,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
            character.versions.front().sky->category != "Creation Crystals";
   }
 
-  // The versions a card counts: all of them, or with the later games' tabs there (portal_menu_later_versions) only the
+  // The versions a card counts: all it has (portal::OffersVersion), or with the later games' tabs there (portal_menu_later_versions) only the
   // open tab's own, as every other version is counted in its own tab (tne5 and the owner, 2026-12-24).
   std::string VersionsGame(const Character& character) const {
     return REXCVAR_GET(portal_menu_later_versions) && character.HasVersionFrom(CurrentTab().game) ? CurrentTab().game

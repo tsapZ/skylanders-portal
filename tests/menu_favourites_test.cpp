@@ -116,7 +116,27 @@ int main() {
     CHECK(is_new);
   }
 
-  CHECK(SeriesOf("Spyro") == 1 &&SeriesOf("Spyro (Series 2)") == 2);
+  // What a card offers: Spyro in Spyro's Adventure without files of later games has only the game's own versions, with a
+  // Series 2 file one more, with the later games' figures on all of them.
+  const auto spyros = [](std::string_view game, std::string_view file, bool later) {
+    std::set<std::string> names;
+    for (const SkylanderInfo& sky : AllSkylanders()) {
+      if (sky.category == "Items" || FavouriteName(sky) != "Spyro") continue;
+      if (OffersVersion(sky, sky.name == file, game, later)) names.emplace(sky.name);
+    }
+    return names;
+  };
+  const std::set<std::string> own = spyros("Spyro's Adventure", "", false);
+  CHECK((own == std::set<std::string>{"Spyro", "Dark Spyro", "Legendary Spyro"}));
+  std::set<std::string> with_file = spyros("Spyro's Adventure", "Spyro (Series 2)", false);
+  CHECK(with_file.size() == own.size() + 1 && with_file.erase("Spyro (Series 2)") == 1 && with_file == own);
+  // Giants has its own and the earlier game's, not Swap Force's.
+  const std::set<std::string> giants = spyros("Giants", "", false);
+  CHECK(giants.size() == own.size() + 1 && giants.contains("Spyro (Series 2)"));
+  const std::set<std::string> all = spyros("Spyro's Adventure", "", true);
+  CHECK(all.size() > giants.size() && all == spyros("", "", false) && all == spyros("Imaginators", "", false));
+
+  CHECK(SeriesOf("Spyro") == 1 && SeriesOf("Spyro (Series 2)") == 2);
   CHECK(SeriesOf("Tidal Wave Gill Grunt (Series 4)") == 4 && SeriesOf("Broken (Series ") == 1);
 
   fs::remove_all(dir, ec);
