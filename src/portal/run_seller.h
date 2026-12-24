@@ -55,7 +55,10 @@ class SellerDesk {
   static std::string UsedText(uint32_t player, uint32_t visit);
   bool Hear(std::string_view text, uint64_t now_ms);
 
-  void Clear() { holder_ = kNobody; }  // the hub is gone
+  // Whether this visit still has the shop: a page whose visit is over closes itself.
+  bool Holds(uint32_t player, uint32_t visit) const { return Has(player, visit); }
+  // The hub is gone, or a cutscene began: nobody has the shop.
+  void Clear() { holder_ = kNobody; }
   uint32_t holder() const { return holder_; }
   uint32_t visit() const { return visit_; }
 

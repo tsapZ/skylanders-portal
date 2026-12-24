@@ -5,7 +5,7 @@
 // What a game does, all on its own thread:
 // - in every frame of its update, SellerFrame with what it sees; when the answer says `make`, it makes the character;
 // - on a press of the seller's button, SellerTalkedTo; when the answer says `open`, it opens its shop page for that player
-//   with SellerWares' Soul Gems, SellerUsed while the page is used and SellerClosed when it closes (any thread).
+//   (run_shop.h, OpenShopPage), which says SellerUsed while it is used and SellerClosed when it closes (any thread).
 // The seller stays when run_seller is switched off in the hub; he is gone on the next visit.
 //
 // Two linked copies of a game (rexglue's guest_turns_link): the first two come from the game itself, so both copies have them
@@ -25,6 +25,7 @@ struct SellerSight {
   bool calm = false;         // no cutscene: he can be made now
   bool there = false;        // the character the game made is in the hub
   bool may_open = false;     // no other talk, menu or cutscene: the shop may open now
+  bool cutscene = false;     // one runs: an open shop closes
   uint32_t players = 0;      // bit n: player n + 1 is in the game with a Skylander that stands
 };
 struct SellerOrders {
@@ -36,6 +37,9 @@ SellerOrders SellerFrame(const SellerSight& sight);
 
 // `player` (0-3) pressed the seller's button.
 portal::run::SellerAnswer SellerTalkedTo(uint32_t player);
+
+// Whether `player` still has the shop for this visit; the page closes when not. Any thread.
+bool SellerHolds(uint32_t player, uint32_t visit);
 
 // The shop page of `visit` (SellerAnswer) closed / was used just now. Any thread.
 void SellerClosed(uint32_t player, uint32_t visit);

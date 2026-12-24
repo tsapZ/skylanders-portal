@@ -237,6 +237,8 @@ if(TARGET rex::runtime)
         src/portal_rex/run_files.cpp
         src/portal_rex/run_rules.cpp
         src/portal_rex/run_seller.cpp
+        src/portal_rex/run_shop.cpp
+        src/portal_rex/run_shop_look.cpp
         src/portal_rex/no_healing.cpp
         src/portal_rex/mods.cpp
         src/portal_rex/remapper_check.cpp

@@ -34,12 +34,14 @@ void TestDesk() {
 
   const SellerAnswer first = desk.TalkedTo(1, true, 1000);
   CHECK(first.open && first.line == SellerLine::kNone && desk.holder() == 1);
+  CHECK(desk.Holds(1, first.visit) && !desk.Holds(0, first.visit) && !desk.Holds(1, first.visit + 1));
   // The others wait, also in a moment when it may not open.
   CHECK(desk.TalkedTo(0, true, 1000).line == SellerLine::kBusy && !desk.TalkedTo(0, true, 1000).open);
   CHECK(desk.TalkedTo(0, false, 1000).line == SellerLine::kBusy);
   // Only this visit's own page closes it.
   CHECK(!desk.Closed(0, first.visit) && !desk.Closed(1, first.visit + 1) && desk.holder() == 1);
   CHECK(desk.Closed(1, first.visit) && desk.holder() == SellerDesk::kNobody);
+  CHECK(!desk.Holds(1, first.visit));
   CHECK(!desk.Closed(1, first.visit));
   CHECK(desk.TalkedTo(0, true, 2000).open);
 

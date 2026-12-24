@@ -74,8 +74,11 @@ SellerOrders SellerFrame(const SellerSight& sight) {
   std::lock_guard lock(g_mutex);
   const uint64_t now = Now();
   g_may_open = sight.in_hub && sight.may_open;
-  if (!sight.in_hub) g_desk.Clear();
   const uint32_t holder = g_desk.holder();
+  if (holder != SellerDesk::kNobody && (!sight.in_hub || sight.cutscene)) {
+    REXLOG_INFO("Seller: the shop is free, {}", sight.in_hub ? "a cutscene began" : "the hub is gone");
+    g_desk.Clear();
+  }
   switch (g_desk.Update(sight.players, now)) {
     case SellerFreed::kLeft:
       REXLOG_INFO("Seller: the shop is free, player {} left or fell", holder + 1);
@@ -125,6 +128,11 @@ SellerAnswer SellerTalkedTo(uint32_t player) {
     REXLOG_INFO("Seller: the shop can't open now");
   }
   return answer;
+}
+
+bool SellerHolds(uint32_t player, uint32_t visit) {
+  std::lock_guard lock(g_mutex);
+  return g_desk.Holds(player, visit);
 }
 
 void SellerClosed(uint32_t player, uint32_t visit) { Say(SellerDesk::ClosedText(player, visit)); }
