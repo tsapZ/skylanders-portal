@@ -67,6 +67,19 @@ int main() {
   CHECK(At(*square, 19, 150)[3] == 0 && At(*square, 21, 150)[3] == 255 && At(*square, 150, 1)[3] == 255);
   CHECK(Near(SoulGemHole(*square), 0.5, 0.015));
 
+  // A point at the right side only: the middle stays where the highest and the lowest point are.
+  FigureImage uneven = Gem(400, 400, 180, 200, 140, 0);
+  for (int y = 190; y < 210; ++y) {
+    for (int x = 300; x < 340; ++x) {
+      uneven.rgba[(size_t(y) * 400 + x) * 4 + 3] = 255;
+    }
+  }
+  auto turned = SoulGemFrame(uneven, 0.5f);
+  CHECK(turned && turned->width == 320 && turned->height == 320);
+  CHECK(At(*turned, 160, 100)[3] == 0 && At(*turned, 160, 60)[3] == 255 && At(*turned, 160, 260)[3] == 255);
+  CHECK(At(*turned, 60, 160)[3] == 255 && At(*turned, 260, 160)[3] == 255 && At(*turned, 318, 160)[3] == 255);
+  CHECK(At(*turned, 2, 160)[3] == 0 && Near(SoulGemHole(*turned), 0.5, 0.015));
+
   // No frame to use: a gem that isn't open, one that is nothing but open, nothing visible, fewer bytes than its size says.
   CHECK(SoulGemHole(gem) == 0.0f);
   FigureImage blank{40, 40, std::vector<uint8_t>(40 * 40 * 4)};

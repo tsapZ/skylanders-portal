@@ -15,8 +15,9 @@
 namespace skylanders::portal {
 
 // The rim of a picture of a whole gem: cut to what is visible, in the middle of a square, everything nearer to the middle than
-// `hole` (of the half width) see-through. A small picture is made larger first (enlarge_picture.h), so that the hole's edge is
-// round. nullptr when nothing is visible. Image: width, height and rgba (portal_menu.h FigureImage).
+// `hole` (of the half width) see-through. The middle is between the highest and the lowest point: a gem's box is not even, its
+// points at the sides are painted wider on one side. A small picture is made larger first (enlarge_picture.h), so that the
+// hole's edge is round. nullptr when nothing is visible. Image: width, height and rgba (portal_menu.h FigureImage).
 template <class Image>
 std::shared_ptr<Image> SoulGemFrame(const Image& picture, float hole) {
   constexpr int kVisible = 24;     // softer than this is a texture's fringe, not the picture
@@ -31,16 +32,27 @@ std::shared_ptr<Image> SoulGemFrame(const Image& picture, float hole) {
     }
   }
   if (right < 0) return nullptr;
-  const int w = right - left + 1, h = bottom - top + 1, side = std::max(w, h);
+  const auto middle_of_row = [&](int y) {
+    double sum = 0, weight = 0;
+    for (int x = left; x <= right; ++x) {
+      const int alpha = picture.rgba[(size_t(y) * picture.width + x) * 4 + 3];
+      if (alpha < kVisible) continue;
+      sum += alpha * (x + 0.5), weight += alpha;
+    }
+    return sum / weight;
+  };
+  const double axis = (middle_of_row(top) + middle_of_row(bottom)) / 2;
+  const int w = right - left + 1, h = bottom - top + 1;
+  const int side = std::max({h, int(std::ceil(2 * (axis - left))), int(std::ceil(2 * (right + 1 - axis)))});
   auto out = std::make_shared<Image>();
   out->width = out->height = side;
   out->rgba.assign(size_t(side) * side * 4, 0);
-  const int x0 = (side - w) / 2, y0 = (side - h) / 2;
+  const int x0 = std::clamp(int(std::lround(side / 2.0 - (axis - left))), 0, side - w), y0 = (side - h) / 2;
   for (int y = 0; y < h; ++y) {
     const uint8_t* from = &picture.rgba[(size_t(top + y) * picture.width + left) * 4];
     std::copy(from, from + size_t(w) * 4, &out->rgba[(size_t(y0 + y) * side + x0) * 4]);
   }
-  double cx = x0 + w / 2.0, cy = y0 + h / 2.0;
+  double cx = x0 + axis - left, cy = y0 + h / 2.0;
   if (const int factor = std::min(4, (kLargeEnough + side - 1) / side); factor > 1) {
     if (auto larger = EnlargePicture(out->rgba, side, side, factor); !larger.empty()) {
       out->rgba = std::move(larger);
