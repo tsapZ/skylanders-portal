@@ -49,22 +49,27 @@ void ApplyGraphicsDefaults();
 
 // The SDK's native Vulkan renderer (rexgpu-native, rexglue-sdk PR #4) in place of the Xenos one: the games'
 // "Graphics API" choice gpu_backend = "native", or gpu_plugin = "native" by hand. Vulkan only; it has none
-// of the Xenos renderer's own settings (native surfaces) and replaces no textures (button prompts, texture packs).
-// False again once LoadChosenGpuPlugin had to fall back to the Xenos one (rexgpu-native.dll missing).
+// of the Xenos renderer's own settings (native surfaces) and loads no texture packs; texture patches work
+// (TexturePatchesWork). False again once LoadChosenGpuPlugin had to fall back to the Xenos one (no Vulkan, a failed
+// start before, rexgpu-native.dll missing).
 bool NativeRenderer();
 
-// Whether the game draws with Vulkan: gpu_backend = "vulkan", or the native renderer chosen (it runs on Vulkan,
-// and so does its fallback). Textures are replaced in the D3D12 cache only.
+// Whether the game draws with Vulkan: gpu_backend = "vulkan", the native renderer, or no Direct3D 12 here (Linux).
+// False on Windows once the native one was left out: the standard one then runs on Direct3D 12.
 bool VulkanRenderer();
+
+// Whether the renderer takes the SDK's texture patches (button_prompts.h, sharper_pictures.h): the standard one with
+// Direct3D 12 and the native one, not the standard one with Vulkan. Ask after LoadChosenGpuPlugin.
+bool TexturePatchesWork();
 
 // Fits a game's pages to this system: without D3D12 (Linux) "Graphics interface" doesn't offer it and says that
 // Automatic is Vulkan (SSARecomp #80). The settings menu and the launcher's schema both call it.
 void FitPagesToSystem(std::vector<SettingsPage>& pages);
 
 // Loads the GPU plugin for that choice into config.graphics, unless one is there: the native one on Vulkan, else
-// config.gpu_plugin ("xenos" when empty) on gpu_backend. When the native one can't be loaded (its DLL missing),
-// the Xenos one on Vulkan instead, with a line in the log, not the SDK's fatal message. Call in OnPreSetup, so the
-// plugin's settings exist before the game's defaults set them.
+// config.gpu_plugin ("xenos" when empty) on gpu_backend. When the native one can't be loaded,
+// the Xenos one on "any" instead (Direct3D 12 on Windows), with a line in the log, not the SDK's fatal message. Call in
+// OnPreSetup, so the plugin's settings exist before the game's defaults set them.
 void LoadChosenGpuPlugin(rex::RuntimeConfig& config);
 
 // One-time updates of a settings file an older setup wrote, counted by settings_version in the file. 1 (Core of

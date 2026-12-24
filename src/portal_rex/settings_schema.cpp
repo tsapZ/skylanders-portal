@@ -15,6 +15,7 @@
 #include <rex/system/gpu_plugin.h>
 
 #include "portal/data_folder.h"
+#include "portal/renderer_choice.h"
 #include "portal_rex/button_prompts.h"
 #include "portal_rex/sharper_pictures.h"
 #include "portal_rex/settings_file.h"
@@ -121,24 +122,28 @@ std::string SettingJson(const Setting& s) {
 bool SettingsSchemaRequested() { return !REXCVAR_GET(settings_schema).empty(); }
 
 namespace {
-// Set by LoadChosenGpuPlugin when the native renderer was chosen but couldn't be loaded (the Xenos one runs on
-// Vulkan instead): from then on the games set the Xenos defaults as usual.
+// Set by LoadChosenGpuPlugin when the native renderer was chosen but couldn't be loaded (the Xenos one runs in its
+// place, on Direct3D 12 where there is one): from then on the games set the Xenos defaults as usual.
 std::atomic<bool> g_native_fell_back{false};
 
-bool NativeChosen() {
-  return rex::cvar::GetFlagByName("gpu_backend") == "native" || rex::cvar::GetFlagByName("gpu_plugin") == "native";
+// Asks portal/renderer_choice.h with the settings as they are now.
+template <typename Question>
+auto Ask(Question question) {
+  const std::string backend = rex::cvar::GetFlagByName("gpu_backend");
+  const std::string plugin = rex::cvar::GetFlagByName("gpu_plugin");
+  portal::RendererChoice choice{backend, plugin, g_native_fell_back.load(std::memory_order_relaxed)};
+#if !defined(_WIN32)
+  choice.has_d3d12 = false;  // whatever the settings file says
+#endif
+  return question(choice);
 }
 }  // namespace
 
-bool NativeRenderer() { return NativeChosen() && !g_native_fell_back.load(std::memory_order_relaxed); }
+bool NativeRenderer() { return Ask(portal::RunsNative); }
 
-bool VulkanRenderer() {
-#if defined(_WIN32)
-  return rex::cvar::GetFlagByName("gpu_backend") == "vulkan" || NativeChosen();
-#else
-  return true;  // no D3D12 here, whatever the settings file says
-#endif
-}
+bool VulkanRenderer() { return Ask(portal::RunsVulkan); }
+
+bool TexturePatchesWork() { return Ask(portal::PatchesTextures); }
 
 void FitPagesToSystem([[maybe_unused]] std::vector<SettingsPage>& pages) {
 #if !defined(_WIN32)
@@ -186,10 +191,13 @@ void LoadChosenGpuPlugin(rex::RuntimeConfig& config) {
       REXLOG_INFO("Renderer: native Vulkan (experimental)");
       return;
     }
-    REXLOG_WARN("Renderer: the native Vulkan renderer could not be loaded, using the standard one on Vulkan");
+    // No Vulkan on this PC, a failed start before (the SDK's gpu_start_guard) or its DLL missing: "any", so that
+    // Windows gets Direct3D 12 and not the Vulkan that just didn't work. The player's gpu_backend stays as it is;
+    // NativeRenderer, VulkanRenderer and TexturePatchesWork answer for the renderer that runs.
+    REXLOG_WARN("Renderer: the native Vulkan renderer could not be loaded, using the standard one");
     g_native_fell_back.store(true, std::memory_order_relaxed);
     config.gpu_plugin = "xenos";
-    config.graphics = rex::system::LoadGpuPlugin("xenos", "vulkan");
+    config.graphics = rex::system::LoadGpuPlugin("xenos", "any");
     return;
   }
   config.graphics = rex::system::LoadGpuPlugin(config.gpu_plugin, rex::cvar::GetFlagByName("gpu_backend"));
