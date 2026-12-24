@@ -51,6 +51,14 @@ void SetExtraPlayerHud(int player, const ExtraPlayerHud& hud);
 // The player left: the panel fades out now instead of after the timeout.
 void ClearExtraPlayerHud(int player);
 
+// A line where player 3's or 4's panel would be, while he isn't in: how he joins. Any thread, cheap; to be called every frame or
+// so while it should show, as SetExtraPlayerHud (it fades out half a second after the last call).
+enum class ExtraJoinLine {
+  kPressA,   // "Player 3 / (A) Press to join"
+  kChoose,   // he pressed it and has no Skylander yet: "Player 3 / (A) Choose a Skylander"
+};
+void ShowExtraPlayerJoinLine(int player, ExtraJoinLine line);
+
 // Where the panels sit, in units of a 1920 x 1080 screen: the bottom edge of player 3's panel on the left and player
 // 4's on the right (scaled with the height), i.e. just above the game's own HUD there; `side` the distance of the
 // picture's edge from the HUD area's side (scaled with its width: the whole window, or its middle 16:9 when the game

@@ -39,8 +39,13 @@ struct Shared {
   Clock::time_point updated{};
   bool present = false;
 };
+struct JoinLine {
+  ExtraJoinLine line = ExtraJoinLine::kPressA;
+  Clock::time_point updated{};
+};
 std::mutex g_mutex;
 std::array<Shared, 2> g_shared;  // players 3 and 4
+std::array<JoinLine, 2> g_join_lines;
 // Spyro's Adventure's: its HUD's portraits are centred about 300 units from the sides and its blocks start about 790
 // units down (gold counter included; the kit's picture of three players, 2026-12-04), so the panel sits right above,
 // its picture over the game's portrait.
@@ -107,10 +112,12 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
     const float dt = std::clamp(std::chrono::duration<float>(now - last_frame_).count(), 0.0f, 0.1f);
     last_frame_ = now;
     std::array<Shared, 2> shared;
+    std::array<JoinLine, 2> lines;
     float left_bottom, right_bottom, side;
     {
       std::lock_guard lock(g_mutex);
       shared = g_shared;
+      lines = g_join_lines;
       left_bottom = g_left_bottom;
       right_bottom = g_right_bottom;
       side = g_side;
@@ -134,7 +141,11 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
       } else {
         last_gold_[i] = -1;
       }
-      any = any || alpha_[i] > 0.0f;
+      const bool join = !show && lines[i].updated != Clock::time_point{} && now - lines[i].updated < kStale &&
+                        !menu_input::MenuOpen();
+      if (join) join_shown_[i] = lines[i].line;
+      join_alpha_[i] = std::clamp(join_alpha_[i] + (join ? dt / 0.3f : -dt / 0.2f), 0.0f, 1.0f);
+      any = any || alpha_[i] > 0.0f || join_alpha_[i] > 0.0f;
     }
     if (!any) return;
 
@@ -147,6 +158,11 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
                      ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBringToFrontOnFocus);
     ImDrawList* dl = ImGui::GetWindowDrawList();
     for (int i = 0; i < 2; ++i) {
+      if (join_alpha_[i] > 0.0f) {
+        const int first = dl->VtxBuffer.Size;
+        DrawJoinLine(dl, io, i, i == 0 ? left_bottom : right_bottom);
+        FadeVertices(dl, first, join_alpha_[i]);
+      }
       if (alpha_[i] <= 0.0f) continue;
       const int first = dl->VtxBuffer.Size;
       DrawRing(dl, io, i);
@@ -210,6 +226,26 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
   // in a dark ring (with the player's colour and a P3 / P4 badge), the element symbol low on its outer side, the level
   // in a yellow badge under it; beside it the gold with its coin, the name, and the green health bar with its number.
   // Mirrored on the right. About three quarters of the game's size: it sits above the game's own HUD.
+  // "Player 3" in his colour and under it the button with what it does, on a dark plate: the scene behind can be bright.
+  void DrawJoinLine(ImDrawList* dl, const ImGuiIO& io, int i, float bottom) {
+    const bool german = GermanText();
+    const std::string who = (german ? "Spieler " : "Player ") + std::to_string(i + 3);
+    const char* what = join_shown_[i] == ExtraJoinLine::kPressA
+                           ? (german ? "Dr\xC3\xBC" "cken, um beizutreten" : "Press to join")
+                           : (german ? "Skylander w\xC3\xA4hlen" : "Choose a Skylander");
+    const float w = std::max(HintWidth("A", what, true) - S(28), TextSize(BoldFont(), S(24), who).x);
+    const float h = S(70), pad = S(18);
+    // At the edge of the middle 16:9, where the game keeps its HUD on a wider window too.
+    const float area_w = std::min(io.DisplaySize.x, io.DisplaySize.y * 16.0f / 9.0f);
+    const float edge = (io.DisplaySize.x - area_w) / 2.0f + area_w * 0.12f;
+    const float x = i == 0 ? edge : io.DisplaySize.x - edge - w;
+    const float y = S(bottom) - h;
+    dl->AddRectFilled({x - pad, y - S(10)}, {x + w + pad, y + h + S(4)}, Rgba(12, 18, 40, 190), S(14));
+    dl->AddRect({x - pad, y - S(10)}, {x + w + pad, y + h + S(4)}, PlayerColor(uint32_t(i + 2)), S(14), 0, S(2));
+    Label(dl, BoldFont(), S(24), {x, y - S(4)}, PlayerColor(uint32_t(i + 2)), who);
+    Hint(dl, {x, y + S(32)}, "A", kAcceptGreen, what, true);
+  }
+
   void DrawPanel(ImDrawList* dl, const ImGuiIO& io, int i, float bottom, float side) {
     const uint32_t user = uint32_t(i + 2);  // PlayerColor's player index (not a guest user): 2 = player 3, 3 = player 4
     const ImU32 colour = PlayerColor(user);
@@ -338,7 +374,8 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
   }
 
   Clock::time_point last_frame_ = Clock::now();
-  std::array<float, 2> alpha_{}, ratio_{};
+  std::array<float, 2> alpha_{}, ratio_{}, join_alpha_{};
+  std::array<ExtraJoinLine, 2> join_shown_{};
   std::array<ExtraPlayerHud, 2> shown_{};
   std::array<int, 2> last_gold_{-1, -1};
   std::array<Clock::time_point, 2> gold_rise_{};
@@ -355,6 +392,13 @@ void SetExtraPlayerHud(int player, const ExtraPlayerHud& hud) {
   g_shared[i].hud = hud;
   g_shared[i].updated = Clock::now();
   g_shared[i].present = true;
+}
+
+void ShowExtraPlayerJoinLine(int player, ExtraJoinLine line) {
+  const int i = Index(player);
+  if (i < 0) return;
+  std::lock_guard lock(g_mutex);
+  g_join_lines[i] = {line, Clock::now()};
 }
 
 void ClearExtraPlayerHud(int player) {
