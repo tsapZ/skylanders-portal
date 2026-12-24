@@ -17,6 +17,7 @@
 // Spyro's Adventure's gather_buttons.
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -53,7 +54,7 @@ std::unique_ptr<rex::system::IInputSystem> CreatePortalMenuInputSystem(bool tool
 // Wraps an extra driver the app adds later (e.g. scripted input for tests) the same way.
 // `pollable`: its GetDeviceState may also be called from the UI thread.
 std::unique_ptr<rex::input::InputDriver> WrapForPortalMenu(
-    std::unique_ptr<rex::input::InputDriver> driver, bool pollable);
+    std::unique_ptr<rex::input::InputDriver> driver, bool pollable, bool keyboard = false);
 
 namespace menu_input {
 
@@ -95,8 +96,20 @@ void SetMenuSteeredBy(uint32_t user, rex::input::DeviceId opener, bool keyboard)
 // The controllers that steer a menu of this player's (SetMenuSteeredBy).
 std::vector<rex::input::DeviceId> MenuPads(uint32_t user, rex::input::DeviceId opener);
 // None of them is connected any more and the keyboard isn't this player's, while somebody else on this PC plays: for them
-// the game stands still behind a menu nobody can close.
+// the game stands still behind a menu nobody can close. The keyboard alone is nobody else: it may be the same person's.
 bool MenuLeftAlone(uint32_t user, rex::input::DeviceId opener);
+// What the open menu (SetMenuSteeredBy) has to know each frame. UI thread.
+struct MenuWatch {
+  bool left = false;        // its player's controller has been gone for 5 s and somebody else waits (MenuLeftAlone)
+  bool may_close = false;   // its player has done nothing for 10 s: the others may close it, not steer it
+  bool pad_may = false;     // and one of them has a controller to do it with, holding B
+  bool pad_closes = false;  // held for 2 s
+};
+// `used`: the keyboard or the mouse did something since the last call. While the game stands still it asks for no
+// controller, so this looks itself which ones are there: one that comes back works again.
+MenuWatch WatchMenu(bool used, std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
+// The keyboard may close the open menu although it doesn't steer it (MenuWatch::may_close).
+bool KeyboardMayCloseMenu();
 // The keyboard and mouse may act on the open menu: no menu, one everybody steers, one they steer (SetMenuSteeredBy), or
 // one whose player has no controller now. The last not while the keyboard plays on as another player (SetMenuOwner).
 bool KeyboardSteersMenu();

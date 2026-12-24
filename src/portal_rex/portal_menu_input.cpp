@@ -273,7 +273,17 @@ struct MenuSteering {
   uint32_t user = 0;
   DeviceId opener{};
   bool keyboard = false;
+  // WatchMenu's.
+  struct Pad {
+    uint16_t buttons = 0;
+    std::array<int, 6> axes{};
+  };
+  std::unordered_map<uint64_t, Pad> pads;  // as they last moved, by device
+  std::unordered_map<uint64_t, Clock::time_point> closing;  // since when somebody else's holds B
+  std::optional<Clock::time_point> used, alone;  // the player did something last; the controller is gone since
+  bool may_close = false;
 };
+constexpr auto kMenuLeft = std::chrono::seconds(5), kMenuIdle = std::chrono::seconds(10), kMenuHold = std::chrono::seconds(2);
 std::optional<MenuSteering> g_menu_steering;
 std::vector<DeviceId> PadsOfUserLocked(uint32_t user);
 std::vector<DeviceId> MenuPadsLocked(uint32_t user, DeviceId opener);
@@ -656,11 +666,23 @@ void FirstPadIsPlayerOne(uint64_t id, DeviceRecord& record) {
   REXLOG_INFO("Input: {} pressed first while player 1's controller was idle: it plays as player 1 now", record.name);
 }
 
+// The game's own looks at the devices (InputSystem::RefreshDevices), counted, and when the last one was.
+std::atomic<uint32_t> g_game_looks{0};
+std::atomic<Clock::time_point> g_game_looked{Clock::time_point{}};
+std::vector<MenuInputDriver*> g_drivers;  // guarded by g_mutex
+
 class MenuInputDriver final : public InputDriver {
  public:
   // `keyboard`: the inner driver is the keyboard/mouse emulation, whose device plays as player 0.
   MenuInputDriver(std::unique_ptr<InputDriver> inner, bool pollable, bool keyboard = false)
-      : InputDriver(nullptr, 0), inner_(std::move(inner)), pollable_(pollable), keyboard_(keyboard) {}
+      : InputDriver(nullptr, 0), inner_(std::move(inner)), pollable_(pollable), keyboard_(keyboard) {
+    std::lock_guard lock(g_mutex);
+    g_drivers.push_back(this);
+  }
+  ~MenuInputDriver() override {
+    std::lock_guard lock(g_mutex);
+    std::erase(g_drivers, this);
+  }
 
   // The inner driver was set up by whoever created it.
   X_STATUS Setup() override { return X_STATUS_SUCCESS; }
@@ -668,6 +690,13 @@ class MenuInputDriver final : public InputDriver {
   void OnWindowAvailable(rex::ui::Window* window) override { inner_->OnWindowAvailable(window); }
 
   void EnumerateDevices(std::vector<DeviceInfo>& out) override {
+    g_game_looks.fetch_add(1);
+    g_game_looked.store(Clock::now());
+    List(out);
+  }
+
+  // The same for the menu while the game doesn't ask. The inner drivers lock themselves.
+  void List(std::vector<DeviceInfo>& out) {
     const size_t first = out.size();
     inner_->EnumerateDevices(out);
     std::lock_guard lock(g_mutex);
@@ -970,7 +999,8 @@ class MenuInputDriver final : public InputDriver {
  public:
   bool pollable() const { return pollable_; }
 
-  std::optional<X_INPUT_GAMEPAD> Poll(DeviceId id) {
+  // `look`: only what is down now, for WatchMenu: no button entry fires and no button picture follows it.
+  std::optional<X_INPUT_GAMEPAD> Poll(DeviceId id, bool look = false) {
     if (!pollable_) {
       return std::nullopt;
     }
@@ -982,6 +1012,7 @@ class MenuInputDriver final : public InputDriver {
       std::lock_guard lock(g_mutex);
       DeviceRecord& record = g_devices[uint64_t(id)];
       NintendoLayout(record, state.gamepad);
+      if (look) return state.gamepad;
       if (!keyboard_) NoteLastPadLocked(uint64_t(id), record, state.gamepad.buttons);
     }
     // The device's record keeps what was pressed, so a press seen here and by a game that asks all the same fires once.
@@ -1024,9 +1055,90 @@ bool IsXboxPad(const DeviceInfo& info) {
 // Like the SDK's SlotAssignment (a controller in connection slot N plays as player N, synthetic
 // devices as player 1), except that the keyboard plays as keyboard_player. Keeps each device's
 // slot for the menu.
+class TrackingAssignment;
+TrackingAssignment* g_assignment = nullptr;  // the input system's; guarded by g_mutex
+
 class TrackingAssignment final : public rex::input::DeviceAssignment {
  public:
+  ~TrackingAssignment() override {
+    std::lock_guard lock(g_mutex);
+    if (g_assignment == this) g_assignment = nullptr;
+  }
+
   void OnDevicesChanged(const std::vector<DeviceInfo>& devices) override {
+    {
+      std::lock_guard lock(g_mutex);
+      g_assignment = this;
+      from_game_ = devices;
+      own_look_ = false;
+    }
+    Take(devices);
+  }
+
+  // Which controllers are there while the game stands still behind a menu: it doesn't ask then, so one that was pulled out
+  // stayed in the list and the same one plugged in again never came into it. As InputSystem::RefreshDevices gives out the
+  // numbers, so the game comes to the same list when it goes on. Not from there: it is the game's threads', without a lock.
+  void Look() {
+    const uint32_t looks = g_game_looks.load();
+    if (Clock::now() - g_game_looked.load() < std::chrono::milliseconds(300)) return;
+    std::vector<MenuInputDriver*> drivers;
+    std::vector<DeviceInfo> known;
+    {
+      std::lock_guard lock(g_mutex);
+      if (Clock::now() - looked_ < std::chrono::milliseconds(200)) return;
+      looked_ = Clock::now();
+      drivers = g_drivers;
+      known = now_;
+    }
+    std::vector<DeviceInfo> seen;
+    for (MenuInputDriver* driver : drivers) {
+      if (driver->pollable()) driver->List(seen);
+    }
+    {
+      // The keyboard and what isn't wrapped can't come or go.
+      std::lock_guard lock(g_mutex);
+      for (const DeviceInfo& info : known) {
+        const MenuInputDriver* const driver = g_devices[uint64_t(info.id)].driver;
+        if (!driver || !driver->pollable()) seen.push_back(info);
+      }
+    }
+    const auto find = [](const std::vector<DeviceInfo>& list, DeviceId id) {
+      return std::find_if(list.begin(), list.end(), [id](const DeviceInfo& info) { return info.id == id; });
+    };
+    std::vector<DeviceInfo> fresh;
+    std::vector<uint32_t> taken;
+    for (DeviceInfo& info : seen) {
+      if (const auto old = find(known, info.id); old != known.end()) {
+        info.ordinal = old->ordinal;
+        if (!info.synthetic) taken.push_back(info.ordinal);
+      } else if (!info.synthetic) {
+        fresh.push_back(info);
+      } else {
+        info.ordinal = UINT32_MAX;
+      }
+    }
+    const bool gone = std::any_of(known.begin(), known.end(), [&](const DeviceInfo& old) { return find(seen, old.id) == seen.end(); });
+    if (!gone && seen.size() == known.size()) return;
+    for (const DeviceInfo& one : fresh) {
+      uint32_t free = 0;
+      while (std::find(taken.begin(), taken.end(), free) != taken.end()) ++free;
+      taken.push_back(free);
+      for (DeviceInfo& info : seen) {
+        if (info.id == one.id) info.ordinal = free;
+      }
+    }
+    std::stable_sort(seen.begin(), seen.end(), [](const DeviceInfo& a, const DeviceInfo& b) { return a.ordinal < b.ordinal; });
+    if (g_game_looks.load() != looks) return;  // the game asks again: its list counts
+    REXLOG_INFO("Input: the controllers changed while the game stands still, {} device(s) now", seen.size());
+    {
+      std::lock_guard lock(g_mutex);
+      own_look_ = true;
+    }
+    Take(seen);
+  }
+
+ private:
+  void Take(const std::vector<DeviceInfo>& devices) {
     // DS4Windows and the like show a PlayStation controller twice: the real one and a virtual Xbox
     // one, so every press would count for two players (SkylandersCoreOfLight #54). The program is
     // only looked for when both kinds of controller are there.
@@ -1035,6 +1147,7 @@ class TrackingAssignment final : public rex::input::DeviceAssignment {
                                        std::any_of(devices.begin(), devices.end(), IsXboxPad) &&
                                        skylanders::ControllerRemapperRunning();
     std::lock_guard lock(g_mutex);
+    now_ = devices;
     devices_.clear();
     g_connected.clear();
     uint32_t left_out = 0;
@@ -1059,8 +1172,20 @@ class TrackingAssignment final : public rex::input::DeviceAssignment {
     }
   }
 
+ public:
   void DevicesForUser(uint32_t user_index, std::vector<DeviceId>& out) const override {
     out.clear();
+    {
+      // The game has just looked itself and found its own list unchanged (else OnDevicesChanged): one that was gone only
+      // while it stood still.
+      std::unique_lock lock(g_mutex);
+      if (own_look_) {
+        own_look_ = false;
+        const std::vector<DeviceInfo> devices = from_game_;
+        lock.unlock();
+        const_cast<TrackingAssignment*>(this)->Take(devices);
+      }
+    }
     std::lock_guard lock(g_mutex);
     for (DeviceId id : devices_) {
       auto it = g_devices.find(uint64_t(id));
@@ -1077,7 +1202,10 @@ class TrackingAssignment final : public rex::input::DeviceAssignment {
   }
 
  private:
-  std::vector<DeviceId> devices_;  // guarded by g_mutex
+  std::vector<DeviceId> devices_;  // guarded by g_mutex, as all here
+  std::vector<DeviceInfo> now_, from_game_;  // the list in use, and the game's last one
+  mutable bool own_look_ = false;  // the one in use is Look's
+  Clock::time_point looked_{};
 };
 
 void AddWrappedDriver(rex::input::InputSystem& input, std::unique_ptr<InputDriver> driver, bool pollable,
@@ -1148,8 +1276,8 @@ std::unique_ptr<rex::system::IInputSystem> CreatePortalMenuInputSystem(bool tool
 }
 
 std::unique_ptr<InputDriver> WrapForPortalMenu(std::unique_ptr<InputDriver> driver,
-                                               bool pollable) {
-  return std::make_unique<MenuInputDriver>(std::move(driver), pollable);
+                                               bool pollable, bool keyboard) {
+  return std::make_unique<MenuInputDriver>(std::move(driver), pollable, keyboard);
 }
 
 namespace menu_input {
@@ -1214,9 +1342,85 @@ bool MenuLeftAlone(uint32_t user, DeviceId opener) {
     if (it == g_devices.end() || !it->second.driver || it->second.guest) continue;
     if (!it->second.keyboard && !it->second.driver->pollable()) continue;
     if (it->second.keyboard && UserOfLocked(it->second) == user) return false;
-    others = others || PlaysLocked(it->second);
+    others = others || (!it->second.keyboard && PlaysLocked(it->second));
   }
   return others;
+}
+
+MenuWatch WatchMenu(bool used, Clock::time_point now) {
+  TrackingAssignment* assignment = nullptr;
+  MenuSteering menu;
+  {
+    std::lock_guard lock(g_mutex);
+    if (!g_menu_steering) return {};
+    assignment = g_assignment;
+    menu = *g_menu_steering;
+  }
+  ReadPad(menu.opener);  // also with nobody else to read: the controllers' events have to come in
+  if (assignment) assignment->Look();
+  const bool keys = used && KeyboardSteersMenu();
+  const bool alone = MenuLeftAlone(menu.user, menu.opener);
+  std::vector<std::pair<MenuInputDriver*, DeviceId>> own, others;
+  bool all_stand = true;
+  {
+    std::lock_guard lock(g_mutex);
+    const auto pads = MenuPadsLocked(menu.user, menu.opener);
+    for (const DeviceId id : pads) own.emplace_back(g_devices[uint64_t(id)].driver, id);
+    for (const DeviceId id : g_connected) {
+      const DeviceRecord& record = g_devices[uint64_t(id)];
+      if (!record.driver || record.keyboard || !record.driver->pollable() || GuestMutedLocked(record)) continue;
+      if (std::find(pads.begin(), pads.end(), id) != pads.end() || GuestPadGone(uint32_t(id))) continue;
+      others.emplace_back(record.driver, id);
+    }
+    // The others play on behind a menu that is only this player's (SetMenuOwner): it holds up nobody, and B is a move.
+    all_stand = g_menu_users.load(std::memory_order_relaxed) == ~0u;
+  }
+  bool moved = keys || !menu.used;
+  for (const auto& [driver, id] : own) {
+    const auto pad = driver->Poll(id, true);
+    if (!pad) continue;
+    const std::array<int, 6> axes{int(int16_t(pad->thumb_lx)), int(int16_t(pad->thumb_ly)), int(int16_t(pad->thumb_rx)),
+                                  int(int16_t(pad->thumb_ry)), int(uint8_t(pad->left_trigger)) * 128,
+                                  int(uint8_t(pad->right_trigger)) * 128};
+    const auto [it, first] = menu.pads.try_emplace(uint64_t(id));
+    // A change counts, not what is down: a controller that is switched off behind its receiver stands as it was last.
+    bool change = first || it->second.buttons != uint16_t(pad->buttons);
+    for (size_t i = 0; i < axes.size(); ++i) change = change || std::abs(axes[i] - it->second.axes[i]) > 6000;
+    if (!change) continue;
+    it->second = {uint16_t(pad->buttons), axes};
+    moved = true;
+  }
+  if (moved) {
+    menu.used = now;
+    menu.closing.clear();
+  }
+  if (!alone) {
+    menu.alone.reset();
+  } else if (!menu.alone || keys) {
+    menu.alone = now;  // somebody goes on with the keyboard or the mouse: not under their hands
+  }
+  MenuWatch watch;
+  watch.left = menu.alone && now - *menu.alone >= kMenuLeft;
+  watch.may_close = all_stand && now - *menu.used >= kMenuIdle;
+  watch.pad_may = watch.may_close && !others.empty();
+  for (const auto& [driver, id] : others) {
+    const auto pad = watch.may_close ? driver->Poll(id, true) : std::nullopt;
+    if (!pad || !(uint16_t(pad->buttons) & rex::input::X_INPUT_GAMEPAD_B)) {
+      menu.closing.erase(uint64_t(id));
+      continue;
+    }
+    const auto since = menu.closing.try_emplace(uint64_t(id), now).first->second;
+    watch.pad_closes = watch.pad_closes || now - since >= kMenuHold;
+  }
+  menu.may_close = watch.may_close;
+  std::lock_guard lock(g_mutex);
+  if (g_menu_steering) *g_menu_steering = std::move(menu);
+  return watch;
+}
+
+bool KeyboardMayCloseMenu() {
+  std::lock_guard lock(g_mutex);
+  return g_menu_open.load() && g_menu_steering && g_menu_steering->may_close;
 }
 
 bool KeyboardSteersMenu() {

@@ -377,6 +377,7 @@ enum class Text {
   kNeverReal,
   kModeNotSaved,
   kModeChanged,
+  kHoldToClose,
   kCount,
 };
 
@@ -597,6 +598,7 @@ constexpr const char* kEnglish[] = {
     "%s has never been on the real portal",
     "The game mode couldn't be saved.",
     "The game mode was changed meanwhile. Nothing was deleted.",
+    "Hold to close",
 };
 constexpr const char* kGerman[] = {
     "MAGISCHES PORTAL",
@@ -827,6 +829,7 @@ constexpr const char* kGerman[] = {
     "%s stand noch nie auf dem echten Portal",
     "Der Spielmodus konnte nicht gespeichert werden.",
     "Der Spielmodus wurde inzwischen ge\xC3\xA4ndert. Es wurde nichts gel\xC3\xB6scht.",
+    "Halten zum Schlie\xC3\x9F" "en",
 };
 static_assert(std::size(kEnglish) == size_t(Text::kCount));
 static_assert(std::size(kGerman) == size_t(Text::kCount));
@@ -3872,24 +3875,32 @@ void Merge(Actions& into, const Actions& from) {
 
 // --- Whose menu it is ---------------------------------------------------------------------------
 
-// The player's controller dropped out and somebody else waits for the game: the menu closes as with B, after a moment for
-// it to come back. Alone with it the menu stays open, so the game doesn't go on without a controller.
-class LeftAlone {
+// Each frame of an open menu: does it close although its player didn't close it? The player's controller dropped out and
+// somebody else waits for the game: as with B, after a moment for it to come back. Alone with it the menu stays open, so the
+// game doesn't go on without a controller. Or the player does nothing any more and another one closes it: B held, F6 or Esc.
+class MenuGuard {
  public:
-  bool TooLong(uint32_t user, DeviceId opener) {
-    if (!menu_input::MenuLeftAlone(user, opener)) {
-      since_.reset();
-      return false;
-    }
-    // Somebody goes on with the keyboard or the mouse: not under their hands.
+  bool Closes(const char* menu, uint32_t player, bool from_keyboard) {
     const ImGuiIO& io = ImGui::GetIO();
-    const bool used = menu_input::KeyboardSteersMenu() && (io.MouseClicked[0] || io.MouseWheel != 0 || ReadKeyboard().Any());
-    if (!since_ || used) since_ = std::chrono::steady_clock::now();
-    return std::chrono::steady_clock::now() - *since_ >= std::chrono::seconds(5);
+    const Actions keys = ReadKeyboard();
+    const bool mouse = io.MouseDelta.x != 0 || io.MouseDelta.y != 0 || io.MouseWheel != 0 || io.MouseClicked[0];
+    watch_ = menu_input::WatchMenu(mouse || keys.Any() || keys.pin || keys.forget);
+    if (watch_.left && !from_keyboard) {
+      REXLOG_INFO("{}: player {}'s controller is gone; it closes for the others", menu, player + 1);
+      return true;
+    }
+    const bool esc = watch_.may_close && !menu_input::KeyboardSteersMenu() && ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+    if (!watch_.pad_closes && !esc) return false;
+    REXLOG_INFO("{}: player {} did nothing for a while, another player closes it ({})", menu, player + 1,
+                esc ? "Esc" : "B held");
+    return true;
   }
+  void Reset() { watch_ = {}; }
+  // Another player's controller could close it now: the buttons' line says so.
+  bool Offers() const { return watch_.pad_may; }
 
  private:
-  std::optional<std::chrono::steady_clock::time_point> since_;
+  menu_input::MenuWatch watch_;
 };
 
 // For one frame of a menu: somebody else's mouse does nothing in it.
@@ -4188,8 +4199,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       REXLOG_INFO("Portal menu: player {} was a co-op guest who is gone; the menu closes", player_ + 1);
       StartCancel();
     }
-    if (state_ != State::kWaiting && state_ != State::kDone && !keyboard_ && left_alone_.TooLong(user_, device_)) {
-      REXLOG_INFO("Portal menu: player {}'s controller is gone; the menu closes for the others", player_ + 1);
+    if (state_ == State::kWaiting || state_ == State::kDone || own_input_only_) {
+      guard_.Reset();
+    } else if (guard_.Closes("Portal menu", player_, keyboard_)) {
       StartCancel();
     }
     const QuietMouse quiet_mouse(io, !menu_input::KeyboardSteersMenu());
@@ -4325,7 +4337,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       DrawMessage(dl, {page.a.x - S(60), below - S(60)}, {page.b.x + S(60), below + S(120)}, actions);
       float x = page.hints.x;
       const int first_hint = dl->VtxBuffer.Size;
-      for (const Button& h : FooterButtons()) x += Hint(dl, {x, page.hints.y}, h.glyph, h.colour, h.label, h.round, h.key);
+      for (const Button& h : FooterLine(page.b.x - page.a.x)) {
+        x += Hint(dl, {x, page.hints.y}, h.glyph, h.colour, h.label, h.round, h.key);
+      }
       CentreHints(dl, page, first_hint, x);
     } else {
       // The game stays visible, dimmed, around and slightly through the panel.
@@ -6400,6 +6414,20 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     std::string key;
   };
 
+  // While another player may close the menu (MenuGuard) that comes first; what has no room beside it goes.
+  std::vector<Button> FooterLine(float width, float gap = 0) const {
+    std::vector<Button> buttons = FooterButtons();
+    if (!guard_.Offers()) return buttons;
+    buttons.insert(buttons.begin(), Button{"B", Rgba(232, 73, 43), T(Text::kHoldToClose), true, "B"});
+    const auto total = [&] {
+      float sum = 0;
+      for (const Button& h : buttons) sum += HintWidth(h.glyph, h.label, h.round, h.key) + gap;
+      return sum;
+    };
+    while (buttons.size() > 1 && total() > width) buttons.pop_back();
+    return buttons;
+  }
+
   // What the buttons do right now, for the bar at the bottom; Options, if there, is the last one.
   std::vector<Button> FooterButtons() const {
     std::vector<Button> out;
@@ -6515,7 +6543,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   void DrawFooter(ImDrawList* dl, ImVec2 p0, ImVec2 p1) {
     float x = p0.x + S(38);
     const float y = p1.y - S(54);
-    for (const Button& h : FooterButtons()) {
+    for (const Button& h : FooterLine(p1.x - p0.x - S(76))) {
       // Options at the right edge when there is room.
       if (h.glyph == "Start") x = std::max(x, p1.x - S(38) - HintWidth(h.glyph, h.label, h.round, h.key) + S(28));
       x += Hint(dl, {x, y}, h.glyph, h.colour, h.label, h.round, h.key);
@@ -7112,7 +7140,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
     const ImVec2 bar0{x0 - S(16), S(956)}, bar1{x1 + S(16), S(1044)};
     DrawMenuBar(dl, bar0, bar1);
-    std::vector<Button> buttons = FooterButtons();
+    std::vector<Button> buttons = FooterLine(bar1.x - bar0.x - S(120), S(14));
     // The two buttons for the tabs stand beside them, the element is left and right.
     buttons.erase(std::remove_if(buttons.begin(), buttons.end(), [&](const Button& h) {
                     return h.glyph == "LT / RT" || (h.glyph == "LB / RB" && (InColumns() || HasKinds()) && state_ == State::kBrowsing);
@@ -8672,7 +8700,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   bool still_picture_ = false;  // and it did so by holding its frames, not with Start (portal_menu_still_picture)
   bool choosing_companion_ = false;           // the version list is a companion's
   bool keyboard_controls_ = false;
-  LeftAlone left_alone_;
+  MenuGuard guard_;
   bool software_ = false;
   bool asks_ = false;  // AsksForToys: A asks for the host's toy
   bool revealed_ = true;
@@ -9828,8 +9856,7 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
  protected:
   void OnDraw(ImGuiIO& io) override {
     if (done_) return;
-    if (!keyboard_ && left_alone_.TooLong(user_, device_)) {
-      REXLOG_INFO("Portal overview: player {}'s controller is gone; it closes for the others", PlayerIndexOfUser(user_) + 1);
+    if (guard_.Closes("Portal overview", PlayerIndexOfUser(user_), keyboard_)) {
       Close();
       return;
     }
@@ -9989,6 +10016,7 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
     }
     float x = page.hints.x;
     const int first_hint = dl->VtxBuffer.Size;
+    if (guard_.Offers()) x += Hint(dl, {x, page.hints.y}, "B", kBackRed, T(Text::kHoldToClose), true, "B");
     if (!entries_.empty()) x += Hint(dl, {x, page.hints.y}, "A", kAcceptGreen, T(Text::kTakeOff), true, "Enter");
     x += Hint(dl, {x, page.hints.y}, "B", kBackRed, T(Text::kClose), true, "Esc");
     CentreHints(dl, page, first_hint, x);
@@ -10057,6 +10085,7 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
 
     float hx = a.x + S(36);
     const float hy = b.y - S(56);
+    if (guard_.Offers()) hx += Hint(dl, {hx, hy}, "B", kBackRed, T(Text::kHoldToClose), true, "B");
     if (!entries_.empty()) hx += Hint(dl, {hx, hy}, "A", kAcceptGreen, T(Text::kTakeOff), true, "Enter");
     Hint(dl, {hx, hy}, "B", kBackRed, T(Text::kClose), true, "Esc");
   }
@@ -10069,7 +10098,7 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
   const DeviceId device_;  // what opened it, and the player (guest user index)
   const uint32_t user_;
   const bool keyboard_;  // F5
-  LeftAlone left_alone_;
+  MenuGuard guard_;
   bool first_frame_ = true;
   bool waiting_for_release_ = true;
   Clock::time_point open_time_ = Clock::now();
@@ -11493,7 +11522,9 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
                           if (g_menu && !g_menu->revealed() && menu_input::KeyboardSteersMenu()) {
                             g_menu->Reveal();  // pressed again while it waits hidden: now (#160)
                           } else if (g_menu) {
-                            if (menu_input::KeyboardSteersMenu()) g_menu->Cancel();
+                            if (menu_input::KeyboardSteersMenu() || menu_input::KeyboardMayCloseMenu()) g_menu->Cancel();
+                          } else if (g_overview && !menu_input::KeyboardSteersMenu() && menu_input::KeyboardMayCloseMenu()) {
+                            g_overview->Close();
                           } else if (menu_input::MenuOpen()) {
                             // Another menu (the player menu) is open.
                           } else if (auto keyboard = menu_input::KeyboardDevice()) {
