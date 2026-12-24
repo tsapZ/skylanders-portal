@@ -178,6 +178,7 @@ std::atomic<uint16_t> g_new_presses{0};
 std::atomic<uint16_t> g_new_skip_presses{0};
 // Buttons newly shown to the game per player (TakeUserPresses): none from a press made in a menu.
 std::array<std::atomic<uint16_t>, 4> g_user_presses{};
+std::array<std::atomic<bool>, 4> g_user_leaves{};  // NoteUserLeaves
 std::atomic<bool> g_menu_open{false};
 std::atomic<uint32_t> g_menu_users{~0u};  // whose controllers the open menu keeps from the game (SetMenuOwner): bit n, guest user n
 std::atomic<bool> g_game_stopped{false};  // SetGameStopped
@@ -1360,6 +1361,12 @@ uint16_t TakeNewPresses() { return g_new_presses.exchange(0, std::memory_order_r
 
 uint16_t TakeUserPresses(uint32_t user) {
   return user < g_user_presses.size() ? g_user_presses[user].exchange(0, std::memory_order_relaxed) : 0;
+}
+void NoteUserLeaves(uint32_t user) {
+  if (user < g_user_leaves.size()) g_user_leaves[user].store(true, std::memory_order_relaxed);
+}
+bool TakeUserLeaves(uint32_t user) {
+  return user < g_user_leaves.size() && g_user_leaves[user].exchange(false, std::memory_order_relaxed);
 }
 uint16_t TakeNewSkipPresses() { return g_new_skip_presses.exchange(0, std::memory_order_relaxed); }
 

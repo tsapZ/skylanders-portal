@@ -4087,6 +4087,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
             menu_input::TapButtonUntilEnd(user_, LeaveButton());
           } else {
             menu_input::TapButton(user_, LeaveButton());
+            menu_input::NoteUserLeaves(user_);
           }
         }
         Finish();
@@ -9891,6 +9892,10 @@ void OpenAutoMenu(uint32_t user) {
 }
 
 }  // namespace
+
+bool PortalMenuOpensByItself() {
+  return REXCVAR_GET(portal_menu_auto_open) && GetSoftwarePortal() && !RealPortalConnected();
+}
 
 void AutoOpenPortalMenu(uint32_t user) {
   if (!g_app_context || user >= rex::input::kMaxGuestUsers) return;

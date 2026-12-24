@@ -18,6 +18,7 @@
 #include "portal/figure_stats.h"
 #include "portal/software/software_portal.h"
 #include "portal_rex/menu_draw.h"
+#include "portal_rex/portal_menu.h"
 #include "portal_rex/portal_menu_input.h"
 #include "portal_rex/portal_rex.h"
 
@@ -230,10 +231,14 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
   void DrawJoinLine(ImDrawList* dl, const ImGuiIO& io, int i, float bottom) {
     const bool german = GermanText();
     const std::string who = (german ? "Spieler " : "Player ") + std::to_string(i + 3);
+    // A opens the menu only when it opens by itself; otherwise the figure goes on by hand, on a real portal say.
+    const bool button = join_shown_[i] == ExtraJoinLine::kPressA || PortalMenuOpensByItself();
     const char* what = join_shown_[i] == ExtraJoinLine::kPressA
                            ? (german ? "Dr\xC3\xBC" "cken, um beizutreten" : "Press to join")
-                           : (german ? "Skylander w\xC3\xA4hlen" : "Choose a Skylander");
-    const float w = std::max(HintWidth("A", what, true) - S(28), TextSize(BoldFont(), S(24), who).x);
+                       : button ? (german ? "Skylander w\xC3\xA4hlen" : "Choose a Skylander")
+                                : (german ? "Stell einen Skylander aufs Portal" : "Put a Skylander on the portal");
+    const float what_w = button ? HintWidth("A", what, true) - S(28) : TextSize(BoldFont(), S(20), what).x;
+    const float w = std::max(what_w, TextSize(BoldFont(), S(24), who).x);
     const float h = S(70), pad = S(18);
     // At the edge of the middle 16:9, where the game keeps its HUD on a wider window too.
     const float area_w = std::min(io.DisplaySize.x, io.DisplaySize.y * 16.0f / 9.0f);
@@ -243,7 +248,11 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
     dl->AddRectFilled({x - pad, y - S(10)}, {x + w + pad, y + h + S(4)}, Rgba(12, 18, 40, 190), S(14));
     dl->AddRect({x - pad, y - S(10)}, {x + w + pad, y + h + S(4)}, PlayerColor(uint32_t(i + 2)), S(14), 0, S(2));
     Label(dl, BoldFont(), S(24), {x, y - S(4)}, PlayerColor(uint32_t(i + 2)), who);
-    Hint(dl, {x, y + S(32)}, "A", kAcceptGreen, what, true);
+    if (button) {
+      Hint(dl, {x, y + S(32)}, "A", kAcceptGreen, what, true);
+    } else {
+      Label(dl, BoldFont(), S(20), {x, y + S(34)}, IM_COL32_WHITE, what);
+    }
   }
 
   void DrawPanel(ImDrawList* dl, const ImGuiIO& io, int i, float bottom, float side) {

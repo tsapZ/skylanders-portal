@@ -213,6 +213,8 @@ void SetGameBusyProvider(std::function<bool()> busy);
 // controller, unless portal_menu_auto_open is off, a menu is already open or the portal isn't
 // the emulated one. Callable from any thread.
 void AutoOpenPortalMenu(uint32_t user);
+// Whether that opens a menu at all: its setting is on and no real portal is plugged in. Any thread.
+bool PortalMenuOpensByItself();
 
 // The same for a game that says it waits for a Skylander but not whose (Trap Team's portal script
 // only has "Player State - Need Toy"): opens the menu for the first player without a Skylander on

@@ -180,6 +180,10 @@ uint16_t TakeNewPresses();
 // them: not a press made while a menu is open. Any thread. For Spyro's Adventure's player 3, who joins with A
 // (Core of Light #183); the game itself reads that player's controller only once player 3 is in.
 uint16_t TakeUserPresses(uint32_t user);
+// The portal menu's "Leave the game" for this player (0-3), kept until it's asked for: the menu's tap of the game's
+// leave button (TapButton) isn't among TakeUserPresses' presses. Any thread.
+void NoteUserLeaves(uint32_t user);
+bool TakeUserLeaves(uint32_t user);
 // Lets SDL pass controller events on while the game window is in the background, as the setting
 // controller_in_background says (Core of Light #111); at the input system's start and when the setting changes.
 void ApplyControllerBackground();
