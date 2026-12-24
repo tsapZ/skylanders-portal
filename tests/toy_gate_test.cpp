@@ -212,8 +212,9 @@ bool BlockIs(const std::optional<FigureData>& data, int block, uint8_t fill) {
                              [&](uint8_t b) { return b == fill; });
 }
 
-// A block the game may write to a toy.
-bool Writable(int block) { return block > 1 && block % 4 != 3; }
+// A block a save may hold. Not 2 and 4: no game writes them, and a toy with data in both counts as a signed one, whose
+// blocks 34 and 62 are never written (save_area.h).
+bool Writable(int block) { return block > 4 && block % 4 != 3; }
 
 // A whole save: every block the game may write, each with its own content.
 void Save(SoftwarePortal& game, int slot) {
@@ -872,8 +873,10 @@ int main() {
         CHECK(!t.game.IsLoading(t.arrived[0]));
         const auto source = t.game.Source(t.arrived[0]);
         CHECK(source && LoadFigureFile(*source) == toy);
+        // The header last, as the games do; without its checksums it takes a moment longer (ToySave::Limits::quiet_wrong).
         GameWrite(t.game, t.arrived[0], 9, 0xCD);
-        t.RunFor(milliseconds(200));
+        GameWrite(t.game, t.arrived[0], 8, 0xCE);
+        t.RunFor(milliseconds(5000));
         CHECK(BlockIs(t.real.portal.Figure(0), 9, 0xCD));
         CHECK(source && BlockIs(LoadFigureFile(*source), 9, 0xCD));
       }
