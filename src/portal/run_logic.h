@@ -183,9 +183,12 @@ std::string SetModeLine(std::string_view text, std::string_view name, std::strin
 // Soul Gems by game, from the discs' level archives (2026-11-13): each game has one for each
 // Skylander it brought (Giants its 16, Trap Team its 36 with the starters, Swap Force its swappers
 // and cores, SuperChargers its SuperChargers, Imaginators its Senseis), Spyro's Adventure for 28 of
-// its 33 (Bash, Zap, Drobot, Boomer and Dark Spyro have none). `character` is a name as
-// CharacterName gives it.
+// its 33. `character` is a name as CharacterName gives it.
+// Bash, Zap, Drobot and Boomer count as without one: they are Spyro's Adventure's only level rewards. Their gems are
+// there too and free them as well (GemOrLevels).
 bool HasSoulGem(std::string_view game, std::string_view character);
+// Bash, Zap, Drobot and Boomer in Spyro's Adventure: freed by their Soul Gem or by a level's reward, whichever is first.
+bool GemOrLevels(std::string_view game, std::string_view character);
 // Whether a figure is one of the run's Skylanders (a character, a Mini or a version of one), not a
 // sidekick figure, vehicle, trap, item, creation crystal or one of the Nintendo-only two.
 bool IsRunCharacter(const SkylanderInfo& sky);

@@ -327,6 +327,9 @@ int main() {
   // Soul Gems by game, as on the discs, and what a first finish can bring.
   CHECK(HasSoulGem("Spyro's Adventure", "Chop Chop"));
   CHECK(!HasSoulGem("Spyro's Adventure", "Bash"));
+  for (const char* both : {"Bash", "Zap", "Drobot", "Boomer"}) CHECK(GemOrLevels("Spyro's Adventure", both));
+  CHECK(!GemOrLevels("Spyro's Adventure", "Chop Chop"));
+  CHECK(!GemOrLevels("Giants", "Bash"));  // no gem of his there, only levels
   CHECK(HasSoulGem("Giants", "Jet-Vac"));
   CHECK(!HasSoulGem("Giants", "Chop Chop"));  // Spyro's Adventure's, no gem in Giants
   CHECK(HasSoulGem("Trap Team", "Snap Shot"));

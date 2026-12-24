@@ -94,6 +94,9 @@ begin
   Card('Radeon RX 570 Series', 1, False);
   Card('AMD Radeon RX 580 2048SP', 1, False);
   Card('AMD Radeon RX 6500 XT', 1, False);
+  Card('AMD Radeon RX 550M', 1, False);
+  Card('AMD Radeon RX 560M', 1, False);
+  Card('AMD Radeon RX 6800M', 2, False);
   Card('Radeon RX Vega 56', 1, False);
   Card('AMD Radeon Pro W6800', 2, False);
   Card('AMD Radeon(TM) Graphics', 1, True);

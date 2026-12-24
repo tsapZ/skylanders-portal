@@ -63,7 +63,10 @@ begin
             (Pos('RX 5600', U) > 0) or (Pos('RX 6300', U) > 0) or (Pos('RX 6400', U) > 0) or
             (Pos('RX 6500', U) > 0) or (Pos('VEGA', U) > 0) or
             WeakGpuHasModel(U, 'RX 550') or WeakGpuHasModel(U, 'RX 560') or WeakGpuHasModel(U, 'RX 570') or
-            WeakGpuHasModel(U, 'RX 580') or WeakGpuHasModel(U, 'RX 590') then Result := 1
+            WeakGpuHasModel(U, 'RX 580') or WeakGpuHasModel(U, 'RX 590') or
+            // The laptops' own, with an M.
+            WeakGpuHasModel(U, 'RX 540M') or WeakGpuHasModel(U, 'RX 550M') or WeakGpuHasModel(U, 'RX 560M') or
+            WeakGpuHasModel(U, 'RX 580M') then Result := 1
     else Result := 2;
   end;
 end;

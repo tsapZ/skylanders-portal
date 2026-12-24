@@ -258,17 +258,17 @@ bool IsMini(std::string_view character) {
 
 }  // namespace
 
+bool GemOrLevels(std::string_view game, std::string_view character) {
+  if (GameRank(game) != 0) return false;
+  const std::string key = NameKey(character);
+  return key == "bash" || key == "zap" || key == "drobot" || key == "boomer";
+}
+
 bool HasSoulGem(std::string_view game, std::string_view character) {
   const int rank = GameRank(game);
   if (rank < 0 || HomeRank(character) != rank || IsMini(character)) return false;
-  if (rank == 0) {
-    const std::string key = NameKey(character);
-    // Dark Spyro has none either; CharacterName names its figure Spyro, a starter.
-    for (const std::string_view none : {"bash", "zap", "drobot", "boomer"}) {
-      if (key == none) return false;
-    }
-  }
-  return true;
+  // Dark Spyro has none; CharacterName names its figure Spyro, a starter.
+  return !GemOrLevels(game, character);
 }
 
 bool IsRunCharacter(const SkylanderInfo& sky) {

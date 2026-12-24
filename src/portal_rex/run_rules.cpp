@@ -451,7 +451,7 @@ bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& w
     return true;
   }
   // What frees this one: a Skylander with a Soul Gem in this game only by it (never a level's reward),
-  // the others only by levels.
+  // the others only by levels, four in Spyro's Adventure by either.
   std::string game;
   {
     std::lock_guard lock(g_mutex);
@@ -460,6 +460,12 @@ bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& w
   if (logic::HasSoulGem(game, name)) {
     why = german ? fmt::format("{} ist in diesem Durchlauf noch gesperrt: Finde den Seelenstein.", name)
                  : fmt::format("{} is locked in this run: find the Soul Gem.", name);
+  } else if (logic::GemOrLevels(game, name)) {
+    why = german ? fmt::format("{} ist in diesem Durchlauf noch gesperrt: Finde den Seelenstein oder schlie\xC3\x9F"
+                               "e Level zum ersten Mal ab.",
+                               name)
+                 : fmt::format("{} is locked in this run: find the Soul Gem or finish levels for the first time.",
+                               name);
   } else {
     why = german ? fmt::format("{} ist in diesem Durchlauf noch gesperrt: Schlie\xC3\x9F"
                                "e Level zum ersten Mal ab.",
