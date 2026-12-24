@@ -15,6 +15,7 @@
 #include <mutex>
 #include <optional>
 #include <utility>
+#include <span>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -53,6 +54,7 @@
 #include "portal/hybrid/real_portal_bridge.h"
 #include "portal/imaginator_picture.h"
 #include "portal/menu_favourites.h"
+#include "portal/older_hint.h"
 #include "portal/software/software_portal.h"
 #include "portal/swap_wheel.h"
 #include "portal/trap_villain.h"
@@ -368,6 +370,11 @@ enum class Text {
   kOtherAsks,
   kNoRealToys,
   kNeverReal,
+  kOlderTitle,
+  kOlderInfo,
+  kOlderTurnOn,
+  kOlderLeave,
+  kOlderNever,
   kCount,
 };
 
@@ -582,6 +589,12 @@ constexpr const char* kEnglish[] = {
     "Another player already asks for %s",
     "No Skylander has been on the real portal yet. Put each one on once, then it stands here.",
     "%s has never been on the real portal",
+    "Older Skylanders are weaker here",
+    "In Imaginators, Skylanders from the earlier games deal 0.65 times the damage and take 1.5 times the damage, as on the "
+    "console.\n\nA switch takes that off: \"Older Skylanders at full strength\", also in the settings (F4) under Extras.",
+    "Turn the switch on",
+    "Leave it as it is",
+    "Leave it, and don't show this again",
 };
 constexpr const char* kGerman[] = {
     "MAGISCHES PORTAL",
@@ -807,6 +820,13 @@ constexpr const char* kGerman[] = {
     "Ein anderer Spieler fragt schon nach %s",
     "Auf dem echten Portal stand noch kein Skylander. Stell jeden einmal drauf, dann steht er hier.",
     "%s stand noch nie auf dem echten Portal",
+    "\xC3\x84ltere Skylander sind hier schw\xC3\xA4" "cher",
+    "In Imaginators machen Skylander aus den fr\xC3\xBCheren Spielen nur 0,65-mal so viel Schaden und bekommen 1,5-mal so "
+    "viel ab, wie auf der Konsole.\n\nEin Schalter nimmt das weg: \"\xC3\x84ltere Skylander in voller St\xC3\xA4rke\", auch in "
+    "den Einstellungen (F4) unter Extras.",
+    "Schalter einschalten",
+    "So lassen",
+    "So lassen und nicht mehr anzeigen",
 };
 static_assert(std::size(kEnglish) == size_t(Text::kCount));
 static_assert(std::size(kGerman) == size_t(Text::kCount));
@@ -1437,6 +1457,15 @@ std::filesystem::path g_config_path;
 
 void SetOption(std::string_view name, const std::string& value) {
   StoreSetting(g_config_path, name, value);
+}
+
+// SetOlderSkylanderHint, and whether the hint was shown since the game was started. UI thread only.
+OlderSkylanderHint g_older_hint;
+bool g_older_hint_shown = false;
+
+bool SettingOn(const std::string& name) {
+  const std::string value = rex::cvar::GetFlagByName(name);
+  return value == "true" || value == "1";
 }
 
 // Each player's recent list, kept across sessions, one line per placement with the figure files
@@ -4253,6 +4282,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     kDetails,
     kOptions,
     kRun,  // a Soul Gem run's choice after a level, or its shop
+    kOlderHint,  // older Skylanders are weaker in this game (SetOlderSkylanderHint)
     kMessage,
     kWaiting,
     kDone
@@ -4660,6 +4690,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // What the preview shows: the swapper being built, the highlighted choice or recent entry, or
   // the character's version played last (else its first).
   std::vector<const SkylanderInfo*> PreviewFigures() const {
+    if (state_ == State::kOlderHint) return older_figures_;
     if (state_ == State::kBuilding || (state_ == State::kDetails && previous_state_ == State::kBuilding)) {
       const SkylanderInfo* top = BuiltHalf(0);
       const SkylanderInfo* bottom = BuiltHalf(1);
@@ -4757,6 +4788,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     if (state_ == State::kRun) {
       HandleRun(a);
+      return;
+    }
+    if (state_ == State::kOlderHint) {
+      HandleOlderHint(a);
       return;
     }
     // A villain's line in a trap's list has no details of its own: they would be those of the shape's file played last
@@ -5912,6 +5947,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const std::string version = key.empty() ? std::string() : std::string(choice.figures.front()->name);
     Confirm(choice.figures);
     if (!key.empty() && state_ == State::kWaiting) library_.PickVersion(user_, key, version);
+    if (state_ == State::kOlderHint) older_version_ = {key, version};
   }
 
   // Each figure's file: the one `keep` (a recent entry) has for it, else the one played last, else
@@ -6054,6 +6090,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                   player_ + 1);
       return;
     }
+    // Last, when nothing else keeps the Skylander off. Not for a quick swap or the swap wheel: they show no menu and go on
+    // in the middle of the game; the next pick in the menu still has the hint.
+    if (!quick_ && OlderHintDueFor(figures)) {
+      OpenOlderHint(chosen_paths, chosen);
+      return;
+    }
     if (!real_half) AddRecent(user_, paths);
     pending_paths_ = paths;
     restore_ = false;
@@ -6067,6 +6109,81 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     state_ = State::kWaiting;
     REXLOG_INFO("Portal menu: player {} places {}", player_ + 1,
                 figures.empty() ? std::string("?") : ComboName(figures));
+  }
+
+  // --- older Skylanders are weaker in this game (SetOlderSkylanderHint) ---
+
+  static bool OlderHintDueFor(const std::vector<const SkylanderInfo*>& figures) {
+    if (g_older_hint.game.empty() || g_older_hint_shown) return false;
+    portal::OlderHint hint;
+    hint.game = g_older_hint.game;
+    hint.full_strength = SettingOn(g_older_hint.full_strength);
+    hint.wanted = SettingOn(g_older_hint.wanted);
+    hint.run = run::Active();
+    hint.guest = std::ranges::any_of(menu_input::ConnectedDevices(),
+                                     [](const menu_input::ConnectedDevice& device) { return device.guest; });
+    return portal::OlderHintDue(hint, figures);
+  }
+
+  void OpenOlderHint(const std::vector<std::filesystem::path>& paths, const std::vector<const SkylanderInfo*>& figures) {
+    g_older_hint_shown = true;
+    older_paths_ = paths;
+    older_figures_ = figures;
+    older_version_ = {};
+    older_choice_ = 1;  // "Leave it as it is" first: A twice by mistake changes nothing
+    older_frame_ = ImGui::GetFrameCount();
+    older_from_ = state_;
+    state_ = State::kOlderHint;
+    REXLOG_INFO("Portal menu: player {} picks {}: the hint about older Skylanders", player_ + 1, ComboName(figures));
+  }
+
+  void HandleOlderHint(const Actions& a) {
+    if (a.up) older_choice_ = (older_choice_ + 2) % 3;
+    if (a.down) older_choice_ = (older_choice_ + 1) % 3;
+    if (a.back) {
+      // Back to the Skylanders, nothing goes on.
+      state_ = older_from_;
+    } else if (a.accept) {
+      ChooseOlderHint(older_choice_);
+    }
+  }
+
+  // 0 the switch on, 1 leave it, 2 leave it and never show this again; then the Skylander goes on.
+  void ChooseOlderHint(int choice) {
+    REXLOG_INFO("Portal menu: older Skylanders: {}", choice == 0 ? "at full strength from now on"
+                                                     : choice == 1 ? "left as it is"
+                                                                   : "left as it is, no hint any more");
+    if (choice == 0) SetOption(g_older_hint.full_strength, "true");
+    if (choice != 1) SetOption(g_older_hint.wanted, "false");
+    state_ = older_from_;
+    // Copied: placing looks at everything again, and the menu may be gone after it.
+    const std::vector<std::filesystem::path> paths = older_paths_;
+    const std::vector<const SkylanderInfo*> figures = older_figures_;
+    ConfirmFiles(paths, figures);
+    if (state_ == State::kWaiting && !older_version_.first.empty()) {
+      library_.PickVersion(user_, older_version_.first, older_version_.second);
+    }
+  }
+
+  // The window of the question before a new run, with three answers.
+  void DrawOlderHint(ImDrawList* dl, ImVec2 area0, ImVec2 area1) {
+    const float w = std::min(S(760), area1.x - area0.x - S(40));
+    const float tw = w - S(72);
+    const char* info = T(Text::kOlderInfo);
+    const float info_h = TextSize(BoldFont(), S(20), info, tw).y;
+    const char* title = T(Text::kOlderTitle);
+    float size = S(32);
+    if (const float wide = TextSize(TitleFont(), size, title).x; wide > tw) size *= tw / wide;
+    ImVec2 a, b;
+    DrawOverlayPanel(dl, area0, area1, {w, S(316) + info_h}, a, b);
+    OutlinedLabel(dl, TitleFont(), size, {a.x + S(36), a.y + S(26)}, kGold, title, S(2));
+    Label(dl, BoldFont(), S(20), {a.x + S(36), a.y + S(80)}, kDim, info, tw);
+    const char* answers[] = {T(Text::kOlderTurnOn), T(Text::kOlderLeave), T(Text::kOlderNever)};
+    const int picked = DrawAnswers(dl, a.x + S(36), b.x - S(36), a.y + S(100) + info_h, answers, older_choice_);
+    // Not the click on the card that opened this, nor the second one of a double click (as in the list of versions).
+    if (picked >= 0 && ImGui::GetFrameCount() != older_frame_ && ImGui::GetIO().MouseClickedCount[0] == 1) {
+      ChooseOlderHint(picked);
+    }
   }
 
   // The toys behind these figures, for a wish; empty when one isn't there.
@@ -6284,6 +6401,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         add("B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
         add("Start", grey, T(Text::kOptions), false, "O");
       }
+      return out;
+    }
+    if (state_ == State::kOlderHint) {
+      add("A", Rgba(76, 175, 80), T(Text::kChoose), true, "Enter");
+      add("B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
       return out;
     }
     if (state_ == State::kRun) {
@@ -6939,6 +7061,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (state_ == State::kDetails && backups_open_) DrawBackups(dl, area0, area1);
     if (state_ == State::kOptions) DrawOptions(dl, area0, area1);
     if (state_ == State::kRun) DrawRun(dl, area0, area1);
+    if (state_ == State::kOlderHint) DrawOlderHint(dl, area0, area1);
 
     const ImVec2 bar0{x0 - S(16), S(956)}, bar1{x1 + S(16), S(1044)};
     DrawMenuBar(dl, bar0, bar1);
@@ -7055,6 +7178,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (state_ == State::kDetails && backups_open_) DrawBackups(dl, area0, grid1);
     if (state_ == State::kOptions) DrawOptions(dl, area0, grid1);
     if (state_ == State::kRun) DrawRun(dl, area0, grid1);
+    if (state_ == State::kOlderHint) DrawOlderHint(dl, area0, grid1);
   }
 
   // The rows of a tab: elements (medallion + name) or, for items, games. When the names don't
@@ -8470,8 +8594,13 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   // "Yes" and "No" below each other, `choice` (0 yes, 1 no) marked; the mouse moves it. The one clicked, or -1.
   int DrawYesNo(ImDrawList* dl, float x0, float x1, float y, int& choice) {
-    const char* options[2] = {T(Text::kYes), T(Text::kNo)};
-    for (int i = 0; i < 2; ++i) {
+    const char* options[] = {T(Text::kYes), T(Text::kNo)};
+    return DrawAnswers(dl, x0, x1, y, options, choice);
+  }
+
+  // The same for any answers.
+  int DrawAnswers(ImDrawList* dl, float x0, float x1, float y, std::span<const char* const> options, int& choice) {
+    for (int i = 0; i < int(options.size()); ++i) {
       const ImVec2 r0{x0, y}, r1{x1, y + S(56)};
       if (MouseSelects(r0, r1)) choice = i;
       if (ImGui::IsMouseHoveringRect(r0, r1) && ImGui::IsMouseClicked(0)) return i;
@@ -8515,6 +8644,13 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   size_t option_ = 0;
   bool new_run_ask_ = false;    // the options view asks before a new run
   int new_run_ask_choice_ = 1;  // 0 yes, 1 no
+  // State::kOlderHint: what goes on after it, the card's version to keep then (ConfirmChoice), and where B goes back to.
+  std::vector<std::filesystem::path> older_paths_;
+  std::vector<const SkylanderInfo*> older_figures_;
+  std::pair<std::string, std::string> older_version_;
+  State older_from_ = State::kBrowsing;
+  int older_choice_ = 1;
+  int older_frame_ = -1;  // the frame in which it opened
   bool game_mode_page_ = false;  // the options view shows the page "Game mode"
   bool run_offer_shown_ = false;  // looked once for a choice after a level
   bool run_shop_page_ = false;    // State::kRun: the shop, else the choice
@@ -10593,6 +10729,8 @@ static void RunSoulGemFound(const std::string& skylander, bool from_save) {
 void KeepSkylanderOnWhileMenuOpen(bool keep) { g_keep_on_open.store(keep); }
 
 void PauseGameWhileMenuOpen(bool pause) { g_pause_with_menu.store(pause); }
+
+void SetOlderSkylanderHint(OlderSkylanderHint hint) { g_older_hint = std::move(hint); }
 
 void LevelFinished(std::string_view level) {
   if (!g_app_context || !run::Active()) return;
