@@ -349,16 +349,38 @@ bool StoreMode(std::string_view name, const std::string& value) {
   return kept;
 }
 
-void StoreGameMode(logic::Mode mode) {
-  logic::ModeValues before;
+namespace {
+
+logic::ModeValues NowValues() {
+  logic::ModeValues values;
   for (const std::string_view name : {"run_soul_gems", "run_nuzlocke", "run_team_size", "run_no_healing"}) {
-    before.emplace_back(name, rex::cvar::GetFlagByName(name));
+    values.emplace_back(name, rex::cvar::GetFlagByName(name));
   }
-  // Which run it is always goes into the file, the rest where it changed.
-  for (const auto& [name, value] : logic::ChangeMode(before, mode)) {
+  return values;
+}
+
+// Which run it is always goes into the file with `mode`, the rest where it changed.
+void StoreValues(const logic::ModeValues& before, const logic::ModeValues& after, bool mode) {
+  for (const auto& [name, value] : after) {
     const bool same = std::find(before.begin(), before.end(), std::pair(name, value)) != before.end();
-    if (!same || name == "run_soul_gems" || name == "run_nuzlocke") StoreMode(name, value);
+    if (!same || (mode && (name == "run_soul_gems" || name == "run_nuzlocke"))) StoreMode(name, value);
   }
+}
+
+}  // namespace
+
+logic::Mode CurrentMode() { return logic::ModeOf(NowValues()); }
+
+void StoreGameMode(logic::Mode mode) {
+  const logic::ModeValues before = NowValues();
+  StoreValues(before, logic::ChangeMode(before, mode), true);
+}
+
+void StoreNextTeamSize() { StoreMode("run_team_size", std::to_string(logic::NextTeamSize(NowValues(), 1))); }
+
+void StoreNoHealing(bool on) {
+  const logic::ModeValues before = NowValues();
+  StoreValues(before, logic::SetNoHealing(before, on), false);
 }
 
 void SetPlayable(const std::vector<std::string>& characters) {

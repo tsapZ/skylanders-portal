@@ -132,33 +132,95 @@ void TestModeFile() {
   CHECK(SetModeLine("run_shop_extra=1\n", "run_shop", "true") == "run_shop_extra=1\nrun_shop=true\n");
 }
 
-// Going to another game mode: normal has no limit of its own, a run keeps the player's.
+// The settings of a game mode, as the file has them.
+ModeValues Settings(const char* gems, const char* nuzlocke, const char* limit, const char* no_healing) {
+  return {{"run_soul_gems", gems}, {"run_nuzlocke", nuzlocke}, {"run_team_size", limit}, {"run_no_healing", no_healing}};
+}
+
+// The four game modes: what the settings say, and every change between them.
 void TestChangeMode() {
-  const ModeValues normal = {{"run_soul_gems", "false"}, {"run_shop", "true"}, {"run_nuzlocke", "false"}, {"run_team_size", "2"},
-                             {"run_no_healing", "true"}};
-  CHECK(ModeOf({}) == Mode::kNormal && ModeOf(normal) == Mode::kNormal);
-  CHECK(ModeOf({{"run_soul_gems", "true"}}) == Mode::kSoulGems);
-  CHECK(ModeOf({{"run_soul_gems", "true"}, {"run_nuzlocke", "true"}}) == Mode::kNuzlocke);
+  using enum Mode;
+  const ModeValues normal = Settings("false", "false", "0", "false");
+  CHECK(ModeOf({}) == kNormal && ModeOf(normal) == kNormal);
+  // A limit or no healing without a run is a challenge; a file from before with a 2 in the normal game too.
+  CHECK(ModeOf(Settings("false", "false", "2", "false")) == kChallenge && ModeOf({{"run_team_size", "2"}}) == kChallenge);
+  CHECK(ModeOf(Settings("false", "false", "0", "true")) == kChallenge && ModeOf({{"run_no_healing", "true"}}) == kChallenge);
+  CHECK(ModeOf({{"run_team_size", ""}}) == kNormal && ModeOf({{"run_team_size", "x"}}) == kNormal && ModeOf({{"run_team_size", "-1"}}) == kNormal);
+  CHECK(ModeOf(Settings("true", "false", "2", "true")) == kSoulGems && ModeOf(Settings("true", "true", "0", "false")) == kNuzlocke);
 
-  // Into a run: the limit and no healing stay, and so does everything else, in its order.
-  const ModeValues gems = ChangeMode(normal, Mode::kSoulGems);
-  CHECK(gems == ModeValues({{"run_soul_gems", "true"}, {"run_shop", "true"}, {"run_nuzlocke", "false"}, {"run_team_size", "2"},
-                             {"run_no_healing", "true"}}));
-  const ModeValues nuzlocke = ChangeMode(gems, Mode::kNuzlocke);
-  CHECK(nuzlocke == ModeValues({{"run_soul_gems", "false"}, {"run_shop", "true"}, {"run_nuzlocke", "true"}, {"run_team_size", "2"},
-                             {"run_no_healing", "true"}}));
+  CHECK(NextMode(kNormal, true) == kChallenge && NextMode(kChallenge, true) == kSoulGems && NextMode(kSoulGems, true) == kNuzlocke);
+  CHECK(NextMode(kNuzlocke, true) == kNormal && NextMode(kSoulGems, false) == kNormal && NextMode(kNuzlocke, false) == kNormal);
 
-  // Back to normal, from either: no limit, and healing again. What the player sets there stays, also when normal is chosen once more.
-  const ModeValues back = {{"run_soul_gems", "false"}, {"run_shop", "true"}, {"run_nuzlocke", "false"}, {"run_team_size", "0"},
-                           {"run_no_healing", "false"}};
-  CHECK(ChangeMode(gems, Mode::kNormal) == back && ChangeMode(nuzlocke, Mode::kNormal) == back);
-  CHECK(ChangeMode(normal, Mode::kNormal) == normal);
+  // From each mode, without rules and with, to each.
+  struct Change {
+    ModeValues from;
+    Mode to;
+    ModeValues after;
+  };
+  const ModeValues gems = Settings("true", "false", "0", "false"), nuzlocke = Settings("false", "true", "0", "false");
+  const ModeValues challenge = Settings("false", "false", "3", "false");
+  const Change changes[] = {
+      {normal, kNormal, normal},
+      {normal, kChallenge, challenge},
+      {normal, kSoulGems, gems},
+      {normal, kNuzlocke, nuzlocke},
+      {Settings("false", "false", "2", "true"), kNormal, normal},
+      {Settings("false", "false", "0", "true"), kNormal, normal},
+      {Settings("false", "false", "2", "true"), kChallenge, Settings("false", "false", "2", "true")},
+      {Settings("false", "false", "0", "true"), kChallenge, Settings("false", "false", "0", "true")},
+      {Settings("false", "false", "2", "true"), kSoulGems, gems},
+      {Settings("false", "false", "2", "true"), kNuzlocke, nuzlocke},
+      {gems, kNormal, normal},
+      {gems, kChallenge, challenge},
+      {gems, kSoulGems, gems},
+      {gems, kNuzlocke, nuzlocke},
+      {Settings("true", "false", "2", "true"), kNormal, normal},
+      {Settings("true", "false", "2", "false"), kChallenge, Settings("false", "false", "2", "false")},
+      {Settings("true", "false", "2", "true"), kSoulGems, Settings("true", "false", "2", "true")},
+      {Settings("true", "false", "2", "true"), kNuzlocke, Settings("false", "true", "2", "true")},
+      {nuzlocke, kNormal, normal},
+      {nuzlocke, kChallenge, challenge},
+      {nuzlocke, kSoulGems, gems},
+      {nuzlocke, kNuzlocke, nuzlocke},
+      {Settings("false", "true", "2", "true"), kNormal, normal},
+      {Settings("false", "true", "0", "true"), kChallenge, Settings("false", "false", "0", "true")},
+      {Settings("false", "true", "2", "true"), kSoulGems, Settings("true", "false", "2", "true")},
+  };
+  for (const Change& change : changes) {
+    CHECK(ChangeMode(change.from, change.to) == change.after);
+    CHECK(ModeOf(change.after) == change.to);
+  }
+  // Once round leaves nothing behind.
+  ModeValues round = normal;
+  for (int i = 0; i < 4; ++i) round = ChangeMode(round, NextMode(ModeOf(round), true));
+  CHECK(round == normal);
 
-  // From a file that lacks them.
-  CHECK(ChangeMode({}, Mode::kNuzlocke) == ModeValues({{"run_soul_gems", "false"}, {"run_nuzlocke", "true"}}));
-  CHECK(ChangeMode({{"run_soul_gems", "true"}}, Mode::kNormal) ==
-        ModeValues({{"run_soul_gems", "false"}, {"run_nuzlocke", "false"}, {"run_team_size", "0"},
-                           {"run_no_healing", "false"}}));
+  // Settings of the mode that is chosen, and lines nobody here knows, stay as they are.
+  const ModeValues more = {{"new_thing", "7"}, {"run_team_size", "2"}, {"run_shop", "true"}};
+  CHECK(ChangeMode(more, kNormal) ==
+        ModeValues({{"new_thing", "7"}, {"run_team_size", "0"}, {"run_shop", "true"}, {"run_soul_gems", "false"}, {"run_nuzlocke", "false"},
+                    {"run_no_healing", "false"}}));
+  CHECK(ChangeMode({}, kNuzlocke) == ModeValues({{"run_soul_gems", "false"}, {"run_nuzlocke", "true"}}));
+}
+
+// The rows of a challenge's own rules.
+void TestChallengeRules() {
+  // 1 to 6 and round; no limit only with no healing or in a run.
+  for (int size = 1; size <= 6; ++size) {
+    const ModeValues now = Settings("false", "false", std::to_string(size).c_str(), "false");
+    CHECK(NextTeamSize(now, 1) == size % 6 + 1 && NextTeamSize(now, -1) == (size == 1 ? 6 : size - 1));
+  }
+  for (const ModeValues& now : {Settings("false", "false", "6", "true"), Settings("true", "false", "6", "false"), Settings("false", "true", "6", "false")}) {
+    CHECK(NextTeamSize(now, 1) == 0 && NextTeamSize(now, -1) == 5);
+  }
+  CHECK(NextTeamSize(Settings("false", "false", "0", "true"), 1) == 1 && NextTeamSize(Settings("true", "false", "0", "false"), -1) == 6);
+  CHECK(NextTeamSize(Settings("false", "false", "0", "false"), 1) == 1 && NextTeamSize(Settings("false", "false", "0", "false"), -1) == 6);
+
+  CHECK(SetNoHealing(Settings("false", "false", "2", "false"), true) == Settings("false", "false", "2", "true"));
+  CHECK(SetNoHealing(Settings("false", "false", "2", "true"), false) == Settings("false", "false", "2", "false"));
+  // Its only rule goes: a limit instead, or it would be the normal game. A run needs none.
+  CHECK(SetNoHealing(Settings("false", "false", "0", "true"), false) == Settings("false", "false", "3", "false"));
+  CHECK(SetNoHealing(Settings("true", "false", "0", "true"), false) == Settings("true", "false", "0", "false"));
 }
 
 // Core of Light #284: choosing after a level, coins, the shop.
@@ -274,6 +336,7 @@ int main() {
   TestNuzlocke();
   TestModeFile();
   TestChangeMode();
+  TestChallengeRules();
   // Names compare by their letters and digits only.
   CHECK(NameKey("Jet-Vac") == "jetvac");
   CHECK(NameKey("Ka-Boom") == "kaboom");

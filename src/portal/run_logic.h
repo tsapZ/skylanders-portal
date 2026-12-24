@@ -180,15 +180,28 @@ std::vector<std::pair<std::string, std::string>> ParseModeFile(std::string_view 
 // `text` with `name` set to `value`: its line replaced, or added at the end. Every other line stays.
 std::string SetModeLine(std::string_view text, std::string_view name, std::string_view value);
 
-// The three game modes, and which one the settings say (a Nuzlocke run goes first).
-enum class Mode { kNormal, kSoulGems, kNuzlocke };
+// The game modes (the owner, 2026-12-24: a limit of 2 stood in the normal game, and nobody knew why). Normal is the plain
+// game. Challenge has every figure and the player's own rules, a limit of Skylanders per level (run_team_size) or "No
+// healing" (run_no_healing), and no setting of its own: any of the two without a run is a challenge. In a run they are extra
+// rules. For the portal menu and the launcher alike.
+enum class Mode { kNormal, kChallenge, kSoulGems, kNuzlocke };
 using ModeValues = std::vector<std::pair<std::string, std::string>>;  // names of kModeSettings with their values
+// The mode the settings say; a Nuzlocke run goes before a Soul Gem run.
 Mode ModeOf(const ModeValues& values);
-// `values` once the player went over to mode `to`: run_soul_gems and run_nuzlocke say it. From a run to the normal game
-// run_team_size becomes 0 and run_no_healing false, since normal has no rules of its own; the player can still set them
-// there afterwards, and `to` normal on the normal game leaves them. Every other value stays, a name that is missing is added at the end. For the
-// portal menu and the launcher alike (the owner, 2026-12-24: a limit of 2 stood in the normal game, nobody knew why).
+// The mode after `now` in the menu's order, round and round; `nuzlocke`: that one is offered.
+Mode NextMode(Mode now, bool nuzlocke);
+
+// `values` once the player chose mode `to`. Normal always has no limit and healing. Challenge keeps the rules it comes with,
+// without any it begins with a limit of kChallengeLimit. The rules of a challenge end with it: a run chosen after it begins
+// without them, or going through the modes would leave a limit behind; from one run to the other they stay. Every other
+// value stays, a name that is missing is added at the end.
+inline constexpr int kChallengeLimit = 3;
 ModeValues ChangeMode(ModeValues values, Mode to);
+// The limit `step` (1 or -1) further on, 1 to 6 and round; 0, no limit, only in a run or with no healing: a challenge
+// without a rule would be the normal game.
+int NextTeamSize(const ModeValues& values, int step);
+// `values` with no healing on or off. Off in a challenge without a limit: kChallengeLimit, so it stays one.
+ModeValues SetNoHealing(ModeValues values, bool on);
 
 // Soul Gems by game, from the discs' level archives (2026-11-13): each game has one for each
 // Skylander it brought (Giants its 16, Trap Team its 36 with the starters, Swap Force its swappers

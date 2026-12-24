@@ -2,7 +2,7 @@
 // "No healing" (run_no_healing, off by default): damage stays. Food, elixirs, abilities, a level-up and the start of a level
 // give no health back; a level-up or a hat still raises the maximum, the share left stays the same. At a level change
 // whoever has less than a quarter gets a quarter, the fallen ones too (in a Nuzlocke run those stay out all the same). Its own
-// switch on the Game mode page, usable with every kind of run.
+// switch on the Game mode page, in every kind of run and in Challenge; the normal game has none.
 //
 // The rules are portal/health_ledger.h; this keeps them in health_run.txt next to the figures, by game and by the toy's serial
 // number. The game brings the hooks: it says OfferNoHealing at its start (the row in the menu and all of this stay away

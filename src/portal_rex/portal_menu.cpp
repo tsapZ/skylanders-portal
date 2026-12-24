@@ -345,6 +345,8 @@ enum class Text {
   kSidekicksTab,
   kModeNormal,
   kModeNormalInfo,
+  kChallenge,
+  kChallengeInfo,
   kNuzlocke,
   kNuzlockeInfo,
   kRedraw,
@@ -546,7 +548,7 @@ constexpr const char* kEnglish[] = {
     "Which trap?",
     "Your figures",
     "Game mode",
-    "Soul Gem run, Skylanders per level",
+    "Challenge, Soul Gem run, Nuzlocke",
     "Random Skylander after a level",
     "Pick one of three after a level",
     "Coins and a shop",
@@ -561,6 +563,8 @@ constexpr const char* kEnglish[] = {
     "Sidekicks",
     "Normal game",
     "Every figure is there from the start",
+    "Challenge",
+    "Every figure, but with your own rules",
     "Nuzlocke",
     "One Skylander at first, a new one per level; if one falls, it's gone (all six games)",
     "Draw the elements again",
@@ -771,7 +775,7 @@ constexpr const char* kGerman[] = {
     "Welche Falle?",
     "Deine Figuren",
     "Spielmodus",
-    "Seelenstein-Durchlauf, Skylander pro Level",
+    "Herausforderung, Seelenstein-Durchlauf, Nuzlocke",
     "Zuf\xC3\xA4lliger Skylander nach einem Level",
     "Nach einem Level einen aus drei w\xC3\xA4hlen",
     "M\xC3\xBCnzen und ein Shop",
@@ -786,6 +790,8 @@ constexpr const char* kGerman[] = {
     "Mini-Skylander",
     "Normales Spiel",
     "Alle Figuren sind von Anfang an da",
+    "Herausforderung",
+    "Alle Figuren, aber mit eigenen Regeln",
     "Nuzlocke",
     "Am Anfang ein Skylander, pro Level ein neuer; wer f\xC3\xA4llt, ist weg (alle sechs Spiele)",
     "Elemente neu ziehen",
@@ -5145,8 +5151,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         if (REXCVAR_GET(run_shop)) rows.push_back({OptionRow::Kind::kShop, {}});
       }
       if (run::Nuzlocke()) rows.push_back({OptionRow::Kind::kRedraw, {}});
-      rows.push_back({OptionRow::Kind::kTeamSize, {}});
-      if (run::NoHealingOffered()) rows.push_back({OptionRow::Kind::kNoHealing, {}});
+      // The normal game has no rules (the owner, 2026-12-24).
+      if (run::CurrentMode() != portal::run::Mode::kNormal) {
+        rows.push_back({OptionRow::Kind::kTeamSize, {}});
+        if (run::NoHealingOffered()) rows.push_back({OptionRow::Kind::kNoHealing, {}});
+      }
       if (run::Active()) rows.push_back({OptionRow::Kind::kNewRun, {}});
       return rows;
     }
@@ -5262,12 +5271,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         OpenRunPage(true);
         return;
       case OptionRow::Kind::kRunMode: {
-        // Normal game, Soul Gem run, Nuzlocke (run_nuzlocke_offered), and again; each run stays as it is meanwhile.
-        const bool gems = !run::Active();
-        const bool nuzlocke = !gems && !run::Nuzlocke() && REXCVAR_GET(run_nuzlocke_offered);
-        run::StoreGameMode(nuzlocke ? portal::run::Mode::kNuzlocke : gems ? portal::run::Mode::kSoulGems : portal::run::Mode::kNormal);
-        REXLOG_INFO("Portal menu: game mode: {} ({} in the run)", nuzlocke ? "Nuzlocke" : gems ? "Soul Gem run" : "normal",
-                    run::FoundCount());
+        // Normal game, Challenge, Soul Gem run, Nuzlocke (run_nuzlocke_offered), and again; each run stays as it is meanwhile.
+        run::StoreGameMode(portal::run::NextMode(run::CurrentMode(), REXCVAR_GET(run_nuzlocke_offered)));
+        const char* const now = run::Nuzlocke() ? "Nuzlocke"
+                                : run::Active() ? "Soul Gem run"
+                                : run::CurrentMode() == portal::run::Mode::kChallenge ? "Challenge" : "normal";
+        REXLOG_INFO("Portal menu: game mode: {} ({} in the run)", now, run::FoundCount());
         run_offer_shown_ = false;  // the packs come up when the options close
         break;
       }
@@ -5276,15 +5285,15 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         REXLOG_INFO("Portal menu: run: the packs can be drawn again {} times", REXCVAR_GET(run_redraw));
         return;
       case OptionRow::Kind::kTeamSize:
-        // Off, 1, 2, ... 6, off again.
-        run::StoreMode("run_team_size", std::to_string((REXCVAR_GET(run_team_size) + 1) % 7));
+        // 1, 2, ... 6, no limit where there is another rule, 1 again.
+        run::StoreNextTeamSize();
         REXLOG_INFO("Portal menu: team size per level {}", REXCVAR_GET(run_team_size));
         break;
       case OptionRow::Kind::kNoHealing: {
         const bool on = !REXCVAR_GET(run_no_healing);
         // Turned on: everybody starts healthy, whatever an earlier time with it left in the file.
         if (on) run::HealthStartOver();
-        run::StoreMode("run_no_healing", on ? "true" : "false");
+        run::StoreNoHealing(on);
         REXLOG_INFO("Portal menu: no healing {}", on ? "on" : "off");
         return;
       }
@@ -5676,10 +5685,15 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           Label(dl, BoldFont(), S(23), {r0.x + S(20), mid}, kGold, T(Text::kRunShopOpen));
           continue;
         case OptionRow::Kind::kRunMode: {
-          const bool nuzlocke = run::Nuzlocke(), normal = !run::Active();
+          const portal::run::Mode mode = run::CurrentMode();
+          const bool nuzlocke = mode == portal::run::Mode::kNuzlocke, normal = mode == portal::run::Mode::kNormal;
+          const bool challenge = mode == portal::run::Mode::kChallenge;
           Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, normal ? kWhite : kGold,
-                T(nuzlocke ? Text::kNuzlocke : normal ? Text::kModeNormal : Text::kSoulGemRun));
-          std::string info = T(nuzlocke ? Text::kNuzlockeInfo : normal ? Text::kModeNormalInfo : Text::kSoulGemRunInfo);
+                T(nuzlocke ? Text::kNuzlocke : normal ? Text::kModeNormal : challenge ? Text::kChallenge : Text::kSoulGemRun));
+          std::string info = T(nuzlocke    ? Text::kNuzlockeInfo
+                               : normal    ? Text::kModeNormalInfo
+                               : challenge ? Text::kChallengeInfo
+                                           : Text::kSoulGemRunInfo);
           if (nuzlocke) {
             // Under way: how it stands instead of the rules.
             const run::Standing now = run::CurrentStanding();

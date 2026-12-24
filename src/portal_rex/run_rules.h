@@ -16,7 +16,7 @@
 //   coins instead; run_shop, off, coins per level and a small shop whose stock changes with a level.
 // - Team size (run_team_size, 0 = off, 1 to 6): in a level, each player puts on at most that many
 //   different Skylanders (a placement is one member, a swapper's two halves too); the teams start
-//   empty when the level changes (dev/where.h), and the hubs don't count.
+//   empty when the level changes (dev/where.h), and the hubs don't count. Without a run the game mode is Challenge then.
 // - No healing (run_no_healing): portal_rex/no_healing.h, with a file of its own.
 // Real toys on a real portal keep to the same rules (portal/hybrid/toy_gate.h, portal_mode "hybrid"): one the run
 // refuses doesn't reach the game while it stands there. Only portal_mode "usb" hands the portal to the game as it is.
@@ -58,8 +58,12 @@ bool AnyRule();
 // before. StoreMode changes one setting and keeps it in the file; false when it only counts for this session. UI thread.
 void FollowMode();
 bool StoreMode(std::string_view name, const std::string& value);
-// Another game mode: the settings that go with it (run_logic.h ChangeMode), stored as StoreMode does.
+// The game mode (run_logic.h Mode); another one with the settings that go with it (ChangeMode); the next limit of
+// Skylanders per level (NextTeamSize); no healing on or off (SetNoHealing). Stored as StoreMode does.
+portal::run::Mode CurrentMode();
 void StoreGameMode(portal::run::Mode mode);
+void StoreNextTeamSize();
+void StoreNoHealing(bool on);
 
 // The characters the portal menu can put on in this game (CharacterName): a Nuzlocke run brings only those, since
 // Imaginators' toys need a file of the player's own.

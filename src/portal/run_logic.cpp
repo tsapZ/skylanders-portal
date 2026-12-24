@@ -502,26 +502,68 @@ std::string SetModeLine(std::string_view text, std::string_view name, std::strin
   return out;
 }
 
+namespace {
+
+std::string_view ValueOf(const ModeValues& values, std::string_view name) {
+  const auto it = std::find_if(values.begin(), values.end(), [&](const auto& entry) { return entry.first == name; });
+  return it != values.end() ? std::string_view(it->second) : std::string_view();
+}
+
+void SetValue(ModeValues& values, std::string_view name, std::string_view value) {
+  const auto it = std::find_if(values.begin(), values.end(), [&](const auto& entry) { return entry.first == name; });
+  if (it != values.end()) it->second = value;
+  else values.emplace_back(name, value);
+}
+
+// run_team_size as 0 to 6; anything else is no limit.
+int TeamSizeOf(const ModeValues& values) {
+  const std::string_view text = ValueOf(values, "run_team_size");
+  return text.size() == 1 && text[0] >= '1' && text[0] <= '6' ? text[0] - '0' : 0;
+}
+
+}  // namespace
+
 Mode ModeOf(const ModeValues& values) {
-  const auto on = [&](std::string_view name) {
-    return std::any_of(values.begin(), values.end(), [&](const auto& entry) { return entry.first == name && entry.second == "true"; });
-  };
-  return on("run_nuzlocke") ? Mode::kNuzlocke : on("run_soul_gems") ? Mode::kSoulGems : Mode::kNormal;
+  if (ValueOf(values, "run_nuzlocke") == "true") return Mode::kNuzlocke;
+  if (ValueOf(values, "run_soul_gems") == "true") return Mode::kSoulGems;
+  return TeamSizeOf(values) > 0 || ValueOf(values, "run_no_healing") == "true" ? Mode::kChallenge : Mode::kNormal;
+}
+
+Mode NextMode(Mode now, bool nuzlocke) {
+  switch (now) {
+    case Mode::kNormal: return Mode::kChallenge;
+    case Mode::kChallenge: return Mode::kSoulGems;
+    case Mode::kSoulGems: return nuzlocke ? Mode::kNuzlocke : Mode::kNormal;
+    case Mode::kNuzlocke: break;
+  }
+  return Mode::kNormal;
 }
 
 ModeValues ChangeMode(ModeValues values, Mode to) {
   const Mode from = ModeOf(values);
-  const auto set = [&](std::string_view name, std::string_view value) {
-    const auto it = std::find_if(values.begin(), values.end(), [&](const auto& entry) { return entry.first == name; });
-    if (it != values.end()) it->second = value;
-    else values.emplace_back(name, value);
-  };
-  set("run_soul_gems", to == Mode::kSoulGems ? "true" : "false");
-  set("run_nuzlocke", to == Mode::kNuzlocke ? "true" : "false");
-  if (to == Mode::kNormal && from != Mode::kNormal) {
-    set("run_team_size", "0");
-    set("run_no_healing", "false");
+  SetValue(values, "run_soul_gems", to == Mode::kSoulGems ? "true" : "false");
+  SetValue(values, "run_nuzlocke", to == Mode::kNuzlocke ? "true" : "false");
+  if (to == Mode::kNormal || (from == Mode::kChallenge && to != Mode::kChallenge)) {
+    SetValue(values, "run_team_size", "0");
+    SetValue(values, "run_no_healing", "false");
   }
+  if (to == Mode::kChallenge && ModeOf(values) == Mode::kNormal) SetValue(values, "run_team_size", std::to_string(kChallengeLimit));
+  return values;
+}
+
+int NextTeamSize(const ModeValues& values, int step) {
+  const Mode mode = ModeOf(values);
+  const bool none = mode == Mode::kSoulGems || mode == Mode::kNuzlocke || ValueOf(values, "run_no_healing") == "true";
+  const int size = TeamSizeOf(values);
+  if (none) return ((size + step) % 7 + 7) % 7;
+  if (size == 0) return step > 0 ? 1 : 6;
+  return ((size - 1 + step) % 6 + 6) % 6 + 1;
+}
+
+ModeValues SetNoHealing(ModeValues values, bool on) {
+  const Mode from = ModeOf(values);
+  SetValue(values, "run_no_healing", on ? "true" : "false");
+  if (from == Mode::kChallenge && ModeOf(values) == Mode::kNormal) SetValue(values, "run_team_size", std::to_string(kChallengeLimit));
   return values;
 }
 
