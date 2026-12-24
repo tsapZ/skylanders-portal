@@ -79,8 +79,9 @@ class RealPortalBridge {
   void Step(PortalDevice* real);
 
   // From the emulated portal's write callback (any thread): queues the blocks of a copy that
-  // changed, for writing to the real figure.
-  void OnEmulatedWrite(int emulated_slot, const FigureData& data);
+  // changed, for writing to the real figure. A block not in `data.known` had not come from the toy yet when the game wrote:
+  // the zeros there are nobody's.
+  void OnEmulatedWrite(int emulated_slot, const WrittenFigure& data);
 
   // The game's light commands ('C', and Trap Team's 'J' and 'L') for the portal: the newest per
   // command and side goes to the real portal once it is active, and again after it is set up anew.

@@ -22,14 +22,14 @@ Report MakeReport(std::initializer_list<uint8_t> bytes) {
 namespace {
 struct WriteEvent {
   int slot;
-  FigureData data;
+  WrittenFigure data;
   std::optional<std::filesystem::path> source;
 };
 }  // namespace
 
 void SoftwarePortal::Write(const Report& in) {
   std::optional<WriteEvent> written;
-  std::function<void(int, const FigureData&, const std::optional<std::filesystem::path>&)> callback;
+  std::function<void(int, const WrittenFigure&, const std::optional<std::filesystem::path>&)> callback;
   {
     std::lock_guard<std::mutex> lock(mu_);
     switch (in[0]) {
@@ -103,7 +103,8 @@ void SoftwarePortal::Write(const Report& in) {
             AnswerWaitsLocked(slot, block);
           }
           // A loading copy's writes aren't saved: its file gets the whole copy (FinishLoading).
-          written = WriteEvent{static_cast<int>(slot), s.data,
+          written = WriteEvent{static_cast<int>(slot),
+                               WrittenFigure{s.data, s.loading ? s.known : std::bitset<kBlockCount>{}.set()},
                                s.loading ? std::optional<std::filesystem::path>{} : s.source};
         }
         replies_.push_back({out});
@@ -346,7 +347,7 @@ bool SoftwarePortal::FiguresSettled(std::chrono::milliseconds after_read, std::c
 }
 
 void SoftwarePortal::SetWriteCallback(
-    std::function<void(int, const FigureData&, const std::optional<std::filesystem::path>&)>
+    std::function<void(int, const WrittenFigure&, const std::optional<std::filesystem::path>&)>
         callback) {
   std::lock_guard<std::mutex> lock(mu_);
   on_write_ = std::move(callback);
