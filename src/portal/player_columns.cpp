@@ -44,4 +44,12 @@ uint32_t PlayerColumns::GuestPlace(uint32_t user, uint32_t taken) const {
   return user;
 }
 
+bool PlayerColumns::SilentForGame(uint32_t user, bool put_there, bool other_plays) const {
+  return put_there && other_plays && ColumnOf(user) >= Players();
+}
+
+bool KeystrokeReachesGame(bool silent, bool held_since_menu, bool key_up) {
+  return key_up || (!silent && !held_since_menu);
+}
+
 }  // namespace skylanders::portal

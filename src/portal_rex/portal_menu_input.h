@@ -140,8 +140,9 @@ void SetGameStopped(bool stopped);
 void SetSlotUsers(const std::array<uint32_t, rex::input::kMaxGuestUsers>& users);
 
 // Makes a device play as `user` (nullopt: back to its slot). For test scripts that act as a
-// second player.
-void SetDevicePlayer(rex::input::DeviceId device, std::optional<uint32_t> user);
+// second player. `not_playing`: the player put it into "Not playing", so the game sees it untouched
+// (portal::PlayerColumns::SilentForGame).
+void SetDevicePlayer(rex::input::DeviceId device, std::optional<uint32_t> user, bool not_playing = false);
 // Marks the co-op add-on's network pad (network_pad.cpp): the game sees nothing from it while it has no player in
 // a level (the title, its menus, a load; dev/where.h HasPlayer), so a guest pressing at the title screen doesn't
 // become player 1 (the game takes whoever presses there first). `home_user` (0-based) is where SetDevicePlayer's

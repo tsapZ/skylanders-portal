@@ -80,6 +80,28 @@ int main() {
       CHECK(seen == 0xFu);
     }
   }
+  // "Not playing" by hand is silent for the game (Core of Light #310): one pad that shows up twice, its first entry put
+  // aside and the second made player 1, still joined player 2, because the games take any controller's A for that.
+  {
+    const PlayerColumns none{0}, three{1}, four{2};
+    // Wherever the menu's last column puts it, by hand it is silent; the third controller nobody moved is not.
+    for (uint32_t natural = 0; natural < 4; ++natural) {
+      const uint32_t user = none.UserOfColumn(none.Players(), natural);
+      CHECK(none.SilentForGame(user, true, true) && !none.SilentForGame(user, false, true));
+      const uint32_t beside = three.UserOfColumn(three.Players(), natural);
+      CHECK(three.SilentForGame(beside, true, true) && !three.SilentForGame(beside, false, true));
+    }
+    // A player's controller never is, nor one whose guest user plays since extra players were turned on.
+    for (uint32_t column = 0; column < 2; ++column) CHECK(!none.SilentForGame(none.UserOfColumn(column, 2), true, true));
+    CHECK(!four.SilentForGame(2, true, true) && !four.SilentForGame(3, true, true) && !three.SilentForGame(3, true, true));
+    // The only controller never is, wherever it was put: nobody could play on.
+    for (uint32_t user = 0; user < 4; ++user) CHECK(!none.SilentForGame(user, true, false));
+    // Key presses: none from a silent one or from the button that closed a menu; letting go always gets through.
+    CHECK(skylanders::portal::KeystrokeReachesGame(false, false, false));
+    CHECK(!skylanders::portal::KeystrokeReachesGame(true, false, false));
+    CHECK(!skylanders::portal::KeystrokeReachesGame(false, true, false));
+    CHECK(skylanders::portal::KeystrokeReachesGame(true, true, true));
+  }
   // Values out of range are clamped.
   CHECK((PlayerColumns{-1}).Players() == 2);
   CHECK((PlayerColumns{7}).Players() == 4 && (PlayerColumns{7}).Columns() == 4);

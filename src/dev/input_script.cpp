@@ -361,7 +361,7 @@ bool ParseScript(std::istream& in, std::vector<Event>& events, uint8_t* as_pad =
       e.frames = 1;
       if (words >> e.frames) ok = e.frames > 0;
     } else if (cmd == "player") {
-      ok = bool(words >> e.frames) && e.frames >= 1 && e.frames <= 4;
+      ok = bool(words >> e.frames) && e.frames <= 4;
       e.kind = Event::Kind::kPlayer;
     } else if (cmd == "watch" || cmd == "watchread") {
       e.text = cmd;
@@ -635,6 +635,12 @@ void RunEvent(const Event& e, const std::function<uint64_t()>& guest_frame_count
     CaptureGuestFrames(e.frames, guest_frame_count);
   } else if (e.kind == Event::Kind::kPlayer) {
     // The controller `as` points at (controller 1 without one), not always controller 1.
+    if (e.frames == 0) {
+      // As the players page puts it there (player_menu.cpp Move): guest user 2 with two or three players.
+      skylanders::menu_input::SetDevicePlayer(static_cast<rex::input::DeviceId>(uint64_t(kScriptDevice) + e.pad), 2u, true);
+      REXLOG_INFO("Input script: controller {} is not playing now", e.pad + 1);
+      return;
+    }
     skylanders::menu_input::SetDevicePlayer(static_cast<rex::input::DeviceId>(uint64_t(kScriptDevice) + e.pad),
                                             e.frames - 1);
     if (e.pad == 0) {
