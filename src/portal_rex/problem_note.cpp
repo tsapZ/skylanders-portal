@@ -200,7 +200,13 @@ std::filesystem::path WithExtension(const std::filesystem::path& base, const cha
 // Pictures being packed on their threads; a note made while two are still at it keeps no picture,
 // so a burst of notes can't pile up frames (about 15 MB each at 2x) and threads.
 std::atomic<int> g_pictures_packing{0};
-constexpr int kMaxPicturesPacking = 2;
+constexpr int kMaxPicturesPacking = 2;  // a report gets one more: its own picture matters most, also right after two F12
+
+// Threads that still write or copy a picture; closing the game waits a moment for them (FinishProblemPictures).
+std::atomic<int> g_pictures_under_way{0};
+struct PictureUnderWay {
+  ~PictureUnderWay() { g_pictures_under_way.fetch_sub(1); }
+};
 
 // Saves a note into the logs folder as problem-<date>.txt (problem-<date>-2 and on when that name is
 // taken) and its picture as .png beside it. The text is written here and now, which also takes the
@@ -226,7 +232,7 @@ SavedNote SaveNote(Note note, bool second_picture = false) {
     base = dir / (std::string("problem-") + stamp + "-" + std::to_string(n));
   }
   const std::string name = Utf8Path(base.filename());
-  const bool packing = note.has_picture && g_pictures_packing.fetch_add(1) < kMaxPicturesPacking;
+  const bool packing = note.has_picture && g_pictures_packing.fetch_add(1) < kMaxPicturesPacking + (second_picture ? 1 : 0);
   if (note.has_picture && !packing) g_pictures_packing.fetch_sub(1);
   char when[64];
   std::strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", &note.when);
@@ -263,8 +269,10 @@ SavedNote SaveNote(Note note, bool second_picture = false) {
     saved.picture_done = done.get_future().share();
     std::optional<std::future<std::filesystem::path>> copy_to;
     if (second_picture) copy_to = saved.copy_to.emplace().get_future();
+    g_pictures_under_way.fetch_add(1);
     std::thread([png = saved.picture_file, w = note.picture_w, h = note.picture_h,
                  rgba = std::move(note.picture), copy_to = std::move(copy_to), done = std::move(done)]() mutable {
+      const PictureUnderWay under_way;
       const bool written = WritePng(png, w, h, rgba.data());
       g_pictures_packing.fetch_sub(1);
       done.set_value(written);
@@ -295,7 +303,9 @@ size_t TakeKeptPicturesAlong(const std::filesystem::path& report) {
   const size_t count = g_kept_pictures.size();
   std::filesystem::path base = report;
   base.replace_extension();
+  g_pictures_under_way.fetch_add(1);
   std::thread([base, pictures = std::move(g_kept_pictures)] {
+    const PictureUnderWay under_way;
     int number = 0;
     for (const KeptPicture& picture : pictures) {
       const std::string ending = "-F12-" + std::to_string(++number) + ".png";
@@ -625,6 +635,15 @@ void OpenProblemNote() {
   g_dialog = std::make_unique<ProblemNoteDialog>(g_drawer, [] {
     g_app_context->CallInUIThreadDeferred([] { g_dialog.reset(); });
   });
+}
+
+bool FinishProblemPictures(std::chrono::milliseconds limit) {
+  const auto until = std::chrono::steady_clock::now() + limit;
+  while (g_pictures_under_way.load() > 0) {
+    if (std::chrono::steady_clock::now() >= until) return false;
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+  return true;
 }
 
 void ShutdownProblemNote() {

@@ -9,6 +9,7 @@
 // Light launcher's Problem melden takes the newest of them along. The report goes on the desktop
 // (problem_report.h) with the picture beside it, and up to three pictures kept with F12 before.
 
+#include <chrono>
 #include <string>
 
 namespace rex::ui {
@@ -36,5 +37,9 @@ std::string QuickProblemNoteKey();
 // A setting's value for the log: "<own>" for the player's own words, folders and files.
 std::string SettingForLog(const std::string& name, const std::string& value);
 void ShutdownProblemNote();
+
+// Waits until the pictures of a report are written and copied, at most `limit`: a game closed right after its report would
+// lose them. True when there was nothing left. Any thread.
+bool FinishProblemPictures(std::chrono::milliseconds limit);
 
 }  // namespace skylanders
