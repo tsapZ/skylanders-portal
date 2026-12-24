@@ -60,7 +60,7 @@ struct Setting {
   // keyboard's player with the keyboard off; a colleague's wish, 2026-10-23). Empty: always.
   std::string enabled_by;
   // A bool cvar this row needs on to be listed at all (the cheats behind show_cheats, the owner's
-  // wish 2026-11-03); checked each time the menu opens. Empty: always listed.
+  // wish 2026-11-03); the row comes and goes as soon as it changes. Empty: always listed.
   std::string shown_by;
   // The cvar holds keyboard keys in the SDK's names ("Semicolon,Space"): A (or a click) waits for
   // the next key pressed, which becomes the value; Esc gives up, Delete puts the default back.

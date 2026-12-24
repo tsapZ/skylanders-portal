@@ -802,8 +802,7 @@ Setting CheatSetting(Setting setting) {
   setting.help_en += "\n\nWhile this is on, achievements don't unlock (unless Cheats pause achievements is off).";
   setting.help_de +=
       "\n\nSolange das an ist, werden keine Erfolge freigeschaltet (au\xC3\x9F" "er Cheats pausieren Erfolge ist aus).";
-  // Behind show_cheats: greyed as soon as it goes off, gone from the page the next time the menu
-  // opens.
+  // Behind show_cheats: on the page as long as it is on.
   setting.shown_by = "show_cheats";
   if (setting.enabled_by.empty()) setting.enabled_by = "show_cheats";
   static bool show_cheats_watched = false;

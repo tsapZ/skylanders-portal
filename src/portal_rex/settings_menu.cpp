@@ -192,7 +192,7 @@ void Merge(Actions& into, const Actions& from) {
 // Shared by every menu instance: the pages and what was changed this session.
 struct SettingsState {
   // The pages as the menu lists them: all_pages without the rows whose shown_by cvar is off,
-  // rebuilt each time the menu opens.
+  // rebuilt each time the menu opens and when such a cvar changes in it.
   std::vector<SettingsPage> pages;
   std::vector<SettingsPage> all_pages;
   std::filesystem::path config_path;
@@ -204,6 +204,18 @@ struct SettingsState {
   bool trimmed = false;  // started by the launcher: graphics and start-up settings left out
 };
 SettingsState g_state;  // UI thread only
+void ListPages();
+bool CvarOn(const char* name);
+// Whether each row with a shown_by cvar is listed, in all_pages' order.
+std::vector<bool> ListedNow() {
+  std::vector<bool> listed;
+  for (const SettingsPage& page : g_state.all_pages) {
+    for (const Setting& s : page.settings) {
+      if (!s.shown_by.empty()) listed.push_back(CvarOn(s.shown_by.c_str()));
+    }
+  }
+  return listed;
+}
 ControllerPicture g_picture;  // UI thread only
 
 // What the menu was opened with: the keyboard (F4) or a controller's buttons. UI thread only.
@@ -790,6 +802,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       HandleInput(ReadActions());
     }
     if (done_) return;
+    ListAgain();
 
     ImGui::SetNextWindowPos({0, 0});
     ImGui::SetNextWindowSize(io.DisplaySize);
@@ -847,6 +860,29 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
   }
 
  private:
+  // A setting other rows are listed by has changed (Show cheats): they come or go now, the choice stays on its row.
+  void ListAgain() {
+    if (ask_ || !listen_cvar_.empty()) return;
+    std::vector<bool> listed = ListedNow();
+    if (listed == listed_) return;
+    listed_ = std::move(listed);
+    const SettingsPage* const page = Page();
+    const Setting* const chosen = Selected();
+    const std::string title = page ? page->en : std::string();
+    const std::string cvar = chosen ? chosen->cvar : std::string(), name = chosen ? chosen->en : std::string();
+    ListPages();
+    for (size_t p = 0; p < g_state.pages.size(); ++p) {
+      if (g_state.pages[p].en != title) continue;
+      page_ = p;
+      const std::vector<Setting>& rows = g_state.pages[p].settings;
+      for (size_t r = 0; r < rows.size(); ++r) {
+        if (rows[r].cvar == cvar && rows[r].en == name) row_ = r;
+      }
+    }
+    if (const SettingsPage* now = Page()) row_ = std::min(row_, now->settings.size() - 1);
+    followed_row_ = SIZE_MAX;
+  }
+
   const SettingsPage* Page() const {
     if (g_state.pages.empty()) return nullptr;
     return &g_state.pages[std::min(page_, g_state.pages.size() - 1)];
@@ -1786,6 +1822,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     }
   }
 
+  std::vector<bool> listed_ = ListedNow();  // as ListPages left it when the menu opened
   std::function<void()> on_done_;
   rex::ui::WindowedAppContext* app_context_;
   bool done_ = false;
