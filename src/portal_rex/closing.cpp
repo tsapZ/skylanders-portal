@@ -10,6 +10,7 @@
 #include "portal/finish_once.h"
 #include "portal_rex/no_healing.h"
 #include "portal_rex/portal_rex.h"
+#include "portal_rex/run_rules.h"
 #include "portal_rex/settings_menu.h"
 
 #if defined(_WIN32)
@@ -58,7 +59,13 @@ void FinishBeforeClosing(const char* why, bool hurry) {
   static std::atomic<bool> said{false};
   const auto begin = std::chrono::steady_clock::now();
   const bool through = once.Run(
-      portal::ClosingWork{[hurry] { FinishRealToySaves(hurry); }, &run::KeepHealth, &TurnRealPortalLightsOff},
+      portal::ClosingWork{[hurry] { FinishRealToySaves(hurry); },
+                          // The Game mode page may still be open; first, as it can turn No healing on.
+                          [] {
+                            run::KeepModePage();
+                            run::KeepHealth();
+                          },
+                          &TurnRealPortalLightsOff},
       hurry ? kHurryLimit : kClosingLimit);
   if (said.exchange(true)) return;
   const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - begin);

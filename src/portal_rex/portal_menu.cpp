@@ -374,6 +374,7 @@ enum class Text {
   kOtherAsks,
   kNoRealToys,
   kNeverReal,
+  kModeNotSaved,
   kCount,
 };
 
@@ -592,6 +593,7 @@ constexpr const char* kEnglish[] = {
     "Another player already asks for %s",
     "No Skylander has been on the real portal yet. Put each one on once, then it stands here.",
     "%s has never been on the real portal",
+    "The game mode couldn't be saved.",
 };
 constexpr const char* kGerman[] = {
     "MAGISCHES PORTAL",
@@ -820,6 +822,7 @@ constexpr const char* kGerman[] = {
     "Ein anderer Spieler fragt schon nach %s",
     "Auf dem echten Portal stand noch kein Skylander. Stell jeden einmal drauf, dann steht er hier.",
     "%s stand noch nie auf dem echten Portal",
+    "Der Spielmodus konnte nicht gespeichert werden.",
 };
 static_assert(std::size(kEnglish) == size_t(Text::kCount));
 static_assert(std::size(kGerman) == size_t(Text::kCount));
@@ -4035,6 +4038,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   ~PortalMenuDialog() override {
     if (state_ != State::kDone) ReleaseInput();
     ResumeGame();
+    run::KeepModePage();  // the game ends with the page "Game mode" open
   }
 
   // Closes like the Back button: the lifted figure goes back on the portal.
@@ -4054,6 +4058,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // The toy this player just asked for is on before their own figure went back: it stays off.
     if (asks_ && state_ == State::kWaiting) restore_ = false;
     if (state_ == State::kWaiting || state_ == State::kDone) return;
+    LeaveModePage(false);
     pending_paths_.clear();
     restore_ = false;
     if (!held_extra_) item_change_ = sidekick_change_ = false;  // kept for a Skylander: the real one is it
@@ -5142,21 +5147,24 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     std::vector<OptionRow> rows;
     // The run's rules (run_rules.h), a page of their own since the run has more than one switch (Core of Light #284);
     // what belongs to a run only while one is on.
-    if (game_mode_page_) {
+    if (const portal::run::ModePage* page = game_mode_page_ ? run::Page() : nullptr) {
+      using enum portal::run::Mode;
+      const portal::run::Mode mode = page->mode();
+      const bool in_run = mode == kSoulGems || mode == kNuzlocke;
       rows.push_back({OptionRow::Kind::kRunMode, {}});
-      if (run::Active()) {
+      if (in_run) {
         rows.push_back({OptionRow::Kind::kRunRandom, {}});
         rows.push_back({OptionRow::Kind::kRunPick, {}});
         rows.push_back({OptionRow::Kind::kRunShop, {}});
-        if (REXCVAR_GET(run_shop)) rows.push_back({OptionRow::Kind::kShop, {}});
+        if (page->On("run_shop")) rows.push_back({OptionRow::Kind::kShop, {}});
       }
-      if (run::Nuzlocke()) rows.push_back({OptionRow::Kind::kRedraw, {}});
+      if (mode == kNuzlocke) rows.push_back({OptionRow::Kind::kRedraw, {}});
       // The normal game has no rules (the owner, 2026-12-24).
-      if (run::CurrentMode() != portal::run::Mode::kNormal) {
+      if (mode != kNormal) {
         rows.push_back({OptionRow::Kind::kTeamSize, {}});
         if (run::NoHealingOffered()) rows.push_back({OptionRow::Kind::kNoHealing, {}});
       }
-      if (run::Active()) rows.push_back({OptionRow::Kind::kNewRun, {}});
+      if (in_run) rows.push_back({OptionRow::Kind::kNewRun, {}});
       return rows;
     }
     // Leaving only means something for a second player: player 1 alone would just be asked for a
@@ -5177,10 +5185,45 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   }
 
   void OpenOptions() {
+    LeaveModePage(true);
     option_ = 0;
-    game_mode_page_ = false;
     new_run_ask_ = false;
     state_ = State::kOptions;
+  }
+
+  // The page "Game mode" works on a copy (run_rules.h OpenModePage), so passing a mode on the way to another does nothing.
+  // Here its choices begin to count; `goes_on`: the menu stays open.
+  void StoreModePage(bool goes_on) {
+    const portal::run::Mode before = run::CurrentMode();
+    const run::PageStored stored = run::CloseModePage();
+    if (stored == run::PageStored::kUnchanged) return;
+    if (stored == run::PageStored::kNotKept) ShowToast(T(Text::kModeNotSaved), 3.5f);
+    const portal::run::Mode now = run::CurrentMode();
+    REXLOG_INFO("Portal menu: game mode stored: {} ({} in the run){}", ModeName(now), run::FoundCount(),
+                stored == run::PageStored::kNotKept ? ", for this session only" : "");
+    if (now != before) run_offer_shown_ = false;  // the packs come up when the options close
+    if (goes_on) RebuildLibrary();
+  }
+
+  void LeaveModePage(bool goes_on) {
+    if (std::exchange(game_mode_page_, false)) StoreModePage(goes_on);
+  }
+
+  // For the log.
+  static const char* ModeName(portal::run::Mode mode) {
+    switch (mode) {
+      case portal::run::Mode::kNormal: return "normal";
+      case portal::run::Mode::kChallenge: return "Challenge";
+      case portal::run::Mode::kSoulGems: return "Soul Gem run";
+      case portal::run::Mode::kNuzlocke: break;
+    }
+    return "Nuzlocke";
+  }
+
+  // One change on the page "Game mode", and what the page says then.
+  static const portal::run::ModePage& EditMode(const std::function<void(portal::run::ModePage&)>& edit) {
+    run::EditModePage(edit);
+    return *run::Page();
   }
 
   void HandleOptions(const Actions& a) {
@@ -5196,11 +5239,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const std::vector<OptionRow> rows = OptionRows();
     if (a.back && game_mode_page_) {
       // Back to the row it came from, the last one.
-      game_mode_page_ = false;
+      LeaveModePage(true);
       option_ = OptionRows().size() - 1;
       return;
     }
     if (a.back || a.options) {
+      LeaveModePage(true);
       state_ = State::kBrowsing;
       return;
     }
@@ -5252,48 +5296,50 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         REXLOG_INFO("Portal menu: option: classic look {}", REXCVAR_GET(portal_menu_classic) ? "on" : "off");
         break;  // each look has its own tabs: made anew below
       case OptionRow::Kind::kGameMode:
+        run::OpenModePage();
         game_mode_page_ = true;
         option_ = 0;
         return;
-      case OptionRow::Kind::kRunRandom:
-        run::StoreMode("run_level_random", REXCVAR_GET(run_level_random) ? "false" : "true");
-        REXLOG_INFO("Portal menu: run: random Skylander after a level {}", REXCVAR_GET(run_level_random) ? "on" : "off");
+      // The page "Game mode": only the copy changes, the lists stay.
+      case OptionRow::Kind::kRunRandom: {
+        const bool on = EditMode([](auto& page) { page.Switch("run_level_random"); }).On("run_level_random");
+        REXLOG_INFO("Portal menu: run: random Skylander after a level {}", on ? "on" : "off");
         return;
-      case OptionRow::Kind::kRunPick:
-        run::StoreMode("run_level_pick", REXCVAR_GET(run_level_pick) ? "false" : "true");
-        REXLOG_INFO("Portal menu: run: one of three after a level {}", REXCVAR_GET(run_level_pick) ? "on" : "off");
+      }
+      case OptionRow::Kind::kRunPick: {
+        const bool on = EditMode([](auto& page) { page.Switch("run_level_pick"); }).On("run_level_pick");
+        REXLOG_INFO("Portal menu: run: one of three after a level {}", on ? "on" : "off");
         return;
-      case OptionRow::Kind::kRunShop:
-        run::StoreMode("run_shop", REXCVAR_GET(run_shop) ? "false" : "true");
-        REXLOG_INFO("Portal menu: run: shop {}", REXCVAR_GET(run_shop) ? "on" : "off");
+      }
+      case OptionRow::Kind::kRunShop: {
+        const bool on = EditMode([](auto& page) { page.Switch("run_shop"); }).On("run_shop");
+        REXLOG_INFO("Portal menu: run: shop {}", on ? "on" : "off");
         return;
+      }
       case OptionRow::Kind::kShop:
+        StoreModePage(true);  // the shop of the run on the page, which leaves the page for it
+        run::OpenModePage();
         OpenRunPage(true);
         return;
       case OptionRow::Kind::kRunMode: {
         // Normal game, Challenge, Soul Gem run, Nuzlocke (run_nuzlocke_offered), and again; each run stays as it is meanwhile.
-        run::StoreGameMode(portal::run::NextMode(run::CurrentMode(), REXCVAR_GET(run_nuzlocke_offered)));
-        const char* const now = run::Nuzlocke() ? "Nuzlocke"
-                                : run::Active() ? "Soul Gem run"
-                                : run::CurrentMode() == portal::run::Mode::kChallenge ? "Challenge" : "normal";
-        REXLOG_INFO("Portal menu: game mode: {} ({} in the run)", now, run::FoundCount());
-        run_offer_shown_ = false;  // the packs come up when the options close
-        break;
-      }
-      case OptionRow::Kind::kRedraw:
-        run::StoreMode("run_redraw", std::to_string((REXCVAR_GET(run_redraw) + 1) % 4));
-        REXLOG_INFO("Portal menu: run: the packs can be drawn again {} times", REXCVAR_GET(run_redraw));
+        const portal::run::Mode mode = EditMode([](auto& page) { page.StepMode(REXCVAR_GET(run_nuzlocke_offered)); }).mode();
+        REXLOG_INFO("Portal menu: game mode: {}", ModeName(mode));
         return;
-      case OptionRow::Kind::kTeamSize:
+      }
+      case OptionRow::Kind::kRedraw: {
+        const int times = EditMode([](auto& page) { page.StepRedraw(); }).Number("run_redraw");
+        REXLOG_INFO("Portal menu: run: the packs can be drawn again {} times", times);
+        return;
+      }
+      case OptionRow::Kind::kTeamSize: {
         // 1, 2, ... 6, no limit where there is another rule, 1 again.
-        run::StoreNextTeamSize();
-        REXLOG_INFO("Portal menu: team size per level {}", REXCVAR_GET(run_team_size));
-        break;
+        const int size = EditMode([](auto& page) { page.StepTeamSize(); }).Number("run_team_size");
+        REXLOG_INFO("Portal menu: team size per level {}", size);
+        return;
+      }
       case OptionRow::Kind::kNoHealing: {
-        const bool on = !REXCVAR_GET(run_no_healing);
-        // Turned on: everybody starts healthy, whatever an earlier time with it left in the file.
-        if (on) run::HealthStartOver();
-        run::StoreNoHealing(on);
+        const bool on = EditMode([](auto& page) { page.SwitchNoHealing(); }).On("run_no_healing");
         REXLOG_INFO("Portal menu: no healing {}", on ? "on" : "off");
         return;
       }
@@ -5545,6 +5591,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   void ChooseNewRun(int choice) {
     new_run_ask_ = false;
     if (choice != 0) return;
+    StoreModePage(false);  // the run on the page, which may be another than the one until now
+    run::OpenModePage();
     run::NewRun();
     ShowToast(T(run::Nuzlocke() ? Text::kNewNuzlockeDone : Text::kNewRunDone), 3.5f);
     run_offer_shown_ = false;  // a Nuzlocke run: its packs come up when the options close
@@ -5604,6 +5652,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   void DrawOptions(ImDrawList* dl, ImVec2 area0, ImVec2 area1) {
     const std::vector<OptionRow> rows = OptionRows();
+    const portal::run::ModePage no_page{portal::run::ModeValues{}};
+    const portal::run::ModePage& page = run::Page() ? *run::Page() : no_page;  // the rows of the page "Game mode" say what it says
     // Rows of 62 while they fit (Imaginators lists six games), lower ones without their second
     // line when not.
     const float row_h = std::max(S(40), std::min(S(62), (area1.y - area0.y - S(110)) / rows.size() - S(8)));
@@ -5671,21 +5721,21 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           continue;
         case OptionRow::Kind::kRunRandom:
           label = T(Text::kRunRandom);
-          on = REXCVAR_GET(run_level_random);
+          on = page.On("run_level_random");
           break;
         case OptionRow::Kind::kRunPick:
           label = T(Text::kRunPick);
-          on = REXCVAR_GET(run_level_pick);
+          on = page.On("run_level_pick");
           break;
         case OptionRow::Kind::kRunShop:
           label = T(Text::kRunShop);
-          on = REXCVAR_GET(run_shop);
+          on = page.On("run_shop");
           break;
         case OptionRow::Kind::kShop:
           Label(dl, BoldFont(), S(23), {r0.x + S(20), mid}, kGold, T(Text::kRunShopOpen));
           continue;
         case OptionRow::Kind::kRunMode: {
-          const portal::run::Mode mode = run::CurrentMode();
+          const portal::run::Mode mode = page.mode();
           const bool nuzlocke = mode == portal::run::Mode::kNuzlocke, normal = mode == portal::run::Mode::kNormal;
           const bool challenge = mode == portal::run::Mode::kChallenge;
           Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, normal ? kWhite : kGold,
@@ -5695,7 +5745,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                                : challenge ? Text::kChallengeInfo
                                            : Text::kSoulGemRunInfo);
           if (nuzlocke) {
-            // Under way: how it stands instead of the rules.
+            // Under way (nobody is in it before the page is left): how it stands instead of the rules.
             const run::Standing now = run::CurrentStanding();
             if (!now.alive.empty() || !now.fallen.empty()) {
               std::string names;
@@ -5716,7 +5766,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         }
         case OptionRow::Kind::kRedraw: {
           Label(dl, BoldFont(), S(23), {r0.x + S(20), mid}, kWhite, T(Text::kRedraw));
-          const int32_t times = REXCVAR_GET(run_redraw);
+          const int times = page.Number("run_redraw");
           const std::string value = times > 0 ? std::to_string(times) + "x" : std::string(T(Text::kNever));
           const ImVec2 vs = TextSize(BoldFont(), S(23), value.c_str());
           Label(dl, BoldFont(), S(23), {r1.x - vs.x - S(24), mid}, times > 0 ? kGold : kDim, value);
@@ -5725,9 +5775,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         case OptionRow::Kind::kTeamSize: {
           Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, T(Text::kTeamSize));
           if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, T(Text::kTeamSizeInfo));
-          const int32_t size = REXCVAR_GET(run_team_size);
+          const int size = page.Number("run_team_size");
           char most[64];
-          std::snprintf(most, sizeof(most), T(Text::kTeamSizeMost), int(size));
+          std::snprintf(most, sizeof(most), T(Text::kTeamSizeMost), size);
           const std::string value = size > 0 ? most : T(Text::kTeamSizeOff);
           const ImVec2 vs = TextSize(BoldFont(), S(23), value.c_str());
           Label(dl, BoldFont(), S(23), {r1.x - vs.x - S(24), mid}, size > 0 ? kGold : kDim, value);
@@ -5736,12 +5786,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         case OptionRow::Kind::kNoHealing:
           Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, T(Text::kNoHealing));
           if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, T(Text::kNoHealingInfo));
-          on = REXCVAR_GET(run_no_healing);
+          on = page.On("run_no_healing");
           break;
         case OptionRow::Kind::kNewRun: {
           Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kGold, T(Text::kNewRun));
           if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim,
-                           T(run::Nuzlocke() ? Text::kNewNuzlockeInfo : Text::kNewRunInfo));
+                           T(page.mode() == portal::run::Mode::kNuzlocke ? Text::kNewNuzlockeInfo : Text::kNewRunInfo));
           continue;
         }
       }
@@ -5763,7 +5813,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   void DrawNewRunAsk(ImDrawList* dl, ImVec2 area0, ImVec2 area1) {
     const float w = std::min(S(760), area1.x - area0.x - S(40));
     const float tw = w - S(72);
-    const char* info = T(run::Nuzlocke() ? Text::kNewNuzlockeAsk : Text::kNewRunAskInfo);
+    const bool nuzlocke = run::Page() && run::Page()->mode() == portal::run::Mode::kNuzlocke;
+    const char* info = T(nuzlocke ? Text::kNewNuzlockeAsk : Text::kNewRunAskInfo);
     const float info_h = TextSize(BoldFont(), S(20), info, tw).y;
     ImVec2 a, b;
     DrawOverlayPanel(dl, area0, area1, {w, S(250) + info_h}, a, b);
@@ -6187,6 +6238,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   }
 
   void StartCancel() {
+    LeaveModePage(false);
     // B with a magic item or sidekick kept for a Skylander nobody chose: none of it goes on.
     if (held_extra_) item_change_ = sidekick_change_ = false;
     ResumeGame();
@@ -6203,6 +6255,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   }
 
   void Finish() {
+    LeaveModePage(false);
     ResumeGame();
     state_ = State::kDone;
     ReleaseInput();

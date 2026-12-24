@@ -6,11 +6,13 @@
 #include <fstream>
 #include <iterator>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <system_error>
 #include <thread>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include <rex/logging.h>
@@ -325,62 +327,70 @@ void FollowMode() {
   g_file.checked = {};  // the other kind of run has another file
 }
 
-bool StoreMode(std::string_view name, const std::string& value) {
-  if (!StoreSetting({}, name, value)) return false;
+namespace {
+
+std::mutex g_page_mutex;  // g_page: the menu's thread changes it, a game that closes may store it from another
+std::optional<logic::ModePage> g_page;
+
+logic::ModeValues NowValues() {
+  logic::ModeValues values;
+  for (const std::string_view name : logic::kModeSettings) values.emplace_back(name, rex::cvar::GetFlagByName(name));
+  return values;
+}
+
+// game_mode.txt with the page's changes: one write, and none when it says so already. g_page_mutex held.
+bool WriteModePage(const logic::ModePage& page) {
   const std::filesystem::path path = ProfileFile("game_mode.txt");
   if (path.empty()) return false;
   std::error_code ec;
   const std::optional<std::string> before = ReadAll(path);
   if (!before && std::filesystem::exists(path, ec)) {
-    REXLOG_WARN("Run: the game mode can't be read right now, {} counts for this session only", name);
+    REXLOG_WARN("Run: the game mode can't be read right now, not stored");
     return false;
   }
-  std::string text = before.value_or(std::string());
-  // The first time all of them, so the other games play by the same rules and not by their own settings files.
-  if (text.empty()) {
-    for (const std::string_view setting : logic::kModeSettings) {
-      text = logic::SetModeLine(text, setting, rex::cvar::GetFlagByName(setting));
-    }
-  }
-  text = logic::SetModeLine(text, name, value);
-  const bool kept = Replace(path, text);
-  std::lock_guard lock(g_mutex);
-  g_file.checked = {};
-  return kept;
-}
-
-namespace {
-
-logic::ModeValues NowValues() {
-  logic::ModeValues values;
-  for (const std::string_view name : {"run_soul_gems", "run_nuzlocke", "run_team_size", "run_no_healing"}) {
-    values.emplace_back(name, rex::cvar::GetFlagByName(name));
-  }
-  return values;
-}
-
-// Which run it is always goes into the file with `mode`, the rest where it changed.
-void StoreValues(const logic::ModeValues& before, const logic::ModeValues& after, bool mode) {
-  for (const auto& [name, value] : after) {
-    const bool same = std::find(before.begin(), before.end(), std::pair(name, value)) != before.end();
-    if (!same || (mode && (name == "run_soul_gems" || name == "run_nuzlocke"))) StoreMode(name, value);
-  }
+  const std::string text = page.FileText(before.value_or(std::string()));
+  return text == before.value_or(std::string()) || Replace(path, text);
 }
 
 }  // namespace
 
 logic::Mode CurrentMode() { return logic::ModeOf(NowValues()); }
 
-void StoreGameMode(logic::Mode mode) {
-  const logic::ModeValues before = NowValues();
-  StoreValues(before, logic::ChangeMode(before, mode), true);
+void OpenModePage() {
+  std::lock_guard page_lock(g_page_mutex);
+  g_page.emplace(NowValues());
 }
 
-void StoreNextTeamSize() { StoreMode("run_team_size", std::to_string(logic::NextTeamSize(NowValues(), 1))); }
+const logic::ModePage* Page() { return g_page ? &*g_page : nullptr; }
 
-void StoreNoHealing(bool on) {
-  const logic::ModeValues before = NowValues();
-  StoreValues(before, logic::SetNoHealing(before, on), false);
+void EditModePage(const std::function<void(logic::ModePage&)>& edit) {
+  std::lock_guard page_lock(g_page_mutex);
+  if (g_page) edit(*g_page);
+}
+
+PageStored CloseModePage() {
+  std::lock_guard page_lock(g_page_mutex);
+  if (!g_page) return PageStored::kUnchanged;
+  const logic::ModePage page = *std::exchange(g_page, std::nullopt);
+  const logic::ModeValues changes = page.Changes();
+  if (changes.empty()) return PageStored::kUnchanged;
+  // Turned on: everybody starts healthy, whatever an earlier time with it left in the file.
+  if (page.TurnsOn("run_no_healing")) HealthStartOver();
+  for (const auto& [name, value] : changes) {
+    if (rex::cvar::GetFlagByName(name) != value) StoreSetting({}, name, value);
+  }
+  const bool kept = WriteModePage(page);
+  if (kept) FollowMode();  // the file as it is now, with what another program changed in it meanwhile
+  std::lock_guard lock(g_mutex);
+  g_file.checked = {};  // the other kind of run has another file
+  return kept ? PageStored::kKept : PageStored::kNotKept;
+}
+
+void KeepModePage() {
+  std::lock_guard page_lock(g_page_mutex);
+  if (!g_page || g_page->Changes().empty()) return;
+  if (g_page->TurnsOn("run_no_healing")) HealthStartOver();
+  if (WriteModePage(*g_page)) REXLOG_INFO("Run: the game mode chosen on the open page is stored");
 }
 
 void SetPlayable(const std::vector<std::string>& characters) {

@@ -54,16 +54,23 @@ bool AnyRule();
 
 // The run's settings belong to the profile, for all six games (the owner, 2026-12-22): game_mode.txt next to its figures,
 // written by this menu and by Core of Light. FollowMode takes over what the file says when it changed since the last look
-// (at the start, when the menu opens, when a level ends); without the file each game's own settings file counts, as
-// before. StoreMode changes one setting and keeps it in the file; false when it only counts for this session. UI thread.
+// (at the start, when the menu opens, when the Game mode page stored it); without the file each game's own settings file
+// counts, as before. UI thread.
 void FollowMode();
-bool StoreMode(std::string_view name, const std::string& value);
-// The game mode (run_logic.h Mode); another one with the settings that go with it (ChangeMode); the next limit of
-// Skylanders per level (NextTeamSize); no healing on or off (SetNoHealing). Stored as StoreMode does.
+// The game mode (run_logic.h Mode) the rules go by now.
 portal::run::Mode CurrentMode();
-void StoreGameMode(portal::run::Mode mode);
-void StoreNextTeamSize();
-void StoreNoHealing(bool on);
+
+// The menu's page "Game mode" (run_logic.h ModePage): a copy, nothing of it counts until the page is closed. OpenModePage
+// starts it from the settings as they are; Page is null while it isn't open. UI thread.
+void OpenModePage();
+const portal::run::ModePage* Page();
+void EditModePage(const std::function<void(portal::run::ModePage&)>& edit);
+// Closes it: what changed counts from now on and goes into the file in one write. kNotKept: it counts for this session
+// only, the file couldn't be written. UI thread.
+enum class PageStored { kUnchanged, kKept, kNotKept };
+PageStored CloseModePage();
+// The game is closing with the page still open: into the file only. Any thread, more than once does no harm.
+void KeepModePage();
 
 // The characters the portal menu can put on in this game (CharacterName): a Nuzlocke run brings only those, since
 // Imaginators' toys need a file of the player's own.
