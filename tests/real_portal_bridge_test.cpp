@@ -1320,6 +1320,29 @@ int main() {
     CHECK(backup && BlockIs(*backup, 20, 0x77));
   }
 
+  // The game writes zeros to a block that hasn't come from the toy yet (a reset): a change like any other, though the copy
+  // had zeros there anyway.
+  {
+    SoftwarePortal inner, emulated;
+    Habits real(&inner);
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
+    emulated.SetWriteCallback([&](int slot, const WrittenFigure& data, const std::optional<std::filesystem::path>&) {
+      bridge.OnEmulatedWrite(slot, data);
+    });
+    FigureData toy = chop;
+    std::fill_n(toy.begin() + 50 * kBlockSize, kBlockSize, uint8_t(0x32));
+    inner.PlaceFigure(0, toy);
+    const int copy = place_early(bridge, &real, emulated);
+    REQUIRE_OR_RETURN(copy >= 0 && emulated.IsLoading(copy));
+    GameWrite(emulated, copy, 50, 0);
+    Run(bridge, &real);
+    std::fill_n(toy.begin() + 50 * kBlockSize, kBlockSize, uint8_t(0));
+    CHECK(inner.Figure(0) == toy);
+    CHECK(emulated.Figure(copy) == toy);
+    CHECK(LoadFigureFile(chop_backup) == toy);
+    CHECK(std::count_if(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'W'; }) == 1);
+  }
+
   // Given up or lifted while its copy loads, with a write of the game not yet on it: that goes into its backup file, if the
   // file is the toy as far as it was read. Another file stays as it is, and none is made of a toy known only in part.
   for (const bool lifted : {false, true}) {
