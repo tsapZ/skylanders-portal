@@ -61,6 +61,10 @@ std::string BuildAndSystemLine(std::string_view title);
 const char* GameVersion();
 const char* GameCommit();
 
+// Who made this build, for the log: name, version, copyright, license and the repository's address, the same text
+// as in the exe itself (cmake/version_info.cmake).
+const char* OriginLine();
+
 // Human-readable explanation for anything other than XexCheck::Match; for a match, a title update's default.xexp
 // next to the xex (RomTitleUpdateProblem, title_update.h), else empty. UTF-8, so
 // a game folder with any Unicode characters is shown exactly as it was tried (see Utf8()).

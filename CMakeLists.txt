@@ -13,6 +13,8 @@ option(SKYLANDERS_PORTAL_TESTS "Build skylanders-portal unit tests" ON)
 
 # skylanders_game_icon(): the game's logo from its disc as the exe's icon (cmake/game_icon.cmake).
 include(cmake/game_icon.cmake)
+# skylanders_version_info(): who made the program, in the exe / DLL itself (cmake/version_info.cmake).
+include(cmake/version_info.cmake)
 # skylanders_game_xex(): a game's disc check, its installer CLI and tests (cmake/game_xex.cmake).
 include(cmake/game_xex.cmake)
 
