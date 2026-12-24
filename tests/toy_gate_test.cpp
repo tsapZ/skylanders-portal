@@ -9,6 +9,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "portal/figure_catalog.h"
@@ -26,18 +27,42 @@ namespace {
 
 std::chrono::steady_clock::time_point g_now{std::chrono::hours(1)};
 
-// The real portal, counting what is written to its toys and how often their blocks are read.
+// The real portal, counting what is written to its toys and how often their blocks are read. It can be slow (a Trap Team
+// portal takes 9 s for a toy) and refuse a block.
 class Counting final : public PortalDevice {
  public:
   void Write(const Report& report) override {
     if (report[0] == 'W') ++writes;
     if (report[0] == 'Q') ++reads;
+    if (report[0] == 'W' && report[2] == refuse_write) {
+      Report refused{};
+      refused[0] = 0x57;
+      refused[1] = report[1] & 0x0F;
+      refused[2] = report[2];
+      refused_ = refused;
+      return;
+    }
+    if (latency.count() > 0 && (report[0] == 'W' || report[0] == 'Q')) {
+      busy_ = report;
+      done_ = g_now + latency;
+      return;
+    }
     portal.Write(report);
   }
-  Report Read() override { return portal.Read(); }
+  Report Read() override {
+    if (refused_) return *std::exchange(refused_, std::nullopt);
+    if (busy_ && g_now >= done_) portal.Write(*std::exchange(busy_, std::nullopt));
+    return portal.Read();
+  }
   SoftwarePortal portal;
   int writes = 0;
   int reads = 0;
+  milliseconds latency{0};  // for each block
+  int refuse_write = -1;    // this block can't be written
+
+ private:
+  std::optional<Report> busy_, refused_;
+  std::chrono::steady_clock::time_point done_{};
 };
 
 // One game with a real portal and a run.
@@ -51,8 +76,17 @@ struct Table {
       ++asked;
       return on;
     };
+    options.log = [this](const std::string& text) { log.push_back(text); };
     options.on_toys = [this](const std::vector<RealToy>& toys) {
-      if (answers) bridge->Answer(gate.Judge(toys, g_now));
+      last_toys = toys;
+      if (!answers) return;
+      const std::vector<ToyVerdict> verdicts = gate.Judge(toys, g_now);
+      for (size_t i = 0; i < verdicts.size(); ++i) {
+        const auto toy = std::find_if(toys.begin(), toys.end(),
+                                      [&](const RealToy& t) { return t.placing == verdicts[i].placing; });
+        if (verdicts[i].answer == ToyAnswer::kOut && toy->in_game && !refused_at) refused_at = g_now;
+      }
+      bridge->Answer(verdicts);
     };
     bridge = std::make_unique<RealPortalBridge>(&game, options);
     game.SetWriteCallback([this](int slot, const FigureData& data, const std::optional<std::filesystem::path>& source) {
@@ -100,6 +134,9 @@ struct Table {
   std::vector<std::string> joined;
   std::vector<uint32_t> joined_players;
   std::vector<int> arrived;
+  std::vector<std::string> log;
+  std::vector<RealToy> last_toys;
+  std::optional<std::chrono::steady_clock::time_point> refused_at;  // a toy the game has, the first time
   ToyGate gate{{
       .extra = [](const SkylanderInfo& sky) { return sky.category == "Items" || sky.category == "Traps" ||
                                                      sky.category == "Vehicles" || sky.category == "Sidekicks"; },
@@ -174,6 +211,48 @@ bool BlockIs(const std::optional<FigureData>& data, int block, uint8_t fill) {
   return data && std::all_of(data->begin() + block * int(kBlockSize), data->begin() + (block + 1) * int(kBlockSize),
                              [&](uint8_t b) { return b == fill; });
 }
+
+// A block the game may write to a toy.
+bool Writable(int block) { return block > 1 && block % 4 != 3; }
+
+// A whole save: every block the game may write, each with its own content.
+void Save(SoftwarePortal& game, int slot) {
+  for (int block = 0; block < int(kBlockCount); ++block) {
+    if (Writable(block)) GameWrite(game, slot, block, uint8_t(0x80 + block));
+  }
+}
+bool HasSave(const std::optional<FigureData>& data) {
+  for (int block = 0; block < int(kBlockCount); ++block) {
+    if (Writable(block) && !BlockIs(data, block, uint8_t(0x80 + block))) return false;
+  }
+  return data.has_value();
+}
+
+// The game reading a figure block by block, the next one as soon as the last one came, while the bridge runs.
+struct Reader {
+  Table& t;
+  int slot;
+  int block = -1;
+  void RunFor(milliseconds time) {
+    for (int i = 0; i < int(time.count()); ++i) {
+      for (;;) {
+        const Report reply = t.game.Read();
+        if (reply[0] == 0x51 && (reply[1] & 0x0F) == slot && reply[2] == block) Next();
+        if (reply[0] == 0 || reply[0] == 0x53) break;
+      }
+      if (block < 0) Next();
+      t.RunFor(milliseconds(1));
+    }
+  }
+  void Next() {
+    if (block + 1 >= int(kBlockCount)) return;
+    Report q{};
+    q[0] = 'Q';
+    q[1] = uint8_t(slot);
+    q[2] = uint8_t(++block);
+    t.game.Write(q);
+  }
+};
 
 size_t FilesIn(const std::filesystem::path& dir) {
   std::error_code ec;
@@ -297,6 +376,100 @@ int main() {
       t.RunFor(milliseconds(100));
     }
     CHECK(t.Count() == 0);
+  }
+
+  // A slow portal, a second toy the game is reading (its blocks went before every write), and a whole save of the Skylander
+  // that fell: nothing of it is lost. The toy gets all of it, though the game's copy is long off, and comes back with it,
+  // without an old backup put aside.
+  for (const int lifted_after : {0, 1000, 2500, 5000, 9000}) {
+    const auto folder = dir();
+    Table t(folder);
+    t.real.latency = milliseconds(140);
+    t.real.portal.PlaceFigure(0, Toy(*spyro, 60));
+    t.RunFor(milliseconds(12000));
+    REQUIRE_OR_RETURN(t.arrived.size() == 1);
+    const auto file = t.game.Source(t.arrived[0]);
+    REQUIRE_OR_RETURN(file && std::filesystem::exists(*file));
+    t.real.portal.PlaceFigure(1, Toy(*gill, 61));
+    t.RunFor(milliseconds(2000));
+    REQUIRE_OR_RETURN(t.arrived.size() == 2);
+    Reader reader{t, t.arrived[1]};
+    reader.RunFor(milliseconds(300));
+    t.locked = {"Spyro"};
+    Save(t.game, t.arrived[0]);
+    if (lifted_after) {
+      reader.RunFor(milliseconds(lifted_after));
+      const auto toy = t.real.portal.Figure(0);
+      t.real.portal.RemoveFigure(0);
+      CHECK(HasSave(toy) || HasSave(LoadFigureFile(*file)));
+      t.RunFor(milliseconds(500));
+      CHECK(HasSave(toy) || HasSave(LoadFigureFile(*file)));
+      continue;
+    }
+    reader.RunFor(milliseconds(25000));
+    CHECK(t.InGame() == std::vector<std::string>{"Gill Grunt"});
+    CHECK(HasSave(t.real.portal.Figure(0)));
+    CHECK(HasSave(LoadFigureFile(*file)));
+    t.locked.clear();
+    t.RunFor(milliseconds(12000));
+    REQUIRE_OR_RETURN(t.arrived.size() == 3);
+    CHECK(HasSave(t.game.Figure(t.arrived[2])));
+    CHECK(t.game.Source(t.arrived[2]) == *file);
+    CHECK(FilesIn(folder) == 2);
+  }
+
+  // It falls while it is still being read itself: the game's writes are in no file then. The rest of the toy is read, and
+  // both have the whole save; a block the portal refuses is in the file and in the copy that comes back.
+  for (const int refused : {-1, 21}) {
+    const auto folder = dir();
+    Table t(folder);
+    t.real.latency = milliseconds(140);
+    t.real.refuse_write = refused;
+    const FigureData before = Toy(*spyro, 62);
+    t.real.portal.PlaceFigure(0, before);
+    t.RunFor(milliseconds(1800));
+    REQUIRE_OR_RETURN(t.arrived.size() == 1);
+    CHECK(t.game.IsLoading(t.arrived[0]));
+    const auto file = t.game.Source(t.arrived[0]);
+    REQUIRE_OR_RETURN(file.has_value());
+    t.locked = {"Spyro"};
+    Save(t.game, t.arrived[0]);
+    t.RunFor(milliseconds(3000));
+    CHECK(t.Count() == 0);  // off the game's portal at once, its writes still going out
+    CHECK(!HasSave(t.real.portal.Figure(0)));
+    CHECK(std::none_of(t.log.begin(), t.log.end(), [](const std::string& line) {
+      return line.find("they are in the backup") != std::string::npos || line.find("is in the backup") != std::string::npos;
+    }));
+    t.RunFor(milliseconds(20000));
+    CHECK(HasSave(t.real.portal.Figure(0)) == (refused < 0));
+    CHECK(HasSave(LoadFigureFile(*file)));
+    const auto saved = LoadFigureFile(*file);
+    for (const int block : {0, 1, 3, 63}) {  // and the toy's own blocks as they were
+      CHECK(saved && std::equal(saved->begin() + block * int(kBlockSize), saved->begin() + (block + 1) * int(kBlockSize),
+                                before.begin() + block * int(kBlockSize)));
+    }
+    t.locked.clear();
+    t.RunFor(milliseconds(2000));
+    REQUIRE_OR_RETURN(t.arrived.size() == 2);
+    CHECK(HasSave(t.game.Figure(t.arrived[1])));
+    CHECK(FilesIn(folder) == 1);
+  }
+
+  // A game that saves only a moment after the fall still gets it onto the toy.
+  {
+    Table t(dir());
+    t.real.portal.PlaceFigure(0, Toy(*spyro, 63));
+    t.RunFor(milliseconds(500));
+    REQUIRE_OR_RETURN(t.arrived.size() == 1);
+    t.locked = {"Spyro"};
+    for (int i = 0; i < 1000 && !t.refused_at; ++i) t.RunFor(milliseconds(1));
+    CHECK(t.refused_at.has_value());
+    t.RunFor(milliseconds(400));
+    CHECK(t.Count() == 1);
+    Save(t.game, t.arrived[0]);
+    t.RunFor(milliseconds(3000));
+    CHECK(t.Count() == 0);
+    CHECK(HasSave(t.real.portal.Figure(0)));
   }
 
   // Both halves of a Swapper are one Skylander.

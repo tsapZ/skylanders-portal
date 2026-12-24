@@ -19,7 +19,8 @@
 //   - with a run on (Options::gate_on, portal/hybrid/toy_gate.h) a toy is held back once its first
 //     blocks are read, until the run's rules let it in: the game sees an empty slot, no backup file
 //     is made and nothing is written to the toy. One the game has already goes off when the rules
-//     say so, after the game's last writes to it.
+//     say so, once the game has stopped writing to it; what it wrote still goes onto the toy, and
+//     into its backup file.
 // No ReXGlue dependency: tested with a second SoftwarePortal standing in for the real one.
 
 #include <array>
@@ -143,7 +144,9 @@ class RealPortalBridge {
     // copy is on the emulated portal (a loading one) and the rest is read, a block the game waits
     // for first. kFinishing: every block read, its backup file being written. kMirrored: whole.
     // kHeld: its first blocks read, waiting for Options::on_toys' answer; not on the emulated portal.
-    enum class Phase { kEmpty, kReading, kHeld, kLoading, kFinishing, kMirrored, kFailed } phase = Phase::kEmpty;
+    // kDraining: refused, and off the emulated portal; the game's last writes still go onto it, and what was not read of
+    // it is read for its backup file. Then kHeld.
+    enum class Phase { kEmpty, kReading, kHeld, kLoading, kFinishing, kMirrored, kDraining, kFailed } phase = Phase::kEmpty;
     FigureData data{};
     std::bitset<kBlockCount> read;   // the blocks read from the toy
     int attempts = 0;                // for the block being read
@@ -156,7 +159,11 @@ class RealPortalBridge {
     bool backup_checked = false;   // an older backup with other data was kept aside (Finish)
     uint64_t placing = 0;          // RealToy::placing
     bool read_on = false;          // kHeld: the rules need the whole toy (ToyAnswer::kReadAll)
-    std::optional<Clock::time_point> leaves;  // refused while the game has it: since then (TakeOff)
+    std::optional<Clock::time_point> leaves;   // refused while the game has it: since then (TakeOff)
+    std::optional<Clock::time_point> removed;  // taken off: when its copy was last seen on the emulated portal
+    bool saved = false;       // kDraining: its backup file has everything the game wrote
+    bool save_tried = false;  // kDraining
+    bool unreadable = false;  // kDraining: the rest of it can't be read
   };
   struct PendingWrite {
     int real_slot = 0;
@@ -196,9 +203,14 @@ class RealPortalBridge {
   void Gate();
   // A held toy goes to the game.
   void LetIn(int real_slot);
-  // A toy the game has, refused now: its copy goes off once the game's writes to it are on the toy, and it is read again
-  // from the start (the game wrote to it) and held.
+  // A toy the game has, refused now: its copy goes off once the game has stopped writing to it, then Drain.
   void TakeOff(int real_slot);
+  // Holds the slot of a toy taken off until everything the game wrote is on the toy and in its backup file.
+  void Drain(int real_slot);
+  // Under mu_ or not (bridge thread): where a block that didn't get onto the toy is, for the log.
+  std::string KeptWhere(const RealSlot& s) const;
+  // The backup file there, if it has other data than the toy, under another name.
+  void KeepOldBackup(RealSlot& s);
   // Whether the emulated slot holds this toy's copy: the portal menu may have put another figure there.
   bool HoldsCopy(int emulated_slot, const RealSlot& s) const;
   // A block read from a toy whose copy is loading: into the copy, unless the game wrote it there.
@@ -241,6 +253,7 @@ class RealPortalBridge {
   bool gate_due_ = false;         // a toy was read, came or went: look now
   bool gate_told_ = false;        // on_toys was last called with toys
   Clock::time_point gate_look_{};  // the next look
+  bool wanted_last_ = false;       // SendNext: a block the game waits for went ahead of a leaving toy's writes
   bool switch_since_read_ = false;  // a speaker switch went out ahead of the reads since the last block read
 
   // Shared with OnEmulatedWrite / OnLight / the queries (any thread).
@@ -251,6 +264,7 @@ class RealPortalBridge {
   std::array<bool, kMaxFigures> mirrored_{};
   std::deque<PendingWrite> writes_;
   std::array<Clock::time_point, kMaxFigures> wrote_at_{};  // the game's last write to the toy
+  std::array<std::bitset<kBlockCount>, kMaxFigures> game_wrote_{};  // the blocks of written_ that are the game's
   std::vector<ToyVerdict> answers_;                        // Answer, for the next step
   // The newest light per command and side (C: one, J / L: per side byte), and whether it still has
   // to go out.
