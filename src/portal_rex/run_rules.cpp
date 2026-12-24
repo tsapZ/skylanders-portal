@@ -507,8 +507,8 @@ bool TeamRefuses(uint32_t user, const portal::SkylanderInfo& lead, bool german, 
   std::lock_guard lock(g_mutex);
   g_teams.Follow(dev::CurrentLevel());
   if (!g_teams.Refuses(user, key, size_t(size))) return false;
-  why = german ? fmt::format("Dein Team f\xC3\xBCr dieses Level ist voll ({}): Spiel einen von ihnen.", size)
-               : fmt::format("Your team for this level is full ({}): play one of them.", size);
+  why = german ? fmt::format("Teamlimit erreicht ({}). \xC3\x84ndern: Optionen > Spielmodus.", size)
+               : fmt::format("Team limit reached ({}). Change it: Options > Game mode.", size);
   return true;
 }
 
