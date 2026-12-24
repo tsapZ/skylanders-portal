@@ -24,10 +24,13 @@ uint32_t At32(const std::vector<uint8_t>& v, size_t at) {
 int main() {
   CHECK(UiPicturesOf("Giants").size() > 100);
   CHECK(UiPicturesOf("another game").empty());
-  std::set<uint64_t> seen;
-  for (const UiPicture& p : UiPicturesOf("Giants")) {
-    CHECK(seen.insert(p.hash).second);
-    CHECK(p.width >= 32 && p.height >= 32 && p.width <= 256 && p.height <= 256);
+  CHECK(UiPicturesOf("Trap Team").size() > 100);
+  for (const char* game : {"Giants", "Trap Team"}) {
+    std::set<uint64_t> seen;
+    for (const UiPicture& p : UiPicturesOf(game)) {
+      CHECK(seen.insert(p.hash).second);
+      CHECK(p.width >= 32 && p.height >= 32 && p.width <= 256 && p.height <= 256);
+    }
   }
 
   // One solid opaque red block: alpha 255 throughout, colour 0xF800.
