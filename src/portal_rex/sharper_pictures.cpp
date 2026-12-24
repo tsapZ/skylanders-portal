@@ -40,7 +40,7 @@ bool MakeSharper(uint32_t width, uint32_t height, const uint8_t* data, size_t si
   // The first few in the log: that it works, and what one costs.
   if (g_made.fetch_add(1) < 3) {
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
-    REXLOG_INFO("Sharper pictures: one of {}x{} made four times as large in {} ms", width, height, ms);
+    REXLOG_INFO("Sharper pictures: one of {}x{} made twice as large in {} ms", width, height, ms);
   }
   return true;
 }

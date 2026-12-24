@@ -41,16 +41,19 @@ int main() {
   const std::vector<uint8_t> dds = SharperDds(blocks.data(), blocks.size(), 33, 32);
   CHECK(dds.size() > 128);
   CHECK(std::memcmp(dds.data(), "DDS ", 4) == 0);
-  CHECK(At32(dds, 12) == 128);  // height
-  CHECK(At32(dds, 16) == 132);  // width
+  CHECK(At32(dds, 12) == 64);  // height
+  CHECK(At32(dds, 16) == 68);  // width: 66 isn't a multiple of 4
   CHECK(std::memcmp(&dds[84], "DXT5", 4) == 0);
-  // Every level is there: 132x128, 66x64, 33x32, 16x16, 8x8, 4x4, 2x2, 1x1.
-  CHECK(At32(dds, 28) == 8);
-  const size_t expected = size_t(33 * 32 + 17 * 16 + 9 * 8 + 4 * 4 + 2 * 2 + 1 + 1 + 1) * 16;
+  // Every level is there: 68x64, 34x32, 17x16, 8x8, 4x4, 2x2, 1x1.
+  CHECK(At32(dds, 28) == 7);
+  const size_t expected = size_t(17 * 16 + 9 * 8 + 5 * 4 + 2 * 2 + 1 + 1 + 1) * 16;
   CHECK(dds.size() == 128 + expected);
   // The first block is still opaque red.
   CHECK(dds[128] == 255);
   CHECK(dds[136] == 0x00 && dds[137] == 0xF8);
+
+  // The last texel column is red as well.
+  CHECK(dds[128 + 16 * 16] == 255 && dds[128 + 16 * 16 + 9] == 0xF8);
 
   // Too little data, too large.
   CHECK(SharperDds(blocks.data(), blocks.size() - 1, 33, 32).empty());

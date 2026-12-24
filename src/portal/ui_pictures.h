@@ -19,7 +19,7 @@ struct UiPicture {
 // `game` as UseTexturePack gets it ("Giants"); empty for a game whose pictures aren't listed.
 std::span<const UiPicture> UiPicturesOf(std::string_view game);
 
-// The picture's DXT5 blocks (rows of blocks as they come, little-endian, no padding) as a whole DDS file four times as wide
+// The picture's DXT5 blocks (rows of blocks as they come, little-endian, no padding) as a whole DDS file twice as wide
 // and high, with mips. Empty when `size` doesn't fit or the picture is too large (over 256 texels).
 std::vector<uint8_t> SharperDds(const uint8_t* blocks, size_t size, int width, int height);
 

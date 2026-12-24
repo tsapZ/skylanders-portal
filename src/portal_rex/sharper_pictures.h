@@ -1,5 +1,5 @@
 #pragma once
-// The game's small 2D pictures with smooth edges instead of stairs (Core of Light #282): each is made four times as large
+// The game's small 2D pictures with smooth edges instead of stairs (Core of Light #282): each is made twice as large
 // from the player's own disc's picture when the GPU first loads it, through the SDK's texture patches as the button prompts
 // are (button_prompts.h). Direct3D 12 only; nothing is written to disk. Off with sharper_pictures = false.
 
