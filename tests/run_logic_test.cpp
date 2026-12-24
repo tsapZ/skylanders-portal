@@ -583,6 +583,14 @@ int main() {
   CHECK(!teams.Refuses(7, "spyro", 1)); // a player number out of range never refuses
   teams.Follow("Level_027");            // the same level: the team stays
   CHECK(teams.Count(0) == 1);
+  // A limit set in the middle of a level: whoever was played there counts already and is never refused, a new one is.
+  Teams late;
+  late.Follow("Level_027");
+  for (const char* key : {"bash", "spyro"}) CHECK(!late.Refuses(0, key, 0) && late.Add(0, key));
+  for (const size_t limit : {1, 2}) {
+    CHECK(!late.Refuses(0, "bash", limit) && !late.Refuses(0, "spyro", limit) && late.Refuses(0, "zap", limit));
+  }
+  CHECK(!late.Refuses(0, "zap", 3));
   teams.Follow("Level_028");            // a new level: every team starts empty
   CHECK(teams.Count(0) == 0);
   CHECK(!teams.Refuses(0, "spyro", 1));

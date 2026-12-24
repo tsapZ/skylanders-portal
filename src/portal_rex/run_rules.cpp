@@ -556,18 +556,17 @@ bool TeamRefuses(uint32_t user, const portal::SkylanderInfo& lead, bool german, 
   std::lock_guard lock(g_mutex);
   g_teams.Follow(dev::CurrentLevel());
   if (!g_teams.Refuses(user, key, size_t(size))) return false;
-  why = german ? fmt::format("Dein Team f\xC3\xBCr dieses Level ist voll (h\xC3\xB6" "chstens {}, Seite Spielmodus).", size)
-               : fmt::format("Your team for this level is full (at most {}, Game mode page).", size);
+  why = german ? fmt::format("Dein Team ist voll (h\xC3\xB6" "chstens {}): Spiel einen von ihnen.", size)
+               : fmt::format("Your team is full (at most {}): play one of them.", size);
   return true;
 }
 
 void Placed(uint32_t user, const portal::SkylanderInfo& lead) {
   const int32_t size = REXCVAR_GET(run_team_size);
-  if (size <= 0) return;
   const std::string key = logic::NameKey(portal::CharacterName(lead));
   std::lock_guard lock(g_mutex);
   g_teams.Follow(dev::CurrentLevel());
-  if (g_teams.Add(user, key)) {
+  if (g_teams.Add(user, key) && size > 0) {
     REXLOG_INFO("Run: player {}'s team in {}: {} of {}", user + 1, g_teams.level(), g_teams.Count(user), size);
   }
 }

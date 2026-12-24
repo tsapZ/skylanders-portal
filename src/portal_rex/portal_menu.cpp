@@ -3351,6 +3351,20 @@ std::vector<int> PlayerSkylanderSlots(uint32_t user) {
   return slots;
 }
 
+// The Skylander standing in these slots was played in this level: one of `user`'s team (run_team_size), whoever put it
+// there. It may have come along from the level before, or been on from the start.
+void CountForTeam(uint32_t user, const std::vector<int>& slots) {
+  std::vector<const SkylanderInfo*> figures;
+  std::vector<SwapperHalf> halves;
+  for (const int slot : slots) {
+    const SkylanderInfo* sky = FigureIn(slot);
+    if (!sky || IsItem(sky) || IsCompanion(sky)) continue;
+    figures.push_back(sky);
+    halves.push_back(portal::GetSwapperHalf(*sky));
+  }
+  if (const std::optional<size_t> lead = portal::LeadOf(halves)) run::Placed(user, *figures[*lead]);
+}
+
 // hybrid: the name of this player's Skylander that stands on the real portal (the emulated portal
 // has its copy), if there is one (an empty name for a figure the catalog doesn't know).
 std::optional<std::string> RealSkylanderOf(uint32_t user) {
@@ -3960,6 +3974,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       stays_on_ = companion_request_.has_value() || (g_keep_on_open.load() && !REXCVAR_GET(portal_menu_take_off));
       // A quick swap that only asks changes nothing on the portal, so their Skylander plays on.
       if (asks_ && !quick_paths.empty()) stays_on_ = true;
+      CountForTeam(user_, PlayerSkylanderSlots(user_));
       if (!stays_on_) lifted_ = LiftPlayer(user_);
       lift_time_ = Clock::now();
       // What this player has on the portal, for the cards' pills: the Skylander just lifted (back on
@@ -10531,6 +10546,8 @@ void JudgeRealToys(const std::vector<portal::RealToy>& toys) {
       now.swap(newest);
       posted = false;
     }
+    // Before anyone new is judged: who came along into this level.
+    for (uint32_t user = 0; user < g_player_slots.size(); ++user) CountForTeam(user, g_player_slots[user]);
     AnswerRealToys(RealToyGate().Judge(now, Clock::now()));
   });
 }
@@ -10575,6 +10592,7 @@ void RealFigureArrived(int slot) {
   // The one they played until now came from the menu: it goes, the toy they asked for is in its place.
   if (wished) GuestFiguresStayOff(LiftPlayer(*wished));
   g_player_slots[*owner].push_back(slot);
+  CountForTeam(*owner, g_player_slots[*owner]);
   REXLOG_INFO("Portal menu: {} from the real portal is player {}'s{}", sky->name, *owner + 1, wished ? " (asked for)" : "");
 }
 

@@ -64,6 +64,9 @@ struct ToyMenu {
 };
 // The other half of a Swapper is on, and none like this one.
 bool LacksHalf(SwapperHalf half, const std::vector<SwapperHalf>& on);
+// Which of a player's figures leads the Skylander in play, as an index: a whole one, else the top half with a bottom half on
+// too. A lone half can't be played: nothing.
+std::optional<size_t> LeadOf(const std::vector<SwapperHalf>& on);
 // Without rules (no run), no menu open: a player with an opposite half on gets a half, else the first player with nothing
 // on; nobody when every player has a figure.
 std::optional<uint32_t> PlayerOfToy(SwapperHalf half, const FiguresOn& on);

@@ -154,7 +154,8 @@ bool KeepsTiredOut();
 // `why` gets the message.
 bool TeamRefuses(uint32_t user, const portal::SkylanderInfo& lead, bool german, std::string& why);
 
-// A placement led by `lead` went on for `user`: one member of this level's team.
+// A Skylander led by `lead` went on for `user`, or stands there: one member of this level's team, also without a limit (one
+// may be set later in the level). Counted once, however often it is told.
 void Placed(uint32_t user, const portal::SkylanderInfo& lead);
 
 // A Skylander's Soul Gem was found (its catalog or game name): true if that frees it now (not a

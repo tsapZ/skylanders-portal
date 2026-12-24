@@ -13,6 +13,14 @@ bool LacksHalf(SwapperHalf half, const std::vector<SwapperHalf>& on) {
   return std::any_of(on.begin(), on.end(), [](SwapperHalf other) { return other != SwapperHalf::kNone; });
 }
 
+std::optional<size_t> LeadOf(const std::vector<SwapperHalf>& on) {
+  const auto find = [&](SwapperHalf half) { return std::find(on.begin(), on.end(), half); };
+  if (const auto whole = find(SwapperHalf::kNone); whole != on.end()) return size_t(whole - on.begin());
+  const auto top = find(SwapperHalf::kTop);
+  if (top == on.end() || find(SwapperHalf::kBottom) == on.end()) return std::nullopt;
+  return size_t(top - on.begin());
+}
+
 std::optional<uint32_t> PlayerOfToy(SwapperHalf half, const FiguresOn& on) {
   for (uint32_t player = 0; half != SwapperHalf::kNone && player < on.size(); ++player) {
     if (std::any_of(on[player].begin(), on[player].end(),

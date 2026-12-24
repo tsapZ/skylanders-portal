@@ -944,6 +944,13 @@ int main() {
     CHECK(t.real.writes == 0);
   }
 
+  // Who counts for a player's team by what stands there.
+  {
+    using enum SwapperHalf;
+    CHECK(!LeadOf({}) && !LeadOf({kTop}) && !LeadOf({kBottom}));
+    CHECK(LeadOf({kNone}) == 0u && LeadOf({kTop, kBottom}) == 0u && LeadOf({kBottom, kTop}) == 1u && LeadOf({kTop, kNone}) == 1u);
+  }
+
   // The menu's page "Game mode" with a toy standing there: a step past a run doesn't throw it out, one past the normal
   // game doesn't let a held one in. Only leaving the page does.
   {

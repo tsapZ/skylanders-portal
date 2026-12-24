@@ -277,7 +277,8 @@ std::vector<std::string> RewardCandidates(std::string_view game);
 bool CrystalLocked(bool has_class, const std::vector<std::string>& class_senseis,
                    const std::unordered_set<std::string>& open);
 
-// Each player's team in the current level, as character keys (NameKey).
+// Each player's team in the current level, as character keys (NameKey). Counted with and without a limit, so one set in the
+// middle of a level knows who was played there already.
 class Teams {
  public:
   static constexpr uint32_t kPlayers = 4;
