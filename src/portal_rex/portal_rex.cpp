@@ -106,6 +106,9 @@ std::atomic<skylanders::portal::UsbPortal*> g_usb_portal{nullptr};
 std::atomic<skylanders::portal::Xbox360Portal*> g_xbox360{nullptr};
 // The hybrid bridge has a real portal of either kind (RealPortalConnected).
 std::atomic<bool> g_bridge_has_real{false};
+// Before a mode change or the end of the game: a save area on its way to a toy gets this long. A whole one takes about
+// half a second; longer only while the portal keeps refusing a block.
+constexpr std::chrono::milliseconds kToySaveLimit{3000};
 
 // The game's last ready ('R') and activate ('A') commands, whichever portal they went to. A portal
 // made by a live portal_mode switch starts switched off, and the game, which set its portal up long
@@ -933,6 +936,10 @@ void SwitchPortalMode(std::string_view mode_text) {
                 mode_text);
     return;
   }
+  // The real portal is closed below while the bridge may be writing: a toy gets the save area it is at whole first.
+  if (skylanders::portal::RealPortalBridge* bridge = g_bridge.load(); bridge && g_bridge_has_real.load()) {
+    bridge->CloseAndWait(kToySaveLimit);
+  }
   {
     // Whatever comes next, a running bridge stops (its thread sees the new number), and no one opens a portal for the
     // mode before any more.
@@ -977,6 +984,7 @@ void SwitchPortalMode(std::string_view mode_text) {
     if (!dir_utf8.empty()) options.backup_dir = Utf8ToPath(dir_utf8) / "real";
     options.log = [](const std::string& text) { REXLOG_INFO("{}", text); };
     options.on_backup_in_use = [](const std::string& name) { skylanders::NoteRealToyLeftOut(name); };
+    options.on_save = [](const std::string& name, bool saved) { skylanders::NoteRealToySave(name, saved); };
     options.trap_light_like_wiiu = [] { return REXCVAR_GET(portal_trap_light) == "wiiu"; };
     options.on_arrived = [](int slot) {
       std::function<void(int)> handler;
@@ -1315,7 +1323,13 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path) {
 
 void TurnRealPortalLightsOff() {
   // Automatic: the bridge forgets the game's lights first, so none it still holds goes out after.
-  if (portal::RealPortalBridge* bridge = g_bridge.load()) bridge->DropLights();
+  if (portal::RealPortalBridge* bridge = g_bridge.load()) {
+    // A toy being written gets that save area whole first: closing in the middle left half of one on it.
+    if (g_bridge_has_real.load() && !bridge->CloseAndWait(kToySaveLimit)) {
+      REXLOG_WARN("Hybrid portal: closing without waiting any longer for the toy's save");
+    }
+    bridge->DropLights();
+  }
   portal::UsbPortal* usb = g_usb_portal.load();
   if (!usb) return;
   if (const int lights = usb->LightsOff(); lights > 0) {

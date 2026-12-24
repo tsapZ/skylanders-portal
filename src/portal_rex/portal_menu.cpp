@@ -9724,6 +9724,21 @@ void NoteRealToyLeftOut(const std::string& name) {
   });
 }
 
+void NoteRealToySave(const std::string& name, bool saved) {
+  if (!g_app_context) return;
+  g_app_context->CallInUIThreadDeferred([name, saved] {
+    const bool german = menu_draw::GermanText();
+    if (saved) {
+      ShowToast(name + (german ? ": Der letzte Spielstand ist jetzt auf der Figur." : ": the last save is on the toy now."),
+                5.0f);
+    } else {
+      ShowToast(name + (german ? ": Der letzte Spielstand ist noch nicht auf der Figur. Stehen lassen oder wieder auflegen."
+                               : ": the last save isn't on the toy yet. Leave it on the portal, or put it back."),
+                7.0f);
+    }
+  });
+}
+
 namespace {
 std::mutex g_failing_mutex;
 std::set<std::string> g_failing;  // figure files whose last save failed; under g_failing_mutex

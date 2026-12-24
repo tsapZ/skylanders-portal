@@ -93,6 +93,8 @@ bool FigureSaveFailing(const std::filesystem::path& file);
 // portal through the menu (Core of Light #62); shows a message. Defined with the portal menu's
 // messages.
 void NoteRealToyLeftOut(const std::string& name);
+// Says that a toy on the real portal goes without its last save (or has it now, after all).
+void NoteRealToySave(const std::string& name, bool saved);
 
 // From any thread: a portal is plugged in with a driver the game can't open (`driver`, named as
 // skylanders::portal::UnusablePortalDriver names it); shows how to switch it. False while there
