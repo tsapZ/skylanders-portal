@@ -1,5 +1,7 @@
 #include "portal/soul_gem_cache.h"
 
+#include "portal/slot_saves.h"
+
 namespace skylanders::portal {
 namespace {
 
@@ -73,7 +75,9 @@ SoulGemCache ParseSoulGemCache(std::string_view text) {
       cache.all = Split(value);
     } else if (key.size() > 5 && key.substr(0, 5) == "slot ") {
       const std::string_view label = Trim(key.substr(5));
-      if (!label.empty()) cache.slots.push_back({std::string(label), Split(value)});
+      // Imaginators' photos, which builds before 2026-12-24 took for slots.
+      if (label.empty() || IsPhotoFolder(label)) continue;
+      cache.slots.push_back({std::string(label), Split(value)});
     }
   }
   return cache;
