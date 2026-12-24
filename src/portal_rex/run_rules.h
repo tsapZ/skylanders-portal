@@ -14,6 +14,7 @@
 //   reasons). How a finished level brings its Skylanders (Core of Light #284, the owner 2026-12-22):
 //   run_level_random, on, at random; run_level_pick, off, the player chooses one of three or takes
 //   coins instead; run_shop, off, coins per level and a small shop whose stock changes with a level.
+//   run_gem_random, off: a Soul Gem brings a random Skylander instead of its own (the owner, 2026-12-24).
 // - Team size (run_team_size, 0 = off, 1 to 6): in a level, each player puts on at most that many
 //   different Skylanders (a placement is one member, a swapper's two halves too); the teams start
 //   empty when the level changes (dev/where.h), and the hubs don't count.
@@ -35,6 +36,7 @@
 #include "portal/run_logic.h"
 
 REXCVAR_DECLARE(bool, run_soul_gems);
+REXCVAR_DECLARE(bool, run_gem_random);
 REXCVAR_DECLARE(bool, run_level_random);
 REXCVAR_DECLARE(bool, run_level_pick);
 REXCVAR_DECLARE(bool, run_shop);
@@ -137,9 +139,14 @@ bool TeamRefuses(uint32_t user, const portal::SkylanderInfo& lead, bool german, 
 // A placement led by `lead` went on for `user`: one member of this level's team.
 void Placed(uint32_t user, const portal::SkylanderInfo& lead);
 
-// A Skylander's Soul Gem was found (its catalog or game name): true if that frees it now (not a
-// starter, not free yet, not in a hub unless the find came from the save). Writes the run file.
-bool SoulGemFound(std::string_view skylander, bool from_save = false);
+// Whether a Soul Gem brings a random Skylander now (a Soul Gem run with run_gem_random): the game's gems then show a
+// question mark instead of their own Skylander. Any thread.
+bool GemsAreRandom();
+
+// A Skylander's Soul Gem was found (its catalog or game name): the Skylander that frees now, its own or with
+// run_gem_random the one the run's seed put there; "" when it brings nobody (a starter's, one opened before, one in a hub
+// unless the find came from the save). Writes the run file.
+std::string SoulGemFound(std::string_view skylander, bool from_save = false);
 
 // A level was finished (the game's own signal): the Skylanders its first finish in this run frees,
 // picked at random; empty for a hub, a level finished before, or when none is left. Writes the run

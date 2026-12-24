@@ -26,6 +26,9 @@ REXCVAR_DEFINE_BOOL(run_soul_gems, false, "Portal",
                     "Soul Gem run: the portal menu puts on only the starters and the Skylanders freed in this run "
                     "(Soul Gems found, levels finished), one run for all six games (soul_gem_run.txt in the "
                     "figures folder)");
+REXCVAR_DEFINE_BOOL(run_gem_random, false, "Portal",
+                    "Soul Gem run: a Soul Gem brings a random Skylander instead of its own; who is in which gem is "
+                    "decided once per run");
 REXCVAR_DEFINE_BOOL(run_level_random, true, "Portal",
                     "Soul Gem run: a level finished for the first time frees Skylanders picked at random. Off, and "
                     "run_level_pick off too, only Soul Gems and the shop bring new ones");
@@ -457,7 +460,10 @@ bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& w
     std::lock_guard lock(g_mutex);
     game = ThisGame();
   }
-  if (logic::HasSoulGem(game, name)) {
+  if (logic::HasSoulGem(game, name) && GemsAreRandom()) {
+    why = german ? fmt::format("{} ist in diesem Durchlauf noch gesperrt und steckt in irgendeinem Seelenstein.", name)
+                 : fmt::format("{} is locked in this run: some Soul Gem has them.", name);
+  } else if (logic::HasSoulGem(game, name)) {
     why = german ? fmt::format("{} ist in diesem Durchlauf noch gesperrt: Finde den Seelenstein.", name)
                  : fmt::format("{} is locked in this run: find the Soul Gem.", name);
   } else {
@@ -517,29 +523,34 @@ void Placed(uint32_t user, const portal::SkylanderInfo& lead) {
   }
 }
 
-bool SoulGemFound(std::string_view skylander, bool from_save) {
+bool GemsAreRandom() { return !Nuzlocke() && REXCVAR_GET(run_soul_gems) && REXCVAR_GET(run_gem_random); }
+
+std::string SoulGemFound(std::string_view skylander, bool from_save) {
   // A Nuzlocke run gets nobody from a Soul Gem.
-  if (Nuzlocke() || !REXCVAR_GET(run_soul_gems) || logic::NameKey(skylander).empty()) return false;
+  if (Nuzlocke() || !REXCVAR_GET(run_soul_gems) || logic::NameKey(skylander).empty()) return {};
   // A movie in a hub can be one watched again; a gem's bit in the save comes only from a pickup (Swap
   // Force has two gems in its hub, Woodburrow).
   if (const std::string level = dev::CurrentLevel(); !from_save && logic::IsHubLevel(level)) {
     REXLOG_INFO("Run: {}'s Soul Gem in {} not counted (a hub, the gems are found in levels)", skylander,
                 level.empty() ? std::string("no level yet") : level);
-    return false;
+    return {};
   }
   std::lock_guard lock(g_mutex);
   logic::RunState state = State();
   if (!g_file.readable) {
     REXLOG_WARN("Run: {}'s Soul Gem not saved, the run file can't be read right now", skylander);
-    return false;
+    return {};
   }
-  if (logic::IsStarter(ThisGame(), skylander) || logic::ListHas(state.open, skylander)) return false;
-  state.open = logic::ListAdd(state.open, skylander);
-  // The run was played in this game: its starters stay free in the games after it (run_logic.h WithStarters).
-  state.open = logic::WithStarters(state.open, ThisGame());
+  const std::string gems = state.gems;
+  const std::string joins = logic::OpenGem(state, ThisGame(), skylander, GemsAreRandom(), Draw());
+  if (joins.empty() && state.gems == gems) return {};
   Write(state);
-  REXLOG_INFO("Run: {}'s Soul Gem found, {} free in this run", skylander, logic::SplitList(state.open).size());
-  return true;
+  REXLOG_INFO("Run: {}'s Soul Gem found{}, {} free in this run", skylander,
+              joins.empty() ? std::string(", nobody in it")
+              : logic::NameKey(joins) == logic::NameKey(skylander) ? std::string()
+                                                                   : ", " + joins + " in it",
+              logic::SplitList(state.open).size());
+  return joins;
 }
 
 std::vector<std::string> LevelFinished(std::string_view level) {

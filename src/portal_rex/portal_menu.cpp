@@ -322,6 +322,7 @@ enum class Text {
   kGuestFigures,
   kGameMode,
   kGameModeInfo,
+  kRunGems,
   kRunRandom,
   kRunPick,
   kRunShop,
@@ -529,6 +530,7 @@ constexpr const char* kEnglish[] = {
     "Your figures",
     "Game mode",
     "Soul Gem run, team size",
+    "Random Skylander in a Soul Gem",
     "Random Skylander after a level",
     "Pick one of three after a level",
     "Coins and a shop",
@@ -746,6 +748,7 @@ constexpr const char* kGerman[] = {
     "Deine Figuren",
     "Spielmodus",
     "Seelenstein-Durchlauf, Teamgr\xC3\xB6\xC3\x9F" "e",
+    "Zuf\xC3\xA4lliger Skylander im Seelenstein",
     "Zuf\xC3\xA4lliger Skylander nach einem Level",
     "Nach einem Level einen aus drei w\xC3\xA4hlen",
     "M\xC3\xBCnzen und ein Shop",
@@ -5038,7 +5041,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   struct OptionRow {
     enum class Kind {
       kLeave, kGame, kOwnedOnly, kOwnedFirst, kAskVersion, kClassic, kGameMode,  // the first page
-      kRunMode, kRunRandom, kRunPick, kRunShop, kShop, kRedraw, kTeamSize, kNoHealing, kNewRun  // the page "Game mode"
+      // the page "Game mode"
+      kRunMode, kRunGems, kRunRandom, kRunPick, kRunShop, kShop, kRedraw, kTeamSize, kNoHealing, kNewRun
     } kind;
     std::string game;
   };
@@ -5050,6 +5054,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (game_mode_page_) {
       rows.push_back({OptionRow::Kind::kRunMode, {}});
       if (run::Active()) {
+        // Only a Soul Gem run gets Skylanders from gems.
+        if (!run::Nuzlocke()) rows.push_back({OptionRow::Kind::kRunGems, {}});
         rows.push_back({OptionRow::Kind::kRunRandom, {}});
         rows.push_back({OptionRow::Kind::kRunPick, {}});
         rows.push_back({OptionRow::Kind::kRunShop, {}});
@@ -5149,6 +5155,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       case OptionRow::Kind::kGameMode:
         game_mode_page_ = true;
         option_ = 0;
+        return;
+      case OptionRow::Kind::kRunGems:
+        run::StoreMode("run_gem_random", REXCVAR_GET(run_gem_random) ? "false" : "true");
+        REXLOG_INFO("Portal menu: run: random Skylander in a Soul Gem {}", REXCVAR_GET(run_gem_random) ? "on" : "off");
         return;
       case OptionRow::Kind::kRunRandom:
         run::StoreMode("run_level_random", REXCVAR_GET(run_level_random) ? "false" : "true");
@@ -5561,6 +5571,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kGold, T(Text::kGameMode));
           if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, T(Text::kGameModeInfo));
           continue;
+        case OptionRow::Kind::kRunGems:
+          label = T(Text::kRunGems);
+          on = REXCVAR_GET(run_gem_random);
+          break;
         case OptionRow::Kind::kRunRandom:
           label = T(Text::kRunRandom);
           on = REXCVAR_GET(run_level_random);
@@ -10252,9 +10266,11 @@ uint32_t WantedBackCount() { return g_wanted_back_count.load(); }
 static void RunSoulGemFound(const std::string& skylander, bool from_save) {
   if (!g_app_context || !REXCVAR_GET(run_soul_gems)) return;
   g_app_context->CallInUIThread([skylander, from_save] {
-    if (!run::SoulGemFound(skylander, from_save)) return;
+    // Its own Skylander, or a random one (run_gem_random).
+    const std::string joins = run::SoulGemFound(skylander, from_save);
+    if (joins.empty()) return;
     char line[256];
-    std::snprintf(line, sizeof(line), T(Text::kSoulGemFound), skylander.c_str());
+    std::snprintf(line, sizeof(line), T(Text::kSoulGemFound), joins.c_str());
     ShowToast(line, 4.5f);
   });
 }

@@ -152,6 +152,8 @@ RunState ParseRunState(std::string_view text) {
     if (line.starts_with("picks=")) state.picks = std::min<uint32_t>(Number(line.substr(6)), 99);
     if (line.starts_with("offer=")) state.offer = std::string(line.substr(6));
     if (line.starts_with("shop=")) state.shop = std::string(line.substr(5));
+    if (line.starts_with("seed=")) state.seed = Number(line.substr(5));
+    if (line.starts_with("gems=")) state.gems = std::string(line.substr(5));
     if (line.starts_with("fallen=")) state.fallen = std::string(line.substr(7));
     if (line.starts_with("graves=")) state.graves = std::string(line.substr(7));
     if (line.starts_with("packs=")) state.packs = std::string(line.substr(6));
@@ -168,6 +170,8 @@ std::string FormatRunState(const RunState& state) {
   if (state.picks) out += "picks=" + std::to_string(state.picks) + "\n";
   if (!state.offer.empty()) out += "offer=" + state.offer + "\n";
   if (!state.shop.empty()) out += "shop=" + state.shop + "\n";
+  if (state.seed) out += "seed=" + std::to_string(state.seed) + "\n";
+  if (!state.gems.empty()) out += "gems=" + state.gems + "\n";
   if (!state.fallen.empty()) out += "fallen=" + state.fallen + "\n";
   if (!state.graves.empty()) out += "graves=" + state.graves + "\n";
   if (!state.packs.empty()) out += "packs=" + state.packs + "\n";
@@ -263,7 +267,8 @@ bool HasSoulGem(std::string_view game, std::string_view character) {
   if (rank < 0 || HomeRank(character) != rank || IsMini(character)) return false;
   if (rank == 0) {
     const std::string key = NameKey(character);
-    // Dark Spyro has none either; CharacterName names its figure Spyro, a starter.
+    // Theirs are in Level_019, Level_006, Level_034 and Level_014; see the header for why they count as none here.
+    // Dark Spyro has none; CharacterName names its figure Spyro, a starter.
     for (const std::string_view none : {"bash", "zap", "drobot", "boomer"}) {
       if (key == none) return false;
     }
@@ -311,21 +316,122 @@ std::string_view SenseiOfGemCode(std::string_view name) {
   return {};
 }
 
+namespace {
+
+// The characters a run can have, each once, in the catalog's order. Made once: CharacterName compares every figure with
+// every character's name, and an opened Soul Gem asks for the lists below several times.
+const std::vector<std::string>& RunCharacters() {
+  static const std::vector<std::string> list = [] {
+    std::vector<std::string> out;
+    std::unordered_set<std::string> seen;
+    for (const SkylanderInfo& sky : AllSkylanders()) {
+      if (!IsRunCategory(sky.category)) continue;
+      const std::string_view name = CharacterName(sky);
+      if (!name.empty() && seen.insert(NameKey(name)).second) out.emplace_back(name);
+    }
+    return out;
+  }();
+  return list;
+}
+
+}  // namespace
+
 std::vector<std::string> RewardCandidates(std::string_view game) {
   std::vector<std::string> out;
   const int rank = GameRank(game);
   if (rank < 0) return out;
-  for (const SkylanderInfo& sky : AllSkylanders()) {
-    if (!IsRunCategory(sky.category)) continue;
-    const std::string_view name = CharacterName(sky);
+  for (const std::string& name : RunCharacters()) {
     const int home = HomeRank(name);
-    if (name.empty() || home < 0 || home > rank || HasSoulGem(game, name) || IsStarter(game, name)) continue;
-    const std::string key = NameKey(name);
-    if (std::none_of(out.begin(), out.end(), [&](const std::string& n) { return NameKey(n) == key; })) {
-      out.emplace_back(name);
+    if (home < 0 || home > rank || HasSoulGem(game, name) || IsStarter(game, name)) continue;
+    out.push_back(name);
+  }
+  return out;
+}
+
+std::vector<std::string> GemSkylanders(std::string_view game) {
+  std::vector<std::string> out;
+  const int rank = GameRank(game);
+  if (rank < 0) return out;
+  for (const std::string& name : RunCharacters()) {
+    // Every character Spyro's Adventure brought has one, HasSoulGem's four exceptions too.
+    if (!HasSoulGem(game, name) && (rank != 0 || HomeRank(name) != 0 || IsMini(name))) continue;
+    out.push_back(name);
+  }
+  return out;
+}
+
+namespace {
+
+// A shuffle that is the same with every compiler (std::shuffle and the distributions aren't): SplitMix64.
+void Shuffle(std::vector<std::string>& list, uint64_t& state) {
+  for (size_t i = list.size(); i > 1; --i) {
+    uint64_t z = (state += 0x9E3779B97F4A7C15ull);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+    std::swap(list[i - 1], list[size_t((z ^ (z >> 31)) % i)]);
+  }
+}
+
+}  // namespace
+
+GemDeal DealGems(uint32_t seed, std::string_view game) {
+  GemDeal out;
+  // Each game its own deal from the one seed of the run.
+  uint64_t state = uint64_t(seed) << 8 | uint64_t(GameRank(game) + 1);
+  for (const std::string& name : GemSkylanders(game)) out.of_gem.push_back(IsStarter(game, name) ? std::string() : name);
+  Shuffle(out.of_gem, state);
+  for (const std::string& name : out.of_gem) {
+    if (!name.empty()) out.spare.push_back(name);
+  }
+  std::vector<std::string> others = RewardCandidates(game);
+  Shuffle(others, state);
+  for (std::string& name : others) {
+    if (std::none_of(out.spare.begin(), out.spare.end(), [&](const std::string& n) { return NameKey(n) == NameKey(name); })) {
+      out.spare.push_back(std::move(name));
     }
   }
   return out;
+}
+
+std::string OpenGem(RunState& state, std::string_view game, std::string_view gem, bool random, const Random& draw) {
+  const std::vector<std::string> gems = GemSkylanders(game);
+  const auto place = std::find_if(gems.begin(), gems.end(), [&](const std::string& n) { return NameKey(n) == NameKey(gem); });
+  std::string joins;
+  if (place == gems.end() || (!random && state.seed == 0)) {
+    // As it always was: a gem brings its own Skylander.
+    if (IsStarter(game, gem) || ListHas(state.open, gem)) return {};
+    joins = std::string(gem);
+  } else {
+    while (state.seed == 0) {
+      state.seed = draw();
+      if (state.seed == 0) continue;
+      // The switch came on in the middle of a run: who is in it by a Soul Gem came out of the own one.
+      for (const std::string_view g : kGameOrder) {
+        for (const std::string& name : SplitList(state.open)) {
+          if (HasSoulGem(g, name) && !IsStarter(g, name)) state.gems = ListAdd(state.gems, LevelKey(g, name));
+        }
+      }
+    }
+    const std::string key = LevelKey(game, *place);
+    // One gem can tell twice: its movie and the save, or a second save slot.
+    if (ListHas(state.gems, key)) return {};
+    state.gems = ListAdd(state.gems, key);
+    const GemDeal deal = DealGems(state.seed, game);
+    const auto free = [&](const std::string& name) {
+      return !name.empty() && !IsStarter(game, name) && !ListHas(state.open, name);
+    };
+    joins = random ? deal.of_gem[size_t(place - gems.begin())] : *place;
+    // A starter's gem brings nobody with the switch off; everyone else's always somebody while there is one.
+    if (!free(joins) && (random || !IsStarter(game, *place))) {
+      const auto next = std::find_if(deal.spare.begin(), deal.spare.end(), free);
+      joins = next == deal.spare.end() ? std::string() : *next;
+    }
+    if (!free(joins)) return {};
+  }
+  state.open = ListAdd(state.open, joins);
+  // The run was played in this game: its starters stay free in the games after it (WithStarters).
+  state.open = WithStarters(state.open, game);
+  return joins;
 }
 
 std::vector<std::string> NuzlockeCandidates(std::string_view game, const std::unordered_set<std::string>& only) {

@@ -132,6 +132,114 @@ void TestModeFile() {
   CHECK(SetModeLine("run_shop_extra=1\n", "run_shop", "true") == "run_shop_extra=1\nrun_shop=true\n");
 }
 
+// The owner, 2026-12-24: a Soul Gem brings a random Skylander instead of its own (run_gem_random).
+void TestRandomGems() {
+  const std::string_view kGames[] = {"Spyro's Adventure", "Giants", "Swap Force", "Trap Team", "SuperChargers", "Imaginators"};
+  const auto fixed = [](uint32_t seed) { return Random([seed] { return seed; }); };
+  CHECK(GemSkylanders("Spyro's Adventure").size() == 32);  // all but Dark Spyro
+  CHECK(GemSkylanders("Giants").size() == 16);
+  CHECK(GemSkylanders("Trap Team").size() == 36);
+  CHECK(GemSkylanders("Unknown game").empty());
+  for (const std::string_view game : kGames) {
+    const std::vector<std::string> gems = GemSkylanders(game);
+    CHECK(gems.size() > 4);
+    // The order the gems are found in: as listed, and backwards.
+    for (const bool backwards : {false, true}) {
+      for (const uint32_t seed : {1u, 2u, 77u, 0xFFFFFFFFu}) {
+        RunState s;
+        std::string came;
+        for (size_t i = 0; i < gems.size(); ++i) {
+          const std::string& gem = gems[backwards ? gems.size() - 1 - i : i];
+          // The game is left and started again after every gem.
+          s = ParseRunState(FormatRunState(s));
+          const std::string joins = OpenGem(s, game, gem, true, fixed(seed));
+          CHECK(s.seed == seed);
+          if (!joins.empty()) {
+            CHECK(!ListHas(came, joins) && !IsStarter(game, joins) && ListHas(s.open, joins));  // nobody twice
+            came = ListAdd(came, joins);
+          }
+          // The same gem again (its movie and the save, a second slot): nobody.
+          const std::string before = FormatRunState(s);
+          CHECK(OpenGem(s, game, gem, true, fixed(seed)).empty() && FormatRunState(s) == before);
+        }
+        // Everyone with a gem came.
+        for (const std::string& name : gems) CHECK(IsStarter(game, name) || ListHas(came, name));
+      }
+    }
+    // Who is in a gem doesn't depend on when it is found: the first one opened brings the deal's.
+    const GemDeal deal = DealGems(5, game);
+    CHECK(deal.of_gem.size() == gems.size() && DealGems(5, game).of_gem == deal.of_gem && DealGems(6, game).of_gem != deal.of_gem);
+    size_t own = 0;
+    for (size_t i = 0; i < gems.size(); ++i) {
+      RunState s;
+      const std::string joins = OpenGem(s, game, gems[i], true, fixed(5));
+      if (!deal.of_gem[i].empty()) CHECK(joins == deal.of_gem[i]);
+      else CHECK(!joins.empty());  // a left-over gem: somebody else, while there is one
+      own += joins == gems[i] ? 1 : 0;
+    }
+    CHECK(own < gems.size() / 2);  // shuffled
+  }
+  // The file: the same deal on every compiler (another player's own copy, a later version).
+  CHECK(DealGems(1, "Giants").of_gem == DealGems(ParseRunState("open=\ndone=\nseed=1\n").seed, "Giants").of_gem);
+  {
+    // Any Skylander can be in any gem.
+    std::string seen;
+    for (uint32_t seed = 1; seed < 400; ++seed) {
+      const std::string name = DealGems(seed, "Giants").of_gem[0];
+      if (!name.empty() && !ListHas(seen, name)) seen = ListAdd(seen, name);
+    }
+    size_t starters = 0;
+    for (const std::string& name : GemSkylanders("Giants")) starters += IsStarter("Giants", name) ? 1 : 0;
+    CHECK(SplitList(seen).size() == GemSkylanders("Giants").size() - starters);
+  }
+  {
+    // Switched off: a gem brings its own, and the file stays as an older version wrote it.
+    RunState s;
+    CHECK(OpenGem(s, "Giants", "Pop Fizz", false, fixed(9)) == "Pop Fizz");
+    CHECK(OpenGem(s, "Giants", "Pop Fizz", false, fixed(9)).empty());
+    CHECK(OpenGem(s, "Giants", "Tree Rex", false, fixed(9)).empty());  // a starter
+    CHECK(s.seed == 0 && s.gems.empty());
+    CHECK(FormatRunState(s) == "open=" + WithStarters("Pop Fizz", "Giants") + "\ndone=\n");
+    CHECK(ListHas(s.open, "Tree Rex"));
+    // Switched on in the middle of the run: Pop Fizz's gem counts as opened, Pop Fizz comes from no other one.
+    CHECK(OpenGem(s, "Giants", "Pop Fizz", true, fixed(9)).empty() && s.seed == 9);
+    for (const std::string& gem : GemSkylanders("Giants")) CHECK(OpenGem(s, "Giants", gem, true, fixed(1)) != "Pop Fizz");
+    for (const std::string& name : GemSkylanders("Giants")) CHECK(ListHas(s.open, name));
+    CHECK(s.seed == 9);  // drawn once
+  }
+  {
+    // Off again after a few random ones: its own if that one is still locked, else another; everyone still comes.
+    RunState s;
+    const std::vector<std::string> gems = GemSkylanders("Trap Team");
+    for (size_t i = 0; i < gems.size(); ++i) {
+      const bool random = i < 10;
+      const std::string before = s.open;
+      const std::string joins = OpenGem(s, "Trap Team", gems[i], random, fixed(3));
+      if (!random && !IsStarter("Trap Team", gems[i])) {
+        CHECK(!joins.empty());
+        if (!ListHas(before, gems[i])) CHECK(joins == gems[i]);
+      }
+    }
+    for (const std::string& name : gems) CHECK(ListHas(s.open, name));
+  }
+  {
+    // The first game's levels bring Bash and three more as well: his gem's Skylander is in the run then, another comes.
+    RunState s;
+    s.seed = 4;
+    s.open = "Bash";
+    const GemDeal deal = DealGems(4, "Spyro's Adventure");
+    const std::vector<std::string> gems = GemSkylanders("Spyro's Adventure");
+    for (size_t i = 0; i < gems.size(); ++i) {
+      if (deal.of_gem[i] != "Bash") continue;
+      const std::string joins = OpenGem(s, "Spyro's Adventure", gems[i], true, fixed(4));
+      CHECK(!joins.empty() && joins != "Bash");
+    }
+    CHECK(OpenGem(s, "Spyro's Adventure", "Boomer", false, fixed(4)) == "Boomer");
+  }
+  // The profile's game mode keeps the switch.
+  CHECK(ParseModeFile("run_gem_random=true\n").size() == 1);
+}
+
 // Core of Light #284: choosing after a level, coins, the shop.
 void TestChoices() {
   const std::string_view game = "Giants";
@@ -243,6 +351,7 @@ void TestChoices() {
 int main() {
   TestChoices();
   TestNuzlocke();
+  TestRandomGems();
   TestModeFile();
   // Names compare by their letters and digits only.
   CHECK(NameKey("Jet-Vac") == "jetvac");
