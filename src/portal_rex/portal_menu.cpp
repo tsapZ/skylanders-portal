@@ -3950,6 +3950,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   }
 
   uint32_t user() const { return user_; }
+  Clock::time_point opened_at() const { return opened_at_; }
   bool auto_opened() const { return auto_opened_; }
   bool revealed() const { return revealed_; }
   bool wants_back() const { return wants_back_; }
@@ -8338,6 +8339,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   bool keyboard_;
   bool auto_opened_;
   bool quick_ = false;  // a quick swap: never shown
+  const Clock::time_point opened_at_ = Clock::now();
   bool own_input_only_ = false;  // and it holds back this player's controllers alone (SetUserHidden)
   std::optional<Element> companion_request_;  // the game asked for a companion when it opened
   bool stays_on_ = false;  // the player's Skylander wasn't lifted on open (a companion request, KeepSkylanderOn...)
@@ -8553,7 +8555,8 @@ void QuickSwap(DeviceId device, uint32_t user) {
       }
       const std::optional<portal::FigureData> data = portal::LoadFigureFile(path);
       const SkylanderInfo* sky = data ? SkyOfFile(*data, path) : nullptr;
-      if (!sky || !GameTakes(*sky)) {  // a file the catalog doesn't know (ComboName and the log need the figure)
+      if (!sky || !GameTakes(*sky) ||  // a file the catalog doesn't know (ComboName and the log need the figure)
+          RealPortalHoldsBack(portal::RealPortalBridge::UidOf(*data))) {
         usable = false;
         break;
       }
@@ -8718,6 +8721,14 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     if (const auto other = OtherPlayerWith(user_, place.paths, place.figures)) {
       std::snprintf(text, sizeof(text), T(Text::kTaken), PlayerIndexOfUser(*other) + 1);
       ShowToast(text);
+      return Close();
+    }
+    // Its toy stands on the real portal, and the run keeps it out.
+    if (std::any_of(place.paths.begin(), place.paths.end(), [](const std::filesystem::path& path) {
+          const std::optional<portal::FigureData> data = portal::LoadFigureFile(path);
+          return data && RealPortalHoldsBack(portal::RealPortalBridge::UidOf(*data));
+        })) {
+      ShowToast(T(Text::kOnRealPortal));
       return Close();
     }
     std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), ShownComboName(place.figures).c_str());
@@ -10102,33 +10113,112 @@ void AutoOpenPortalMenuForPlayerWithoutFigure() {
 
 namespace {
 
+// The figures of every player for PlayerOfToy (portal/hybrid/toy_gate.h), without the one in `slot`. Only slots given to
+// them: PlayerSkylanderSlots calls every other figure player 1's, also one from a friend's linked copy of the game.
+portal::FiguresOn FiguresOfPlayers(int slot = -1) {
+  portal::SoftwarePortal* software = GetSoftwarePortal();
+  portal::FiguresOn on(g_player_slots.size());
+  for (size_t u = 0; software && u < on.size(); ++u) {
+    for (int s : g_player_slots[u]) {
+      if (s == slot || !software->HasFigure(s)) continue;
+      const SkylanderInfo* sky = FigureIn(s);
+      on[u].push_back(sky ? portal::GetSwapperHalf(*sky) : SwapperHalf::kNone);
+    }
+  }
+  return on;
+}
+
+// The run's rules for the toys on the real portal (portal/hybrid/toy_gate.h): the menu's own for its figures, with its
+// messages. UI thread.
+portal::ToyGate& RealToyGate() {
+  using Lock = portal::ToyGate::Lock;
+  static portal::ToyGate gate({
+      .extra = [](const SkylanderInfo& sky) { return IsItem(&sky) || IsCompanion(&sky); },
+      .locked =
+          [](const portal::RealToy& toy, const SkylanderInfo& sky, std::string& why) {
+            if (!run::Active()) return Lock::kFree;
+            if (sky.category == "Creation Crystals") {  // by the class of the Imaginator on it, past the first blocks
+              if (!toy.whole) return Lock::kReadAll;
+              const std::optional<portal::FigureStats> stats = portal::ParseFigureStats(toy.data);
+              return run::CrystalLockedMessage(sky, stats ? &*stats : nullptr, German(), why) ? Lock::kLocked : Lock::kFree;
+            }
+            if (!run::InThisGame(sky) || !run::LockedMessage(sky, German(), why)) return Lock::kFree;
+            if (toy.in_game && run::Fallen(sky)) why.clear();  // just told (PlayerSkylanderTired)
+            return Lock::kLocked;
+          },
+      .rests =
+          [](const SkylanderInfo& sky, std::string& why) {
+            if (!run::KeepsTiredOut() || !run::InPlay() || !IsTired(&sky)) return false;
+            char line[256];
+            std::snprintf(line, sizeof(line), T(Text::kTiredStays), ShownName(sky).c_str());
+            why = line;
+            return true;
+          },
+      .player =
+          [](const SkylanderInfo& sky, const std::vector<portal::ToyTaken>& taken) {
+            std::optional<portal::ToyMenu> menu;
+            if (g_menu) menu = portal::ToyMenu{g_menu->user(), g_menu->opened_at()};
+            return portal::PlayerOfToy(portal::GetSwapperHalf(sky), FiguresOfPlayers(), taken, menu).value_or(0);
+          },
+      .busy =
+          [](uint32_t user, const SkylanderInfo& sky) {
+            const std::vector<SwapperHalf> on = FiguresOfPlayers()[user];
+            return g_menu || (!on.empty() && !portal::LacksHalf(portal::GetSwapperHalf(sky), on));
+          },
+      .team_full = [](uint32_t user, const SkylanderInfo& lead,
+                      std::string& why) { return run::TeamRefuses(user, lead, German(), why); },
+      .joined = [](uint32_t user, const SkylanderInfo& lead) { run::Placed(user, lead); },
+      .say =
+          [](const SkylanderInfo& sky, const std::string& why) {
+            ShowToast(why, 3.5f);
+            REXLOG_INFO("Portal menu: {} on the real portal stays out of the game (the run's rules)", sky.name);
+          },
+  });
+  return gate;
+}
+
+// From the bridge's thread, twice a second while toys stand there: only the newest look is judged.
+void JudgeRealToys(const std::vector<portal::RealToy>& toys) {
+  static std::mutex mutex;
+  static std::vector<portal::RealToy> newest;
+  static bool posted = false;
+  if (!g_app_context) return;
+  {
+    std::lock_guard lock(mutex);
+    newest = toys;
+    if (std::exchange(posted, true)) return;
+  }
+  g_app_context->CallInUIThread([] {
+    std::vector<portal::RealToy> now;
+    {
+      std::lock_guard lock(mutex);
+      now.swap(newest);
+      posted = false;
+    }
+    AnswerRealToys(RealToyGate().Judge(now, Clock::now()));
+  });
+}
+
 // hybrid: a figure from the real portal arrived in `slot`. A Skylander belongs to the player whose
 // menu is open (the game waits for that player's figure, and the menu closes), else to the player
-// with the other half for a swapper half, else to the first player without a figure. Items and
-// sidekicks belong to no one, as from the menu.
+// with the other half for a swapper half, else to the first player without a figure; with a run on,
+// to the one its rules were asked for. Items and sidekicks belong to no one, as from the menu.
 void RealFigureArrived(int slot) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   const SkylanderInfo* sky = FigureIn(slot);
   if (!software || !sky || IsItem(sky) || IsCompanion(sky)) return;
-  auto has_figure = [&](uint32_t u) {
-    return std::any_of(g_player_slots[u].begin(), g_player_slots[u].end(),
-                       [&](int s) { return s != slot && software->HasFigure(s); });
-  };
   std::optional<uint32_t> owner;
-  if (g_menu) {
+  if (const auto data = software->Figure(slot); data && run::AnyRule()) {
+    owner = RealToyGate().PlayerOf(portal::RealPortalBridge::UidOf(*data));
+  }
+  if (g_menu && (!owner || *owner == g_menu->user())) {
     owner = g_menu->user();
     g_menu->RealFigurePlaced();
   }
-  const SwapperHalf half = portal::GetSwapperHalf(*sky);
-  for (uint32_t u = 0; !owner && half != SwapperHalf::kNone && u < g_player_slots.size(); ++u) {
-    for (int s : g_player_slots[u]) {
-      const SkylanderInfo* other = s != slot && software->HasFigure(s) ? FigureIn(s) : nullptr;
-      const SwapperHalf other_half = other ? portal::GetSwapperHalf(*other) : SwapperHalf::kNone;
-      if (other_half != SwapperHalf::kNone && other_half != half) owner = u;
-    }
-  }
-  for (uint32_t u = 0; !owner && u < g_player_slots.size(); ++u) {
-    if (!has_figure(u)) owner = u;
+  if (!owner) {
+    const SwapperHalf half = portal::GetSwapperHalf(*sky);
+    const portal::FiguresOn on = FiguresOfPlayers(slot);
+    owner = run::AnyRule() ? portal::PlayerOfToy(half, on, {}, std::nullopt) : portal::PlayerOfToy(half, on);
   }
   for (auto& slots : g_player_slots) slots.erase(std::remove(slots.begin(), slots.end(), slot), slots.end());
   if (!owner) return;
@@ -10854,6 +10944,7 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
   SetRealFigureArrivedHandler([](int slot) {
     if (g_app_context) g_app_context->CallInUIThread([slot] { RealFigureArrived(slot); });
   });
+  SetRealToyRules(&run::AnyRule, &JudgeRealToys);
   menu_input::SetButtonHandler(menu_input::ButtonAction::kQuickSwap, [](DeviceId device, uint32_t user) {
     if (g_app_context) g_app_context->CallInUIThread([device, user] { QuickSwap(device, user); });
   });

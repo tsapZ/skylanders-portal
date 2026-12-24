@@ -622,6 +622,8 @@ class UsbHotPlugPortal final : public skylanders::portal::PortalDevice {
 std::atomic<skylanders::portal::RealPortalBridge*> g_bridge{nullptr};
 std::mutex g_arrived_mutex;
 std::function<void(int)> g_arrived_handler;  // guarded by g_arrived_mutex
+std::function<bool()> g_toy_rules_on;        // SetRealToyRules, guarded by it too
+std::function<void(const std::vector<skylanders::portal::RealToy>&)> g_toy_judge;
 
 // What the game talks to in hybrid mode: the software portal (with the same announce dance as
 // TransitioningPortal), its light commands also going to the real portal.
@@ -986,6 +988,18 @@ void SwitchPortalMode(std::string_view mode_text) {
       }
       if (handler) handler(slot);
     };
+    options.gate_on = [] {
+      std::lock_guard lock(g_arrived_mutex);
+      return g_toy_rules_on && g_toy_rules_on();
+    };
+    options.on_toys = [](const std::vector<skylanders::portal::RealToy>& toys) {
+      std::function<void(const std::vector<skylanders::portal::RealToy>&)> judge;
+      {
+        std::lock_guard lock(g_arrived_mutex);
+        judge = g_toy_judge;
+      }
+      if (judge) judge(toys);
+    };
     auto* bridge = new skylanders::portal::RealPortalBridge(software, std::move(options));
     g_bridge.store(bridge);
     g_portal.store(new HybridPortal(software, bridge));  // never freed, see this function's comment
@@ -1305,6 +1319,10 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path) {
     return false;
   }
   if (REXCVAR_GET(cheat_full_gold)) FillGold(slot, *figure);
+  if (RealPortalHoldsBack(portal::RealPortalBridge::UidOf(*figure))) {
+    REXLOG_WARN("Portal: '{}' not placed: its toy stands on the real portal", name);
+    return false;
+  }
   if (!software->PlaceFigure(slot, *figure, path)) {
     REXLOG_WARN("Portal: '{}' not placed in slot {}: the same file is on another slot, or there is no slot {}", name,
                 slot, slot);
@@ -1412,9 +1430,24 @@ bool IsRealPortalCopy(int slot) {
   return bridge && bridge->IsCopySlot(slot);
 }
 
+bool RealPortalHoldsBack(uint32_t uid) {
+  portal::RealPortalBridge* bridge = g_bridge.load();
+  return bridge && bridge->HoldsBack(uid);
+}
+
 void SetRealFigureArrivedHandler(std::function<void(int slot)> handler) {
   std::lock_guard lock(g_arrived_mutex);
   g_arrived_handler = std::move(handler);
+}
+
+void SetRealToyRules(std::function<bool()> on, std::function<void(const std::vector<portal::RealToy>& toys)> judge) {
+  std::lock_guard lock(g_arrived_mutex);
+  g_toy_rules_on = std::move(on);
+  g_toy_judge = std::move(judge);
+}
+
+void AnswerRealToys(const std::vector<portal::ToyVerdict>& verdicts) {
+  if (portal::RealPortalBridge* bridge = g_bridge.load()) bridge->Answer(verdicts);
 }
 
 portal::UsbPortal* GetUsbPortal() { return g_usb_portal.load(); }

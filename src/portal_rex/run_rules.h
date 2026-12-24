@@ -18,8 +18,9 @@
 //   different Skylanders (a placement is one member, a swapper's two halves too); the teams start
 //   empty when the level changes (dev/where.h), and the hubs don't count.
 // - No healing (run_no_healing): portal_rex/no_healing.h, with a file of its own.
-// Not yet: real toys on a real portal (they reach the game without the menu), a pool per player in
-// co-op. UI thread, but SetStoryLevels.
+// Real toys on a real portal keep to the same rules (portal/hybrid/toy_gate.h, portal_mode "hybrid"): one the run
+// refuses doesn't reach the game while it stands there. Only portal_mode "usb" hands the portal to the game as it is.
+// Not yet: a pool per player in co-op. UI thread, but SetStoryLevels and AnyRule.
 
 #include <cstdint>
 #include <functional>
@@ -48,6 +49,8 @@ namespace skylanders::run {
 // Which run is on: a Nuzlocke run (run_nuzlocke, it goes first) or a Soul Gem run; Active: any of the two.
 bool Nuzlocke();
 bool Active();
+// Whether any rule can refuse a Skylander now: a run, or a team size. Any thread.
+bool AnyRule();
 
 // The run's settings belong to the profile, for all six games (the owner, 2026-12-22): game_mode.txt next to its figures,
 // written by this menu and by Core of Light. FollowMode takes over what the file says when it changed since the last look
@@ -100,6 +103,10 @@ bool Locked(const portal::SkylanderInfo& sky);
 
 // Locked, with the player's message (English or German as the menu).
 bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& why);
+
+// Whether the character can turn up in this game at all. A real toy of a later game isn't locked but unknown: the game
+// says so itself, and no level would free it.
+bool InThisGame(const portal::SkylanderInfo& sky);
 
 // Imaginators' creation crystals in a Soul Gem run (Core of Light #71, run_logic.h CrystalLocked): an
 // Imaginator can be played once a Sensei of its battle class is free. The game says which Senseis
