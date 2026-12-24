@@ -102,7 +102,7 @@ REXCVAR_DEFINE_BOOL(portal_menu_later_versions, false, "Portal",
                     "The portal menu also shows the tabs of later games that have figures of the "
                     "characters this game knows (those figures, Series 2 Spyro in Spyro's "
                     "Adventure, are among each character's versions anyway; the game plays them as "
-                    "its own)");
+                    "its own). The dots on a card then count only the open tab's versions");
 REXCVAR_DEFINE_BOOL(portal_menu_take_off, false, "Portal",
                     "Opening the portal menu during play takes the player's Skylander off the portal, and the game "
                     "shows its own portal screen; B puts it back. Off: the Skylander stays on and the game pauses. Not "
@@ -6301,9 +6301,18 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       dl->AddLine({c.x + q, c.y - q}, {c.x - q, c.y + q}, Rgba(230, 50, 50, 235), S(6));
     }
     // How many versions there are to choose from, as on the Swappers' pictures (the cards before 2026-12-22 said "3 versions").
+    // With the later games' tabs there (portal_menu_later_versions) only the open tab's own: the others have their
+    // dots in their own tab (tne5 and the owner, 2026-12-24). Y lists every version either way.
     if (!character.item) {
-      const auto at = std::find_if(character.versions.begin(), character.versions.end(), [&](const Version& v) { return v.sky == shown; });
-      DrawVersionDots(dl, c, r, character.versions.size(), size_t(at - character.versions.begin()));
+      const std::string tab_game = REXCVAR_GET(portal_menu_later_versions) && character.HasVersionFrom(CurrentTab().game)
+                                       ? CurrentTab().game : std::string();
+      size_t count = 0, at = 0;
+      for (const Version& v : character.versions) {
+        if (!tab_game.empty() && v.sky->game != tab_game) continue;
+        if (v.sky == shown) at = count;
+        ++count;
+      }
+      DrawVersionDots(dl, c, r, count, at);
     }
     // The villain a trap holds.
     if (const OwnedFigure* owned = character.sidekick ? library_.Owned(shown) : nullptr;
