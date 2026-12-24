@@ -152,6 +152,7 @@ RunState ParseRunState(std::string_view text) {
     if (line.starts_with("picks=")) state.picks = std::min<uint32_t>(Number(line.substr(6)), 99);
     if (line.starts_with("offer=")) state.offer = std::string(line.substr(6));
     if (line.starts_with("shop=")) state.shop = std::string(line.substr(5));
+    if (line.starts_with("theme=")) state.theme = std::string(line.substr(6));
     if (line.starts_with("fallen=")) state.fallen = std::string(line.substr(7));
     if (line.starts_with("graves=")) state.graves = std::string(line.substr(7));
     if (line.starts_with("packs=")) state.packs = std::string(line.substr(6));
@@ -168,6 +169,7 @@ std::string FormatRunState(const RunState& state) {
   if (state.picks) out += "picks=" + std::to_string(state.picks) + "\n";
   if (!state.offer.empty()) out += "offer=" + state.offer + "\n";
   if (!state.shop.empty()) out += "shop=" + state.shop + "\n";
+  if (!state.theme.empty()) out += "theme=" + state.theme + "\n";
   if (!state.fallen.empty()) out += "fallen=" + state.fallen + "\n";
   if (!state.graves.empty()) out += "graves=" + state.graves + "\n";
   if (!state.packs.empty()) out += "packs=" + state.packs + "\n";
@@ -566,7 +568,12 @@ std::vector<std::string> FinishLevel(RunState& state, std::string_view game, std
   RefreshOffer(state, game, random);
   if (rules.shop) {
     state.coins = std::min(state.coins + kCoinsLevel, kMaxCoins);
-    state.shop = Deal(candidates, Taken(state), {}, kShopSize, random);
+    if (rules.seller) {
+      DealWares(state, game, random);
+    } else {
+      state.shop = Deal(candidates, Taken(state), {}, kShopSize, random);
+      state.theme.clear();
+    }
   }
   return freed;
 }
@@ -603,6 +610,119 @@ bool Buy(RunState& state, std::string_view name) {
   state.shop = std::move(stock);
   state.coins -= kShopPrice;
   return true;
+}
+
+const SellerTheme* ThemeOf(Element element) {
+  for (const SellerTheme& theme : kSellerThemes) {
+    if (theme.element == element) return &theme;
+  }
+  return nullptr;
+}
+
+const SellerTheme* ThemeNamed(std::string_view element) {
+  if (element.empty()) return nullptr;
+  for (const SellerTheme& theme : kSellerThemes) {
+    if (ElementName(theme.element) == element) return &theme;
+  }
+  return nullptr;
+}
+
+namespace {
+
+struct Ware {
+  std::string name;
+  Element element;
+};
+
+// What the seller can have in `game` for this run: `gems` with a Soul Gem in the game, `others` without one.
+void WaresOf(const RunState& state, std::string_view game, std::vector<Ware>& gems, std::vector<Ware>& others) {
+  std::vector<std::string> names = Candidates(state, game);
+  if (!state.nuzlocke) {
+    // RewardCandidates leaves out those with a Soul Gem in the game.
+    std::unordered_set<std::string> seen;
+    for (const SkylanderInfo& sky : AllSkylanders()) {
+      const std::string_view name = CharacterName(sky);
+      if (IsRunCharacter(sky) && HasSoulGem(game, name) && !IsStarter(game, name) && seen.insert(NameKey(name)).second) {
+        names.emplace_back(name);
+      }
+    }
+  }
+  const std::string taken = Taken(state);
+  for (const std::string& name : names) {
+    if (!ListHas(taken, name)) (HasSoulGem(game, name) ? gems : others).push_back({name, ElementOfCharacter(name)});
+  }
+}
+
+// Adds up to `count` of `pool` to `stock`, only of the elements `fits` lets in.
+template <typename F>
+void AddWares(std::vector<std::string>& stock, const std::vector<Ware>& pool, size_t count, const Random& random, F&& fits) {
+  std::vector<std::string> names;
+  for (const Ware& ware : pool) {
+    if (fits(ware.element)) names.push_back(ware.name);
+  }
+  std::string taken;
+  for (const std::string& name : stock) taken = ListAdd(taken, name);
+  for (; count > 0; --count) {
+    const std::string name = PickReward(names, taken, random());
+    if (name.empty()) return;
+    taken = ListAdd(taken, name);
+    stock.push_back(name);
+  }
+}
+
+}  // namespace
+
+void DealWares(RunState& state, std::string_view game, const Random& random) {
+  state.shop.clear();
+  state.theme.clear();
+  std::vector<Ware> gems, others;
+  WaresOf(state, game, gems, others);
+  // The themes there is something for.
+  const std::vector<Ware>& first = gems.empty() ? others : gems;
+  std::vector<const SellerTheme*> themes;
+  for (const SellerTheme& theme : kSellerThemes) {
+    if (std::any_of(first.begin(), first.end(), [&](const Ware& ware) { return ware.element == theme.element; })) {
+      themes.push_back(&theme);
+    }
+  }
+  std::vector<std::string> stock;
+  const SellerTheme* theme = themes.empty() ? nullptr : themes[random() % themes.size()];
+  if (theme) {
+    state.theme = std::string(ElementName(theme->element));
+    const size_t count = theme->least + random() % (theme->most - theme->least + 1u);
+    AddWares(stock, first, count, random, [&](Element element) { return element == theme->element; });
+  }
+  // The rest of another element; of any when there is nothing else.
+  const auto other = [&](Element element) { return !theme || element != theme->element; };
+  const auto any = [](Element) { return true; };
+  AddWares(stock, gems, kShopSize - stock.size(), random, other);
+  AddWares(stock, others, kShopSize - stock.size(), random, other);
+  AddWares(stock, gems, kShopSize - stock.size(), random, any);
+  AddWares(stock, others, kShopSize - stock.size(), random, any);
+  // The theme's wares aren't always the first ones.
+  if (!stock.empty()) std::rotate(stock.begin(), stock.begin() + std::ptrdiff_t(random() % stock.size()), stock.end());
+  for (const std::string& name : stock) state.shop = ListAdd(state.shop, name);
+}
+
+void RefreshWares(RunState& state, std::string_view game, const Random& random) {
+  const std::vector<std::string> before = SplitList(state.shop);
+  if (before.empty() || game.empty()) return;
+  std::vector<Ware> gems, others;
+  WaresOf(state, game, gems, others);
+  std::vector<std::string> stock;
+  for (const std::string& name : before) {
+    const auto same = [&](const Ware& ware) { return NameKey(ware.name) == NameKey(name); };
+    // One without a Soul Gem here may stay only while there aren't enough with one.
+    if (std::any_of(gems.begin(), gems.end(), same) ||
+        (gems.size() < before.size() && std::any_of(others.begin(), others.end(), same))) {
+      stock.push_back(name);
+    }
+  }
+  const auto any = [](Element) { return true; };
+  AddWares(stock, gems, before.size() - stock.size(), random, any);
+  AddWares(stock, others, before.size() - stock.size(), random, any);
+  state.shop.clear();
+  for (const std::string& name : stock) state.shop = ListAdd(state.shop, name);
 }
 
 void Teams::Follow(std::string_view level) {

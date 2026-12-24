@@ -35,6 +35,9 @@ REXCVAR_DEFINE_BOOL(run_level_pick, false, "Portal",
 REXCVAR_DEFINE_BOOL(run_shop, false, "Portal",
                     "Soul Gem run: levels give coins, and the shop sells Skylanders for them; its stock changes with "
                     "every level finished for the first time");
+REXCVAR_DEFINE_BOOL(run_seller, false, "Portal",
+                    "Experimental: the shop of a run is a character in the hub who sells Soul Gems (so far without a shop "
+                    "page)");
 REXCVAR_DEFINE_BOOL(run_nuzlocke, false, "Portal",
                     "Nuzlocke run: the first Skylander comes from one of three packs, a level finished for the first "
                     "time brings a new one, and one that falls is gone for the whole run, in all six games "
@@ -553,7 +556,8 @@ std::vector<std::string> LevelFinished(std::string_view level) {
     return freed;
   }
   if (game.empty() || !logic::FirstFinish(game, level, state.done)) return freed;
-  const logic::RunRules rules{REXCVAR_GET(run_level_random), REXCVAR_GET(run_level_pick), REXCVAR_GET(run_shop)};
+  const logic::RunRules rules{REXCVAR_GET(run_level_random), REXCVAR_GET(run_level_pick), REXCVAR_GET(run_shop),
+                              REXCVAR_GET(run_seller)};
   freed = logic::FinishLevel(state, game, level, g_story, rules, Draw());
   Write(state);
   REXLOG_INFO("Run: {} finished for the first time: {} freed, {} to choose, {} coins", level, freed.size(), state.picks,
@@ -596,6 +600,32 @@ bool DeclineOffer() {
 bool Buy(std::string_view skylander) {
   if (!REXCVAR_GET(run_shop)) return false;
   return Change([&](logic::RunState& state) { return logic::Buy(state, skylander); }, "bought in the shop", skylander);
+}
+
+std::vector<SellerWare> SellerWares() {
+  std::vector<SellerWare> out;
+  if (!Active() || !REXCVAR_GET(run_shop)) return out;
+  const std::string game = ThisGame();
+  std::lock_guard lock(g_mutex);
+  logic::RunState state = State();
+  // Dealt in another game, or a ware came free some other way: made to fit and kept, as the offer in CurrentChoices.
+  if (!game.empty() && g_file.readable) {
+    const std::string before = state.shop;
+    logic::RefreshWares(state, game, Draw());
+    if (state.shop != before) Write(state);
+  }
+  for (std::string& name : logic::SplitList(state.shop)) {
+    const bool gem = logic::HasSoulGem(game, name);
+    out.push_back({std::move(name), gem});
+  }
+  return out;
+}
+
+portal::Element SellerElement() {
+  if (!Active() || !REXCVAR_GET(run_shop)) return portal::Element::kNone;
+  std::lock_guard lock(g_mutex);
+  const logic::SellerTheme* theme = logic::ThemeNamed(State().theme);
+  return theme ? theme->element : portal::Element::kNone;
 }
 
 void NewRun() {
