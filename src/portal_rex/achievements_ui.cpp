@@ -32,6 +32,7 @@
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/portal_look.h"
 #include "portal_rex/portal_menu_input.h"
+#include "portal_rex/run_rules.h"
 #include "portal_rex/soul_gems.h"
 #include "portal_rex/title_icon.h"
 #include "portal_rex/utf8_path.h"
@@ -42,12 +43,14 @@ REXCVAR_DEFINE_BOOL(show_cheats, true, "Extras",
                     "List the cheats on the Extras page; off also switches them all off");
 REXCVAR_DEFINE_BOOL(cheats_pause_achievements, true, "Extras",
                     "While a cheat is on, achievements don't unlock; off lets them unlock with cheats on too");
-// Read by the games' own hooks where a Skylander earns gold or XP (CheatGoldMultiplier and
-// CheatXpMultiplier); only the games that have such a hook list the rows.
+// Read by the games' own hooks where a Skylander earns gold, XP or Gearbits (CheatGoldMultiplier,
+// CheatXpMultiplier, CheatGearbitMultiplier); only the games that have such a hook list the rows.
 REXCVAR_DEFINE_INT32(cheat_gold_multiplier, 1, "Extras",
                      "Gold your Skylanders pick up is multiplied by this (1 = as the game gives it)");
 REXCVAR_DEFINE_INT32(cheat_xp_multiplier, 1, "Extras",
                      "XP your Skylanders pick up is multiplied by this (1 = as the game gives it)");
+REXCVAR_DEFINE_INT32(cheat_gearbit_multiplier, 1, "Extras",
+                     "Gearbits you pick up are multiplied by this (1 = as the game gives them), not in a run");
 
 namespace skylanders {
 namespace {
@@ -888,12 +891,27 @@ Setting XpMultiplierCheatSetting() {
   return CheatSetting(std::move(s));
 }
 
+Setting GearbitMultiplierCheatSetting() {
+  Setting s{"cheat_gearbit_multiplier", "Gearbit multiplier", "Gearbit-Multiplikator",
+            "Gearbits you pick up count this many times. What you win, buy or get back stays as it is. The game "
+            "keeps them in its save. In a Soul Gem or Nuzlocke run this stays off.",
+            "Gearbits, die du aufsammelst, z\xC3\xA4hlen so viele Male. Was du gewinnst, kaufst oder "
+            "zur\xC3\xBC" "ckbekommst, bleibt gleich. Das Spiel beh\xC3\xA4lt sie in seinem Spielstand. Im "
+            "Seelenstein- oder Nuzlocke-Durchlauf bleibt das aus."};
+  s.options = MultiplierOptions();
+  return CheatSetting(std::move(s));
+}
+
 int CheatGoldMultiplier() {
   return REXCVAR_GET(show_cheats) ? Multiplier(REXCVAR_GET(cheat_gold_multiplier)) : 1;
 }
 
 int CheatXpMultiplier() {
   return REXCVAR_GET(show_cheats) ? Multiplier(REXCVAR_GET(cheat_xp_multiplier)) : 1;
+}
+
+int CheatGearbitMultiplier() {
+  return REXCVAR_GET(show_cheats) && !run::Active() ? Multiplier(REXCVAR_GET(cheat_gearbit_multiplier)) : 1;
 }
 
 Setting FullGoldCheatSetting() {

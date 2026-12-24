@@ -76,6 +76,11 @@ Setting XpMultiplierCheatSetting();
 int CheatGoldMultiplier();
 int CheatXpMultiplier();
 
+// The same for the Gearbits of SuperChargers and Imaginators (a pickup's value, before it goes into the save's count).
+// Always 1 in a Soul Gem or Nuzlocke run (run::Active), whatever the row says.
+Setting GearbitMultiplierCheatSetting();
+int CheatGearbitMultiplier();
+
 // The Extras page's first row: show_cheats. Off, every CheatSetting row is left off the page (from
 // the menu's next opening; greyed right away) and switched off, so achievements unlock again.
 Setting ShowCheatsSetting();

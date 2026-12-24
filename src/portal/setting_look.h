@@ -193,6 +193,7 @@ inline Look LookOf(std::string_view cvar, std::string_view english) {
       {"cheat_full_gold", {kCoin, kCheats}},
       {"cheat_gold_multiplier", {kCoin, kCheats}},
       {"cheat_xp_multiplier", {kStar, kCheats}},
+      {"cheat_gearbit_multiplier", {kCoin, kCheats}},
       {"cheat_*", {kBolt, kCheats}},
       {"unused_voice_lines", {kSpeech, kNoHeading}},
       {"Achievements", {kCup, kNoHeading}},
