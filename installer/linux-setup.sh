@@ -3,14 +3,14 @@
 # next to this script, checks rom/default.xex, and writes <game>.toml from settings_template.toml.
 #
 #   ./linux-setup.sh <game.iso | extracted-folder> [--portal hybrid|software|usb|none]
-#                    [--resolution 1920x1080] [--scale 1] [--language auto]
+#                    [--resolution 1920x1080] [--scale 2] [--language auto]
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 rom="$here/rom"
 default_portal="hybrid"
 default_resolution="1920x1080"
-default_scale="1"
+default_scale="2"
 default_language="auto"
 portal="$default_portal"
 resolution="$default_resolution"
@@ -149,8 +149,8 @@ else
 fi
 
 # At 1x the settings are the preset "Performance" as the menu sets it: the 3D scene as large as on the console (a line
-# scene_size = "" above the scale; without it the games ask for 1280x720). just/game.just renders the pristine file the
-# same way.
+# scene_size = "" above the scale; without it the games ask for 1280x720). Above 1x there is no such line, so the default
+# switches are the preset "Quality".
 render_settings() {
   local scene=''
   if [ "$3" = "1" ]; then scene='s/^resolution_scale = __RESOLUTION_SCALE__/scene_size = ""\n&/'; fi
@@ -163,8 +163,10 @@ render_settings() {
 }
 
 # The package ships a pristine <game>.toml rendered from settings_template.toml with the default
-# switches. Replace only that untouched file with the chosen --portal/--resolution/--scale/
-# --language values; a player edit, or a settings file from an older package, is kept as it is.
+# switches (just/game.just renders the same file). It has no scene_size line: Core of Light up to
+# 0.8.0-beta.7 only sets the scale in it and would leave that line in a 2x install. Replace only
+# that untouched file with the chosen --portal/--resolution/--scale/--language values; a player
+# edit, or a settings file from an older package, is kept as it is.
 toml="$here/${game}.toml"
 prepare_settings() {
   [ -f "$here/settings_template.toml" ] || return 0

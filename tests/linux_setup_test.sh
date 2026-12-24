@@ -40,6 +40,14 @@ EOF
   chmod +x "$dir/ssarecomp_xexcheck"
 }
 
+# The settings file as the package has it, rendered by just/game.just's own sed line: linux-setup.sh knows it again only
+# when both make the same bytes.
+packaged_settings() {
+  local line
+  line="$(tr -d '\r' < "$repo/just/game.just" | grep -o "sed -e .*__LANGUAGE__/auto/g' \"\$template\"")"
+  template="$1/settings_template.toml" bash -c "$line" > "$1/ssarecomp.toml"
+}
+
 # A synthetic extracted disc folder with a default.xex and one data file.
 make_disc() {
   local dir="$1"
@@ -86,10 +94,15 @@ after="$(cksum < "$d/ssarecomp.toml")"
 d="$work/olddefault"
 make_install "$d"
 make_disc "$d/disc"
-sed -e 's/^resolution_scale = __RESOLUTION_SCALE__/scene_size = ""\n&/' -e 's/__PORTAL_MODE__/hybrid/' -e 's/__RESOLUTION__/1920x1080/' \
-    -e 's/__RESOLUTION_SCALE__/1/' -e 's/__LANGUAGE__/auto/' "$d/settings_template.toml" > "$d/ssarecomp.toml"
-bash "$d/linux-setup.sh" "$d/disc" --portal software --resolution 800x600 >/dev/null
-if grep -q '^portal_mode = "software"' "$d/ssarecomp.toml" && grep -q '^resolution = "800x600"' "$d/ssarecomp.toml"; then
+packaged_settings "$d"
+if [ "$(grep -c '^scene_size' "$d/ssarecomp.toml")" = 0 ] && grep -q '^resolution_scale = 2$' "$d/ssarecomp.toml"; then
+  pass "the packaged settings are 2x without a scene size"
+else
+  fail "the packaged settings are 2x without a scene size"
+fi
+bash "$d/linux-setup.sh" "$d/disc" --portal software --resolution 800x600 --scale 1 --language french >/dev/null
+if grep -q '^portal_mode = "software"' "$d/ssarecomp.toml" && grep -q '^resolution = "800x600"' "$d/ssarecomp.toml" \
+   && grep -q '^language = "french"' "$d/ssarecomp.toml"; then
   pass "packaged default settings are replaced by the flags"
 else
   fail "packaged default settings are replaced by the flags"
@@ -100,6 +113,25 @@ if [ "$(grep -A1 '^scene_size = ""$' "$d/ssarecomp.toml" | tail -n 1)" = "resolu
 else
   fail "1x comes with the console's scene size"
 fi
+
+# --- without switches the packaged settings stay as they are ----------------------------------
+d="$work/noswitches"
+make_install "$d"
+make_disc "$d/disc"
+packaged_settings "$d"
+before="$(cksum < "$d/ssarecomp.toml")"
+bash "$d/linux-setup.sh" "$d/disc" >/dev/null
+[ "$before" = "$(cksum < "$d/ssarecomp.toml")" ] && pass "no switches: the packaged settings" || fail "no switches: the packaged settings"
+
+# --- one changed line makes the packaged file the player's own --------------------------------
+d="$work/onechange"
+make_install "$d"
+make_disc "$d/disc"
+packaged_settings "$d"
+sed -i 's/^resolution_scale = 2/resolution_scale = 3/' "$d/ssarecomp.toml"
+before="$(cksum < "$d/ssarecomp.toml")"
+bash "$d/linux-setup.sh" "$d/disc" --scale 1 --language french >/dev/null
+[ "$before" = "$(cksum < "$d/ssarecomp.toml")" ] && pass "one changed line keeps the file" || fail "one changed line keeps the file"
 
 # --- a failed disc check keeps an existing partial rom/ and leaves no staging ----------------
 d="$work/rollback-check"
@@ -143,8 +175,7 @@ make_install "$d"
 make_disc "$d/disc"
 mkdir -p "$d/rom"
 printf 'partial' > "$d/rom/keep.me"
-sed -e 's/^resolution_scale = __RESOLUTION_SCALE__/scene_size = ""\n&/' -e 's/__PORTAL_MODE__/hybrid/' -e 's/__RESOLUTION__/1920x1080/' \
-    -e 's/__RESOLUTION_SCALE__/1/' -e 's/__LANGUAGE__/auto/' "$d/settings_template.toml" > "$d/ssarecomp.toml"
+packaged_settings "$d"
 mkdir -p "$d/bin"
 cat > "$d/bin/mv" <<'EOF'
 #!/usr/bin/env bash
@@ -285,8 +316,7 @@ make_install "$d"
 make_disc "$d/disc"
 mkdir -p "$d/rom"
 printf 'partial' > "$d/rom/keep.me"
-sed -e 's/^resolution_scale = __RESOLUTION_SCALE__/scene_size = ""\n&/' -e 's/__PORTAL_MODE__/hybrid/' -e 's/__RESOLUTION__/1920x1080/' \
-    -e 's/__RESOLUTION_SCALE__/1/' -e 's/__LANGUAGE__/auto/' "$d/settings_template.toml" > "$d/ssarecomp.toml"
+packaged_settings "$d"
 mkdir -p "$d/bin"
 cat > "$d/bin/rm" <<'EOF'
 #!/usr/bin/env bash
