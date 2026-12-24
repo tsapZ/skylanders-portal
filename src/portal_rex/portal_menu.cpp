@@ -44,6 +44,7 @@
 #include <rex/ui/windowed_app_context.h>
 
 #include "portal/data_folder.h"
+#include "portal/enlarge_picture.h"
 #include "portal/figure_catalog.h"
 #include "portal/figure_file.h"
 #include "portal/figure_info.h"
@@ -2639,6 +2640,40 @@ const ImaginatorTexture* ImaginatorTextureOf(const SkylanderInfo* sky) {
   return kept.texture ? &kept : nullptr;
 }
 
+// A face drawn larger than its picture is (the one over the portal; the games' are 128 to 256 texels wide) has stairs at its
+// edges. A larger one with smooth edges (enlarge_picture.h) takes its place as soon as a thread has made it, one at a time.
+// UI thread, `made` and `busy` with the mutex. LargeFace, below.
+static struct LargeFaces {
+  static constexpr size_t kKept = 64;
+  struct Face {
+    std::unique_ptr<rex::ui::ImmediateTexture> texture;
+    ImTextureID of{};  // the picture it was made from: another game's gives way to the game's own
+    int used = 0;      // the last frame it was drawn in
+  };
+  struct Made {
+    uint32_t key = 0;
+    ImTextureID of{};
+    int width = 0, height = 0;
+    std::vector<uint8_t> rgba;
+  };
+  std::unordered_map<uint32_t, Face> faces;
+  std::unordered_map<uint32_t, int> widths;  // of the pictures in g_textures
+  std::mutex mutex;
+  std::optional<Made> made;
+  bool busy = false;
+  std::thread thread;
+  void Wait() {
+    if (thread.joinable()) thread.join();
+  }
+  void Clear() {
+    Wait();
+    faces.clear();
+    widths.clear();
+    made.reset();
+  }
+  ~LargeFaces() { Wait(); }
+} g_large_faces;
+
 // The figure's picture as a texture, or null while there is none (yet).
 ImTextureID FigureTexture(const SkylanderInfo* sky) {
   if (!sky || !g_immediate_drawer) return ImTextureID{};
@@ -2692,8 +2727,73 @@ ImTextureID FigureTexture(const SkylanderInfo* sky) {
     g_square_pictures.erase(key);
   }
   g_textures[key] = std::move(texture);
+  g_large_faces.widths[key] = image->width;
   spent.uploaded = true;
   return id;
+}
+
+// `small` is the face's picture, `size` how many pixels wide it is drawn: the larger one once it is made, `small` until then.
+ImTextureID LargeFace(const SkylanderInfo& sky, ImTextureID small, float size) {
+  LargeFaces& large = g_large_faces;
+  const uint32_t key = Key(sky);
+  const auto width = large.widths.find(key);
+  if (width == large.widths.end() || size < float(width->second) * 1.25f) return small;
+  const int frame = ImGui::GetFrameCount();
+  bool busy = false;
+  std::optional<LargeFaces::Made> made;
+  {
+    std::lock_guard lock(large.mutex);
+    made.swap(large.made);
+    busy = large.busy;
+  }
+  if (made) {
+    LargeFaces::Face& face = large.faces[made->key];
+    if (face.texture) g_replaced_textures.emplace_back(frame, std::move(face.texture));
+    face = {nullptr, made->of, frame};
+    // Without one (nothing came out) it isn't tried again.
+    if (!made->rgba.empty()) {
+      face.texture = g_immediate_drawer->CreateTexture(uint32_t(made->width), uint32_t(made->height),
+                                                       rex::ui::ImmediateTextureFilter::kLinear, false, made->rgba.data());
+    }
+  }
+  if (const auto held = large.faces.find(key); held != large.faces.end() && held->second.of == small) {
+    held->second.used = frame;
+    return held->second.texture ? reinterpret_cast<ImTextureID>(held->second.texture.get()) : small;
+  }
+  if (busy) return small;
+  if (large.faces.size() >= LargeFaces::kKept) {
+    // Room for one: the one not drawn for the longest time; none while all are on the screen.
+    const auto oldest = std::min_element(large.faces.begin(), large.faces.end(),
+                                         [](const auto& a, const auto& b) { return a.second.used < b.second.used; });
+    if (frame - oldest->second.used < 5) return small;
+    large.faces.erase(oldest);
+  }
+  FigureImageProvider provider;
+  {
+    std::lock_guard lock(g_provider_mutex);
+    provider = g_image_provider;
+  }
+  std::shared_ptr<const FigureImage> image;
+  if (g_borrowed_pictures.contains(key)) {
+    image = OtherGamePicture(sky.id, sky.variant);
+  } else if (provider) {
+    image = provider(sky.id, sky.variant);
+  }
+  if (!image || image->width != width->second || image->height <= 0) return small;
+  const int factor = std::clamp(int(std::ceil(size / float(image->width))), 2, 4);
+  large.Wait();
+  {
+    std::lock_guard lock(large.mutex);
+    large.busy = true;
+  }
+  large.thread = std::thread([&large, key, small, image, factor] {
+    LargeFaces::Made out{key, small, image->width * factor, image->height * factor,
+                         portal::EnlargePicture(image->rgba, image->width, image->height, factor)};
+    std::lock_guard lock(large.mutex);
+    large.made = std::move(out);
+    large.busy = false;
+  });
+  return small;
 }
 
 // The name the game shows for the figure in its language, else the catalog's.
@@ -2901,6 +3001,7 @@ void DrawFigurePicture(ImDrawList* dl, ImVec2 a, ImVec2 b, const SkylanderInfo* 
     const ImaginatorTexture* own = ImaginatorTextureOf(sky);
     const bool square = own ? own->square : g_square_pictures.contains(Key(*sky));
     const float in = circle && square ? portal::kSquarePictureInset : 0.0f;
+    if (!own) texture = LargeFace(*sky, texture, b.x - a.x);
     dl->AddImageRounded(texture, a, b, {in, in}, {1 - in, 1 - in}, IM_COL32_WHITE, rounding);
     return;
   }
@@ -10204,6 +10305,7 @@ void ShutdownPortalMenu() {
   g_check.reset();
   g_toast.reset();
   g_textures.clear();
+  g_large_faces.Clear();
   g_imaginator_textures.clear();
   g_borrowed_pictures.clear();
   g_square_pictures.clear();
