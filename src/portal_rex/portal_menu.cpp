@@ -3113,9 +3113,17 @@ std::vector<OtherFigure> OtherPlayersFigures(uint32_t user) {
   return figures;
 }
 
-// The player who has one of these figure files on already, if it isn't `user`. Only the file counts: two of the same Skylander
-// may play together, as with toys (Core of Light #299), but two players' progress can't go into one file.
-std::optional<uint32_t> OtherPlayerWith(uint32_t user, const std::vector<std::filesystem::path>& paths) {
+// The same Skylander in the same version: Legendary Trigger Happy is another one than Trigger Happy (Core of Light #299), a
+// second file of Trigger Happy isn't. A chase figure shares its base's id and variant, so the name counts too. A creation
+// crystal is a kind, not a Skylander: two players' Imaginators may stand on the same one.
+bool SameVersion(const SkylanderInfo* a, const SkylanderInfo* b) {
+  return a && b && a->category != "Creation Crystals" && Key(*a) == Key(*b) && a->name == b->name;
+}
+
+// The player who has one of these figures on already, if it isn't `user`: the same file (two players' progress can't go into
+// one), or the same version of the Skylander.
+std::optional<uint32_t> OtherPlayerWith(uint32_t user, const std::vector<std::filesystem::path>& paths,
+                                        const std::vector<const SkylanderInfo*>& figures) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   for (const OtherFigure& other : OtherPlayersFigures(user)) {
     const auto source = software ? software->Source(other.slot) : std::nullopt;
@@ -3126,6 +3134,9 @@ std::optional<uint32_t> OtherPlayerWith(uint32_t user, const std::vector<std::fi
       if (source && (source->lexically_normal() == path.lexically_normal() || std::filesystem::equivalent(*source, path, ec))) {
         return other.owner;
       }
+    }
+    for (const SkylanderInfo* sky : figures) {
+      if (SameVersion(sky, other.sky)) return other.owner;
     }
   }
   return std::nullopt;
@@ -3746,6 +3757,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       }
       library_.SetOthersFiles(std::move(others_files));
       library_.Build(user_);
+      // After Build, which knows the chase figures by their files' names.
+      for (const OtherFigure& other : OtherPlayersFigures(user_)) taken_versions_.emplace_back(other.sky, other.owner);
       // Asked for a trap or a vehicle: the Skylander stays on (lifting it made the game forget the
       // request); it comes off only if the player picks another Skylander after all. The same in a
       // game that keeps it on (KeepSkylanderOnWhileMenuOpen, Giants: its gold, #99), unless the player wants it off.
@@ -4303,8 +4316,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     return std::nullopt;
   }
-  // The file this version would go on with is another player's.
+  // Another player has this version on, or the file it would go on with.
   std::optional<uint32_t> TakenBy(const SkylanderInfo* sky) const {
+    for (const auto& [version, owner] : taken_versions_) {
+      if (SameVersion(sky, version)) return owner;
+    }
     const OwnedFigure* owned = taken_.empty() ? nullptr : library_.Owned(sky);
     return owned ? TakenBy(owned->path) : std::nullopt;
   }
@@ -4314,7 +4330,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   }
   // A card is taken when each of its versions is: with a Legendary one free, the regular one is only taken in the list.
   std::optional<uint32_t> TakenBy(const Character& character) const {
-    if (character.item || taken_.empty()) return std::nullopt;
+    if (character.item || taken_versions_.empty()) return std::nullopt;
     std::optional<uint32_t> owner;
     for (const Version& v : character.versions) {
       owner = TakenBy(v);
@@ -4325,6 +4341,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   std::optional<uint32_t> TakenBy(const RecentEntry& entry) const {
     for (const auto& path : entry.paths) {
       if (auto owner = TakenBy(path)) return owner;
+    }
+    for (const SkylanderInfo* sky : entry.figures) {
+      if (auto owner = TakenBy(sky)) return owner;
     }
     return std::nullopt;
   }
@@ -5763,11 +5782,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       }
     }
     // Looked up again, not from taken_: the other player may have taken it since this menu opened.
-    if (const auto holder = OtherPlayerWith(user_, paths)) {
+    if (const auto holder = OtherPlayerWith(user_, paths, figures)) {
       char line[160];
       std::snprintf(line, sizeof(line), T(Text::kTaken), PlayerIndexOfUser(*holder) + 1);
       ShowToast(line);
-      REXLOG_INFO("Portal menu: player {}: nothing placed, player {} has that figure file on", player_ + 1, PlayerIndexOfUser(*holder) + 1);
+      REXLOG_INFO("Portal menu: player {}: nothing placed, player {} has that figure on", player_ + 1, PlayerIndexOfUser(*holder) + 1);
       return;
     }
     // The run's rules (run_rules.h): a Soul Gem run's lock; with a team size, a Skylander out of
@@ -8260,6 +8279,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   bool wants_back_ = false;  // WantBack: the message instead of the figures
   std::string wanted_name_;
   std::vector<std::pair<std::filesystem::path, uint32_t>> taken_;  // figure files other players have on, and who
+  std::vector<std::pair<const SkylanderInfo*, uint32_t>> taken_versions_;  // the Skylanders they have on, and who
   const SkylanderInfo* current_item_ = nullptr;
   Clock::time_point lift_time_ = Clock::now();
   std::vector<std::filesystem::path> pending_paths_;
@@ -8432,7 +8452,7 @@ void QuickSwap(DeviceId device, uint32_t user) {
       }
       figures.push_back(sky);
     }
-    if (!usable || OtherPlayerWith(user, paths)) continue;
+    if (!usable || OtherPlayerWith(user, paths, figures)) continue;
     // Somebody who isn't in the Nuzlocke run, or fell in it: the one before.
     if (std::any_of(figures.begin(), figures.end(), [](const SkylanderInfo* sky) { return run::Nuzlocke() && run::Locked(*sky); })) continue;
     char text[160];
@@ -8558,7 +8578,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
             place.on = place.on ||
                        std::find(on_portal.begin(), on_portal.end(), path.lexically_normal()) != on_portal.end();
           }
-          place.taken = OtherPlayerWith(user_, place.paths).has_value();
+          place.taken = OtherPlayerWith(user_, place.paths, place.figures).has_value();
           known.emplace(key, std::move(place));
         }
         out.push_back(key);
@@ -8588,7 +8608,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     const Place place = places_[*chosen_];
     char text[160];
     // Looked up again: the other player may have taken it while the wheel was open.
-    if (const auto other = OtherPlayerWith(user_, place.paths)) {
+    if (const auto other = OtherPlayerWith(user_, place.paths, place.figures)) {
       std::snprintf(text, sizeof(text), T(Text::kTaken), PlayerIndexOfUser(*other) + 1);
       ShowToast(text);
       return Close();
