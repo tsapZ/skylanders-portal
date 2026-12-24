@@ -404,7 +404,6 @@ struct Chain {
       told_too_early = told_too_early || waited_for;
     };
     options.on_arrived = [this](int) {
-      ++arrived;
       told_too_early = told_too_early || waited_for;
     };
     options.gate_on = [this] { return rules; };
@@ -473,7 +472,6 @@ struct Chain {
   Faulty& real = *real_store;
   std::unique_ptr<RealPortalBridge> bridge;
   std::vector<bool> told;
-  int arrived = 0;
   bool waited_for = false;      // the window's thread waits for Close
   bool told_too_early = false;  // something was told meanwhile
   std::filesystem::path last_source;
@@ -1053,31 +1051,28 @@ int main() {
     }
   }
   // While the window's thread waits for Close nothing is told: these calls go to that thread, and one that had to wait for
-  // it would never let the save through. Here a second toy is put on, at any moment of the first one's save.
-  int held = 0;
-  for (int steps = 0; steps < 400; steps += 5) {
-    Player game(Kind::kMainOnly), other(Kind::kMainOnly, {0x55, 0x66, 0x77, 0x88});
+  // it would never let the save through. Here the bridge gives a block up meanwhile, which the player is told afterwards.
+  {
+    Player game(Kind::kMainOnly);
     const FigureData before = game.figure;
     Chain chain(NewDir());
     chain.PutOn(game.figure);
-    CHECK(chain.arrived == 1);
-    chain.real.portal.PlaceFigure(1, other.figure);
-    for (int i = 0; i < steps; ++i, g_now += 100us) chain.bridge->Step(&chain.real);
-    chain.GameWrites(kMaxFigures - 1, game.NextSave());
-    for (int i = 0; i < 6; ++i, g_now += 100us) chain.bridge->Step(&chain.real);
-    const int arrived = chain.arrived;
+    chain.real.fault = Fault::kRefused;
+    chain.real.bad_from = 3;
+    chain.GameSaves(game.NextSave());
+    for (int i = 0; i < 1000 && chain.real.writes.size() < 4; ++i, g_now += 100us) chain.bridge->Step(&chain.real);
+    CHECK(chain.real.writes.size() == 4 && chain.told.empty());
     chain.bridge->Close(3000ms);
     chain.waited_for = true;
     const auto from = g_now;
-    for (; !chain.bridge->Closed() && g_now - from < 4000ms; g_now += 100us) chain.bridge->Step(&chain.real);
-    chain.waited_for = false;
-    CHECK(chain.bridge->Closed() && g_now - from < 200ms);
-    CHECK(!chain.told_too_early);
+    for (; !chain.bridge->Closed() && g_now - from < 4000ms; g_now += 1ms) chain.bridge->Step(&chain.real);
+    CHECK(chain.bridge->Closed() && g_now - from < 2000ms);
+    CHECK(!chain.told_too_early && chain.told.empty());
     CHECK(KeepsASave(before, chain.real.Toy(), game));
+    chain.waited_for = false;
     chain.bridge->Step(&chain.real);
-    held += chain.arrived > arrived;  // told now
+    CHECK(chain.told == std::vector<bool>{false});
   }
-  CHECK(held > 0);
   // The same with a run's rules, which are asked for twice a second, on a portal so slow that this falls into it.
   {
     Player game(Kind::kMainOnly);
