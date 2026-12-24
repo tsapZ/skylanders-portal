@@ -223,6 +223,55 @@ void TestChallengeRules() {
   CHECK(SetNoHealing(Settings("true", "false", "0", "true"), false) == Settings("true", "false", "0", "false"));
 }
 
+// The page "Game mode": a copy, stored in one go.
+void TestModePage() {
+  using enum Mode;
+  const std::string crlf = "run_soul_gems=true\r\nrun_shop=true\r\nnew_thing=7\r\nrun_team_size=1\nrun_team_size=2";
+  for (const std::string& file : {std::string(), crlf}) {
+    for (const ModeValues& opened : {Settings("false", "false", "0", "false"), Settings("false", "false", "2", "true"),
+                                     Settings("true", "false", "2", "false"), Settings("false", "true", "5", "true")}) {
+      ModePage page(opened);
+      CHECK(page.Changes().empty() && page.FileText(file) == file);
+      // Once round: as it was opened, a run's own limit too, and the file the same to the byte.
+      for (int i = 0; i < 4; ++i) {
+        if (i) CHECK(page.mode() != ModeOf(opened) && !page.Changes().empty() && page.FileText(file) != file);
+        page.StepMode(true);
+      }
+      CHECK(page.values() == opened && page.Changes().empty() && page.FileText(file) == file);
+    }
+  }
+  // Past a mode with something set there, and round again: what the page was opened with.
+  ModePage page(Settings("true", "false", "2", "false"));
+  page.StepTeamSize();
+  CHECK(page.Number("run_team_size") == 3 && page.Changes() == ModeValues({{"run_team_size", "3"}}));
+  page.StepMode(true);
+  CHECK(page.values() == Settings("false", "true", "2", "false"));
+  page.StepMode(true);
+  CHECK(page.values() == Settings("false", "false", "0", "false"));
+  page.StepMode(true);
+  CHECK(page.mode() == kChallenge && page.Number("run_team_size") == 2);
+  page.SwitchNoHealing();
+  CHECK(page.On("run_no_healing") && page.TurnsOn("run_no_healing"));
+  // One text for all of it: the lines that are there replaced, the others added, everything else kept.
+  CHECK(page.FileText("run_soul_gems=true\nnew_thing=7\nrun_team_size=2\n") ==
+        "run_soul_gems=false\nnew_thing=7\nrun_team_size=2\nrun_nuzlocke=false\nrun_no_healing=true\n");
+  page.StepMode(false);
+  CHECK(page.mode() == kSoulGems && page.Changes().empty());
+  // Nuzlocke not offered: the normal game comes after the Soul Gem run.
+  page.StepMode(false);
+  CHECK(page.mode() == kNormal);
+
+  // A switch alone: its line only. The first time every setting.
+  ModePage shop({{"run_soul_gems", "true"}, {"run_nuzlocke", "false"}, {"run_shop", "false"}, {"run_redraw", "3"}});
+  shop.Switch("run_shop");
+  shop.StepRedraw();
+  CHECK(shop.On("run_shop") && shop.Number("run_redraw") == 0);
+  CHECK(shop.FileText("run_level_pick=true\n") == "run_level_pick=true\nrun_shop=true\nrun_redraw=0\n");
+  CHECK(shop.FileText("") == "run_soul_gems=true\nrun_nuzlocke=false\nrun_shop=true\nrun_redraw=0\n");
+  shop.Switch("run_shop");
+  CHECK(shop.Changes() == ModeValues({{"run_redraw", "0"}}));
+}
+
 // Core of Light #284: choosing after a level, coins, the shop.
 void TestChoices() {
   const std::string_view game = "Giants";
@@ -337,6 +386,7 @@ int main() {
   TestModeFile();
   TestChangeMode();
   TestChallengeRules();
+  TestModePage();
   // Names compare by their letters and digits only.
   CHECK(NameKey("Jet-Vac") == "jetvac");
   CHECK(NameKey("Ka-Boom") == "kaboom");

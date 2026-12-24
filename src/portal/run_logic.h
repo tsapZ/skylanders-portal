@@ -203,6 +203,40 @@ int NextTeamSize(const ModeValues& values, int step);
 // `values` with no healing on or off. Off in a challenge without a limit: kChallengeLimit, so it stays one.
 ModeValues SetNoHealing(ModeValues values, bool on);
 
+// The page "Game mode" while it is open: a copy of the settings, so a step through the modes changes nothing yet (each
+// one counted at once until 2026-12-24: with a real toy standing there, going past a run threw it off the game's portal).
+// What it says is stored in one go when the page is left.
+class ModePage {
+ public:
+  explicit ModePage(ModeValues opened) : opened_(opened), now_(std::move(opened)) {}
+
+  const ModeValues& values() const { return now_; }
+  Mode mode() const { return ModeOf(now_); }
+  bool On(std::string_view name) const;
+  int Number(std::string_view name) const;
+
+  // The next mode, always from the settings the page was opened with: once round changes nothing, a run's own limit
+  // included. What was set on the page for the mode that is left goes with it.
+  void StepMode(bool nuzlocke);
+  void StepTeamSize() { Set("run_team_size", std::to_string(NextTeamSize(now_, 1))); }
+  void StepRedraw() { Set("run_redraw", std::to_string((Number("run_redraw") + 1) % 4)); }
+  void SwitchNoHealing() { now_ = SetNoHealing(now_, !On("run_no_healing")); }
+  void Switch(std::string_view name) { Set(name, On(name) ? "false" : "true"); }
+
+  // What has to be stored: nothing, or what is another value now; with another mode all four settings that make one.
+  ModeValues Changes() const;
+  // On now, and off when the page was opened.
+  bool TurnsOn(std::string_view name) const;
+  // The mode file's text with the changes, to be written once; without a change the text as it is, to the byte. An empty
+  // file gets every setting, so the other games play by the same rules and not by their own settings files.
+  std::string FileText(std::string_view before) const;
+
+ private:
+  void Set(std::string_view name, std::string_view value);
+
+  ModeValues opened_, now_;
+};
+
 // Soul Gems by game, from the discs' level archives (2026-11-13): each game has one for each
 // Skylander it brought (Giants its 16, Trap Team its 36 with the starters, Swap Force its swappers
 // and cores, SuperChargers its SuperChargers, Imaginators its Senseis), Spyro's Adventure for 28 of

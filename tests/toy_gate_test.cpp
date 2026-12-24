@@ -17,6 +17,7 @@
 #include "portal/figure_info.h"
 #include "portal/hybrid/real_portal_bridge.h"
 #include "portal/hybrid/toy_gate.h"
+#include "portal/run_logic.h"
 #include "portal/software/software_portal.h"
 #include "test_util.h"
 
@@ -941,6 +942,54 @@ int main() {
     t.RunFor(milliseconds(500));
     CHECK(t.Count() == 0);
     CHECK(t.real.writes == 0);
+  }
+
+  // The menu's page "Game mode" with a toy standing there: a step past a run doesn't throw it out, one past the normal
+  // game doesn't let a held one in. Only leaving the page does.
+  {
+    run::ModeValues settings{{"run_soul_gems", "false"}, {"run_nuzlocke", "false"}, {"run_team_size", "0"}, {"run_no_healing", "false"}};
+    Table t(dir());
+    const auto store = [&](const run::ModePage& page) {
+      for (const auto& [name, value] : page.Changes()) {
+        for (auto& setting : settings) {
+          if (setting.first == name) setting.second = value;
+        }
+      }
+    };
+    // The run as the gate knows it: by the settings, as in the menu.
+    const auto look = [&] {
+      const run::Mode mode = run::ModeOf(settings);
+      t.on = mode != run::Mode::kNormal;
+      t.locked.clear();
+      if (mode == run::Mode::kSoulGems || mode == run::Mode::kNuzlocke) t.locked = {"Chop Chop"};
+      t.RunFor(milliseconds(3000));
+    };
+    t.real.portal.PlaceFigure(0, Toy(*chop, 60));
+    look();
+    CHECK(t.Count() == 1);
+    run::ModePage page(settings);
+    for (int i = 0; i < 4; ++i) {
+      page.StepMode(true);
+      look();
+      CHECK(t.Count() == 1 && t.arrived.size() == 1 && t.said.empty());
+    }
+    store(page);
+    CHECK(run::ModeOf(settings) == run::Mode::kNormal);
+    page.StepMode(true);
+    page.StepMode(true);
+    store(page);  // left on the Soul Gem run: now it counts
+    look();
+    CHECK(t.Count() == 0 && t.said.size() == 1);
+    run::ModePage again(settings);
+    for (int i = 0; i < 4; ++i) {
+      again.StepMode(true);
+      look();
+      CHECK(t.Count() == 0 && t.arrived.size() == 1);
+    }
+    for (int i = 0; i < 2; ++i) again.StepMode(true);
+    store(again);  // left on the normal game: the toy comes in
+    look();
+    CHECK(run::ModeOf(settings) == run::Mode::kNormal && t.Count() == 1);
   }
 
   std::error_code ec;

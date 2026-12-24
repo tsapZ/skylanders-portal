@@ -567,6 +567,37 @@ ModeValues SetNoHealing(ModeValues values, bool on) {
   return values;
 }
 
+bool ModePage::On(std::string_view name) const { return ValueOf(now_, name) == "true"; }
+
+int ModePage::Number(std::string_view name) const { return int(run::Number(ValueOf(now_, name))); }
+
+void ModePage::Set(std::string_view name, std::string_view value) { SetValue(now_, name, value); }
+
+void ModePage::StepMode(bool nuzlocke) {
+  const Mode to = NextMode(mode(), nuzlocke);
+  now_ = to == ModeOf(opened_) ? opened_ : ChangeMode(opened_, to);
+}
+
+ModeValues ModePage::Changes() const {
+  const bool other_mode = ModeOf(opened_) != ModeOf(now_);
+  ModeValues out;
+  for (const auto& [name, value] : now_) {
+    const bool of_mode = name == "run_soul_gems" || name == "run_nuzlocke" || name == "run_team_size" || name == "run_no_healing";
+    if (value != ValueOf(opened_, name) || (other_mode && of_mode)) out.emplace_back(name, value);
+  }
+  return out;
+}
+
+bool ModePage::TurnsOn(std::string_view name) const { return On(name) && ValueOf(opened_, name) != "true"; }
+
+std::string ModePage::FileText(std::string_view before) const {
+  const ModeValues changes = Changes();
+  std::string text(before);
+  if (changes.empty()) return text;
+  for (const auto& [name, value] : before.empty() ? now_ : changes) text = SetModeLine(text, name, value);
+  return text;
+}
+
 std::string Deal(const std::vector<std::string>& candidates, std::string_view open, std::string_view keep, size_t count,
                  const Random& random) {
   std::string out;
