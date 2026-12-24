@@ -96,8 +96,8 @@ void Move(const menu_input::ConnectedDevice& device, int delta) {
   // A player's guest user; out of the game, its own slot if that one doesn't play, else guest user 2.
   const uint32_t user = cols.UserOfColumn(column, device.natural_user);
   // Back at its own slot, it follows the connection order again.
-  menu_input::SetDevicePlayer(
-      device.id, device.natural_user == user ? std::nullopt : std::optional<uint32_t>(user));
+  menu_input::SetDevicePlayer(device.id, device.natural_user == user ? std::nullopt : std::optional<uint32_t>(user),
+                              cols.ColumnOf(user) >= cols.Players());
   // The column, not the guest user: with a third player, user 3 is the Player 3 column (code review 2026-12-05).
   if (cols.ColumnOf(user) >= cols.Players()) {
     REXLOG_INFO("Player menu: {} is not playing", device.keyboard ? "keyboard" : device.name);
@@ -357,6 +357,8 @@ bool UserPlays(uint32_t user) {
   const portal::PlayerColumns cols = Cols();
   return cols.ColumnOf(user) < cols.Players();
 }
+
+bool SilentForGame(uint32_t user, bool put_there) { return Cols().SilentForGame(user, put_there); }
 
 uint32_t GuestPlaceOfUser(uint32_t user, uint32_t taken) { return Cols().GuestPlace(user, taken); }
 

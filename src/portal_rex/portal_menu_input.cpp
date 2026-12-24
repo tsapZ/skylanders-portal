@@ -31,6 +31,7 @@
 
 #include "dev/input_script.h"
 #include "dev/where.h"
+#include "portal/player_columns.h"
 #include "portal_rex/input_pictures.h"
 #include "portal_rex/player_menu.h"
 #include "portal_rex/remapper_check.h"
@@ -137,6 +138,7 @@ struct DeviceRecord {
   bool remapped_twin = false;  // a real controller a remapper also shows as a virtual one: left out
   std::string name;
   std::optional<uint32_t> forced_user;  // set by SetDevicePlayer
+  bool not_playing = false;  // put into "Not playing" by hand (SetDevicePlayer, NotPlayingLocked)
   bool pressed = false;  // has pressed a button since the game started (FirstPadIsPlayerOne)
   // FirstPadIsPlayerOne moved this pad off player 1 for the pad that pressed first (its id): it plays as that pad's
   // own player, also after SetSlotUsers changes the order.
@@ -229,6 +231,8 @@ bool GuestMutedLocked(const DeviceRecord& record) {
   const uint32_t user = UserOfLocked(record);
   return user >= 32 || !UserPlays(user) || !((g_guest_homes_live.load(std::memory_order_relaxed) >> user) & 1u);
 }
+// In "Not playing" by hand: the game sees it untouched, its button entries still open the menus.
+bool NotPlayingLocked(const DeviceRecord& record) { return SilentForGame(UserOfLocked(record), record.not_playing); }
 // What the game, the menus' buttons and the entries see of a guest's pad: nothing while it is mute. What it holds
 // when it gets live stays hidden until let go, as on the keystroke path: a held A came out as a fresh press on the
 // frame it got live, maybe at player 2's join (code review 2026-12-14). Every read of a pad goes through here.
@@ -484,8 +488,10 @@ std::optional<ButtonAction> ObserveLocked(DeviceRecord& record, const X_INPUT_GA
   if (fired) {
     record.chord_fired = true;
   }
-  g_new_presses.fetch_or(uint16_t(buttons & ~record.last_buttons), std::memory_order_relaxed);
-  g_new_skip_presses.fetch_or(uint16_t(buttons & ~record.last_buttons), std::memory_order_relaxed);
+  if (!NotPlayingLocked(record)) {
+    g_new_presses.fetch_or(uint16_t(buttons & ~record.last_buttons), std::memory_order_relaxed);
+    g_new_skip_presses.fetch_or(uint16_t(buttons & ~record.last_buttons), std::memory_order_relaxed);
+  }
   record.last_buttons = buttons;
   return fired;
 }
@@ -606,7 +612,7 @@ void FirstPadIsPlayerOne(uint64_t id, DeviceRecord& record) {
   }
   if (!first) return;  // it pressed before without taking player 1: someone chose this order
   // Placed on purpose (the player menu, or the co-op guest's network pad as player 2): it stays there.
-  if (record.forced_user) return;
+  if (record.forced_user || record.not_playing) return;
   for (auto& [other_id, other] : g_devices) {
     if (other_id == id || other.keyboard || other.synthetic || !other.driver) continue;
     if (UserOfLocked(other) == 0) {
@@ -685,7 +691,7 @@ class MenuInputDriver final : public InputDriver {
     if (!keyboard_) {
       std::lock_guard lock(g_mutex);
       DeviceRecord& record = g_devices[uint64_t(id)];
-      NoteLastPadLocked(uint64_t(id), record, state.gamepad.buttons);
+      if (!NotPlayingLocked(record)) NoteLastPadLocked(uint64_t(id), record, state.gamepad.buttons);
       if (state.gamepad.buttons) FirstPadIsPlayerOne(uint64_t(id), record);
     }
     uint16_t visible = state.gamepad.buttons;
@@ -732,6 +738,8 @@ class MenuInputDriver final : public InputDriver {
       } else if (record.menu_tap && now >= record.menu_tap_from) {
         state.gamepad.buttons = uint16_t(uint16_t(state.gamepad.buttons) | record.menu_tap);
       }
+      // After everything else, so nothing gets past it.
+      if (NotPlayingLocked(record)) std::memset(&state.gamepad, 0, sizeof(state.gamepad));
     }
     if (out_state) {
       *out_state = state;
@@ -750,7 +758,9 @@ class MenuInputDriver final : public InputDriver {
     uint32_t user = 0;
     {
       std::lock_guard lock(g_mutex);
-      user = UserOfLocked(g_devices[uint64_t(id)]);
+      const DeviceRecord& record = g_devices[uint64_t(id)];
+      if (NotPlayingLocked(record)) return X_ERROR_SUCCESS;  // it plays for nobody
+      user = UserOfLocked(record);
     }
     const int percent = std::clamp(user == 0 ? REXCVAR_GET(pad_rumble_p1) : REXCVAR_GET(pad_rumble_p2), 0, 100);
     rex::input::X_INPUT_VIBRATION scaled = *vibration;
@@ -775,12 +785,23 @@ class MenuInputDriver final : public InputDriver {
     if (!is_active()) {
       return X_ERROR_EMPTY;
     }
-    bool muted = false;
+    bool muted = false, silent = false, until_release = false;
     {
       std::lock_guard lock(g_mutex);
       const DeviceRecord& record = g_devices[uint64_t(id)];
       if (MenuHidesLocked(record)) return X_ERROR_EMPTY;
       muted = GuestMutedLocked(record) || UserHiddenLocked(record);  // see GuestMuted, SetGuestHomesLive
+      silent = NotPlayingLocked(record);
+      until_release = record.hidden_until_release;
+    }
+    if (until_release && !silent && !muted) {
+      // The press that closed a menu isn't the game's (as in Observe): it came out as a key here.
+      X_INPUT_STATE state{};
+      until_release = inner_->GetDeviceState(id, &state) == X_ERROR_SUCCESS && AnyButtonDown(state.gamepad);
+      if (!until_release) {
+        std::lock_guard lock(g_mutex);
+        g_devices[uint64_t(id)].hidden_until_release = false;
+      }
     }
     if (muted) {
       // Read and thrown away, so the pad's own key state follows the buttons: a button held while muted would
@@ -788,7 +809,15 @@ class MenuInputDriver final : public InputDriver {
       inner_->GetDeviceKeystroke(id, flags, out_keystroke);
       return X_ERROR_EMPTY;
     }
-    return inner_->GetDeviceKeystroke(id, flags, out_keystroke);
+    const X_RESULT result = inner_->GetDeviceKeystroke(id, flags, out_keystroke);
+    if (result == X_ERROR_SUCCESS &&
+        !portal::KeystrokeReachesGame(
+            silent, until_release,
+            (uint16_t(out_keystroke->flags) & rex::input::X_INPUT_KEYSTROKE_KEYUP) != 0)) {
+      *out_keystroke = {};
+      return X_ERROR_EMPTY;
+    }
+    return result;
   }
 
  private:
@@ -821,7 +850,8 @@ class MenuInputDriver final : public InputDriver {
       // after the menu closed, and opened the game's pause menu.
       const bool user_hidden = UserHiddenLocked(record);
       if (user_hidden && hide) *hide = true;
-      const bool menu_hides = MenuHidesLocked(record) || user_hidden || record.hidden_until_release;
+      const bool menu_hides =
+          MenuHidesLocked(record) || user_hidden || record.hidden_until_release || NotPlayingLocked(record);
       if (menu_hides) {
         record.withheld = 0;
         record.replay = 0;
@@ -1292,7 +1322,7 @@ uint32_t GuestHomeUser(DeviceId device) {
   return it != g_devices.end() && it->second.guest ? it->second.guest_home : 0;
 }
 
-void SetDevicePlayer(DeviceId device, std::optional<uint32_t> user) {
+void SetDevicePlayer(DeviceId device, std::optional<uint32_t> user, bool not_playing) {
   std::lock_guard lock(g_mutex);
   if (user && *user >= rex::input::kMaxGuestUsers) {
     return;
@@ -1303,6 +1333,7 @@ void SetDevicePlayer(DeviceId device, std::optional<uint32_t> user) {
   if (!user && record.guest) user = record.guest_home;
   record.forced_user = user;
   record.swapped_for.reset();  // placed by hand now
+  record.not_playing = not_playing && !record.guest;  // a guest there is mute already (GuestMutedLocked)
 }
 
 void TapButton(uint32_t user, uint16_t button) {
@@ -1408,7 +1439,7 @@ std::vector<ConnectedDevice> ConnectedDevices() {
     device.natural_user = UserOfLocked(unmoved);
     device.keyboard = record.keyboard;
     device.pollable = !record.keyboard && record.driver->pollable();
-    device.reassigned = record.forced_user.has_value();
+    device.reassigned = record.forced_user.has_value() || record.not_playing;
     device.guest = record.guest;
     devices.push_back(std::move(device));
   }
