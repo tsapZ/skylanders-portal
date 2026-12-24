@@ -313,7 +313,9 @@ enum class Text {
   kSoulGemRun,
   kSoulGemRunInfo,
   kTeamSize,
+  kTeamSizeInfo,
   kTeamSizeOff,
+  kTeamSizeMost,
   kNoHealing,
   kNoHealingInfo,
   kNewRun,
@@ -526,8 +528,10 @@ constexpr const char* kEnglish[] = {
     "Soul Gem found: %s joins the run!",
     "Soul Gem run",
     "Starters first; Soul Gems and newly finished levels free the rest (all six games)",
-    "Team size per level",
+    "Different Skylanders per level",
+    "How many different ones each player may use in a level",
     "No limit",
+    "at most %d",
     "No healing",
     "Damage stays from level to level, food heals nobody",
     "New run",
@@ -542,7 +546,7 @@ constexpr const char* kEnglish[] = {
     "Which trap?",
     "Your figures",
     "Game mode",
-    "Soul Gem run, team size",
+    "Soul Gem run, Skylanders per level",
     "Random Skylander after a level",
     "Pick one of three after a level",
     "Coins and a shop",
@@ -748,8 +752,10 @@ constexpr const char* kGerman[] = {
     "Seelenstein gefunden: %s ist jetzt dabei!",
     "Seelenstein-Durchlauf",
     "Erst die Starter; Seelensteine und neue Level befreien den Rest (alle sechs Spiele)",
-    "Teamgr\xC3\xB6\xC3\x9F" "e pro Level",
+    "Verschiedene Skylander pro Level",
+    "So viele darf jeder Spieler in einem Level einsetzen",
     "Kein Limit",
+    "h\xC3\xB6" "chstens %d",
     "Keine Heilung",
     "Schaden bleibt von Level zu Level, Essen heilt niemanden",
     "Neuer Durchlauf",
@@ -765,7 +771,7 @@ constexpr const char* kGerman[] = {
     "Welche Falle?",
     "Deine Figuren",
     "Spielmodus",
-    "Seelenstein-Durchlauf, Teamgr\xC3\xB6\xC3\x9F" "e",
+    "Seelenstein-Durchlauf, Skylander pro Level",
     "Zuf\xC3\xA4lliger Skylander nach einem Level",
     "Nach einem Level einen aus drei w\xC3\xA4hlen",
     "M\xC3\xBCnzen und ein Shop",
@@ -5259,8 +5265,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         // Normal game, Soul Gem run, Nuzlocke (run_nuzlocke_offered), and again; each run stays as it is meanwhile.
         const bool gems = !run::Active();
         const bool nuzlocke = !gems && !run::Nuzlocke() && REXCVAR_GET(run_nuzlocke_offered);
-        run::StoreMode("run_soul_gems", gems ? "true" : "false");
-        run::StoreMode("run_nuzlocke", nuzlocke ? "true" : "false");
+        run::StoreGameMode(nuzlocke ? portal::run::Mode::kNuzlocke : gems ? portal::run::Mode::kSoulGems : portal::run::Mode::kNormal);
         REXLOG_INFO("Portal menu: game mode: {} ({} in the run)", nuzlocke ? "Nuzlocke" : gems ? "Soul Gem run" : "normal",
                     run::FoundCount());
         run_offer_shown_ = false;  // the packs come up when the options close
@@ -5704,9 +5709,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           continue;
         }
         case OptionRow::Kind::kTeamSize: {
-          Label(dl, BoldFont(), S(23), {r0.x + S(20), mid}, kWhite, T(Text::kTeamSize));
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, T(Text::kTeamSize));
+          if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, T(Text::kTeamSizeInfo));
           const int32_t size = REXCVAR_GET(run_team_size);
-          const std::string value = size > 0 ? std::to_string(size) : std::string(T(Text::kTeamSizeOff));
+          char most[64];
+          std::snprintf(most, sizeof(most), T(Text::kTeamSizeMost), int(size));
+          const std::string value = size > 0 ? most : T(Text::kTeamSizeOff);
           const ImVec2 vs = TextSize(BoldFont(), S(23), value.c_str());
           Label(dl, BoldFont(), S(23), {r1.x - vs.x - S(24), mid}, size > 0 ? kGold : kDim, value);
           continue;

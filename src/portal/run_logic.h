@@ -180,6 +180,16 @@ std::vector<std::pair<std::string, std::string>> ParseModeFile(std::string_view 
 // `text` with `name` set to `value`: its line replaced, or added at the end. Every other line stays.
 std::string SetModeLine(std::string_view text, std::string_view name, std::string_view value);
 
+// The three game modes, and which one the settings say (a Nuzlocke run goes first).
+enum class Mode { kNormal, kSoulGems, kNuzlocke };
+using ModeValues = std::vector<std::pair<std::string, std::string>>;  // names of kModeSettings with their values
+Mode ModeOf(const ModeValues& values);
+// `values` once the player went over to mode `to`: run_soul_gems and run_nuzlocke say it. From a run to the normal game
+// run_team_size becomes 0, since normal has no rules of its own; the player can still set one there afterwards, and
+// `to` normal on the normal game leaves it. Every other value stays, a name that is missing is added at the end. For the
+// portal menu and the launcher alike (the owner, 2026-12-24: a limit of 2 stood in the normal game, nobody knew why).
+ModeValues ChangeMode(ModeValues values, Mode to);
+
 // Soul Gems by game, from the discs' level archives (2026-11-13): each game has one for each
 // Skylander it brought (Giants its 16, Trap Team its 36 with the starters, Swap Force its swappers
 // and cores, SuperChargers its SuperChargers, Imaginators its Senseis), Spyro's Adventure for 28 of

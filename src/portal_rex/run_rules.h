@@ -58,6 +58,8 @@ bool AnyRule();
 // before. StoreMode changes one setting and keeps it in the file; false when it only counts for this session. UI thread.
 void FollowMode();
 bool StoreMode(std::string_view name, const std::string& value);
+// Another game mode: the settings that go with it (run_logic.h ChangeMode), stored as StoreMode does.
+void StoreGameMode(portal::run::Mode mode);
 
 // The characters the portal menu can put on in this game (CharacterName): a Nuzlocke run brings only those, since
 // Imaginators' toys need a file of the player's own.

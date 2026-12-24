@@ -132,6 +132,30 @@ void TestModeFile() {
   CHECK(SetModeLine("run_shop_extra=1\n", "run_shop", "true") == "run_shop_extra=1\nrun_shop=true\n");
 }
 
+// Going to another game mode: normal has no limit of its own, a run keeps the player's.
+void TestChangeMode() {
+  const ModeValues normal = {{"run_soul_gems", "false"}, {"run_shop", "true"}, {"run_nuzlocke", "false"}, {"run_team_size", "2"}};
+  CHECK(ModeOf({}) == Mode::kNormal && ModeOf(normal) == Mode::kNormal);
+  CHECK(ModeOf({{"run_soul_gems", "true"}}) == Mode::kSoulGems);
+  CHECK(ModeOf({{"run_soul_gems", "true"}, {"run_nuzlocke", "true"}}) == Mode::kNuzlocke);
+
+  // Into a run: the limit stays, and so does everything else, in its order.
+  const ModeValues gems = ChangeMode(normal, Mode::kSoulGems);
+  CHECK(gems == ModeValues({{"run_soul_gems", "true"}, {"run_shop", "true"}, {"run_nuzlocke", "false"}, {"run_team_size", "2"}}));
+  const ModeValues nuzlocke = ChangeMode(gems, Mode::kNuzlocke);
+  CHECK(nuzlocke == ModeValues({{"run_soul_gems", "false"}, {"run_shop", "true"}, {"run_nuzlocke", "true"}, {"run_team_size", "2"}}));
+
+  // Back to normal, from either: no limit. One the player sets there stays, also when normal is chosen once more.
+  const ModeValues back = {{"run_soul_gems", "false"}, {"run_shop", "true"}, {"run_nuzlocke", "false"}, {"run_team_size", "0"}};
+  CHECK(ChangeMode(gems, Mode::kNormal) == back && ChangeMode(nuzlocke, Mode::kNormal) == back);
+  CHECK(ChangeMode(normal, Mode::kNormal) == normal);
+
+  // From a file that lacks them.
+  CHECK(ChangeMode({}, Mode::kNuzlocke) == ModeValues({{"run_soul_gems", "false"}, {"run_nuzlocke", "true"}}));
+  CHECK(ChangeMode({{"run_soul_gems", "true"}}, Mode::kNormal) ==
+        ModeValues({{"run_soul_gems", "false"}, {"run_nuzlocke", "false"}, {"run_team_size", "0"}}));
+}
+
 // Core of Light #284: choosing after a level, coins, the shop.
 void TestChoices() {
   const std::string_view game = "Giants";
@@ -244,6 +268,7 @@ int main() {
   TestChoices();
   TestNuzlocke();
   TestModeFile();
+  TestChangeMode();
   // Names compare by their letters and digits only.
   CHECK(NameKey("Jet-Vac") == "jetvac");
   CHECK(NameKey("Ka-Boom") == "kaboom");

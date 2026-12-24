@@ -502,6 +502,26 @@ std::string SetModeLine(std::string_view text, std::string_view name, std::strin
   return out;
 }
 
+Mode ModeOf(const ModeValues& values) {
+  const auto on = [&](std::string_view name) {
+    return std::any_of(values.begin(), values.end(), [&](const auto& entry) { return entry.first == name && entry.second == "true"; });
+  };
+  return on("run_nuzlocke") ? Mode::kNuzlocke : on("run_soul_gems") ? Mode::kSoulGems : Mode::kNormal;
+}
+
+ModeValues ChangeMode(ModeValues values, Mode to) {
+  const Mode from = ModeOf(values);
+  const auto set = [&](std::string_view name, std::string_view value) {
+    const auto it = std::find_if(values.begin(), values.end(), [&](const auto& entry) { return entry.first == name; });
+    if (it != values.end()) it->second = value;
+    else values.emplace_back(name, value);
+  };
+  set("run_soul_gems", to == Mode::kSoulGems ? "true" : "false");
+  set("run_nuzlocke", to == Mode::kNuzlocke ? "true" : "false");
+  if (to == Mode::kNormal && from != Mode::kNormal) set("run_team_size", "0");
+  return values;
+}
+
 std::string Deal(const std::vector<std::string>& candidates, std::string_view open, std::string_view keep, size_t count,
                  const Random& random) {
   std::string out;

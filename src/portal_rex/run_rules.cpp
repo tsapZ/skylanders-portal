@@ -349,6 +349,18 @@ bool StoreMode(std::string_view name, const std::string& value) {
   return kept;
 }
 
+void StoreGameMode(logic::Mode mode) {
+  logic::ModeValues before;
+  for (const std::string_view name : {"run_soul_gems", "run_nuzlocke", "run_team_size"}) {
+    before.emplace_back(name, rex::cvar::GetFlagByName(name));
+  }
+  // Which run it is always goes into the file, the rest where it changed.
+  for (const auto& [name, value] : logic::ChangeMode(before, mode)) {
+    const bool same = std::find(before.begin(), before.end(), std::pair(name, value)) != before.end();
+    if (!same || name != "run_team_size") StoreMode(name, value);
+  }
+}
+
 void SetPlayable(const std::vector<std::string>& characters) {
   std::unordered_set<std::string> keys;
   for (const std::string& name : characters) keys.insert(logic::NameKey(name));
@@ -512,8 +524,8 @@ bool TeamRefuses(uint32_t user, const portal::SkylanderInfo& lead, bool german, 
   std::lock_guard lock(g_mutex);
   g_teams.Follow(dev::CurrentLevel());
   if (!g_teams.Refuses(user, key, size_t(size))) return false;
-  why = german ? fmt::format("Dein Team f\xC3\xBCr dieses Level ist voll ({}): Spiel einen von ihnen.", size)
-               : fmt::format("Your team for this level is full ({}): play one of them.", size);
+  why = german ? fmt::format("Dein Team f\xC3\xBCr dieses Level ist voll (h\xC3\xB6" "chstens {}, Seite Spielmodus).", size)
+               : fmt::format("Your team for this level is full (at most {}, Game mode page).", size);
   return true;
 }
 
