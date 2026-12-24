@@ -7,7 +7,7 @@
 // problem-<date>.txt and .png, with the game, how long it ran, the figures on the portal, the place
 // and the settings that matter for the picture; the log gets a line at that moment. The Core of
 // Light launcher's Problem melden takes the newest of them along. The report goes on the desktop
-// (problem_report.h), for the first kind with the picture beside it.
+// (problem_report.h) with the picture beside it, and up to three pictures kept with F12 before.
 
 #include <string>
 
