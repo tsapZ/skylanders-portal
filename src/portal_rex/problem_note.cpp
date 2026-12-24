@@ -483,11 +483,13 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
       ShowPortalToast(NotedText());
     } else {
 #if defined(_WIN32)
-      const char* where = with_picture ? Tr("Report and picture are on your desktop.", "Bericht und Bild liegen auf deinem Desktop.")
+      const char* where = with_picture ? Tr("Report saved on your desktop, the picture follows.",
+                                            "Bericht liegt auf deinem Desktop, das Bild folgt gleich.")
                                        : Tr("Report saved on your desktop.", "Der Bericht liegt auf deinem Desktop.");
 #else
       // Linux puts it in ~/Documents (problem_report.cpp ReportFolder), not on the desktop (CoL #135).
-      const char* where = with_picture ? Tr("Report and picture are in your Documents folder.", "Bericht und Bild liegen im Ordner Dokumente.")
+      const char* where = with_picture ? Tr("Report saved in your Documents folder, the picture follows.",
+                                            "Bericht liegt im Ordner Dokumente, das Bild folgt gleich.")
                                        : Tr("Report saved in your Documents folder.", "Der Bericht liegt im Ordner Dokumente.");
 #endif
       ShowPortalToast(std::string(where) + "\n" +

@@ -155,7 +155,7 @@ fs::path WriteGameProblemReport(const std::string& program, std::string& error) 
   localtime_r(&now, &when);
 #endif
   char stamp[32] = {};
-  std::strftime(stamp, sizeof(stamp), "%Y-%m-%d-%H%M", &when);
+  std::strftime(stamp, sizeof(stamp), "%Y-%m-%d-%H%M%S", &when);  // with seconds: two reports in one minute stay apart
   const fs::path path = folder / (std::string("Skylanders-problem-report-") + stamp + ".txt");
   std::error_code ec;
   const fs::path work_dir = fs::current_path(ec);
