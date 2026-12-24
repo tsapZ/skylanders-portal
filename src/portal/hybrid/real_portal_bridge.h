@@ -110,7 +110,8 @@ class RealPortalBridge {
   // to a toy from then on. What a toy goes without is kept beside its backup file and finished the next time it is put
   // on, if it is unchanged then (UnsavedToy).
   // Until that is done none of the Options' calls that tell something is made (on_arrived, on_save, on_backup_in_use):
-  // they go to the window's thread, and that one is waiting for this. They come right after.
+  // they go to the window's thread, and that one is waiting for this. They come right after. A run's rules (on_toys)
+  // aren't asked for any more.
   void Close(std::chrono::milliseconds limit, std::chrono::milliseconds longest = {});
   bool Closed() const { return closed_.load(); }
   // Close, and waits until that is done (another thread keeps stepping). false: it took longer than that.

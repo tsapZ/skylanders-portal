@@ -782,6 +782,7 @@ void RealPortalBridge::Answer(const std::vector<ToyVerdict>& verdicts) {
 
 void RealPortalBridge::Gate() {
   if (!options_.gate_on) return;
+  if (closing_.load() && !closed_.load()) return;  // on_toys goes to the window's thread, which waits for Close
   const Clock::time_point now = Now();
   if (gate_due_ || now >= gate_look_) {
     gate_due_ = false;

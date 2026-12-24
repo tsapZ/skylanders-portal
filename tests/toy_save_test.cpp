@@ -1078,6 +1078,25 @@ int main() {
     held += chain.arrived > arrived;  // told now
   }
   CHECK(held > 0);
+  // The same with a run's rules, which are asked for twice a second, on a portal so slow that this falls into it.
+  {
+    Player game(Kind::kMainOnly);
+    Chain chain(NewDir());
+    chain.rules = true;
+    chain.PutOn(game.figure);
+    CHECK(chain.InGame());
+    chain.real.latency = 100ms;
+    chain.GameSaves(game.NextSave());
+    chain.Run(300ms);
+    CHECK(!chain.real.writes.empty());
+    chain.bridge->Close(3000ms);
+    chain.waited_for = true;
+    const auto from = g_now;
+    for (; !chain.bridge->Closed() && g_now - from < 4000ms; g_now += 1ms) chain.bridge->Step(&chain.real);
+    CHECK(chain.bridge->Closed() && g_now - from > 600ms && g_now - from < 2500ms);
+    CHECK(!chain.told_too_early);
+    CHECK(chain.real.Toy() == game.figure);
+  }
 
   // A slow portal: the whole half of a trap needs more than the limit, and gets it while its blocks still arrive, but not
   // without `longest`, and never more than that.
