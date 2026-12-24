@@ -2375,10 +2375,10 @@ class Library {
     return false;
   }
 
+  // All files anew (a restored figure shares its progress again: every version may show something else).
+  void Rescan() { ScanOwned(); }
   // A figure file changed on disk (a backup put back from the details view): read again, so the
   // cards, the preview and the details view show what it holds now.
-  // All files anew.
-  void Rescan() { ScanOwned(); }
   void Reload(const std::filesystem::path& path) {
     const std::optional<portal::FigureData> data = portal::LoadFigureFile(path);
     if (!data) return;
