@@ -74,6 +74,7 @@
 #include "portal_rex/portal_menu_input.h"
 #include "portal_rex/portal_rex.h"
 #include "portal_rex/png_file.h"
+#include "portal_rex/closing.h"
 #include "portal_rex/no_healing.h"
 #include "portal_rex/run_rules.h"
 #include "portal_rex/settings_file.h"
@@ -10648,9 +10649,8 @@ void PortalScreenComing(uint32_t user) {
 std::atomic<bool> g_picture_cache_stop{false};
 
 void ShutdownPortalMenu() {
-  run::KeepHealth();
-  // Every game calls this when it closes: the real portal's lights go off then (Core of Light #153).
-  TurnRealPortalLightsOff();
+  // When the game ends by itself; closing its window has done this before (OnWindowCloseRequested), then it does nothing.
+  FinishBeforeClosing("the game has ended");
   ShutdownDevOverlay();
   g_picture_cache_stop = true;
   g_portrait_thread.Wait();

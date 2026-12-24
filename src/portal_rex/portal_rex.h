@@ -106,9 +106,10 @@ bool NotePortalDriverUnusable(const char* driver);
 // there is no active software portal or the slot was already empty.
 bool RemoveFigureFromSlot(int slot);
 
-// When the game closes (ShutdownPortalMenu): a real USB portal gets every light the game set turned
-// off, as a console leaves it, so a Trap Team trap light doesn't stay on in the next game (Core of
-// Light #153). Nothing without a real portal.
+// When the game closes (FinishBeforeClosing, closing.h): a toy being written gets that save area whole
+// (Automatic mode, at most 3 seconds), then a real USB portal gets every light the game set turned off,
+// as a console leaves it, so a Trap Team trap light doesn't stay on in the next game (Core of Light
+// #153). Nothing without a real portal.
 void TurnRealPortalLightsOff();
 
 // The figure RemoveFigureFromSlot last took off `slot`, with the file it was saving to, so it can

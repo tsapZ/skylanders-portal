@@ -99,6 +99,9 @@ void SetControllerPicture(ControllerPicture picture);
 void RegisterSettingsMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContext* app_context,
                           std::vector<SettingsPage> pages, std::filesystem::path config_path);
 
+// Closes the game's window as its X (or Alt+F4) does: the app shuts down as usual. Any thread.
+void CloseGameWindow();
+
 // Closes the menu; call from ReXApp::OnShutdown.
 void ShutdownSettingsMenu();
 

@@ -75,7 +75,8 @@
 //                            waitfor level:<level> <seconds> until dev/where.h reports that level
 //                            holds, at most that long; the rest of the timeline moves up by the
 //                            time not needed, so what follows starts at the event, not the clock
-//   quit                     ends the game
+//   quit                     ends the program at once, as a crash would: nothing is finished or saved
+//   close                    closes the game's window as the player does (portal_rex/closing.cpp)
 //   <name> [<args>]          a command the game registered (RegisterScriptCommand), e.g. a
 //                            developer build's level loading; the timeline waits while it runs
 // Buttons: a b x y start back guide up down left right lb rb ls rs lt rt, or several pressed
