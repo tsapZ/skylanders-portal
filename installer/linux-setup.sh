@@ -148,8 +148,14 @@ else
   die "$src does not exist"
 fi
 
+# At 1x the settings are the preset "Performance" as the menu sets it: the 3D scene as large as on the console (a line
+# scene_size = "" above the scale; without it the games ask for 1280x720). just/game.just renders the pristine file the
+# same way.
 render_settings() {
-  sed -e "s/__PORTAL_MODE__/$1/g" \
+  local scene=''
+  if [ "$3" = "1" ]; then scene='s/^resolution_scale = __RESOLUTION_SCALE__/scene_size = ""\n&/'; fi
+  sed -e "$scene" \
+      -e "s/__PORTAL_MODE__/$1/g" \
       -e "s/__RESOLUTION__/$2/g" \
       -e "s/__RESOLUTION_SCALE__/$3/g" \
       -e "s/__LANGUAGE__/$4/g" \

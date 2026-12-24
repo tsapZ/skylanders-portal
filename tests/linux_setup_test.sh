@@ -67,6 +67,7 @@ if grep -q '^portal_mode = "software"' "$d/ssarecomp.toml" \
 else
   fail "flags apply to the packaged default settings"
 fi
+if grep -q '^scene_size' "$d/ssarecomp.toml"; then fail "no scene size above 1x"; else pass "no scene size above 1x"; fi
 [ -f "$d/disc/default.xex" ] && pass "source disc is left intact" || fail "source disc is left intact"
 [ -z "$(leftovers "$d")" ] && pass "no staging or backup leftovers" || fail "no staging or backup leftovers: $(leftovers "$d")"
 
@@ -85,13 +86,19 @@ after="$(cksum < "$d/ssarecomp.toml")"
 d="$work/olddefault"
 make_install "$d"
 make_disc "$d/disc"
-sed -e 's/__PORTAL_MODE__/hybrid/' -e 's/__RESOLUTION__/1920x1080/' \
+sed -e 's/^resolution_scale = __RESOLUTION_SCALE__/scene_size = ""\n&/' -e 's/__PORTAL_MODE__/hybrid/' -e 's/__RESOLUTION__/1920x1080/' \
     -e 's/__RESOLUTION_SCALE__/1/' -e 's/__LANGUAGE__/auto/' "$d/settings_template.toml" > "$d/ssarecomp.toml"
 bash "$d/linux-setup.sh" "$d/disc" --portal software --resolution 800x600 >/dev/null
 if grep -q '^portal_mode = "software"' "$d/ssarecomp.toml" && grep -q '^resolution = "800x600"' "$d/ssarecomp.toml"; then
   pass "packaged default settings are replaced by the flags"
 else
   fail "packaged default settings are replaced by the flags"
+fi
+# 1x is the preset "Performance": the scene at the console's size, in the table the scale is in.
+if [ "$(grep -A1 '^scene_size = ""$' "$d/ssarecomp.toml" | tail -n 1)" = "resolution_scale = 1" ]; then
+  pass "1x comes with the console's scene size"
+else
+  fail "1x comes with the console's scene size"
 fi
 
 # --- a failed disc check keeps an existing partial rom/ and leaves no staging ----------------
@@ -136,7 +143,7 @@ make_install "$d"
 make_disc "$d/disc"
 mkdir -p "$d/rom"
 printf 'partial' > "$d/rom/keep.me"
-sed -e 's/__PORTAL_MODE__/hybrid/' -e 's/__RESOLUTION__/1920x1080/' \
+sed -e 's/^resolution_scale = __RESOLUTION_SCALE__/scene_size = ""\n&/' -e 's/__PORTAL_MODE__/hybrid/' -e 's/__RESOLUTION__/1920x1080/' \
     -e 's/__RESOLUTION_SCALE__/1/' -e 's/__LANGUAGE__/auto/' "$d/settings_template.toml" > "$d/ssarecomp.toml"
 mkdir -p "$d/bin"
 cat > "$d/bin/mv" <<'EOF'
@@ -278,7 +285,7 @@ make_install "$d"
 make_disc "$d/disc"
 mkdir -p "$d/rom"
 printf 'partial' > "$d/rom/keep.me"
-sed -e 's/__PORTAL_MODE__/hybrid/' -e 's/__RESOLUTION__/1920x1080/' \
+sed -e 's/^resolution_scale = __RESOLUTION_SCALE__/scene_size = ""\n&/' -e 's/__PORTAL_MODE__/hybrid/' -e 's/__RESOLUTION__/1920x1080/' \
     -e 's/__RESOLUTION_SCALE__/1/' -e 's/__LANGUAGE__/auto/' "$d/settings_template.toml" > "$d/ssarecomp.toml"
 mkdir -p "$d/bin"
 cat > "$d/bin/rm" <<'EOF'

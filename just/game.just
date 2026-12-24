@@ -150,7 +150,7 @@ package-release: build-release
         if [ -e installer/settings_template.toml ]; then template=installer/settings_template.toml; elif [ -e thirdparty/skylanders-portal/installer/settings_template.toml ]; then template=thirdparty/skylanders-portal/installer/settings_template.toml; fi; \
         if [ -n "$template" ]; then \
             cp "$template" "$dist/settings_template.toml" && \
-            sed -e 's/__PORTAL_MODE__/hybrid/g' -e 's/__RESOLUTION__/1920x1080/g' -e 's/__RESOLUTION_SCALE__/1/g' -e 's/__LANGUAGE__/auto/g' "$template" > "$dist/{{ game }}.toml"; \
+            sed -e 's/^resolution_scale = __RESOLUTION_SCALE__/scene_size = ""\n&/' -e 's/__PORTAL_MODE__/hybrid/g' -e 's/__RESOLUTION__/1920x1080/g' -e 's/__RESOLUTION_SCALE__/1/g' -e 's/__LANGUAGE__/auto/g' "$template" > "$dist/{{ game }}.toml"; \
         else \
             cp {{ game }}.toml.example "$dist/{{ game }}.toml"; \
         fi && \

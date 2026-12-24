@@ -10,7 +10,8 @@
 // desktop, Microsoft Basic Display) are skipped. One strong card makes the PC strong: a laptop's
 // second, integrated chip doesn't matter. No WMI or no card found: not weak (2x as before).
 
-// A model number not followed by another digit: "RX 570" in "RX 570" and "RX 570 4GB", not in "RX 5700".
+// A model number not followed by another digit or a laptop card's M: "RX 570" in "RX 570" and "RX 570 4GB", not in
+// "RX 5700"; "A770" in "A770 Graphics", not in "A770M".
 function WeakGpuHasModel(Upper, Model: String): Boolean;
 var
   P, E: Integer;
@@ -19,13 +20,24 @@ begin
   P := Pos(Model, Upper);
   while P > 0 do begin
     E := P + Length(Model);
-    if (E > Length(Upper)) or (Upper[E] < '0') or (Upper[E] > '9') then begin
+    if (E > Length(Upper)) or (((Upper[E] < '0') or (Upper[E] > '9')) and (Upper[E] <> 'M')) then begin
       Result := True;
       Exit;
     end;
     Upper := Copy(Upper, P + 1, Length(Upper));
     P := Pos(Model, Upper);
   end;
+end;
+
+// Intel's Arc cards that are strong enough for 2x: the desktop ones, by model. Every other Arc is weak: the graphics
+// inside a processor ("Intel(R) Arc(TM) Graphics", "Intel(R) Arc(TM) 140V GPU (16GB)", "... 130T GPU", "... B390 GPU"),
+// the laptop cards (the same models with an M, "A770M") and the small A310 / A380 / Pro A40 / Pro A50. A 140V ran
+// Spyro's Adventure at 30 to 32 FPS at 2x (a player's report, 2026-11-29). An unknown new Arc starts at 1x.
+function StrongArc(U: String): Boolean;
+begin
+  Result := WeakGpuHasModel(U, 'A580') or WeakGpuHasModel(U, 'A750') or WeakGpuHasModel(U, 'A770') or
+            WeakGpuHasModel(U, 'B570') or WeakGpuHasModel(U, 'B580') or WeakGpuHasModel(U, 'B770') or
+            WeakGpuHasModel(U, 'PRO A60') or WeakGpuHasModel(U, 'PRO B50') or WeakGpuHasModel(U, 'PRO B60');
 end;
 
 // 0: not a real graphics card (a virtual display), 1: weak at 2x, 2: strong enough.
@@ -36,8 +48,8 @@ begin
   U := Uppercase(Name);
   Result := 0;
   if Pos('INTEL', U) > 0 then begin
-    // Everything but Arc is integrated; the small Arc A310 / A380 are weak too.
-    if (Pos('ARC', U) = 0) or (Pos('A310', U) > 0) or (Pos('A380', U) > 0) then Result := 1 else Result := 2;
+    // Everything but Arc is integrated, and most of Arc is weak too.
+    if (Pos('ARC', U) > 0) and StrongArc(U) then Result := 2 else Result := 1;
   end else if Pos('NVIDIA', U) > 0 then begin
     // The GTX cards (up to the 16 series), GT and MX, the old Quadros and the smallest RTX.
     if (Pos('GTX', U) > 0) or (Pos(' GT ', U) > 0) or (Pos(' MX', U) > 0) or
@@ -80,7 +92,7 @@ begin
   Result := AnyWeak and not AnyStrong;
 end;
 
-// Slow graphics inside the processor: Intel's (all but Arc) and AMD's older ones ("AMD Radeon(TM) Graphics", "Radeon Vega 8 Graphics";
+// Slow graphics inside the processor: Intel's (all but Arc, which runs "Performance" at 45 to 57 FPS) and AMD's older ones ("AMD Radeon(TM) Graphics", "Radeon Vega 8 Graphics";
 // the newer "Radeon 780M Graphics" is about twice as fast and stays out).
 function SlowIntegratedGpu(Name: String): Boolean;
 var
@@ -121,18 +133,34 @@ begin
   Result := AnySlow and not AnyOther;
 end;
 
-// A new settings file's picture on such a PC: the games' preset "Fastest" (F4 > Graphics) instead of "Performance". On an Iris Xe laptop
-// (2026-12-23) that is 37 instead of 28 FPS in Spyro's Adventure and about 42 instead of 27 in Swap Force. Only at 1x; the template's line
-// present_effect = "fsr" is swapped, everything else stays.
-function FastestPictureText(Contents, SceneSize: String): String;
+// A line for the 3D scene's size, right above the internal resolution (their table is the same).
+function WithSceneSize(Contents, SceneSize: String): String;
 begin
   Result := Contents;
   StringChangeEx(Result, #10 + 'resolution_scale = 1 ', #10 + 'scene_size = "' + SceneSize + '"' + #13#10 + 'resolution_scale = 1 ', True);
+end;
+
+// A new settings file's picture on such a PC: the games' preset "Fastest" (F4 > Graphics) instead of "Performance". On an Iris Xe laptop
+// (2026-12-23) that is 37 instead of 28 FPS in Spyro's Adventure and about 42 instead of 27 in Swap Force. The template's line
+// present_effect = "fsr" is swapped, everything else stays.
+function FastestPictureText(Contents, SceneSize: String): String;
+begin
+  Result := WithSceneSize(Contents, SceneSize);
   StringChangeEx(Result, 'present_effect = "fsr"', 'present_effect = "bilinear"', True);
 end;
 
+// Every other new settings file at 1x: the preset "Performance" as the menu sets it, the scene as large as on the console. Without the line
+// the games draw it at 1280x720, up to one and a half times the pixels (27 instead of 38 FPS in Swap Force on that laptop).
+function PerformancePictureText(Contents: String): String;
+begin
+  Result := WithSceneSize(Contents, '');
+end;
+
+// What the six setups call for a new settings file (an existing one is never written): the picture that goes with the chosen internal
+// resolution. SceneSize: the game's own for "Fastest". 2x and more stay as the template has them, "Quality" at 2x.
 function FastestPicture(Contents, SceneSize: String; Scale: Integer): String;
 begin
   Result := Contents;
-  if (Scale = 1) and SlowIntegratedGraphicsOnly then Result := FastestPictureText(Contents, SceneSize);
+  if Scale <> 1 then Exit;
+  if SlowIntegratedGraphicsOnly then Result := FastestPictureText(Contents, SceneSize) else Result := PerformancePictureText(Contents);
 end;
