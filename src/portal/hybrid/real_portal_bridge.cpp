@@ -350,7 +350,10 @@ bool RealPortalBridge::Outgoing(Report& report) {
       std::copy_n(now, kBlockSize, it->bytes.begin());
       if (!known) writes_.erase(it);
     }
-    if (!known) game_wrote_[size_t(slot)].reset(size_t(block));
+    if (!known) {
+      game_wrote_[size_t(slot)].reset(size_t(block));
+      have_[size_t(slot)].reset(size_t(block));
+    }
   }
   if (known) return true;
   pending_.reset();
@@ -641,6 +644,7 @@ void RealPortalBridge::Place(int real_slot) {
   {
     std::lock_guard lock(mu_);
     game_wrote_[real_slot].reset();
+    have_[real_slot] = s.read;
     copy_slot_[real_slot] = target;
     written_[real_slot] = s.data;  // the blocks not read yet are zero on both sides
     uid_[real_slot] = s.uid;
@@ -659,6 +663,7 @@ void RealPortalBridge::Fill(int real_slot, int block) {
   std::lock_guard lock(mu_);
   if (game_wrote_[real_slot][size_t(block)]) return;  // the game wrote it since: its version is the newer one
   std::copy(bytes.begin(), bytes.end(), written_[real_slot].begin() + size_t(block) * kBlockSize);
+  have_[real_slot].set(size_t(block));
 }
 
 void RealPortalBridge::Finish(int real_slot) {
@@ -824,7 +829,9 @@ void RealPortalBridge::OnEmulatedWrite(int emulated_slot, const WrittenFigure& d
     for (int block = 0; block < int(kBlockCount); ++block) {
       const auto begin = data.begin() + block * kBlockSize;
       const auto old_begin = written_[slot].begin() + block * kBlockSize;
-      if (!data.known[size_t(block)] || std::equal(begin, begin + kBlockSize, old_begin)) continue;
+      if (!data.known[size_t(block)]) continue;
+      if (have_[slot][size_t(block)] && std::equal(begin, begin + kBlockSize, old_begin)) continue;
+      have_[slot].set(size_t(block));
       std::copy_n(begin, kBlockSize, old_begin);
       game_wrote_[slot].set(size_t(block));
       if (!Writable(block)) continue;
