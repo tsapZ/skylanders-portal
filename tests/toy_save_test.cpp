@@ -254,6 +254,7 @@ class Faulty final : public PortalDevice {
     if (dead && report[0] != 'R') return;
     dead = false;
     const int slot = report[1] & 0x0F, block = report[2];
+    if (report[0] == 'W' || report[0] == 'Q') answers_at = g_now + latency;
     if (report[0] == 'W') {
       CHECK(block > 1 && block < int(kBlockCount) && block % 4 != 3);
       CHECK(!InSignature(Toy(slot), block));
@@ -280,7 +281,7 @@ class Faulty final : public PortalDevice {
     portal.Write(report);
   }
   Report Read() override {
-    if (dead) return Report{};
+    if (dead || g_now < answers_at) return Report{};
     Report r{};
     if (answers.empty()) {
       r = portal.Read();
@@ -328,6 +329,8 @@ class Faulty final : public PortalDevice {
   bool swap_after_read = false, swapped = false, dead = false;
   Notice notice = Notice::kNone;
   int misread_block = -1, misreads = 0;  // so many reads of it come back with a wrong bit
+  std::chrono::milliseconds latency{0};  // before the answer to a read or a write
+  std::chrono::steady_clock::time_point answers_at{};
   FigureData after_swap{};
   size_t writes_at_swap = 0;
   std::vector<int> writes;
@@ -393,6 +396,14 @@ struct Chain {
     options.backup_dir = dir;
     options.now = [] { return g_now; };
     options.on_save = [this](const std::string&, bool saved) { told.push_back(saved); };
+    options.gate_on = [this] { return rules; };
+    options.on_toys = [this](const std::vector<RealToy>& toys) {
+      std::vector<ToyVerdict> verdicts;
+      for (const RealToy& toy : toys) {
+        if (toy.ready) verdicts.push_back({toy.real_slot, toy.placing, refused ? ToyAnswer::kOut : ToyAnswer::kIn});
+      }
+      bridge->Answer(verdicts);
+    };
     bridge = std::make_unique<RealPortalBridge>(&emulated, options);
     emulated.SetWriteCallback(
         [this](int slot, const WrittenFigure& data, const std::optional<std::filesystem::path>& source) {
@@ -407,12 +418,19 @@ struct Chain {
   }
   void Run(std::chrono::milliseconds time) {
     // Coarse while nothing is on the way: there are many cuts below.
-    for (const auto end = g_now + time; g_now < end; g_now += bridge->Busy() ? 1ms : 40ms) {
+    const auto step = real.latency > 0ms ? 5ms : 1ms;
+    for (const auto end = g_now + time; g_now < end; g_now += bridge->Busy() ? step : 40ms) {
       for (int i = 0; i < 3; ++i) {
         bridge->Step(&real);
         if (!bridge->Busy()) break;
       }
     }
+  }
+  bool InGame() const {
+    for (int slot = 0; slot < kMaxFigures; ++slot) {
+      if (emulated.HasFigure(slot)) return true;
+    }
+    return false;
   }
   int CopySlot() const {
     for (int slot = kMaxFigures - 1; slot >= 0; --slot) {
@@ -444,6 +462,7 @@ struct Chain {
   std::unique_ptr<RealPortalBridge> bridge;
   std::vector<bool> told;
   std::filesystem::path last_source;
+  bool rules = false, refused = false;  // a run is on, and its rules keep the toy out
 };
 
 std::filesystem::path g_dir;
@@ -600,6 +619,155 @@ void Swapped(Kind kind, Kind other_kind, Notice notice, int at, bool after_read,
   check(chain.real.Toy() == game.figure, "the first toy gets its save later");
 }
 
+// The rules take a toy off while a block was written (`at`) and never read back, and let it in again. `back`: the game wrote
+// the old bytes again meanwhile, so what it wants looks like what the bridge last knew of the toy. `no_file`: the file of
+// what it goes without is gone. `front`: the block lies before the save areas.
+void InDoubt(Kind kind, int at, bool back, bool no_file, bool front) {
+  const auto check = [&](bool ok, const char* text) {
+    if (!ok) {
+      std::fprintf(stderr, "kind %d, write %d%s%s%s never read back: %s\n", int(kind), at, back ? ", back" : "",
+                   no_file ? ", no file" : "", front ? ", front" : "", text);
+    }
+    CHECK(ok);
+  };
+  const auto dir = NewDir();
+  Player game(kind);
+  Chain chain(dir);
+  chain.rules = true;
+  chain.PutOn(game.figure);
+  const FigureData before = game.figure;
+  check(chain.InGame() && chain.emulated.Figure(chain.CopySlot()) == before, "the game has the toy");
+  chain.real.fault = Fault::kUnreadable;
+  chain.real.bad_from = at;
+  Save save;
+  if (front) {
+    FigureBlock bytes{};
+    bytes.fill(0x42);
+    save.push_back({5, bytes});
+    Apply(game.figure, save);
+  } else {
+    save = game.NextSave();
+  }
+  chain.GameSaves(save);
+  chain.Run(3000ms);
+  if (back) {
+    for (Written& w : save) std::copy_n(before.begin() + size_t(w.block) * kBlockSize, kBlockSize, w.bytes.begin());
+    chain.GameSaves(save);
+    chain.Run(1000ms);
+  }
+  const FigureData wanted = back ? before : game.figure;
+  chain.refused = true;
+  chain.Run(60000ms);
+  check(!chain.InGame(), "the rules keep it out");
+  check(chain.real.Toy() != before, "something of the save is on the toy");
+  check(UnsavedIn(dir) == 1, "what is missing is kept");
+  if (no_file) {
+    std::vector<std::filesystem::path> files;
+    for (const auto& e : std::filesystem::directory_iterator(dir)) {
+      if (e.path().extension() == ".unsaved") files.push_back(e.path());
+    }
+    for (const auto& file : files) CHECK(std::filesystem::remove(file));
+  }
+  chain.real.Mend();
+  const FigureData toy = chain.real.Toy();
+  chain.refused = false;
+  chain.Run(5000ms);
+  check(chain.InGame(), "it is let in again");
+  const auto copy = chain.emulated.Figure(chain.CopySlot());
+  if (no_file) {
+    check(copy == toy, "the game gets the toy as it is, not as it was");
+    check(chain.real.Toy() == toy, "and nothing is written to it");
+    return;
+  }
+  check(copy == wanted, "the game gets it as it left it");
+  check(chain.real.Toy() == wanted, "the toy gets the rest");
+  check(UnsavedIn(dir) == 0, "nothing is kept any more");
+  check(!chain.told.empty() && chain.told.back(), "the player is told that it is saved");
+}
+
+// The rules take a toy off `wait` into two saves on a slow portal, and let it in again after `back`: before it is off, while
+// the saves still go onto it, or long after.
+void OffAndIn(Kind kind, std::chrono::milliseconds wait, std::chrono::milliseconds back) {
+  const auto check = [&](bool ok, const char* text) {
+    if (!ok) {
+      std::fprintf(stderr, "kind %d, refused after %d ms for %d ms: %s\n", int(kind), int(wait.count()), int(back.count()), text);
+    }
+    CHECK(ok);
+  };
+  const auto dir = NewDir();
+  Player game(kind);
+  Chain chain(dir);
+  chain.rules = true;
+  chain.PutOn(game.figure);
+  const FigureData before = game.figure;
+  chain.real.latency = 100ms;
+  for (int i = 0; i < 2; ++i) chain.GameSaves(game.NextSave());
+  bool whole = true;
+  const auto run = [&](std::chrono::milliseconds time) {
+    for (const auto end = g_now + time; g_now < end;) {
+      chain.Run(50ms);
+      whole = whole && KeepsASave(before, chain.real.Toy(), game);
+    }
+  };
+  run(wait);
+  chain.refused = true;
+  run(back);
+  if (back >= 20000ms) check(!chain.InGame() && chain.real.Toy() == game.figure, "off, with both saves on it");
+  chain.refused = false;
+  run(25000ms);
+  check(whole, "a whole save at any moment");
+  check(chain.InGame() && chain.emulated.Figure(chain.CopySlot()) == game.figure, "the game has it as it left it");
+  check(chain.real.Toy() == game.figure, "both saves are on the toy");
+  check(chain.told.empty(), "nothing to tell");
+  check(UnsavedIn(dir) == 0, "nothing is kept");
+  // And it is played on.
+  chain.real.latency = 0ms;
+  chain.GameSaves(game.NextSave());
+  chain.Run(2000ms);
+  check(chain.real.Toy() == game.figure, "the next save arrives too");
+}
+
+// Lifted at write `at` of two saves while the rules take it off (true: it was off the game's portal already), put back while
+// they still keep it out, then let in. Among the writes are the headers: lifted just before one, or before it is read back.
+bool LiftedWhileOut(Kind kind, Fault fault, int at) {
+  const auto check = [&](bool ok, const char* text) {
+    if (!ok) std::fprintf(stderr, "kind %d, fault %d, lifted at write %d while out: %s\n", int(kind), int(fault), at, text);
+    CHECK(ok);
+  };
+  const auto dir = NewDir();
+  Player game(kind);
+  Chain chain(dir);
+  chain.rules = true;
+  chain.PutOn(game.figure);
+  const FigureData before = game.figure;
+  chain.real.latency = 100ms;
+  chain.real.fault = fault;
+  chain.real.bad_from = at;
+  chain.refused = true;
+  for (int i = 0; i < 2; ++i) chain.GameSaves(game.NextSave());
+  for (int i = 0; i < 600 && chain.real.portal.HasFigure(0); ++i) chain.Run(50ms);
+  const bool out = !chain.InGame();
+  check(!chain.real.portal.HasFigure(0), "it was lifted");
+  const FigureData toy = chain.real.lifted;
+  check(KeepsASave(before, toy, game), "it has a whole save");
+  chain.real.Mend();
+  chain.real.latency = 0ms;
+  chain.Run(1000ms);
+  check(!chain.InGame(), "the game doesn't have it");
+  check(chain.told == std::vector<bool>{false}, "the player is told once");
+  check(UnsavedIn(dir) == 1, "what is missing is kept");
+  chain.PutOn(toy);
+  chain.Run(3000ms);
+  check(!chain.InGame() && chain.real.Toy() == toy, "kept out, nothing is written to it");
+  chain.refused = false;
+  chain.Run(5000ms);
+  check(chain.InGame() && chain.emulated.Figure(chain.CopySlot()) == game.figure, "the game gets the finished saves");
+  check(chain.real.Toy() == game.figure, "and the toy too");
+  check(chain.told == std::vector<bool>{false, true}, "the player is told that it is saved");
+  check(UnsavedIn(dir) == 0, "nothing is kept any more");
+  return out;
+}
+
 }  // namespace
 
 int main() {
@@ -683,6 +851,27 @@ int main() {
     }
   }
   std::printf("%d cuts\n", cuts);
+
+  // A run's rules and a save on its way.
+  for (const Kind kind : kKinds) {
+    for (int at = 0; at < Blocks(Player(kind)); ++at) {
+      for (const bool back : {false, true}) InDoubt(kind, at, back, false, false);
+      InDoubt(kind, at, false, true, false);
+    }
+  }
+  for (const bool back : {false, true}) InDoubt(Kind::kMainOnly, 0, back, false, true);
+  InDoubt(Kind::kMainOnly, 0, false, true, true);
+  int while_out = 0;
+  for (const Kind kind : {Kind::kMainOnly, Kind::kWithExtra, Kind::kTrap, Kind::kCrystal}) {
+    for (const auto wait : {0ms, 300ms, 900ms, 1700ms}) {
+      for (const auto back : {200ms, 800ms, 1300ms, 2500ms, 25000ms}) OffAndIn(kind, wait, back);
+    }
+    for (const Fault fault : {Fault::kLiftedBefore, Fault::kLiftedTorn, Fault::kLiftedAfter}) {
+      for (int at = 0; at < Blocks(Player(kind), 2); ++at) while_out += LiftedWhileOut(kind, fault, at);
+    }
+  }
+  CHECK(while_out > 100);
+  std::printf("%d lifted while the rules kept them out\n", while_out);
 
   // A new toy's first save, into empty areas; the main header is the last block of all.
   for (const Kind kind : kKinds) {

@@ -902,15 +902,22 @@ void RealPortalBridge::Drain(int real_slot) {
     }
   }
   if (changed || !s.save->Settled(Now())) return;
-  if (KeepUnsaved(real_slot) && !s.told && options_.on_save) options_.on_save(s.name, false);
+  const bool unsaved = KeepUnsaved(real_slot);
+  if (unsaved && !s.told && options_.on_save) options_.on_save(s.name, false);
   {
     std::lock_guard lock(mu_);
     mirrored_[real_slot] = false;
   }
   gate_due_ = true;
   // The toy as it is now. What a refused block kept from it is in its file: let in again, it comes back as the game left
-  // it and gets that (Place), as if it had been lifted.
+  // it and gets that (Place), as if it had been lifted. Read anew before that, all but what it is (blocks 0 and 1): a
+  // block written and never read back holds something else than toy() says, and only the toy itself can tell.
   s.data = s.save->toy();
+  if (unsaved) {
+    s.read = 0b11;
+    std::fill(s.data.begin() + 2 * kBlockSize, s.data.end(), uint8_t(0));
+    s.recheck = true;
+  }
   s.save.reset();
   s.unsaved.reset();
   s.phase = RealSlot::Phase::kHeld;

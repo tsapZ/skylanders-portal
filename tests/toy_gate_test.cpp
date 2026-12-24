@@ -450,7 +450,7 @@ int main() {
                                 before.begin() + block * int(kBlockSize)));
     }
     t.locked.clear();
-    t.RunFor(milliseconds(2000));
+    t.RunFor(milliseconds(refused < 0 ? 2000 : 12000));  // without its whole save it is read again first
     REQUIRE_OR_RETURN(t.arrived.size() == 2);
     CHECK(HasSave(t.game.Figure(t.arrived[1])));
     CHECK(FilesIn(folder) == (refused < 0 ? 1u : 2u));
