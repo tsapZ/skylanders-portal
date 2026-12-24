@@ -559,6 +559,7 @@ void RealPortalBridge::SendNext() {
   }
   if (modulation) {
     Log(std::string("Hybrid portal: the portal lights the trap by the sound: ") + ((*modulation)[2] ? "on" : "off"));
+    last_light_ = now;           // no write to a toy right after it, as after a light
     real_->Write(*modulation);  // no reply
     return;
   }

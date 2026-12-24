@@ -255,7 +255,9 @@ class Faulty final : public PortalDevice {
     dead = false;
     const int slot = report[1] & 0x0F, block = report[2];
     if (report[0] == 'W' || report[0] == 'Q') answers_at = g_now + latency;
+    if (report[0] == 'V') light_at = g_now;
     if (report[0] == 'W') {
+      if (light_at && !after_light) after_light = g_now - *light_at;
       CHECK(block > 1 && block < int(kBlockCount) && block % 4 != 3);
       CHECK(!InSignature(Toy(slot), block));
       CHECK(!unread || *unread == block);  // every block is read back before another one is written
@@ -331,6 +333,8 @@ class Faulty final : public PortalDevice {
   int misread_block = -1, misreads = 0;  // so many reads of it come back with a wrong bit
   std::chrono::milliseconds latency{0};  // before the answer to a read or a write
   std::chrono::steady_clock::time_point answers_at{};
+  std::optional<std::chrono::steady_clock::time_point> light_at;      // the last 'V'
+  std::optional<std::chrono::steady_clock::duration> after_light;     // from it to the next write to a toy
   FigureData after_swap{};
   size_t writes_at_swap = 0;
   std::vector<int> writes;
@@ -872,6 +876,30 @@ int main() {
   }
   CHECK(while_out > 100);
   std::printf("%d lifted while the rules kept them out\n", while_out);
+
+  // The portal is told to light the trap by the sound, and the game saves at once: the write waits as after a light.
+  {
+    Chain chain(NewDir());
+    Player game(Kind::kMainOnly);
+    chain.PutOn(game.figure);
+    Report command{};
+    command[0] = 'M';
+    command[1] = 1;
+    chain.bridge->OnSpeakerSwitch(command);
+    chain.Run(500ms);
+    CHECK(chain.bridge->RealHasSpeaker());
+    command = {};
+    command[0] = 'V';
+    command[2] = 0x01;
+    command[3] = 0x3F;
+    chain.bridge->OnLightModulation(command);
+    for (int i = 0; i < 500 && !chain.real.light_at; ++i, g_now += 1ms) chain.bridge->Step(&chain.real);
+    CHECK(chain.real.light_at);
+    chain.GameSaves(game.NextSave());
+    chain.Run(1000ms);
+    CHECK(chain.real.after_light && *chain.real.after_light >= 40ms);
+    CHECK(chain.real.Toy() == game.figure);
+  }
 
   // A new toy's first save, into empty areas; the main header is the last block of all.
   for (const Kind kind : kKinds) {
