@@ -76,9 +76,9 @@ class ShopDialog final : public rex::ui::ImGuiDialog {
   ShopDialog(rex::ui::ImGuiDrawer* drawer, uint32_t player, uint32_t visit, std::function<void()> on_done)
       : ImGuiDialog(drawer), player_(player), user_(UserOfPlayer(player)), visit_(visit), on_done_(std::move(on_done)) {
     menu_input::SetMenuOpen(true);
-    menu_input::SetMenuOwner(user_);
     menu_input::SetMenuCloser([this] { Close("another menu"); });
     held_ = menu_draw::HoldGameStill();
+    if (!held_) menu_input::SetMenuOwner(user_);  // the others play on
     Look();
     REXLOG_INFO("Shop: opened for player {}, {} offer(s), {} coins, game {}", player_ + 1, page_.cards().size(), page_.coins(),
                 held_ ? "paused" : "plays on");
