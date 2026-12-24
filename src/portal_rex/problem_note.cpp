@@ -45,6 +45,14 @@ using Clock = std::chrono::steady_clock;
 
 const char* Tr(const char* en, const char* de) { return GermanText() ? de : en; }
 
+// The message after a note without a report file (F12, or the file couldn't be written).
+const char* NotedText() {
+  return Tr("Problem noted.\n"
+            "\"Report a problem\" in Core of Light includes it.",
+            "Problem notiert.\n"
+            "\xE2\x80\x9EProblem melden\xE2\x80\x9C in Core of Light schickt es mit.");
+}
+
 // When the program started, for "running for" in the note.
 const Clock::time_point g_started = Clock::now();
 
@@ -437,26 +445,28 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
     const std::filesystem::path report = WriteGameProblemReport(ProgramName(), report_error);
     REXLOG_WARN("Problem noted by the player: {}{}{} ({}.txt)", kind, words_[0] ? ": " : "",
                 words_, name);
+    // The files' names are for the log, the message on the screen only says where to look (the owner, 2026-12-24: it was
+    // one line wider than the screen).
+    if (!report.empty()) {
+      REXLOG_INFO("Problem report: {}, picture {}", Utf8Path(report.filename()), picture ? name + ".png in the logs folder" : "none");
+    }
     if (!place.empty()) REXLOG_INFO("Where (problem note): {}", place);
     if (report.empty()) {
       REXLOG_WARN("Problem report not written: {}", report_error);
-      ShowPortalToast(Tr("Noted. \"Report a problem\" in Core of Light includes it.",
-                         "Notiert. \xE2\x80\x9EProblem melden\xE2\x80\x9C in Core of Light schickt es mit."));
+      ShowPortalToast(NotedText());
     } else {
 #if defined(_WIN32)
-      ShowPortalToast(Tr("Noted. The report is on your desktop: ",
-                         "Notiert. Der Bericht liegt auf deinem Desktop: ") +
+      ShowPortalToast(Tr("Report saved on your desktop.\n"
+                         "Drop it into your Discord post or GitHub issue.",
+                         "Der Bericht liegt auf deinem Desktop.\n"
+                         "H\xC3\xA4ng ihn auf Discord oder an dein GitHub-Issue an."));
 #else
       // Linux puts it in ~/Documents (problem_report.cpp ReportFolder), not on the desktop (CoL #135).
-      ShowPortalToast(Tr("Noted. The report is in your Documents folder (~/Documents): ",
-                         "Notiert. Der Bericht liegt im Ordner ~/Documents: ") +
+      ShowPortalToast(Tr("Report saved in your Documents folder.\n"
+                         "Drop it into your Discord post or GitHub issue.",
+                         "Der Bericht liegt im Ordner Dokumente.\n"
+                         "H\xC3\xA4ng ihn auf Discord oder an dein GitHub-Issue an."));
 #endif
-                      Utf8Path(report.filename()) +
-                      (picture ? std::string(Tr(". Attach it to a new issue, with the picture from the game's logs folder: ",
-                                                ". H\xC3\xA4ng ihn an ein neues Issue an, mit dem Bild aus dem Ordner logs des "
-                                                "Spiels: ")) + name + ".png"
-                               : std::string(Tr(". Attach it to a new issue.",
-                                                ". H\xC3\xA4ng ihn an ein neues Issue an."))));
     }
     Close();
   }
@@ -517,10 +527,7 @@ void QuickProblemNote() {
   const std::string name = SaveNote(std::move(note));
   REXLOG_WARN("Problem noted by the player: quick note ({}.txt)", name);
   if (!place.empty()) REXLOG_INFO("Where (problem note): {}", place);
-  ShowPortalToast(Tr("Noted: the picture, the place and the settings. \"Report a problem\" in Core of "
-                     "Light includes them.",
-                     "Notiert: Bild, Ort und Einstellungen. \xE2\x80\x9EProblem melden\xE2\x80\x9C in "
-                     "Core of Light schickt es mit."));
+  ShowPortalToast(NotedText());
 }
 
 void OpenProblemNote() {

@@ -473,7 +473,7 @@ constexpr const char* kEnglish[] = {
     "A sidekick is on the real portal: lift it off there first.",
     "A magic item is on the real portal: lift it off there first.",
     "This figure stands on the real portal: lift it off there to take it off.",
-    "%s is on the real portal: lift it off there to play another Skylander.",
+    "%s is on the real portal: lift it off there first.",
     "%s stays on the real portal: only %s goes on next to it.",
     "Real portal",
     "Adventure pack",
@@ -571,7 +571,7 @@ constexpr const char* kEnglish[] = {
     "Gone until you start a new run.",
     "In %s. Gone for this run.",
     "In %s, at level %u. Gone for this run.",
-    "Everyone fell: the run is over. Options > Game mode > New run starts again.",
+    "Everyone fell: the run is over.\nStart again: Options > Game mode > New run.",
     "Three new elements: everyone in the run is gone, in all six games",
     "Your run is deleted, and all six games start again with three elements. This can't be undone.",
     "New run: choose your first Skylander.",
@@ -687,8 +687,7 @@ constexpr const char* kGerman[] = {
     "Ein Mini-Skylander steht auf dem echten Portal: Nimm ihn dort zuerst runter.",
     "Ein magisches Objekt steht auf dem echten Portal: Nimm es dort zuerst runter.",
     "Diese Figur steht auf dem echten Portal: Nimm sie dort runter, um sie wegzunehmen.",
-    "%s steht auf dem echten Portal: Nimm die Figur dort runter, um einen anderen Skylander zu "
-    "spielen.",
+    "%s steht auf dem echten Portal: Nimm die Figur dort zuerst runter.",
     "%s bleibt auf dem echten Portal: Nur %s kommt dazu.",
     "Echtes Portal",
     "Abenteuer-Paket",
@@ -795,7 +794,7 @@ constexpr const char* kGerman[] = {
     "Weg, bis du einen neuen Durchlauf startest.",
     "In %s. F\xC3\xBCr diesen Durchlauf weg.",
     "In %s, auf Level %u. F\xC3\xBCr diesen Durchlauf weg.",
-    "Alle sind gefallen, der Durchlauf ist vorbei. Optionen > Spielmodus > Neuer Durchlauf f\xC3\xA4ngt neu an.",
+    "Alle sind gefallen, der Durchlauf ist vorbei.\nNeu anfangen: Optionen > Spielmodus > Neuer Durchlauf.",
     "Drei neue Elemente: Alle im Durchlauf sind weg, in allen sechs Spielen",
     "Dein Durchlauf wird gel\xC3\xB6scht, und alle sechs Spiele fangen wieder mit drei Elementen an. Das l\xC3\xA4sst "
     "sich nicht r\xC3\xBC" "ckg\xC3\xA4ngig machen.",
@@ -9960,11 +9959,10 @@ bool NotePortalDriverUnusable(const char* driver) {
   const std::string name = driver;
   g_app_context->CallInUIThreadDeferred([name] {
     ShowToast(menu_draw::GermanText()
-                  ? "Das Portal hat den Treiber \xE2\x80\x9E" + name +
-                        "\xE2\x80\x9C, den das Spiel nicht nutzen kann. In Zadig f\xC3\xBCr das Portal "
-                        "WinUSB w\xC3\xA4hlen."
-                  : "The portal has the " + name +
-                        " driver, which the game can't use. In Zadig, choose WinUSB for the portal.",
+                  ? "Das Spiel kann den Treiber des Portals nicht nutzen (" + name + ").\n"
+                        "W\xC3\xA4hl in Zadig WinUSB f\xC3\xBCr das Portal."
+                  : "The game can't use the portal's driver (" + name + ").\n"
+                        "In Zadig, choose WinUSB for the portal.",
               10.0f);
   });
   return true;
@@ -9974,10 +9972,10 @@ void NoteRealToyLeftOut(const std::string& name) {
   if (!g_app_context) return;
   g_app_context->CallInUIThreadDeferred([name] {
     ShowToast(menu_draw::GermanText()
-                  ? name + " steht schon \xC3\xBC" "ber das Men\xC3\xBC auf dem Portal: dort herunternehmen, "
-                           "dann die Figur neu auflegen"
-                  : name + " is already on the portal through the menu: take it off there, then put the "
-                           "toy on again",
+                  ? name + " steht schon \xC3\xBC" "ber das Men\xC3\xBC auf dem Portal.\n"
+                           "Nimm die Figur dort runter, dann stell sie neu auf."
+                  : name + " is already on the portal through the menu.\n"
+                           "Take it off there, then put the toy on again.",
               7.0f);
   });
 }
@@ -9990,8 +9988,8 @@ void NoteRealToySave(const std::string& name, bool saved) {
       ShowToast(name + (german ? ": Der letzte Spielstand ist jetzt auf der Figur." : ": the last save is on the toy now."),
                 5.0f);
     } else {
-      ShowToast(name + (german ? ": Der letzte Spielstand ist noch nicht auf der Figur. Stehen lassen oder wieder auflegen."
-                               : ": the last save isn't on the toy yet. Leave it on the portal, or put it back."),
+      ShowToast(name + (german ? ": Der letzte Spielstand ist noch nicht auf der Figur.\nLass sie stehen oder stell sie wieder auf."
+                               : ": the last save isn't on the toy yet.\nLeave it on the portal, or put it back."),
                 7.0f);
     }
   });
@@ -10034,8 +10032,8 @@ void NoteFigureSave(const std::filesystem::path& file, portal::SaveFailure failu
         break;
       default:
 #ifdef _WIN32
-        why = german ? "Windows l\xC3\xA4sst das Spiel nicht in den Ordner schreiben (Ransomware-Schutz?)"
-                     : "Windows doesn't let the game write into its folder (ransomware protection?)";
+        why = german ? "Windows sperrt den Ordner (Ransomware-Schutz?)"
+                     : "Windows blocks the folder (ransomware protection?)";
 #else
         why = german ? "das Spiel darf nicht in den Ordner schreiben" : "the game isn't allowed to write into its folder";
 #endif

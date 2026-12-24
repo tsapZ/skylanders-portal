@@ -470,19 +470,14 @@ bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& w
     game = ThisGame();
   }
   if (logic::HasSoulGem(game, name)) {
-    why = german ? fmt::format("{} ist in diesem Durchlauf noch gesperrt: Finde den Seelenstein.", name)
-                 : fmt::format("{} is locked in this run: find the Soul Gem.", name);
+    why = german ? fmt::format("{} ist noch gesperrt: Finde den Seelenstein.", name)
+                 : fmt::format("{} is still locked: find the Soul Gem.", name);
   } else if (logic::GemOrLevels(game, name)) {
-    why = german ? fmt::format("{} ist in diesem Durchlauf noch gesperrt: Finde den Seelenstein oder schlie\xC3\x9F"
-                               "e Level zum ersten Mal ab.",
-                               name)
-                 : fmt::format("{} is locked in this run: find the Soul Gem or finish levels for the first time.",
-                               name);
+    why = german ? fmt::format("{} ist noch gesperrt: Finde den Seelenstein oder schaff neue Level.", name)
+                 : fmt::format("{} is still locked: find the Soul Gem or finish new levels.", name);
   } else {
-    why = german ? fmt::format("{} ist in diesem Durchlauf noch gesperrt: Schlie\xC3\x9F"
-                               "e Level zum ersten Mal ab.",
-                               name)
-                 : fmt::format("{} is locked in this run: finish levels for the first time.", name);
+    why = german ? fmt::format("{} ist noch gesperrt: Schaff neue Level.", name)
+                 : fmt::format("{} is still locked: finish new levels.", name);
   }
   return true;
 }
@@ -501,10 +496,8 @@ bool CrystalLockedMessage(const portal::SkylanderInfo& sky, const portal::Figure
   const KnownClass* c = LockedCrystalClass(sky, stats);
   if (!c) return false;
   // A Sensei comes free by its Soul Gem or, without one in this game, with a first level finish.
-  why = german ? fmt::format("Dieser Imaginator ist in diesem Durchlauf noch gesperrt: Er braucht einen freien "
-                             "{}-Sensei.",
-                             c->name_de)
-               : fmt::format("This Imaginator is locked in this run: it needs a free {} Sensei.", c->name_en);
+  why = german ? fmt::format("Dieser Imaginator ist noch gesperrt: Er braucht einen freien {}-Sensei.", c->name_de)
+               : fmt::format("This Imaginator is still locked: it needs a free {} Sensei.", c->name_en);
   return true;
 }
 
