@@ -21,7 +21,8 @@ int DrawPlainTabs(ImDrawList* dl, ImVec2 a, float right, float size, const std::
 
 // The bar at the bottom that holds the buttons: morpheus284's options bar from Core of Light (assets/README.md), its ends
 // kept in shape. A plain dark bar when the picture couldn't be made.
-void DrawMenuBar(ImDrawList* dl, ImVec2 a, ImVec2 b);
+// `edge_height`: a bar of more than one line keeps the stone's edges as thick as on a bar of this height.
+void DrawMenuBar(ImDrawList* dl, ImVec2 a, ImVec2 b, float edge_height = 0);
 // Over the game's picture: dark enough that a menu of the game behind it (its pause menu has large white words)
 // doesn't get between the lines.
 inline constexpr ImU32 kBackdrop = IM_COL32(10, 17, 46, 240);

@@ -55,6 +55,7 @@
 #include "portal/menu_favourites.h"
 #include "portal/software/software_portal.h"
 #include "portal/swap_wheel.h"
+#include "portal/toast_text.h"
 #include "portal/trap_villain.h"
 #include "dev/input_script.h"
 #include "dev/where.h"
@@ -8675,11 +8676,13 @@ void ShowWishes() {
   });
 }
 
-// A short message at the top of the screen, fading out after two seconds.
+// A short message at the top of the screen: in lines of at most 60 % of its width, fading out after 2.4 seconds or more,
+// by its length (portal/toast_text.h).
 class Toast final : public rex::ui::ImGuiDialog {
  public:
   Toast(rex::ui::ImGuiDrawer* drawer, std::string text, std::function<void()> on_done, float seconds = 2.4f)
-      : ImGuiDialog(drawer), text_(std::move(text)), on_done_(std::move(on_done)), seconds_(seconds) {}
+      : ImGuiDialog(drawer), text_(std::move(text)), on_done_(std::move(on_done)),
+        seconds_(toast_text::Seconds(text_, seconds)) {}
 
  protected:
   void OnDraw(ImGuiIO& io) override {
@@ -8694,20 +8697,34 @@ class Toast final : public rex::ui::ImGuiDialog {
     // menu, which it often answers ("lift it off", the owner's test, 2026-11-11).
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const int first = dl->VtxBuffer.Size;
-    const ImVec2 ts = TextSize(BoldFont(), S(26), text_);
+    ImFont* const font = BoldFont();
+    const float letters = S(26);
+    const auto width_of = [&](std::string_view text) { return TextSize(font, letters, text).x; };
+    if (font != font_ || letters != letters_ || io.DisplaySize.x != width_) {
+      font_ = font, letters_ = letters, width_ = io.DisplaySize.x;
+      lines_ = toast_text::Lines(text_, 0.6f * width_, width_of);
+    }
+    float widest = 0;
+    for (const std::string& line : lines_) widest = std::max(widest, width_of(line));
+    const float line_height = TextSize(font, letters, "A").y, step = line_height * 1.25f;
+    const ImVec2 ts{widest, line_height + step * float(lines_.size() - 1)};
     const bool stone = NewLook();
     const float pad = S(stone ? 52 : 30);
     const float top = WishBarsTop() + (WishesShown() ? WishBarsHeight(g_wishes.All().size()) : 0);
     const ImVec2 a{(io.DisplaySize.x - ts.x) / 2 - pad, top};
     const ImVec2 b{a.x + ts.x + 2 * pad, a.y + ts.y + S(stone ? 32 : 24)};
     if (stone) {
-      DrawMenuBar(dl, a, b);
+      DrawMenuBar(dl, a, b, line_height + S(32));
     } else {
       dl->AddRectFilled(a, b, Rgba(16, 22, 60, 230), S(22));
       dl->AddRect(a, b, kGold, S(22), 0, S(3));
     }
-    Label(dl, BoldFont(), S(26), {a.x + pad, (a.y + b.y - ts.y) / 2}, kWhite, text_);
-    // Fades in over 0.15 s and out over the last 0.4 s of its own time (it was always 2.4 s).
+    float y = (a.y + b.y - ts.y) / 2;
+    for (const std::string& line : lines_) {
+      Label(dl, font, letters, {(io.DisplaySize.x - width_of(line)) / 2, y}, kWhite, line);
+      y += step;
+    }
+    // Fades in over 0.15 s and out over the last 0.4 s of its own time.
     FadeVertices(dl, first, std::min(t / 0.15f, (seconds_ - t) / 0.4f));
   }
 
@@ -8716,6 +8733,10 @@ class Toast final : public rex::ui::ImGuiDialog {
   std::function<void()> on_done_;
   float seconds_;
   Clock::time_point start_ = Clock::now();
+  // The lines for the font, letter size and screen width of the last frame.
+  std::vector<std::string> lines_;
+  ImFont* font_ = nullptr;
+  float letters_ = 0, width_ = 0;
 };
 
 void CloseOverviewIfOpen();  // below, with the overview

@@ -177,11 +177,23 @@ void DrawWindow(ImDrawList* dl, ImVec2 a, ImVec2 b) {
   DrawPanel(dl, a, b);
 }
 
-void DrawMenuBar(ImDrawList* dl, ImVec2 a, ImVec2 b) {
+void DrawMenuBar(ImDrawList* dl, ImVec2 a, ImVec2 b, float edge_height) {
   ImVec2 size;
   const ImTextureID bar = MenuBarTexture(size);
   if (!bar || size.x < 200 || size.y < 1) {
     dl->AddRectFilled(a, b, Rgba(20, 38, 78, 235), (b.y - a.y) / 4);
+    return;
+  }
+  if (edge_height > 0 && b.y - a.y > edge_height + 1) {
+    // Higher than one line: the upper and lower 48 of 110 pixels (the cut corners are in them) keep their shape too.
+    const float k = edge_height / size.y;
+    const float x[4] = {a.x, a.x + 90 * k, b.x - 90 * k, b.x}, u[4] = {0, 90 / size.x, 1 - 90 / size.x, 1};
+    const float y[4] = {a.y, a.y + 48 * k, b.y - 48 * k, b.y}, v[4] = {0, 48 / size.y, 1 - 48 / size.y, 1};
+    for (int row = 0; row < 3; ++row) {
+      for (int col = 0; col < 3; ++col) {
+        dl->AddImage(bar, {x[col], y[row]}, {x[col + 1], y[row + 1]}, {u[col], v[row]}, {u[col + 1], v[row + 1]});
+      }
+    }
     return;
   }
   // The ends (90 of 1811 pixels) keep their shape, the middle stretches.
