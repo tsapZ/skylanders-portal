@@ -26,9 +26,9 @@ namespace skylanders {
 
 namespace {
 
-// The toy's save has its own three seconds in it (portal_rex.cpp kToySaveLimit). Windows gives a program five when it
-// shuts down, and calls a window that is quiet for five not responding.
-constexpr std::chrono::milliseconds kClosingLimit{4500};
+// The toy's save has its own limits in these (portal_rex.cpp kToySaveLimit, kToySaveLongest). Windows gives a program five
+// seconds when it shuts down.
+constexpr std::chrono::milliseconds kClosingLimit{8500}, kHurryLimit{4500};
 
 // For tests: `close` in an input script closes the window as the player does; `quit` is a sudden end, like a crash.
 struct CloseCommand {
@@ -44,7 +44,7 @@ struct CloseCommand {
 LRESULT CALLBACK ShutdownWindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
   if (message == WM_QUERYENDSESSION) return TRUE;
   if (message == WM_ENDSESSION) {
-    if (wparam) FinishBeforeClosing("Windows shuts down");
+    if (wparam) FinishBeforeClosing("Windows shuts down", true);
     return 0;
   }
   return DefWindowProcW(window, message, wparam, lparam);
@@ -53,13 +53,13 @@ LRESULT CALLBACK ShutdownWindowProc(HWND window, UINT message, WPARAM wparam, LP
 
 }  // namespace
 
-void FinishBeforeClosing(const char* why) {
+void FinishBeforeClosing(const char* why, bool hurry) {
   static portal::FinishOnce once;
   static std::atomic<bool> said{false};
   const auto begin = std::chrono::steady_clock::now();
   const bool through = once.Run(
-      portal::ClosingWork{&FinishRealToySaves, &run::KeepHealth, &TurnRealPortalLightsOff},
-      kClosingLimit);
+      portal::ClosingWork{[hurry] { FinishRealToySaves(hurry); }, &run::KeepHealth, &TurnRealPortalLightsOff},
+      hurry ? kHurryLimit : kClosingLimit);
   if (said.exchange(true)) return;
   const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - begin);
   if (through) {

@@ -17,6 +17,8 @@ namespace skylanders::portal {
 namespace {
 
 // How long the real portal gets to answer a block read or write before it is asked again.
+// Close: a save whose last block arrived less than this ago is on its way (two tries of one block fit in).
+constexpr std::chrono::milliseconds kStillArriving{1000};
 constexpr auto kReplyTimeout = std::chrono::milliseconds(250);
 // Speaker switches in a row a portal that answered one before may leave unanswered before it counts as speakerless.
 constexpr int kSpeakerMissesAllowed = 3;
@@ -167,14 +169,19 @@ void RealPortalBridge::Step(PortalDevice* real) {
     if (!close_at_) {
       std::lock_guard lock(mu_);
       close_at_ = Now() + close_limit_;
+      close_longest_ = Now() + close_longest_limit_;
     }
     bool writing = false;
+    int arrived = 0;
     for (RealSlot& s : slots_) {
       if (s.phase != RealSlot::Phase::kMirrored) continue;
       s.save->Close();
       writing = writing || s.save->Writing();
+      arrived += s.save->arrived();
     }
-    if (writing && Now() < *close_at_) return;
+    if (arrived > close_arrived_) close_moved_ = Now();
+    close_arrived_ = arrived;
+    if (writing && (Now() < *close_at_ || (Now() < close_longest_ && Now() - close_moved_ < kStillArriving))) return;
     for (int slot = 0; slot < kMaxFigures; ++slot) {
       if (slots_[slot].phase == RealSlot::Phase::kMirrored) KeepUnsaved(slot);
     }
@@ -473,17 +480,18 @@ void RealPortalBridge::Tell(std::function<void()> say) {
   }
 }
 
-void RealPortalBridge::Close(std::chrono::milliseconds limit) {
+void RealPortalBridge::Close(std::chrono::milliseconds limit, std::chrono::milliseconds longest) {
   std::lock_guard lock(mu_);
   close_limit_ = limit;
+  close_longest_limit_ = std::max(limit, longest);
   closing_.store(true);
 }
 
-bool RealPortalBridge::CloseAndWait(std::chrono::milliseconds limit) {
-  Close(limit);
+bool RealPortalBridge::CloseAndWait(std::chrono::milliseconds limit, std::chrono::milliseconds longest) {
+  Close(limit, longest);
   std::unique_lock lock(mu_);
   // A little longer than the bridge gives itself, so it can keep what is missing.
-  return closed_cv_.wait_for(lock, limit + std::chrono::milliseconds(500), [&] { return closed_.load(); });
+  return closed_cv_.wait_for(lock, std::max(limit, longest) + std::chrono::milliseconds(500), [&] { return closed_.load(); });
 }
 
 void RealPortalBridge::SendNext() {

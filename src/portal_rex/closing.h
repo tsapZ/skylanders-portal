@@ -7,8 +7,9 @@ namespace skylanders {
 // Every game's OnWindowCloseRequested calls this, on the way of every ordinary end: the window's X, Alt+F4, F4's rows
 // that quit and restart the game, the script command `close`, a polite end by another program or the system. A toy being written
 // gets that save area whole, the real portal's lights go off, and the health of "No healing" is kept. Once, whoever calls
-// it first; at most 4.5 seconds, and a few milliseconds when no toy is being written. Any thread. `why` is for the log.
-void FinishBeforeClosing(const char* why);
+// it first; at most 8.5 seconds (`hurry`: 4.5), and a few milliseconds when no toy is being written. Any thread. `why` is
+// for the log.
+void FinishBeforeClosing(const char* why, bool hurry = false);
 
 // Windows shutting down or the user signing out closes no window, the program is just ended: does the same then. From
 // InstallPortal, once.

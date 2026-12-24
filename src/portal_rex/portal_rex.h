@@ -106,8 +106,8 @@ bool NotePortalDriverUnusable(const char* driver);
 bool RemoveFigureFromSlot(int slot);
 
 // When the game closes (FinishBeforeClosing, closing.h): a toy being written gets that save area whole (Automatic
-// mode, at most 3 seconds). Nothing without a real portal.
-void FinishRealToySaves();
+// mode, at most 3 seconds, 7 while its blocks still arrive and there is no hurry). Nothing without a real portal.
+void FinishRealToySaves(bool hurry);
 // And after that: a real USB portal gets every light the game set turned off,
 // as a console leaves it, so a Trap Team trap light doesn't stay on in the next game (Core of Light
 // #153). Nothing without a real portal.

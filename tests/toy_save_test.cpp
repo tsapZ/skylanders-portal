@@ -252,6 +252,7 @@ class Faulty final : public PortalDevice {
  public:
   void Write(const Report& report) override {
     if (dead && report[0] != 'R') return;
+    quiet_until = g_now + slow;
     dead = false;
     const int slot = report[1] & 0x0F, block = report[2];
     if (report[0] == 'W') {
@@ -280,7 +281,7 @@ class Faulty final : public PortalDevice {
     portal.Write(report);
   }
   Report Read() override {
-    if (dead) return Report{};
+    if (dead || g_now < quiet_until) return Report{};
     Report r{};
     if (answers.empty()) {
       r = portal.Read();
@@ -330,6 +331,8 @@ class Faulty final : public PortalDevice {
   int misread_block = -1, misreads = 0;  // so many reads of it come back with a wrong bit
   FigureData after_swap{};
   size_t writes_at_swap = 0;
+  std::chrono::milliseconds slow{0};  // until an answer comes
+  std::chrono::steady_clock::time_point quiet_until{};
   std::vector<int> writes;
   std::optional<int> unread;
   FigureData lifted{};
@@ -860,6 +863,27 @@ int main() {
     held += chain.arrived > arrived;  // told now
   }
   CHECK(held > 0);
+
+  // A slow portal: the whole half of a trap needs more than the limit, and gets it while its blocks still arrive, but not
+  // without `longest`, and never more than that.
+  for (const int longest : {0, 7000, 4000}) {
+    Player game = Player::SavedOnce(Kind::kTrap);
+    const FigureData before = game.figure;
+    Chain chain(NewDir());
+    chain.PutOn(game.figure);
+    chain.real.slow = longest == 4000 ? 150ms : 100ms;
+    chain.GameSaves(game.NextSave());
+    chain.Run(700ms);
+    CHECK(!chain.real.writes.empty());
+    chain.bridge->Close(3000ms, std::chrono::milliseconds(longest));
+    const auto from = g_now;
+    for (; !chain.bridge->Closed() && g_now - from < 9000ms; g_now += 1ms) chain.bridge->Step(&chain.real);
+    const auto took = g_now - from;
+    CHECK(chain.bridge->Closed());
+    CHECK((chain.real.Toy() == game.figure) == (longest == 7000));
+    CHECK(took > (longest == 4000 ? 3900ms : longest ? 3100ms : 2900ms) && took <= std::chrono::milliseconds(longest ? longest : 3000) + 10ms);
+    CHECK(KeepsASave(before, chain.real.Toy(), game));
+  }
 
   // A block that won't take while the game closes: no longer than the limit, and what is missing is kept.
   {

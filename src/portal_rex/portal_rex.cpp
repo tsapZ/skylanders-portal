@@ -110,6 +110,9 @@ std::atomic<bool> g_bridge_has_real{false};
 // Before a mode change or the end of the game: a save area on its way to a toy gets this long. A whole one takes about
 // half a second; longer only while the portal keeps refusing a block.
 constexpr std::chrono::milliseconds kToySaveLimit{3000};
+// Closing the window goes on a little longer while the portal still takes block after block: a trap's whole half has up to
+// 21 of them, and the real one measured needs 0.13 s for each (2026-12-24), a slower one runs over the three seconds.
+constexpr std::chrono::milliseconds kToySaveLongest{7000};
 
 // The game's last ready ('R') and activate ('A') commands, whichever portal they went to. A portal
 // made by a live portal_mode switch starts switched off, and the game, which set its portal up long
@@ -1344,9 +1347,9 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path) {
   return true;
 }
 
-void FinishRealToySaves() {
+void FinishRealToySaves(bool hurry) {
   portal::RealPortalBridge* bridge = g_bridge.load();
-  if (bridge && g_bridge_has_real.load() && !bridge->CloseAndWait(kToySaveLimit)) {
+  if (bridge && g_bridge_has_real.load() && !bridge->CloseAndWait(kToySaveLimit, hurry ? kToySaveLimit : kToySaveLongest)) {
     REXLOG_WARN("Hybrid portal: closing without waiting any longer for the toy's save");
   }
 }

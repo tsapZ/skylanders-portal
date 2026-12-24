@@ -98,6 +98,7 @@ class ToySave {
   bool TakePlan() { return std::exchange(plan_, false); }
   // An area is begun and not whole.
   bool InArea() const { return area_.has_value(); }
+  int arrived() const { return arrived_; }  // blocks read back as written, so far
   const FigureData& toy() const { return toy_; }
   int failed_block() const { return failed_block_; }
   // What happened since the last call.
@@ -142,6 +143,7 @@ class ToySave {
   int wrong_ = -1;                  // a block that came back wrong, until the toy was looked at again
   int block_ = -1;                  // the block of the last write or read back
   int tries_ = 0, reads_ = 0, round_ = 0;
+  int arrived_ = 0;
   bool waiting_ = false;  // given up, until pause_
   Clock::time_point pause_{};
   int failed_block_ = -1;
