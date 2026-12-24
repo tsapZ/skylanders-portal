@@ -124,6 +124,7 @@ add_library(skylanders_portal_core STATIC
     src/portal/prompt_icons.cpp
     src/portal/prompt_tables.cpp
     src/portal/run_logic.cpp
+    src/portal/save_area.cpp
     src/portal/save_medals.cpp
     src/portal/settings_lines.cpp
     src/portal/soul_gem_cache.cpp
