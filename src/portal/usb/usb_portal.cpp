@@ -139,7 +139,17 @@ UsbPortal::UsbPortal() : traffic_("usb", [](const std::string& line) { REXLOG_IN
   if (list_devices) LogPortalDrivers();
 #endif
   if (hid_init() != 0) return;
+  // Taken before the open: two games on one HID portal would write to the same toy by turns (portal_claim.h). Only the
+  // third refusal in a row is worth a line: another game that looks for a portal has the claim for a moment, too.
+  static std::atomic<int> refused{0};
+  const bool ours = claim_.Take();
+  if (ours) {
+    refused.store(0);
+  } else if (refused.fetch_add(1) == 2) {
+    REXLOG_WARN("Portal (usb): another game is using the real portal; this one leaves it alone until that one is closed");
+  }
   for (const auto& [vendor_id, product_id] : kKnownPortals) {
+    if (!ours) break;
     device_ = hid_open(vendor_id, product_id, nullptr);
     if (device_ != nullptr) {
       vendor_id_ = vendor_id;
@@ -147,6 +157,7 @@ UsbPortal::UsbPortal() : traffic_("usb", [](const std::string& line) { REXLOG_IN
       break;
     }
   }
+  if (device_ == nullptr) claim_.Release();
   // No HID portal: a PS3 / Wii / Wii U one may have the WinUSB driver instead (Zadig, for Dolphin's or
   // Cemu's passthrough; Device Manager calls it "Spyro Porta" then, Core of Light #58).
   if (device_ == nullptr) {
@@ -188,6 +199,7 @@ UsbPortal::~UsbPortal() {
 
 void UsbPortal::CloseDevice() {
   if (winusb_) winusb_->Close();
+  claim_.Release();
 }
 
 void UsbPortal::SendRaw(const Report& report) {

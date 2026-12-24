@@ -120,6 +120,7 @@ add_library(skylanders_portal_core STATIC
     src/portal/health_ledger.cpp
     src/portal/old_portal_light.cpp
     src/portal/player_ring.cpp
+    src/portal/portal_claim.cpp
     src/portal/portal_mode.cpp
     src/portal/problem_report_text.cpp
     src/portal/prompt_icons.cpp
@@ -156,7 +157,7 @@ endif()
 
 if(SKYLANDERS_PORTAL_TESTS)
     enable_testing()
-    foreach(t portal_framing_test portal_mode_test software_portal_test figure_file_test
+    foreach(t portal_framing_test portal_claim_test portal_mode_test software_portal_test figure_file_test
               figure_catalog_test figure_crypto_test figure_stats_test audio_test xam_bridge_test
               trap_villain_test g726_test figure_info_test real_portal_bridge_test toy_save_test traffic_log_test
               old_portal_light_test prompt_icons_test run_logic_test save_medals_test soul_gem_names_test mod_list_test

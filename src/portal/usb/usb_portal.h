@@ -17,6 +17,7 @@
 #include <hidapi.h>
 
 #include "portal/audio.h"
+#include "portal/portal_claim.h"
 #include "portal/portal_device.h"
 #include "portal/traffic_log.h"
 
@@ -56,7 +57,7 @@ class UsbPortal final : public PortalDevice {
   // Opens the first connected device matching kKnownPortals, in the order listed. Check IsOpen()
   // before installing this as the active portal -- construction never throws; it logs
   // which portal it opened, or the vendor's HID devices when none. The caller decides what to do
-  // if no matching device was found.
+  // if no matching device was found. A HID portal another game of ours has open isn't opened (portal_claim.h).
   UsbPortal();
   ~UsbPortal() override;
 
@@ -112,7 +113,8 @@ class UsbPortal final : public PortalDevice {
   bool SeemsDisconnected() const { return consecutive_errors_.load() >= kDisconnectThreshold; }
 
   // For a portal given up but, like every portal, never freed: a WinUSB one lets go of the device, else the
-  // next UsbPortal can't open it (Core of Light #277). A HID one stays open: Windows shares those.
+  // next UsbPortal can't open it (Core of Light #277). A HID one stays open: Windows shares those; only the claim on it is
+  // given back.
   void CloseDevice();
 
   // Best-effort full figure data for `slot`, built the same passive way as FigurePresent/
@@ -180,6 +182,7 @@ class UsbPortal final : public PortalDevice {
   // The game's commands and what it got back, in plain lines for a player's log (traffic_log.h).
   PortalTrafficLog traffic_;
 
+  PortalClaim claim_;  // held while device_ is in use
   hid_device* device_ = nullptr;
   // Instead of device_: a 1430:0150 portal on the WinUSB driver (Zadig, for Dolphin or Cemu; Core of
   // Light #58), which hidapi can't open. Same reports, see winusb_portal_io.h.
