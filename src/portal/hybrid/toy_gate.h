@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "portal/figure_catalog.h"
+#include "portal/figure_info.h"
 #include "portal/portal_device.h"
 
 namespace skylanders::portal {
@@ -49,6 +50,28 @@ struct ToyVerdict {
   ToyAnswer answer = ToyAnswer::kIn;
 };
 
+// Whose a toy is. `on`: for each player the figures the menu counts as theirs, a Swapper's half as that, any other kNone.
+using FiguresOn = std::vector<std::vector<SwapperHalf>>;
+// A player whose toy the gate let in, and when.
+struct ToyTaken {
+  uint32_t player = 0;
+  std::chrono::steady_clock::time_point since{};
+};
+// The portal menu open now.
+struct ToyMenu {
+  uint32_t player = 0;
+  std::chrono::steady_clock::time_point since{};
+};
+// The other half of a Swapper is on, and none like this one.
+bool LacksHalf(SwapperHalf half, const std::vector<SwapperHalf>& on);
+// Without rules (no run), no menu open: a player with an opposite half on gets a half, else the first player with nothing
+// on; nobody when every player has a figure.
+std::optional<uint32_t> PlayerOfToy(SwapperHalf half, const FiguresOn& on);
+// With rules: the open menu's player, who is waiting for a toy, unless one was let in for them since it opened; else the
+// player who lacks exactly this half; else the first one with nothing on and no toy let in.
+std::optional<uint32_t> PlayerOfToy(SwapperHalf half, const FiguresOn& on, const std::vector<ToyTaken>& taken,
+                                    const std::optional<ToyMenu>& menu);
+
 class ToyGate {
  public:
   using Clock = std::chrono::steady_clock;
@@ -61,8 +84,8 @@ class ToyGate {
     std::function<Lock(const RealToy& toy, const SkylanderInfo& sky, std::string& why)> locked;
     // Out of health until the level ends.
     std::function<bool(const SkylanderInfo& sky, std::string& why)> rests;
-    // Whose Skylander the toy will be. `taken`: players who have, or are about to get, a toy the gate let in.
-    std::function<uint32_t(const SkylanderInfo& sky, const std::vector<uint32_t>& taken)> player;
+    // Whose Skylander the toy will be (PlayerOfToy). `taken`: players who have, or are about to get, a toy the gate let in.
+    std::function<uint32_t(const SkylanderInfo& sky, const std::vector<ToyTaken>& taken)> player;
     // The player has another Skylander on (the other half of a Swapper isn't one) or a menu is open.
     std::function<bool(uint32_t player, const SkylanderInfo& sky)> busy;
     // The player's team for this level has no room for a Skylander led by `lead`.
@@ -91,8 +114,10 @@ class ToyGate {
     uint32_t uid = 0;
     std::optional<uint32_t> player;  // whose it is, from the first time it was judged
     bool admitted = false;
+    Clock::time_point admitted_at{};
     bool refused = false;            // was kept out in this placing
     bool told = false;
+    std::string why;                 // what was told
   };
   struct Member {
     const RealToy* toy = nullptr;
@@ -104,8 +129,9 @@ class ToyGate {
 
   void Pair(std::vector<Member>& halves);
   // One Skylander: a toy, or a Swapper's two halves with the top first.
-  void JudgeOne(std::vector<Member*>& members, std::vector<uint32_t>& taken, Clock::time_point now);
-  void Tell(Member& member, const std::string& why);
+  void JudgeOne(std::vector<Member*>& members, std::vector<ToyTaken>& taken, Clock::time_point now);
+  // Once for each placing, and a Swapper's two halves are told the same thing once.
+  void Tell(const std::vector<Member*>& members, Member& member, const std::string& why);
 
   Rules rules_;
   std::map<uint64_t, Seen> seen_;  // by placing

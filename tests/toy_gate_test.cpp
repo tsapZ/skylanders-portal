@@ -157,9 +157,9 @@ struct Table {
             return tired.contains(std::string(CharacterName(sky)));
           },
       .player =
-          [this](const SkylanderInfo&, const std::vector<uint32_t>& taken) {
+          [this](const SkylanderInfo&, const std::vector<ToyTaken>& taken) {
             for (const uint32_t p : free_players) {
-              if (std::find(taken.begin(), taken.end(), p) == taken.end()) return p;
+              if (std::none_of(taken.begin(), taken.end(), [&](const ToyTaken& t) { return t.player == p; })) return p;
             }
             return 0u;
           },
@@ -500,6 +500,19 @@ int main() {
     CHECK(!t.bridge->HoldsBack(uid));
   }
 
+  // The two halves of one locked Swapper put on one after the other, either first: the same message once.
+  for (const bool top_first : {false, true}) {
+    Table t(dir());
+    t.locked = {name_a};
+    t.real.portal.PlaceFigure(0, Toy(top_first ? top_a : bottom_a, 65));
+    t.RunFor(milliseconds(1000));
+    CHECK(t.said.size() == 1);
+    t.real.portal.PlaceFigure(1, Toy(top_first ? bottom_a : top_a, 66));
+    t.RunFor(milliseconds(3000));
+    CHECK(t.said.size() == 1);
+    CHECK(t.Count() == 0);
+  }
+
   // An answer from before the run was ended doesn't take the toy off when the next one starts.
   {
     Table t(dir());
@@ -514,6 +527,32 @@ int main() {
     t.on = true;
     t.RunFor(milliseconds(5000));
     CHECK(t.Count() == 1);
+  }
+
+  // Whose a toy is.
+  {
+    using enum SwapperHalf;
+    const auto at = [](int second) { return std::chrono::steady_clock::time_point(std::chrono::seconds(second)); };
+    const FiguresOn nobody{{}, {}, {}, {}};
+    const FiguresOn first{{kNone}, {}, {}, {}};
+    // A menu is open: its player's, though a toy was let in for them before it opened (and put away since, or still on).
+    CHECK(PlayerOfToy(kNone, nobody, {{0, at(5)}}, ToyMenu{0, at(10)}) == 0u);
+    CHECK(PlayerOfToy(kNone, first, {{0, at(5)}}, ToyMenu{0, at(10)}) == 0u);
+    CHECK(PlayerOfToy(kNone, first, {{0, at(5)}}, ToyMenu{1, at(10)}) == 1u);
+    // The second of two toys put on under the open menu is another player's.
+    CHECK(PlayerOfToy(kNone, nobody, {{0, at(11)}}, ToyMenu{0, at(10)}) == 1u);
+    // No menu: a toy let in counts before the menu knows of it.
+    CHECK(PlayerOfToy(kNone, nobody, {{0, at(5)}}, std::nullopt) == 1u);
+    CHECK(PlayerOfToy(kNone, nobody, {}, std::nullopt) == 0u);
+    // A whole Swapper lacks no half.
+    CHECK(PlayerOfToy(kTop, {{kTop, kBottom}, {}}, {}, std::nullopt) == 1u);
+    CHECK(PlayerOfToy(kTop, {{kNone}, {kBottom}}, {}, std::nullopt) == 1u);
+    // Without a run as it always was: the first player with an opposite half on, else the first with nothing on.
+    CHECK(PlayerOfToy(kTop, {{kTop, kBottom}, {}}) == 0u);
+    CHECK(PlayerOfToy(kTop, {{kNone}, {kBottom}}) == 1u);
+    CHECK(PlayerOfToy(kTop, {{kTop}, {}}) == 1u);
+    CHECK(PlayerOfToy(kNone, {{kTop}, {}}) == 1u);
+    CHECK(PlayerOfToy(kNone, {{kNone}, {kNone}}) == std::nullopt);
   }
 
   // Both halves of a Swapper are one Skylander.

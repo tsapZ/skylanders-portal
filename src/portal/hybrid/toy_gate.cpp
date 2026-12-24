@@ -8,6 +8,43 @@
 
 namespace skylanders::portal {
 
+bool LacksHalf(SwapperHalf half, const std::vector<SwapperHalf>& on) {
+  if (half == SwapperHalf::kNone || std::find(on.begin(), on.end(), half) != on.end()) return false;
+  return std::any_of(on.begin(), on.end(), [](SwapperHalf other) { return other != SwapperHalf::kNone; });
+}
+
+std::optional<uint32_t> PlayerOfToy(SwapperHalf half, const FiguresOn& on) {
+  for (uint32_t player = 0; half != SwapperHalf::kNone && player < on.size(); ++player) {
+    if (std::any_of(on[player].begin(), on[player].end(),
+                    [&](SwapperHalf other) { return other != SwapperHalf::kNone && other != half; })) {
+      return player;
+    }
+  }
+  for (uint32_t player = 0; player < on.size(); ++player) {
+    if (on[player].empty()) return player;
+  }
+  return std::nullopt;
+}
+
+std::optional<uint32_t> PlayerOfToy(SwapperHalf half, const FiguresOn& on, const std::vector<ToyTaken>& taken,
+                                    const std::optional<ToyMenu>& menu) {
+  if (menu && std::none_of(taken.begin(), taken.end(), [&](const ToyTaken& t) {
+        return t.player == menu->player && t.since >= menu->since;
+      })) {
+    return menu->player;
+  }
+  for (uint32_t player = 0; player < on.size(); ++player) {
+    if (LacksHalf(half, on[player])) return player;
+  }
+  for (uint32_t player = 0; player < on.size(); ++player) {
+    if (on[player].empty() &&
+        std::none_of(taken.begin(), taken.end(), [&](const ToyTaken& t) { return t.player == player; })) {
+      return player;
+    }
+  }
+  return std::nullopt;
+}
+
 std::optional<uint32_t> ToyGate::PlayerOf(uint32_t uid) const {
   for (const auto& [placing, seen] : seen_) {
     if (seen.uid == uid && seen.admitted) return seen.player;
@@ -15,9 +52,13 @@ std::optional<uint32_t> ToyGate::PlayerOf(uint32_t uid) const {
   return std::nullopt;
 }
 
-void ToyGate::Tell(Member& member, const std::string& why) {
+void ToyGate::Tell(const std::vector<Member*>& members, Member& member, const std::string& why) {
   if (member.seen->told) return;
+  const bool said = std::any_of(members.begin(), members.end(),
+                                [&](const Member* m) { return m->seen->told && m->seen->why == why; });
   member.seen->told = true;
+  member.seen->why = why;
+  if (said) return;
   if (!why.empty()) rules_.say(*member.sky, why);
 }
 
@@ -40,7 +81,7 @@ void ToyGate::Pair(std::vector<Member>& halves) {
   }
 }
 
-void ToyGate::JudgeOne(std::vector<Member*>& members, std::vector<uint32_t>& taken, Clock::time_point now) {
+void ToyGate::JudgeOne(std::vector<Member*>& members, std::vector<ToyTaken>& taken, Clock::time_point now) {
   const auto keep_out = [&](bool also_in_game, bool refused = true) {
     for (Member* m : members) {
       if (m->toy->in_game && !also_in_game) continue;
@@ -68,7 +109,7 @@ void ToyGate::JudgeOne(std::vector<Member*>& members, std::vector<uint32_t>& tak
     const Lock lock = rules_.locked(*m->toy, *m->sky, why);
     if (lock == Lock::kLocked) {
       keep_out(true);
-      Tell(*m, why);
+      Tell(members, *m, why);
       return;
     }
     if (lock == Lock::kReadAll && !m->toy->in_game) {
@@ -92,7 +133,7 @@ void ToyGate::JudgeOne(std::vector<Member*>& members, std::vector<uint32_t>& tak
     std::string why;
     if (!rules_.rests(*m->sky, why)) continue;
     keep_out(false);
-    Tell(*m, why);
+    Tell(members, *m, why);
     return;
   }
 
@@ -101,7 +142,7 @@ void ToyGate::JudgeOne(std::vector<Member*>& members, std::vector<uint32_t>& tak
   if (std::string why; rules_.team_full(*player, *lead.sky, why)) {
     const bool sure = !lone_half || now - lead.seen->since >= kHalfWait;
     keep_out(false, sure);
-    if (sure) Tell(lead, why);
+    if (sure) Tell(members, lead, why);
     return;
   }
 
@@ -114,10 +155,11 @@ void ToyGate::JudgeOne(std::vector<Member*>& members, std::vector<uint32_t>& tak
 
   for (Member* m : comes) {
     m->seen->admitted = true;
+    m->seen->admitted_at = now;
     m->seen->refused = false;
     m->seen->told = false;  // refused again later (a new run): said again
   }
-  taken.push_back(*player);
+  taken.push_back({*player, now});
   // A lone half can't be played; it counts with its other half.
   if (!lone_half) rules_.joined(*player, *lead.sky);
 }
@@ -126,7 +168,7 @@ std::vector<ToyVerdict> ToyGate::Judge(const std::vector<RealToy>& toys, Clock::
   std::erase_if(seen_, [&](const auto& entry) {
     return std::none_of(toys.begin(), toys.end(), [&](const RealToy& toy) { return toy.placing == entry.first; });
   });
-  std::vector<uint32_t> taken;  // players with a toy let in, also one the game has: the menu may not know of it yet
+  std::vector<ToyTaken> taken;  // players with a toy let in, also one the game has: the menu may not know of it yet
   const bool more_to_read = std::any_of(toys.begin(), toys.end(), [](const RealToy& toy) { return !toy.ready; });
   std::vector<Member> members;
   std::vector<ToyVerdict> verdicts;
@@ -144,7 +186,7 @@ std::vector<ToyVerdict> ToyGate::Judge(const std::vector<RealToy>& toys, Clock::
       it->second.uid = uint32_t(toy.data[0]) | uint32_t(toy.data[1]) << 8 | uint32_t(toy.data[2]) << 16 |
                        uint32_t(toy.data[3]) << 24;
     }
-    if (it->second.admitted && it->second.player) taken.push_back(*it->second.player);
+    if (it->second.admitted && it->second.player) taken.push_back({*it->second.player, it->second.admitted_at});
     members.push_back({&toy, sky, &it->second, ToyAnswer::kOut});
   }
   // In the order they were put on.

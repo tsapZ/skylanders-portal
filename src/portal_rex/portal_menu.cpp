@@ -3951,6 +3951,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   }
 
   uint32_t user() const { return user_; }
+  Clock::time_point opened_at() const { return opened_at_; }
   bool auto_opened() const { return auto_opened_; }
   bool revealed() const { return revealed_; }
   bool wants_back() const { return wants_back_; }
@@ -8339,6 +8340,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   bool keyboard_;
   bool auto_opened_;
   bool quick_ = false;  // a quick swap: never shown
+  const Clock::time_point opened_at_ = Clock::now();
   bool own_input_only_ = false;  // and it holds back this player's controllers alone (SetUserHidden)
   std::optional<Element> companion_request_;  // the game asked for a companion when it opened
   bool stays_on_ = false;  // the player's Skylander wasn't lifted on open (a companion request, KeepSkylanderOn...)
@@ -10112,41 +10114,19 @@ void AutoOpenPortalMenuForPlayerWithoutFigure() {
 
 namespace {
 
-// Whether this player lacks exactly `sky`'s half of a Swapper: the other half is on, one like it isn't. `slot`: not looked
-// at (its own).
-bool LacksHalf(uint32_t user, const SkylanderInfo& sky, int slot) {
+// The figures of every player for PlayerOfToy (portal/hybrid/toy_gate.h), without the one in `slot`. Only slots given to
+// them: PlayerSkylanderSlots calls every other figure player 1's, also one from a friend's linked copy of the game.
+portal::FiguresOn FiguresOfPlayers(int slot = -1) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
-  const SwapperHalf half = portal::GetSwapperHalf(sky);
-  if (!software || half == SwapperHalf::kNone) return false;
-  bool other_half = false;
-  for (int s : g_player_slots[user]) {
-    const SkylanderInfo* other = s != slot && software->HasFigure(s) ? FigureIn(s) : nullptr;
-    const SwapperHalf has = other ? portal::GetSwapperHalf(*other) : SwapperHalf::kNone;
-    if (has == half) return false;  // a whole one already: this half is another player's
-    if (has != SwapperHalf::kNone) other_half = true;
+  portal::FiguresOn on(g_player_slots.size());
+  for (size_t u = 0; software && u < on.size(); ++u) {
+    for (int s : g_player_slots[u]) {
+      if (s == slot || !software->HasFigure(s)) continue;
+      const SkylanderInfo* sky = FigureIn(s);
+      on[u].push_back(sky ? portal::GetSwapperHalf(*sky) : SwapperHalf::kNone);
+    }
   }
-  return other_half;
-}
-
-// Whether this player has a figure in a slot of theirs other than `slot`. Only slots given to them: PlayerSkylanderSlots
-// calls every other figure player 1's, also one from a friend's linked copy of the game.
-bool HasOtherFigure(uint32_t user, int slot) {
-  portal::SoftwarePortal* software = GetSoftwarePortal();
-  return software && std::any_of(g_player_slots[user].begin(), g_player_slots[user].end(),
-                                 [&](int s) { return s != slot && software->HasFigure(s); });
-}
-
-// hybrid: whose a Skylander from the real portal is when no menu is open: the player's with the other half for a swapper
-// half, else the first player's without a figure and not in `taken`; nobody's when every player has one. `slot`: where
-// it arrived, -1 before that.
-std::optional<uint32_t> RealToyPlayer(const SkylanderInfo& sky, int slot, const std::vector<uint32_t>& taken = {}) {
-  for (uint32_t u = 0; u < g_player_slots.size(); ++u) {
-    if (LacksHalf(u, sky, slot)) return u;
-  }
-  for (uint32_t u = 0; u < g_player_slots.size(); ++u) {
-    if (!HasOtherFigure(u, slot) && std::find(taken.begin(), taken.end(), u) == taken.end()) return u;
-  }
-  return std::nullopt;
+  return on;
 }
 
 // The run's rules for the toys on the real portal (portal/hybrid/toy_gate.h): the menu's own for its figures, with its
@@ -10176,13 +10156,15 @@ portal::ToyGate& RealToyGate() {
             return true;
           },
       .player =
-          [](const SkylanderInfo& sky, const std::vector<uint32_t>& taken) {
-            if (g_menu && std::find(taken.begin(), taken.end(), g_menu->user()) == taken.end()) return g_menu->user();
-            return RealToyPlayer(sky, -1, taken).value_or(0);
+          [](const SkylanderInfo& sky, const std::vector<portal::ToyTaken>& taken) {
+            std::optional<portal::ToyMenu> menu;
+            if (g_menu) menu = portal::ToyMenu{g_menu->user(), g_menu->opened_at()};
+            return portal::PlayerOfToy(portal::GetSwapperHalf(sky), FiguresOfPlayers(), taken, menu).value_or(0);
           },
       .busy =
           [](uint32_t user, const SkylanderInfo& sky) {
-            return g_menu || (HasOtherFigure(user, -1) && !LacksHalf(user, sky, -1));
+            const std::vector<SwapperHalf> on = FiguresOfPlayers()[user];
+            return g_menu || (!on.empty() && !portal::LacksHalf(portal::GetSwapperHalf(sky), on));
           },
       .team_full = [](uint32_t user, const SkylanderInfo& lead,
                       std::string& why) { return run::TeamRefuses(user, lead, German(), why); },
@@ -10219,9 +10201,9 @@ void JudgeRealToys(const std::vector<portal::RealToy>& toys) {
 }
 
 // hybrid: a figure from the real portal arrived in `slot`. A Skylander belongs to the player whose
-// menu is open (the game waits for that player's figure, and the menu closes), else to the one
-// RealToyPlayer finds; with a run on, to the one its rules were asked for. Items and sidekicks
-// belong to no one, as from the menu.
+// menu is open (the game waits for that player's figure, and the menu closes), else to the player
+// with the other half for a swapper half, else to the first player without a figure; with a run on,
+// to the one its rules were asked for. Items and sidekicks belong to no one, as from the menu.
 void RealFigureArrived(int slot) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   const SkylanderInfo* sky = FigureIn(slot);
@@ -10234,7 +10216,11 @@ void RealFigureArrived(int slot) {
     owner = g_menu->user();
     g_menu->RealFigurePlaced();
   }
-  if (!owner) owner = RealToyPlayer(*sky, slot);
+  if (!owner) {
+    const SwapperHalf half = portal::GetSwapperHalf(*sky);
+    const portal::FiguresOn on = FiguresOfPlayers(slot);
+    owner = run::AnyRule() ? portal::PlayerOfToy(half, on, {}, std::nullopt) : portal::PlayerOfToy(half, on);
+  }
   for (auto& slots : g_player_slots) slots.erase(std::remove(slots.begin(), slots.end(), slot), slots.end());
   if (!owner) return;
   g_player_slots[*owner].push_back(slot);
