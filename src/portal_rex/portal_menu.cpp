@@ -3959,6 +3959,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         menu_input::SetMenuOwner(user_);
         REXLOG_INFO("Portal menu: only player {}'s controllers are the menu's, the others play on", player_ + 1);
       }
+      // The mouse goes with the keyboard, also when that isn't a controller of its own.
+      mouse_steers_ = keyboard_ || menu_input::KeyboardUser() == user_;
+      menu_input::SetMenuSteeredBy(user_, device_, mouse_steers_);
     }
     // The keyboard steers the menu of the player it plays as.
     const std::optional<DeviceId> keyboard = menu_input::KeyboardDevice();
@@ -4138,6 +4141,28 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       REXLOG_INFO("Portal menu: player {} was a co-op guest who is gone; the menu closes", player_ + 1);
       StartCancel();
     }
+    // This player's controller dropped out and somebody else waits for the game: as with B, after a moment for it to come
+    // back. Alone with the menu it stays open, so the game doesn't go on without a controller.
+    if (state_ == State::kWaiting || state_ == State::kDone || keyboard_ || !menu_input::MenuLeftAlone(user_, device_)) {
+      alone_since_.reset();
+    } else if (!alone_since_) {
+      alone_since_ = Clock::now();
+    } else if (Clock::now() - *alone_since_ >= std::chrono::seconds(5)) {
+      REXLOG_INFO("Portal menu: player {}'s controller is gone; the menu closes for the others", player_ + 1);
+      StartCancel();
+    }
+    // Somebody else's mouse does nothing in here.
+    struct QuietMouse {
+      ImGuiIO& io;
+      const bool quiet, clicked = io.MouseClicked[0];
+      const float wheel = io.MouseWheel;
+      QuietMouse(ImGuiIO& i, bool q) : io(i), quiet(q) {
+        if (quiet) io.MouseClicked[0] = false, io.MouseWheel = 0;
+      }
+      ~QuietMouse() {
+        if (quiet) io.MouseClicked[0] = clicked, io.MouseWheel = wheel;
+      }
+    } quiet_mouse(io, !mouse_steers_);
     // The game asks for a trap or a vehicle since this menu opened: what is chosen goes on at once, as in a menu opened
     // after the request, and the game isn't in its pause menu (it couldn't ask from there), so no B when this one closes.
     if (!companion_request_) {
@@ -4393,17 +4418,14 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   bool MouseSelects(ImVec2 a, ImVec2 b) const {
     const ImGuiIO& io = ImGui::GetIO();
-    return mouse_moved_ && ImGui::IsMouseHoveringRect(a, b) &&
+    return mouse_steers_ && mouse_moved_ && ImGui::IsMouseHoveringRect(a, b) &&
            (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f);
   }
 
   Actions ReadActions() {
     Actions actions;
-    // Every controller of this player steers the menu: the one that opened it and any other.
-    std::vector<DeviceId> pads = menu_input::PadsOfUser(user_);
-    if (!keyboard_ && std::find(pads.begin(), pads.end(), device_) == pads.end()) {
-      pads.push_back(device_);
-    }
+    // Every controller of this player steers the menu, and nobody else's.
+    const std::vector<DeviceId> pads = menu_input::MenuPads(user_, device_);
     bool pads_released = true;
     for (DeviceId id : pads) {
       const std::optional<rex::input::X_INPUT_GAMEPAD> pad = menu_input::ReadPad(id);
@@ -8619,6 +8641,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   bool still_picture_ = false;  // and it did so by holding its frames, not with Start (portal_menu_still_picture)
   bool choosing_companion_ = false;           // the version list is a companion's
   bool keyboard_controls_ = false;
+  bool mouse_steers_ = true;
+  std::optional<Clock::time_point> alone_since_;  // MenuLeftAlone
   bool software_ = false;
   bool asks_ = false;  // AsksForToys: A asks for the host's toy
   bool revealed_ = true;
@@ -11383,10 +11407,10 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
                         });
   rex::ui::RegisterBind("bind_portal_menu", "F6",
                         "Open or close the portal menu for the keyboard's player", [] {
-                          if (g_menu && !g_menu->revealed()) {
+                          if (g_menu && !g_menu->revealed() && menu_input::KeyboardSteersMenu()) {
                             g_menu->Reveal();  // pressed again while it waits hidden: now (#160)
                           } else if (g_menu) {
-                            g_menu->Cancel();
+                            if (menu_input::KeyboardSteersMenu()) g_menu->Cancel();
                           } else if (menu_input::MenuOpen()) {
                             // Another menu (the player menu) is open.
                           } else if (auto keyboard = menu_input::KeyboardDevice()) {

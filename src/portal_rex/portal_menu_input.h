@@ -88,6 +88,20 @@ bool MenuOpen();
 // An open menu that is this player's alone (guest user index): only their controllers are kept from the game, the others
 // play on. Right after SetMenuOpen(true); SetMenuOpen(false) ends it.
 void SetMenuOwner(uint32_t user);
+// Who steers the open menu, the others can't: the controllers that play as `user`, else the one that opened it (one in
+// "Not playing"), and with `keyboard` the keyboard and mouse. While it is open nobody else's settings buttons close it
+// either. Right after SetMenuOpen(true); SetMenuOpen(false) ends it. Without it (the player menu, the portal overview)
+// everybody steers.
+void SetMenuSteeredBy(uint32_t user, rex::input::DeviceId opener, bool keyboard);
+// The controllers that steer a menu of this player's (SetMenuSteeredBy).
+std::vector<rex::input::DeviceId> MenuPads(uint32_t user, rex::input::DeviceId opener);
+// None of them is connected any more and the keyboard isn't this player's, while somebody else on this PC plays: for them
+// the game stands still behind a menu nobody can close.
+bool MenuLeftAlone(uint32_t user, rex::input::DeviceId opener);
+// The keyboard may act on the open menu (F4, F6): no menu, one everybody steers, or one it steers.
+bool KeyboardSteersMenu();
+// The player the keyboard and mouse belong to, also with the keyboard as a controller off (keyboard_player).
+uint32_t KeyboardUser();
 // The same for one player only (guest user index), while the others play on: a quick swap. MenuOpen() stays false.
 void SetUserHidden(uint32_t user, bool hidden);
 // Only this player's right stick is kept from the game: it points in the swap wheel while the player walks on.
@@ -120,7 +134,8 @@ struct PlayerDevice {
 };
 std::optional<PlayerDevice> DeviceForUser(uint32_t user);
 
-// All controllers the menu can poll that play as this player.
+// All controllers the menu can poll that play as this player: not one in "Not playing" and not a fifth one, which the
+// game doesn't see.
 std::vector<rex::input::DeviceId> PadsOfUser(uint32_t user);
 // A controller or the keyboard of this PC (not a co-op guest's pad) plays as this user.
 bool LocalDeviceOfUser(uint32_t user);

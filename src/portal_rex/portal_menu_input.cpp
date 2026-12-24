@@ -262,6 +262,22 @@ bool NotPlayingLocked(const DeviceRecord& record) {
   return record.not_playing && SilentForGame(UserOfLocked(record), true, OtherPadPlaysLocked(record));
 }
 
+// Plays for somebody: not in "Not playing", and not a fifth controller, which counts as player 1's only by its number.
+bool PlaysLocked(const DeviceRecord& record) {
+  if (record.synthetic || record.keyboard || record.guest) return true;
+  return (record.forced_user || record.ordinal < rex::input::kMaxGuestUsers) && !NotPlayingLocked(record);
+}
+
+// Who steers the open menu (SetMenuSteeredBy); guarded by g_mutex.
+struct MenuSteering {
+  uint32_t user = 0;
+  DeviceId opener{};
+  bool keyboard = false;
+};
+std::optional<MenuSteering> g_menu_steering;
+std::vector<DeviceId> PadsOfUserLocked(uint32_t user);
+std::vector<DeviceId> MenuPadsLocked(uint32_t user, DeviceId opener);
+
 struct OpenEntry {
   uint16_t buttons = 0;
   bool hold = false;
@@ -866,6 +882,14 @@ class MenuInputDriver final : public InputDriver {
       // make way for it (SetMenuCloser).
       fire = action && (!g_menu_open.load() ||
                         (*action == ButtonAction::kSettingsMenu && g_menu_closable.load()));
+      if (fire && g_menu_open.load() && g_menu_steering) {
+        const auto pads = MenuPadsLocked(g_menu_steering->user, g_menu_steering->opener);
+        fire = std::find(pads.begin(), pads.end(), id) != pads.end();
+      }
+      // One that plays for nobody opens and swaps nothing for a player who has a controller.
+      if (fire && !PlaysLocked(record) && !PadsOfUserLocked(UserOfLocked(record)).empty()) {
+        fire = *action != ButtonAction::kPortalMenu && *action != ButtonAction::kQuickSwap && *action != ButtonAction::kSwapWheel;
+      }
       record.swallowed |= fired_buttons;
       record.withheld &= uint16_t(~fired_buttons);
       uint16_t shown = VisibleButtonsLocked(record, pad.buttons, previous, Clock::now());
@@ -1068,6 +1092,26 @@ void AddWrapped(rex::input::InputSystem& input, bool pollable, bool keyboard = f
   AddWrappedDriver(input, std::make_unique<Driver>(nullptr, 0), pollable, keyboard);
 }
 
+std::vector<DeviceId> PadsOfUserLocked(uint32_t user) {
+  std::vector<DeviceId> pads;
+  for (DeviceId id : g_connected) {
+    const auto it = g_devices.find(uint64_t(id));
+    if (it != g_devices.end() && it->second.driver && !it->second.keyboard && it->second.driver->pollable() &&
+        UserOfLocked(it->second) == user && PlaysLocked(it->second)) {
+      pads.push_back(id);
+    }
+  }
+  return pads;
+}
+
+std::vector<DeviceId> MenuPadsLocked(uint32_t user, DeviceId opener) {
+  std::vector<DeviceId> pads = PadsOfUserLocked(user);
+  if (pads.empty() && opener != g_keyboard && std::find(g_connected.begin(), g_connected.end(), opener) != g_connected.end()) {
+    pads.push_back(opener);
+  }
+  return pads;
+}
+
 }  // namespace
 
 std::unique_ptr<rex::system::IInputSystem> CreatePortalMenuInputSystem(bool tool_mode) {
@@ -1137,11 +1181,50 @@ void SetMenuOpen(bool open) {
   // Closed first: a poll in between would find the others' controllers hidden for a moment.
   if (!open) g_menu_open.store(false);
   g_menu_users.store(~0u);
+  {
+    std::lock_guard lock(g_mutex);
+    g_menu_steering.reset();
+  }
   if (open) g_menu_open.store(true);
 }
 
 void SetMenuOwner(uint32_t user) {
   if (user < 32) g_menu_users.store(1u << user, std::memory_order_relaxed);
+}
+
+void SetMenuSteeredBy(uint32_t user, DeviceId opener, bool keyboard) {
+  std::lock_guard lock(g_mutex);
+  g_menu_steering = MenuSteering{user, opener, keyboard};
+}
+
+std::vector<DeviceId> MenuPads(uint32_t user, DeviceId opener) {
+  std::lock_guard lock(g_mutex);
+  return MenuPadsLocked(user, opener);
+}
+
+bool MenuLeftAlone(uint32_t user, DeviceId opener) {
+  std::lock_guard lock(g_mutex);
+  if (!MenuPadsLocked(user, opener).empty()) return false;
+  bool others = false;
+  for (const DeviceId id : g_connected) {
+    const auto it = g_devices.find(uint64_t(id));
+    if (it == g_devices.end() || !it->second.driver || it->second.guest) continue;
+    if (!it->second.keyboard && !it->second.driver->pollable()) continue;
+    if (it->second.keyboard && UserOfLocked(it->second) == user) return false;
+    others = others || PlaysLocked(it->second);
+  }
+  return others;
+}
+
+bool KeyboardSteersMenu() {
+  std::lock_guard lock(g_mutex);
+  return !g_menu_open.load() || !g_menu_steering || g_menu_steering->keyboard;
+}
+
+uint32_t KeyboardUser() {
+  std::lock_guard lock(g_mutex);
+  const auto it = g_keyboard ? g_devices.find(uint64_t(*g_keyboard)) : g_devices.end();
+  return it != g_devices.end() ? UserOfLocked(it->second) : uint32_t(std::clamp(REXCVAR_GET(keyboard_player), 1, 2) - 1);
 }
 
 bool MenuOpen() { return g_menu_open.load(); }
@@ -1208,6 +1291,7 @@ std::optional<DeviceId> KeyboardDevice() {
 std::optional<PlayerDevice> DeviceForUser(uint32_t user) {
   std::lock_guard lock(g_mutex);
   std::optional<PlayerDevice> keyboard;
+  if (const auto pads = PadsOfUserLocked(user); !pads.empty()) return PlayerDevice{pads.front(), false};
   for (DeviceId id : g_connected) {
     auto it = g_devices.find(uint64_t(id));
     if (it == g_devices.end() || !it->second.driver || UserOfLocked(it->second) != user) {
@@ -1266,15 +1350,7 @@ void RumbleTest(uint32_t user, int percent) {
 
 std::vector<DeviceId> PadsOfUser(uint32_t user) {
   std::lock_guard lock(g_mutex);
-  std::vector<DeviceId> pads;
-  for (DeviceId id : g_connected) {
-    auto it = g_devices.find(uint64_t(id));
-    if (it != g_devices.end() && it->second.driver && !it->second.keyboard &&
-        it->second.driver->pollable() && UserOfLocked(it->second) == user) {
-      pads.push_back(id);
-    }
-  }
-  return pads;
+  return PadsOfUserLocked(user);
 }
 
 bool LocalDeviceOfUser(uint32_t user) {
