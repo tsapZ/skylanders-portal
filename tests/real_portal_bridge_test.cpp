@@ -130,6 +130,17 @@ class Habits final : public PortalDevice {
   std::deque<Report> fake_;
 };
 
+// The emulated portal with a game that writes block `block` right after the toy's own came in, before the bridge goes on.
+class WritesBehind final : public SoftwarePortal {
+ public:
+  bool FillBlock(int slot, int filled, std::span<const uint8_t> bytes) override {
+    const bool taken = SoftwarePortal::FillBlock(slot, filled, bytes);
+    if (taken && filled == block) GameWrite(*this, slot, filled, 0x77);
+    return taken;
+  }
+  int block = -1;
+};
+
 // Steps for a while of the bridge's time, for its time-based rules: a step every quarter of a millisecond.
 constexpr std::chrono::microseconds kStep{250};
 
@@ -1282,6 +1293,54 @@ int main() {
     CHECK(emulated.Figure(copy) == chop);
     CHECK(std::none_of(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'W' && r[2] == 60; }));
     CHECK(std::any_of(log.begin(), log.end(), [](const std::string& l) { return l.find("block 60") != std::string::npos; }));
+  }
+
+  // The game writes a block in the moment the toy's own one comes in: the game's stays, also in the backup file of a toy
+  // lifted before the write is on it.
+  {
+    SoftwarePortal inner;
+    WritesBehind emulated;
+    emulated.block = 20;
+    Habits real(&inner);
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
+    emulated.SetWriteCallback([&](int slot, const WrittenFigure& data, const std::optional<std::filesystem::path>&) {
+      bridge.OnEmulatedWrite(slot, data);
+    });
+    CHECK(SaveFigureFileAtomic(chop_backup, chop));
+    inner.PlaceFigure(0, chop);
+    const int copy = place_early(bridge, &real, emulated);
+    REQUIRE_OR_RETURN(copy >= 0 && emulated.IsLoading(copy));
+    real.refuse_writes = 1000;
+    for (int i = 0; i < 400 && !(emulated.Figure(copy) && BlockIs(*emulated.Figure(copy), 20, 0x77)); ++i) bridge.Step(&real);
+    CHECK(emulated.IsLoading(copy));
+    inner.RemoveFigure(0);
+    Run(bridge, &real, 20);
+    CHECK(!emulated.HasFigure(copy));
+    const auto backup = LoadFigureFile(chop_backup);
+    CHECK(backup && BlockIs(*backup, 20, 0x77));
+  }
+
+  // The game writes zeros to a block that hasn't come from the toy yet (a reset): a change like any other, though the copy
+  // had zeros there anyway.
+  {
+    SoftwarePortal inner, emulated;
+    Habits real(&inner);
+    RealPortalBridge bridge(&emulated, Timed({dir, nullptr, nullptr}));
+    emulated.SetWriteCallback([&](int slot, const WrittenFigure& data, const std::optional<std::filesystem::path>&) {
+      bridge.OnEmulatedWrite(slot, data);
+    });
+    FigureData toy = chop;
+    std::fill_n(toy.begin() + 50 * kBlockSize, kBlockSize, uint8_t(0x32));
+    inner.PlaceFigure(0, toy);
+    const int copy = place_early(bridge, &real, emulated);
+    REQUIRE_OR_RETURN(copy >= 0 && emulated.IsLoading(copy));
+    GameWrite(emulated, copy, 50, 0);
+    Run(bridge, &real);
+    std::fill_n(toy.begin() + 50 * kBlockSize, kBlockSize, uint8_t(0));
+    CHECK(inner.Figure(0) == toy);
+    CHECK(emulated.Figure(copy) == toy);
+    CHECK(LoadFigureFile(chop_backup) == toy);
+    CHECK(std::count_if(real.sent.begin(), real.sent.end(), [](const Report& r) { return r[0] == 'W'; }) == 1);
   }
 
   // Given up or lifted while its copy loads, with a write of the game not yet on it: that goes into its backup file, if the

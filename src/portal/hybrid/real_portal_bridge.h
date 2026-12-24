@@ -269,6 +269,7 @@ class RealPortalBridge {
   std::array<int, kMaxFigures> copy_slot_{};  // real slot -> emulated slot, -1 for none
   std::array<FigureData, kMaxFigures> written_{};  // what the real figure holds (or will)
   std::array<std::bitset<kBlockCount>, kMaxFigures> game_wrote_{};  // the blocks of written_ that are the game's
+  std::array<std::bitset<kBlockCount>, kMaxFigures> have_{};  // the blocks of written_ from the toy or the game
   std::array<uint32_t, kMaxFigures> uid_{};
   std::array<bool, kMaxFigures> mirrored_{};
   std::deque<PendingWrite> writes_;
