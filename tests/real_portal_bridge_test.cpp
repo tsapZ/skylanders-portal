@@ -7,6 +7,7 @@
 #include <deque>
 #include <filesystem>
 #include <initializer_list>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -477,7 +478,8 @@ int main() {
 
   // Core of Light #153 4: the trap light like the Wii U / Xbox One (Options::trap_light_like_wiiu). The game's own
   // trap light (full white when it reads the trap) reaches the portal dark; a side light the game sets goes onto the
-  // trap light too, and two seconds after the last such step the trap light is dark again. Off: as the game sends it.
+  // trap light too, and two seconds after the last such step the trap light is dark again. Off: as the game sends it
+  // (while its speaker is on).
   {
     SoftwarePortal inner, emulated;
     Habits real(&inner);
@@ -508,6 +510,7 @@ int main() {
     trap = trap_sent();
     CHECK(!trap.empty() && trap.back()[2] == 0 && trap.back()[3] == 0 && trap.back()[4] == 0);
     on = false;  // off: the game's own trap light goes out as it is
+    bridge.OnSpeakerSwitch(Cmd({'M', 0x01}));
     bridge.OnLight(Cmd({'L', 0x01, 0x80, 0x80, 0x80}));
     RunFor(bridge, &real, std::chrono::milliseconds(400));
     trap = trap_sent();
@@ -552,7 +555,8 @@ int main() {
     RunFor(bridge, &real, std::chrono::milliseconds(400));
     trap = last_trap();
     CHECK(trap && (*trap)[2] == 0);
-    on = false;  // turned off while the game runs: the game's white comes back without a new command
+    bridge.OnSpeakerSwitch(Cmd({'M', 0x01}));
+    on = false;  // turned off while the villain talks: the game's white comes back without a new command
     RunFor(bridge, &real, std::chrono::milliseconds(400));
     trap = last_trap();
     CHECK(trap && (*trap)[2] == 0xFF && (*trap)[3] == 0xFF && (*trap)[4] == 0xFF);
@@ -746,6 +750,198 @@ int main() {
     RunFor(bridge, &real, std::chrono::milliseconds(3000));  // a long pause: dark
     trap = last_trap();
     CHECK(trap && (*trap)[2] == 0 && (*trap)[3] == 0 && (*trap)[4] == 0);
+  }
+
+  // Core of Light #153 11 (2026-12-24, a player's video of a real Xbox 360): with the default setting the trap light is
+  // the game's own from its speaker on to its speaker off, dark otherwise, and the game's "audio LED modulation" (V)
+  // reaches a portal with a speaker.
+  {
+    // Everything sent since the last look, without the block reads: "V1" / "V0", "M1" / "M0", "T1" / "T0" (the trap
+    // light lit or dark), and a letter with its side for the other lights.
+    struct Rig {
+      SoftwarePortal inner, emulated;
+      Habits real{&inner};
+      bool wiiu = false, here = true;
+      std::unique_ptr<RealPortalBridge> bridge;
+      size_t seen = 0;
+      Rig() {
+        RealPortalBridge::Options options;
+        options.trap_light_like_wiiu = [this] { return wiiu; };
+        options.sound_on_portal = [this] { return here; };
+        bridge = std::make_unique<RealPortalBridge>(&emulated, Timed(options));
+      }
+      std::string Sent(int ms) {
+        RunFor(*bridge, &real, std::chrono::milliseconds(ms));
+        std::string out;
+        for (; seen < real.sent.size(); ++seen) {
+          const Report& r = real.sent[seen];
+          std::string one;
+          if (r[0] == 'V') one = r[2] ? "V1" : "V0";
+          if (r[0] == 'M') one = r[1] ? "M1" : "M0";
+          if (r[0] == 'C') one = "C";
+          if (r[0] == 'J' || r[0] == 'L') one = std::string(1, char(r[0])) + std::to_string(r[1]);
+          if (r[0] == 'L' && r[1] == 1) one = r[2] ? "T1" : "T0";
+          if (!one.empty()) out += (out.empty() ? "" : " ") + one;
+        }
+        return out;
+      }
+      void Speaker(bool on) { bridge->OnSpeakerSwitch(Cmd({'M', uint8_t(on)})); }
+      void Trap(uint8_t v) { bridge->OnLight(Cmd({'L', 0x01, v, v, v})); }
+    };
+    // As Trap Team does it: V once after the set-up, the trap light dark, at the first line M and then white.
+    const auto start = [](Rig& rig) {
+      rig.bridge->OnLightModulation(Cmd({'V', 0x00, 0x01, 0x3F}));
+      rig.Trap(0x00);
+      CHECK(rig.Sent(300) == "T0");  // no V before the portal says it has a speaker
+      rig.Speaker(true);
+      Wait(std::chrono::milliseconds(4));
+      rig.Trap(0xFF);
+    };
+    {
+      Rig rig;
+      start(rig);
+      CHECK(rig.Sent(100) == "T1 M1 V1 T1");  // the white again after V, as the game does it
+      CHECK(rig.real.sent[rig.seen - 1][2] == 0xFF);
+      const auto v = std::find_if(rig.real.sent.begin(), rig.real.sent.end(), [](const Report& r) { return r[0] == 'V'; });
+      CHECK(v != rig.real.sent.end() && *v == Cmd({'V', 0x00, 0x01, 0x3F}));  // as the game sent it
+      CHECK(rig.Sent(5000).empty());  // steady for the whole line
+      rig.Speaker(false);
+      CHECK(rig.Sent(20) == "M0 T0");  // dark right after the speaker off
+      CHECK(rig.Sent(3000).empty());   // and it stays dark while the trap sits there
+      // The next line: the game doesn't send its trap light again.
+      rig.Speaker(true);
+      CHECK(rig.Sent(20) == "T1 M1");  // the white ahead of the speaker on
+      rig.Speaker(false);
+      CHECK(rig.Sent(20) == "M0 T0");
+      // A line in pieces, as in the player's log: on and off with gaps of 0.15 to 2 s, the side lights fading along.
+      for (const int gap : {150, 100, 2000, 500}) {
+        rig.Speaker(true);
+        rig.bridge->OnLight(Cmd({'L', 0x00, uint8_t(gap % 251), 0x00, 0x01}));
+        CHECK(rig.Sent(400) == "T1 M1 L0");
+        rig.Speaker(false);
+        CHECK(rig.Sent(gap) == "M0 T0");
+      }
+      // The trap taken out in the middle of a line: dark at once; the speaker goes off without another light.
+      rig.Speaker(true);
+      CHECK(rig.Sent(200) == "T1 M1");
+      rig.Trap(0x00);
+      CHECK(rig.Sent(20) == "T0");
+      rig.Speaker(false);
+      CHECK(rig.Sent(300) == "M0");
+      // Kaos talks with no trap in: no light.
+      rig.Speaker(true);
+      CHECK(rig.Sent(1000) == "M1");
+      rig.Speaker(false);
+      CHECK(rig.Sent(300) == "M0");
+      // A trap put in while nobody talks: dark (the game's white alone doesn't light it).
+      rig.Trap(0xFF);
+      CHECK(rig.Sent(1000) == "T0");
+      // The portal plugged in anew in the middle of a line: everything again.
+      rig.Speaker(true);
+      CHECK(rig.Sent(200) == "T1 M1");
+      rig.bridge->Step(nullptr);
+      CHECK(rig.Sent(1000).find("M1 V1 T1") != std::string::npos);
+    }
+    // A toy being read whole doesn't hold the light up.
+    {
+      Rig rig;
+      start(rig);
+      rig.Sent(300);
+      rig.Speaker(false);
+      rig.Sent(300);
+      rig.inner.PlaceFigure(0, chop);
+      RunFor(*rig.bridge, &rig.real, std::chrono::milliseconds(3));
+      rig.Speaker(true);
+      CHECK(rig.Sent(5) == "T1 M1");
+    }
+    // The game's sound on the PC (portal_audio = pc): the portal can't light the trap by it, so its modulation is off
+    // and the switch alone does it. The sound going to the portal after all: on.
+    {
+      Rig rig;
+      rig.here = false;
+      start(rig);
+      CHECK(rig.Sent(300) == "T1 M1 V0 T1");
+      rig.Speaker(false);
+      CHECK(rig.Sent(300) == "M0 T0");
+      rig.here = true;
+      CHECK(rig.Sent(300) == "V1 T0");
+    }
+    // The setting changed while the game runs. wiiu: modulation off, the bridge's own fades, the speaker switch lights
+    // nothing; back in the middle of a line: white and the modulation again.
+    {
+      Rig rig;
+      start(rig);
+      rig.Sent(300);
+      rig.wiiu = true;
+      CHECK(rig.Sent(300) == "V0 T0");
+      rig.Speaker(false);
+      CHECK(rig.Sent(300) == "M0");
+      rig.Speaker(true);
+      CHECK(rig.Sent(300) == "M1");
+      rig.bridge->OnVoice(true);
+      CHECK(rig.Sent(1500).find("T1") == 0);  // the voice does, and it fades out again
+      CHECK(rig.real.sent.back()[0] == 'L' && rig.real.sent.back()[2] == 0);
+      rig.wiiu = false;
+      CHECK(rig.Sent(300) == "V1 T1");
+      rig.Speaker(false);
+      CHECK(rig.Sent(300) == "M0 T0");
+    }
+    // A game with its modulation off gets its trap light as it sends it, and so does one that never uses the speaker.
+    {
+      Rig rig;
+      rig.bridge->OnLightModulation(Cmd({'V', 0x00, 0x00, 0x3F}));
+      rig.Trap(0xFF);
+      CHECK(rig.Sent(300) == "T1");
+      Rig silent;
+      silent.Trap(0xFF);
+      CHECK(silent.Sent(300) == "T1");
+    }
+    // A portal that doesn't answer the speaker switch (no speaker): never a V; the light still follows the game's switch.
+    {
+      class NoSwitch final : public PortalDevice {
+       public:
+        explicit NoSwitch(PortalDevice* inner) : inner_(inner) {}
+        void Write(const Report& report) override {
+          if (report[0] != 'M') inner_->Write(report);
+        }
+        Report Read() override { return inner_->Read(); }
+
+       private:
+        PortalDevice* inner_;
+      };
+      Rig rig;
+      NoSwitch real(&rig.real);
+      const auto run = [&](int ms) {
+        RunFor(*rig.bridge, &real, std::chrono::milliseconds(ms));
+        std::string out;
+        for (; rig.seen < rig.real.sent.size(); ++rig.seen) {
+          const Report& r = rig.real.sent[rig.seen];
+          CHECK(r[0] != 'V');
+          if (r[0] == 'L' && r[1] == 1) out += r[2] ? "1" : "0";
+        }
+        return out;
+      };
+      rig.bridge->OnLightModulation(Cmd({'V', 0x00, 0x01, 0x3F}));
+      rig.Speaker(true);
+      rig.Trap(0xFF);
+      CHECK(run(1000) == "1");
+      rig.Speaker(false);
+      CHECK(run(1000) == "0");
+    }
+    // The ring goes dark for a line with one C: a side's fade still waiting for its turn doesn't light it again. After
+    // the line the newest command per side counts, whichever of the two it is.
+    {
+      Rig rig;
+      start(rig);
+      rig.Sent(1000);
+      rig.bridge->OnLight(Cmd({'J', 0x00, 0xFF, 0x00, 0x00, 0xF4, 0x01}));
+      rig.bridge->OnLight(Cmd({'J', 0x02, 0x00, 0x00, 0xFF, 0xF4, 0x01}));
+      rig.bridge->OnLight(Cmd({'C', 0x00, 0x00, 0x00}));
+      CHECK(rig.Sent(1000) == "C");
+      rig.bridge->OnLight(Cmd({'L', 0x00, 0x80, 0x00, 0x00}));
+      rig.bridge->OnLight(Cmd({'J', 0x00, 0xFF, 0x00, 0x00, 0xF4, 0x01}));
+      CHECK(rig.Sent(1000) == "J0");
+    }
   }
 
   // #62 4: a toy whose backup file is already on the emulated portal through the menu is left out,

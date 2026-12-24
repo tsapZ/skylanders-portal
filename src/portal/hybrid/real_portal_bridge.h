@@ -69,12 +69,16 @@ class RealPortalBridge {
     // after all. Called on the bridge's thread. Optional.
     std::function<void(const std::string& name, bool saved)> on_save;
     // The trap light as on the Wii U and the Xbox One (Core of Light #153, asked per light so the
-    // setting can change while the game runs; null or false: as the Xbox 360 game sends it). The
-    // Xbox 360 Trap Team lights the trap full white once when it reads the trap and sends its
+    // setting can change while the game runs; null or false: as on an Xbox 360, OnLightModulation).
+    // The Xbox 360 Trap Team lights the trap full white once when it reads the trap and sends its
     // summon and talk flashes to the side lights; the other consoles keep the trap dark while it
     // just sits there and flash the trap itself. With this on, the game's own trap light commands
     // keep it dark, and each side light the game sets is copied onto the trap light for a while.
     std::function<bool()> trap_light_like_wiiu;
+    // Whether the game's speaker sound goes to the real portal now (not to the PC); null: yes. Only then can the portal
+    // light the trap by the sound (OnLightModulation). Asked under the bridge's lock, so it must not call back into
+    // anything of the bridge that takes it (RealHasSpeaker doesn't).
+    std::function<bool()> sound_on_portal;
     // The clock for the pauses and time limits above and in the .cpp; null: the PC's. For the test, whose steps must
     // not depend on how busy the PC is.
     std::function<std::chrono::steady_clock::time_point()> now;
@@ -112,6 +116,13 @@ class RealPortalBridge {
   // The game's light commands ('C', and Trap Team's 'J' and 'L') for the portal: the newest per
   // command and side goes to the real portal once it is active, and again after it is set up anew.
   void OnLight(const Report& report);
+  // The game's 'V' command: 56 00 <mode> <level>. In Trap Team's code the two are the script settings "audio LED
+  // modulation" (off, on, rgb) and "audio modulation level" (100 % = 3F): the portal itself lights the trap by the sound
+  // it plays. The game sends 56 00 01 3F once, right after it has set the portal up, and never darkens the trap light
+  // after a line, because the portal does. This bridge left the command out, so the light stayed on (Core of Light
+  // #153). It goes to a portal with a speaker; and in case that one ignores it, the trap light is white only from the
+  // game's speaker on to its speaker off (TrapTalks), which is what a real Xbox 360 shows. Any thread.
+  void OnLightModulation(const Report& report);
   // Forgets the game's lights, so none still waiting goes out after the game turned them off on
   // closing (TurnRealPortalLightsOff). Any thread.
   void DropLights();
@@ -258,6 +269,10 @@ class RealPortalBridge {
   // (after the one sent last), so one that changes all the time (a side's fade) doesn't hold the
   // others back.
   std::optional<Report> TakeLight(Clock::time_point now);
+  // Under mu_, bridge thread: OnLightModulation's command if the portal has another one (or none yet).
+  std::optional<Report> TakeModulation();
+  // Under mu_, bridge thread: whether the game's own trap light may show now, not with trap_light_like_wiiu.
+  bool TrapTalks() const;
 
   SoftwarePortal* emulated_;
   Options options_;
@@ -281,6 +296,9 @@ class RealPortalBridge {
   Clock::time_point gate_look_{};  // the next look
   bool wanted_last_ = false;       // SendNext: a block the game waits for went ahead of a leaving toy's save
   bool switch_since_read_ = false;  // a speaker switch went out ahead of the reads since the last block read
+  bool speaker_sent_on_ = false;    // the last speaker switch sent to this portal was "on"
+  bool trap_sent_lit_ = false;      // the last trap light sent to this portal wasn't dark
+  std::optional<Report> modulation_sent_;  // the 'V' this portal has since it was set up
 
   // Shared with OnEmulatedWrite / OnLight / the queries (any thread).
   mutable std::mutex mu_;
@@ -323,6 +341,8 @@ class RealPortalBridge {
   std::optional<Clock::time_point> voice_heard_;
   std::optional<Report> game_trap_;
   bool trap_overridden_ = false;
+  // The game's newest 'V' (OnLightModulation).
+  std::optional<Report> game_modulation_;
   // The light log (OnLight), per light keyed like lights_ (J and L only): how many lines, and when the last one
   // went out.
   struct LightLog {
