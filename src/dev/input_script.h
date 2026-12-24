@@ -50,7 +50,7 @@
 //                            3 samples 250 ms apart by default: finds where the game hangs
 //   renderdoc [n]            captures the next n guest frames with an attached RenderDoc
 //   player <n>               the scripted controller `as` points at (controller 1 without one) plays as
-//                            player n (1-4) from now on
+//                            player n (1-4) from now on; 0: "Not playing", as on the players page
 //   as <n>                   the tap/hold/pad/stick/rstick lines after it go to scripted controller n (1-4):
 //                            each one the script presses with is its own device; 2-4 play as players 2-4
 //                            from the start. Live lines reach only the controllers the script itself
