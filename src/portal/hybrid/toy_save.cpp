@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <iterator>
 #include <system_error>
 
 namespace skylanders::portal {
@@ -10,6 +11,8 @@ namespace {
 
 // Blocks 2 to 6 without the trailer: in no save area, and nothing seen writes them.
 constexpr SaveArea kFront{2, 6, -1};
+// While nothing is being written, a block that couldn't be read for a check is asked for again after this.
+constexpr std::chrono::milliseconds kCheckPause{1000};
 constexpr std::array<uint8_t, 8> kMagic{'T', 'O', 'Y', 'L', 'E', 'F', 'T', '1'};
 
 bool SameBlock(const FigureData& a, const FigureData& b, int block) {
@@ -165,16 +168,18 @@ void ToySave::Look(Clock::time_point now) {
         again_ = changed_ + limits_.quiet;  // still saving, perhaps
         return;
       }
-      waiting_ = same_toy_ = false;  // the game's next save: a round of its own, as on a console
+      waiting_ = false;  // the game's next save: a round of its own, as on a console
       round_ = 0;
       tries_ = reads_ = 0;
       pause_ = now;
+      CheckToy();
     }
     return;
   }
   if (next && !closing_) {
     Take(*next);
-    begun_ = same_toy_ = false;
+    CheckToy();
+    begun_ = false;
     block_ = -1;
     tries_ = reads_ = round_ = 0;
   }
@@ -199,20 +204,34 @@ int ToySave::NextBlock() const {
   return -1;
 }
 
+void ToySave::Recheck() {
+  CheckToy();
+  for (const SaveArea* pair : {kMainAreas, kExtraAreas}) check_.set(size_t(pair[0].header)).set(size_t(pair[1].header));
+  // The save made elsewhere may be in the very area whose header is the block not read back yet: then every block counts.
+  if (unsure_.any()) {
+    for (int block = 2; block < int(kBlockCount); ++block) {
+      if (block % 4 != 3) check_.set(size_t(block));
+    }
+    check_ &= ~unsure_;
+  }
+}
+
 std::optional<ToySave::Command> ToySave::Next(Clock::time_point now) {
   if (look_ || (again_ && now >= *again_)) Look(now);
-  if (!area_) return std::nullopt;
-  if (waiting_) {
-    if (closing_ || round_ >= limits_.rounds || now < pause_) return std::nullopt;
-    waiting_ = same_toy_ = false;
+  if (area_ && waiting_ && !closing_ && round_ < limits_.rounds && now >= pause_) {
+    waiting_ = false;
     ++round_;
     tries_ = reads_ = 0;
+    CheckToy();
   }
-  if (now < pause_) return std::nullopt;
-  if (!same_toy_) {
-    block_ = 0;
-    return Command{};
+  if (closing_ && !Writing()) return std::nullopt;
+  if (check_.any()) {
+    if (now < (Writing() ? pause_ : check_at_)) return std::nullopt;
+    Command command;
+    while (!check_[size_t(command.block)]) ++command.block;
+    return command;
   }
+  if (!Writing() || now < pause_) return std::nullopt;
   const int block = NextBlock();
   if (block < 0) {
     area_.reset();
@@ -234,6 +253,12 @@ std::optional<ToySave::Command> ToySave::Next(Clock::time_point now) {
   Command command;
   command.block = block;
   if (unsure_[size_t(block)]) return command;
+  const bool signature = std::find(std::begin(kSignatureBlocks), std::end(kSignatureBlocks), block) != std::end(kSignatureBlocks);
+  if (!fresh_ && (block == area_->header || signature)) {
+    CheckToy();
+    return Next(now);
+  }
+  fresh_ = false;
   command.write = true;
   std::copy_n(save_.begin() + size_t(block) * kBlockSize, kBlockSize, command.bytes.begin());
   unsure_.set(size_t(block));
@@ -251,22 +276,40 @@ void ToySave::GiveUp(int block, Clock::time_point now) {
 }
 
 void ToySave::BlockRead(int block, const uint8_t* bytes, Clock::time_point now) {
-  if (block == 0) {
-    same_toy_ = std::equal(bytes, bytes + kBlockSize, toy_.begin());
-    if (!same_toy_) event_ = Event::kOtherToy;
+  if (check_[size_t(block)]) {
+    if (!std::equal(bytes, bytes + kBlockSize, toy_.begin() + size_t(block) * kBlockSize)) {
+      event_ = Event::kOtherToy;
+      return;
+    }
+    check_.reset(size_t(block));
+    reads_ = 0;
+    fresh_ = check_.none();
+    if (fresh_) wrong_ = -1;
     return;
   }
+  if (!unsure_[size_t(block)]) return;  // nobody asked
   unsure_.reset(size_t(block));
   std::copy_n(bytes, kBlockSize, toy_.begin() + size_t(block) * kBlockSize);
   reads_ = 0;
   if (!area_ || !area_->Has(block) || SameBlock(save_, toy_, block)) return;
+  CheckToy();
+  wrong_ = block;
   if (++tries_ >= limits_.tries) return GiveUp(block, now);
   pause_ = now + limits_.pause;
 }
 
 void ToySave::ReadMissed(Clock::time_point now) {
-  if (!area_) return;
-  if (++reads_ >= limits_.reads) return GiveUp(block_, now);
+  if (!Writing()) {
+    check_at_ = now + kCheckPause;
+    return;
+  }
+  if (++reads_ >= limits_.reads) {
+    int block = block_;
+    for (int b = int(kBlockCount) - 1; b >= 0; --b) {
+      if (check_[size_t(b)]) block = b;
+    }
+    return GiveUp(block, now);
+  }
   pause_ = now + limits_.pause;
 }
 
@@ -280,6 +323,8 @@ std::optional<UnsavedToy> ToySave::Rest() const {
   UnsavedToy rest;
   rest.left = toy_;
   rest.want = toy_;
+  // What came back wrong may have been another toy's already, and this one may have the block as written.
+  rest.unsure = wrong_;
   for (int block = 0; block < int(kBlockCount); ++block) {
     if (unsure_[size_t(block)]) rest.unsure = block;
   }

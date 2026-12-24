@@ -64,6 +64,10 @@ constexpr int kOtherLightLines = 200;
 constexpr auto kLightLogStep = std::chrono::milliseconds(50);
 // Reports handled per step: the real portal queues a status report every few milliseconds.
 constexpr int kReportsPerStep = 16;
+// Steps this far apart: the PC was too busy, and a toy taken off and another one put on may have gone unseen: blocks 0 and 1
+// again before the next write. So far that it slept: every save's header too, on every toy.
+constexpr auto kStall = std::chrono::milliseconds(250);
+constexpr auto kSlept = std::chrono::milliseconds(1000);
 
 Report Make(std::initializer_list<uint8_t> bytes) {
   Report r{};
@@ -108,7 +112,29 @@ void RealPortalBridge::SetUpPortal() {
   real_->Write(Make({'R'}));
 }
 
+void RealPortalBridge::LookAgain(int real_slot) {
+  RealSlot& s = slots_[real_slot];
+  s.recheck = true;
+  if (s.phase == RealSlot::Phase::kMirrored) s.save->Recheck();
+}
+
+void RealPortalBridge::LookAfterStall() {
+  const Clock::time_point now = Now();
+  const auto gap = last_step_ ? now - *last_step_ : Clock::duration::zero();
+  last_step_ = now;
+  if (gap <= kStall) return;
+  for (int slot = 0; slot < kMaxFigures; ++slot) {
+    if (slots_[slot].phase == RealSlot::Phase::kEmpty) continue;
+    if (gap > kSlept) {
+      LookAgain(slot);
+    } else if (slots_[slot].phase == RealSlot::Phase::kMirrored) {
+      slots_[slot].save->Doubt();
+    }
+  }
+}
+
 void RealPortalBridge::Step(PortalDevice* real) {
+  LookAfterStall();
   if (real != real_) {
     for (int slot = 0; slot < kMaxFigures; ++slot) {
       if (slots_[slot].phase != RealSlot::Phase::kEmpty) Gone(slot, "the real portal went away");
@@ -165,6 +191,11 @@ void RealPortalBridge::Step(PortalDevice* real) {
     if (!restart_logged_) {
       Log("Hybrid portal: the real portal isn't switched on; setting it up again");
       restart_logged_ = true;
+    }
+    // Whatever stands there now is announced anew, or not at all: is it still the same?
+    for (int slot = 0; slot < kMaxFigures; ++slot) {
+      slots_[slot].state = 0;
+      if (slots_[slot].phase != RealSlot::Phase::kEmpty) LookAgain(slot);
     }
     SetUpPortal();
     return;
@@ -314,7 +345,17 @@ void RealPortalBridge::HandleStatus(const Report& report) {
       s.seen = Now();
     } else if (!present && s.phase != RealSlot::Phase::kEmpty) {
       Gone(slot, "lifted off the real portal");
+    } else if (state == 0x03 && s.state == 0x01) {
+      // Added, though it stood there already: the report that it was gone got lost. The same toy or another one.
+      if (s.phase == RealSlot::Phase::kFailed) {
+        s = RealSlot{};
+        s.phase = RealSlot::Phase::kReading;
+        s.seen = Now();
+      } else {
+        LookAgain(slot);
+      }
     }
+    if (present) s.state = uint8_t(state);
   }
 }
 
@@ -773,6 +814,7 @@ void RealPortalBridge::Mirror(int real_slot, const FigureData& state) {
     if (written_[real_slot] != s.data) changed_[real_slot] = true;
   }
   s.save = std::make_unique<ToySave>(s.data, options_.save);
+  if (s.recheck) s.save->Recheck();
   s.phase = RealSlot::Phase::kMirrored;
   const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(Now() - s.seen).count();
   Log("Hybrid portal: " + s.name + " read whole in " + std::to_string(ms) + " ms");

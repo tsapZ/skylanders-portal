@@ -29,8 +29,9 @@ std::optional<UnsavedToy> LoadUnsavedToy(const std::filesystem::path& path);  //
 //   - an area's body first, its header last, and every block read back and compared before the next one;
 //   - no header after a block that wouldn't take, and nothing in any other area until that one is whole.
 //   - never a block of an Imaginators toy's signature, whatever the game's copy has there.
-// And one thing the games don't do: before an area is begun the toy's number (block 0) is read again, so a save can't land
-// on another toy that was put there while the PC was too busy to see the change.
+// And one thing the games don't do: the toy is looked at again (blocks 0 and 1), so a save can't land on another toy that was
+// put there while the PC was too busy to see the change: before an area is begun, before its header, before a block that is
+// an Imaginators toy's signature on another toy, and after a block that came back wrong.
 // The game itself sees every write to the emulated copy succeed at once and goes on to its other area, so it can't do this.
 // No portal and no threads in here: the owner sends what Next gives and says what came back.
 class ToySave {
@@ -65,6 +66,15 @@ class ToySave {
   void Want(const FigureData& want, const std::array<uint32_t, kBlockCount>& wrote, Clock::time_point at);
   // Event::kSaved once the toy has every finished save, also without a failure before.
   void TellWhenSaved() { tell_ = true; }
+  // The toy may have been away unnoticed (it was announced again, the portal had to be set up again, the PC slept): before
+  // anything else is written, and also when nothing is to be written, it is looked at again with every save's header, which
+  // any save made elsewhere changes. Event::kOtherToy when it isn't as this left it.
+  void Recheck();
+  // The same after a short pause, with blocks 0 and 1 only, and only while an area is being written. A PC that is that slow
+  // all the time still gets its save through: one look for each write.
+  void Doubt() {
+    if (Writing() && !fresh_ && check_.none()) CheckToy();
+  }
   // From now on only the area it is at is finished, no other one is begun.
   void Close() { closing_ = true; }
 
@@ -90,6 +100,7 @@ class ToySave {
   uint32_t LastWrote(const SaveArea& area) const;
   void Look(Clock::time_point now);  // refreshes the area being written, or picks the next one
   void Take(const SaveArea& area);
+  void CheckToy() { check_.set(0).set(1); }
   int NextBlock() const;
   void GiveUp(int block, Clock::time_point now);
 
@@ -109,8 +120,11 @@ class ToySave {
   std::optional<SaveArea> area_;  // being written
   FigureData save_{};             // what it gets: only the area's blocks count
   bool begun_ = false;            // a write of it went out
-  bool same_toy_ = false;         // block 0 was read again for this round
-  int block_ = -1;                // the block of the last command
+  std::bitset<kBlockCount> check_;  // to be read again and compared before anything is written
+  Clock::time_point check_at_{};    // not before this while nothing is being written
+  bool fresh_ = false;              // the toy was looked at since the last write
+  int wrong_ = -1;                  // a block that came back wrong, until the toy was looked at again
+  int block_ = -1;                  // the block of the last write or read back
   int tries_ = 0, reads_ = 0, round_ = 0;
   bool waiting_ = false;  // given up, until pause_
   Clock::time_point pause_{};

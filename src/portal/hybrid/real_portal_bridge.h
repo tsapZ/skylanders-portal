@@ -154,6 +154,8 @@ class RealPortalBridge {
     std::unique_ptr<UnsavedToy> unsaved;  // what it went away without last time: read whole before the game sees it
     std::unique_ptr<ToySave> save;        // kMirrored: the game's saves on their way to it
     bool told = false;             // Options::on_save said that a save isn't on it
+    uint8_t state = 0;             // as the last status report had it, 0: none since the portal was set up
+    bool recheck = false;          // it may have been away unnoticed while it was read (LookAgain)
   };
   struct Command {
     uint8_t cmd = 0;
@@ -194,6 +196,11 @@ class RealPortalBridge {
   void Finish(int real_slot);
   // The emulated slot of a real slot's copy, or -1.
   int CopyOf(int real_slot) const;
+  // The toy may have been away, or changed for another one, without a report that said so: it is looked at again before
+  // anything is written to it, at once when it is read whole, else after that (ToySave::Recheck).
+  void LookAgain(int real_slot);
+  // Every toy, when the steps stood still for a while (the PC slept, or was too busy).
+  void LookAfterStall();
   // The game's writes to a toy that wasn't read whole, over its backup file: only if that is the toy as far as it was read.
   bool SaveOverBackup(const RealSlot& s, int real_slot);
   // The copy of a toy given up while it was loading comes off the emulated portal.
@@ -223,6 +230,7 @@ class RealPortalBridge {
   uint16_t last_light_key_ = 0;  // TakeLight's turn: the key of the light sent last
   Wake wake_ = Wake::kActive;
   Clock::time_point last_alive_{};  // the last sign of an active real portal
+  std::optional<Clock::time_point> last_step_;
   bool restart_logged_ = false;
   int speaker_known_ = -1;  // what NoteSpeaker last logged: -1 nothing yet, 0 no speaker, 1 speaker
   int speaker_misses_ = 0;  // speaker switches in a row a portal with a speaker left unanswered (each sent again)

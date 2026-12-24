@@ -8,9 +8,11 @@
 #include <cstdio>
 #include <deque>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "portal/figure_crypto.h"
@@ -239,9 +241,17 @@ constexpr Fault kFaults[] = {Fault::kRefused,      Fault::kSilent,     Fault::kN
 bool Lifts(Fault f) { return f == Fault::kLiftedBefore || f == Fault::kLiftedTorn || f == Fault::kLiftedAfter; }
 bool Harmless(Fault f) { return f == Fault::kNoFlag || f == Fault::kLostAnswer; }
 
+// Another toy lies there from one moment to the next. What the portal says about it: nothing, "added" without a "removed"
+// before, or nothing because the PC was busy for a moment, the portal lost its power, or the PC slept.
+enum class Notice { kNone, kBusy, kAdded, kPowerLost, kSlept };
+bool Seen(Notice n) { return n > Notice::kBusy; }
+constexpr Notice kNotices[] = {Notice::kNone, Notice::kBusy, Notice::kAdded, Notice::kPowerLost, Notice::kSlept};
+
 class Faulty final : public PortalDevice {
  public:
   void Write(const Report& report) override {
+    if (dead && report[0] != 'R') return;
+    dead = false;
     const int slot = report[1] & 0x0F, block = report[2];
     if (report[0] == 'W') {
       CHECK(block > 1 && block < int(kBlockCount) && block % 4 != 3);
@@ -254,17 +264,51 @@ class Faulty final : public PortalDevice {
         bad_slot = slot;
       }
       if (block == bad_block && slot == bad_slot) return Break(report);
+      if (swap && !swap_after_read && int(writes.size()) - 1 == swap_at) {
+        portal.Write(report);
+        return Swap();
+      }
     } else if (report[0] == 'Q') {
+      if (swap && swap_after_read && int(writes.size()) - 1 == swap_at && block == writes.back()) {
+        portal.Write(report);
+        return Swap();
+      }
       if (unread == block) unread.reset();
       if (block == bad_block && slot == bad_slot && fault == Fault::kUnreadable) return Answer(0x51, slot, block);
     }
     portal.Write(report);
   }
   Report Read() override {
-    if (answers.empty()) return portal.Read();
-    const Report r = answers.front();
-    answers.pop_front();
+    if (dead) return Report{};
+    Report r{};
+    if (answers.empty()) {
+      r = portal.Read();
+    } else {
+      r = answers.front();
+      answers.pop_front();
+    }
+    // The new toy's "added" got lost.
+    if (swapped && notice != Notice::kAdded && r[0] == 0x53 && (r[1] & 0x03) == 0x03) r[1] ^= 0x02;
     return r;
+  }
+  void Swap() {
+    lifted = *portal.Figure(0);
+    const FigureData other = swap(lifted);
+    swap = nullptr;
+    swapped = true;
+    // What the portal still had to say about the old one.
+    for (Report r = portal.Read(); r[0] != 0x53; r = portal.Read()) answers.push_back(r);
+    portal.RemoveFigure(0);
+    portal.PlaceFigure(0, other);
+    after_swap = other;
+    writes_at_swap = writes.size();
+    unread.reset();
+    if (notice == Notice::kSlept) g_now += 5s;
+    if (notice == Notice::kBusy) g_now += 700ms;
+    if (notice == Notice::kPowerLost) {
+      dead = true;
+      answers.clear();
+    }
   }
   FigureData Toy(int slot = 0) const { return portal.Figure(slot).value_or(lifted); }
   void Mend() { bad_from = bad_block = -1; }
@@ -273,6 +317,13 @@ class Faulty final : public PortalDevice {
   Fault fault = Fault::kNoFlag;
   int bad_from = -1;  // the write (counted from 0) whose block is bad from then on
   int bad_block = -1, bad_slot = 0;
+  // After write `swap_at` (from 0), or after its read back, the toy is changed for what `swap` makes of it.
+  std::function<FigureData(const FigureData&)> swap;
+  int swap_at = -1;
+  bool swap_after_read = false, swapped = false, dead = false;
+  Notice notice = Notice::kNone;
+  FigureData after_swap{};
+  size_t writes_at_swap = 0;
   std::vector<int> writes;
   std::optional<int> unread;
   FigureData lifted{};
@@ -469,6 +520,78 @@ void Cut(Kind kind, Fault fault, int at, int saves, const Player* start = nullpt
   check(chain.real.Toy() == game.figure, "every save arrives in the end");
   check(!chain.told.empty() && chain.told.back(), "the player is told that it is saved");
   check(UnsavedIn(dir) == 0, "nothing is kept in the end");
+}
+
+// The toy played with on a console: a save into the areas that aren't whole or are older.
+FigureData PlayedElsewhere(const FigureData& toy, Kind kind) {
+  const SaveAreas areas = ReadSaveAreas(toy);
+  const auto next = [](const std::optional<uint8_t>* numbers, int& half, uint8_t& number) {
+    const auto a = numbers[0], b = numbers[1];
+    half = !a ? 0 : !b ? 1 : OlderSaveNumber(*a, *b) ? 0 : 1;
+    number = uint8_t((half ? a : b).value_or(0) + 1);
+  };
+  int main_half = 0, extra_half = 0;
+  uint8_t main_number = 0, extra_number = 0;
+  next(areas.main, main_half, main_number);
+  next(areas.extra, extra_half, extra_number);
+  FigureData out = toy;
+  Apply(out, MakeSave(toy, kind, main_half, main_number, extra_half, extra_number, 99));
+  return out;
+}
+
+// In the middle of a save another toy lies in the place of the first one (`what` 0), or the first one after a console played
+// with it (1), or the first one as it was (2).
+void Swapped(Kind kind, Kind other_kind, Notice notice, int at, bool after_read, int what) {
+  const auto check = [&](bool ok, const char* text) {
+    if (!ok) {
+      std::fprintf(stderr, "kind %d, then %d, notice %d, write %d%s, what %d: %s\n", int(kind), int(other_kind), int(notice), at,
+                   after_read ? " read back" : "", what, text);
+    }
+    CHECK(ok);
+  };
+  Player game(kind);
+  const Player other(other_kind, {0x55, 0x66, 0x77, 0x88});
+  Chain chain(NewDir());
+  chain.PutOn(game.figure);
+  chain.real.notice = notice;
+  chain.real.swap_at = at;
+  chain.real.swap_after_read = after_read;
+  chain.real.swap = [&](const FigureData& now) {
+    return what == 0 ? other.figure : what == 1 ? PlayedElsewhere(now, kind) : now;
+  };
+  chain.GameSaves(game.NextSave());
+  chain.Run(3000ms);
+  if (notice == Notice::kSlept) chain.Run(3000ms);
+  const FigureData was = chain.real.after_swap, toy = chain.real.Toy();
+  check(chain.real.swapped, "the toy was changed");
+  if (what == 2) {
+    check(toy == game.figure, "the same toy gets its save");
+    check(chain.told.empty(), "and nobody hears of it");
+    return;
+  }
+  // The save was on it and read back: nothing to miss. A portal without power has lost that answer too (its power went first).
+  const bool done = chain.real.lifted == game.figure && after_read && notice != Notice::kPowerLost;
+  if (Seen(notice)) {
+    check(chain.real.writes.size() == chain.real.writes_at_swap, "nothing is written any more");
+    check(toy == was, "the toy that lies there now stays as it is");
+    check(chain.emulated.Figure(chain.CopySlot()) == toy, "and the game gets that one");
+    check(chain.told == (done ? std::vector<bool>{} : std::vector<bool>{false}), "the player hears of a save that is missing");
+  } else {
+    if (notice == Notice::kBusy) check(chain.real.writes.size() == chain.real.writes_at_swap, "nothing is written to it");
+    // Nothing at all said so. One area's body may be spoilt, but no header, so the toy keeps a save.
+    for (const int block : {0, 1, 8, 36}) check(SameArea(toy, was, SaveArea{block, block, block}), "no header is touched");
+    check(SameArea(toy, was, kHalves[0]) || SameArea(toy, was, kHalves[1]), "one half is as before");
+  }
+  for (const int block : kSignatureBlocks) {
+    if (IsSigned(was)) check(SameArea(toy, was, SaveArea{block, block, block}), "no signature is touched");
+  }
+  // The first toy again, as it was when it went: its save is finished. Not if blocks meant for it went to the other one.
+  if (what != 0 || (notice == Notice::kNone && after_read)) return;
+  chain.real.portal.RemoveFigure(0);
+  chain.Run(300ms);
+  chain.PutOn(chain.real.lifted);
+  chain.Run(2000ms);
+  check(chain.real.Toy() == game.figure, "the first toy gets its save later");
 }
 
 }  // namespace
@@ -781,6 +904,38 @@ int main() {
     }
   }
 
+  // Another toy lies there, without a report that the first one is gone. A trap's save goes over the blocks where an
+  // Imaginators toy has its signature.
+  for (const Notice notice : kNotices) {
+    for (const auto& [kind, other] : {std::pair{Kind::kTrap, Kind::kWithExtra}, std::pair{Kind::kTrap, Kind::kCrystal},
+                                      std::pair{Kind::kMainOnly, Kind::kMainOnly}, std::pair{Kind::kWithExtra, Kind::kWithExtra},
+                                      std::pair{Kind::kCrystal, Kind::kTrap}, std::pair{Kind::kStrange, Kind::kWithExtra}}) {
+      const int blocks = Blocks(Player(kind));
+      for (int at = 0; at < blocks; ++at) {
+        for (const bool after_read : {false, true}) {
+          Swapped(kind, other, notice, at, after_read, 0);
+          if (Seen(notice) && kind != Kind::kStrange) Swapped(kind, other, notice, at, after_read, 1);
+          Swapped(kind, other, notice, at, after_read, 2);
+        }
+      }
+    }
+  }
+  // Also while nothing is being written: the game gets the toy that is there now.
+  for (const Notice notice : {Notice::kAdded, Notice::kPowerLost, Notice::kSlept}) {
+    for (const bool elsewhere : {false, true}) {
+      Chain chain(NewDir());
+      Player game(Kind::kWithExtra);
+      const FigureData other = elsewhere ? PlayedElsewhere(game.figure, game.kind) : Player(Kind::kTrap, {0x55, 0x66, 0x77, 0x88}).figure;
+      chain.PutOn(game.figure);
+      chain.real.notice = notice;
+      chain.real.swap = [&](const FigureData&) { return other; };
+      chain.real.Swap();
+      chain.Run(4000ms);
+      CHECK(chain.emulated.Figure(chain.CopySlot()) == other);
+      CHECK(chain.real.Toy() == other && chain.real.writes.empty() && chain.told.empty());
+    }
+  }
+
   // The copy's slot holds another figure and the game saves to it twice before the bridge looks again: nothing of that goes
   // onto the toy.
   for (const Kind kind : kKinds) {
@@ -816,6 +971,9 @@ int main() {
     CHECK(next && !next->write && next->block == 0);
     save.BlockRead(0, game.figure.data(), g_now);
     CHECK(save.TakeEvent() == ToySave::Event::kNone);
+    const auto second = save.Next(g_now);
+    CHECK(second && !second->write && second->block == 1);
+    save.BlockRead(1, game.figure.data() + kBlockSize, g_now);
     const auto write = save.Next(g_now);
     CHECK(write && write->write && write->block == 9);
   }
