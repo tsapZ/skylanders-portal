@@ -130,6 +130,8 @@ add_library(skylanders_portal_core STATIC
     src/portal/soul_gem_view.cpp
     src/portal/soul_gem_names.cpp
     src/portal/one_copy.cpp
+    src/portal/photo_camera.cpp
+    src/portal/photo_file.cpp
     src/portal/player_columns.cpp
     src/portal/swap_wheel.cpp
     src/portal/tab_row.cpp
@@ -162,7 +164,7 @@ if(SKYLANDERS_PORTAL_TESTS)
               soul_gem_cache_test soul_gem_view_test player_ring_test script_numbers_test tab_row_test imaginator_picture_test
               player_columns_test data_folder_test one_copy_test network_figures_test network_pad_test
               settings_lines_test setting_look_test picture_preset_test swap_wheel_test screen_place_test object_toy_test
-              health_ledger_test enlarge_picture_test)
+              health_ledger_test enlarge_picture_test photo_camera_test photo_file_test)
         add_executable(skylanders_${t} tests/${t}.cpp)
         target_include_directories(skylanders_${t} PRIVATE tests)
         target_link_libraries(skylanders_${t} PRIVATE skylanders_portal_core)
@@ -216,6 +218,7 @@ if(TARGET rex::runtime)
         src/portal_rex/achievements_ui.cpp
         src/portal_rex/discord_presence.cpp
         src/portal_rex/input_pictures.cpp
+        src/portal_rex/photo_mode.cpp
         src/portal_rex/player_menu.cpp
         src/portal_rex/settings_file.cpp
         src/portal_rex/settings_menu.cpp
