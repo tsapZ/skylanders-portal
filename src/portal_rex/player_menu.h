@@ -47,7 +47,7 @@ uint32_t PlayerIndexOfUser(uint32_t user);
 // Whether a controller on guest user `user` is a player's in this game (not in the menu's "Not playing" column).
 bool UserPlays(uint32_t user);
 // A controller on guest user `user` that was put into "Not playing": portal::PlayerColumns::SilentForGame.
-bool SilentForGame(uint32_t user, bool put_there);
+bool SilentForGame(uint32_t user, bool put_there, bool other_plays);
 // The guest user a co-op guest on `user` plays as when their Skylander goes on (portal::PlayerColumns::GuestPlace).
 uint32_t GuestPlaceOfUser(uint32_t user, uint32_t taken);
 

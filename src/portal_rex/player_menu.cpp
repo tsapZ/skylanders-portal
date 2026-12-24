@@ -358,7 +358,9 @@ bool UserPlays(uint32_t user) {
   return cols.ColumnOf(user) < cols.Players();
 }
 
-bool SilentForGame(uint32_t user, bool put_there) { return Cols().SilentForGame(user, put_there); }
+bool SilentForGame(uint32_t user, bool put_there, bool other_plays) {
+  return Cols().SilentForGame(user, put_there, other_plays);
+}
 
 uint32_t GuestPlaceOfUser(uint32_t user, uint32_t taken) { return Cols().GuestPlace(user, taken); }
 

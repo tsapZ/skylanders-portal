@@ -37,8 +37,10 @@ struct PlayerColumns {
   // A controller on guest user `user` that the player put into "Not playing" (`put_there`): the game must see it
   // untouched. The guest user alone wasn't enough: the games let player 2 join by any controller's A, also one on a user
   // that nobody plays (Core of Light #310, 2026-12-24). One that nobody put there (the third controller in a game with two
-  // players) may still join, and so may one whose user plays by now (extra players turned on since).
-  bool SilentForGame(uint32_t user, bool put_there) const;
+  // players) may still join, and so may one whose user plays by now (extra players turned on since). `other_plays`: another
+  // connected controller plays for somebody. Without one it isn't silent: the only controller must never go dead, also
+  // when the others were unplugged later.
+  bool SilentForGame(uint32_t user, bool put_there, bool other_plays) const;
 };
 
 // Whether a controller's key press or release (XamInputGetKeystroke) reaches the game. `silent`: SilentForGame;

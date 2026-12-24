@@ -139,6 +139,7 @@ struct DeviceRecord {
   std::string name;
   std::optional<uint32_t> forced_user;  // set by SetDevicePlayer
   bool not_playing = false;  // put into "Not playing" by hand (SetDevicePlayer, NotPlayingLocked)
+  bool motors_on = false;  // the last vibration it got wasn't zero
   bool pressed = false;  // has pressed a button since the game started (FirstPadIsPlayerOne)
   // FirstPadIsPlayerOne moved this pad off player 1 for the pad that pressed first (its id): it plays as that pad's
   // own player, also after SetSlotUsers changes the order.
@@ -231,8 +232,6 @@ bool GuestMutedLocked(const DeviceRecord& record) {
   const uint32_t user = UserOfLocked(record);
   return user >= 32 || !UserPlays(user) || !((g_guest_homes_live.load(std::memory_order_relaxed) >> user) & 1u);
 }
-// In "Not playing" by hand: the game sees it untouched, its button entries still open the menus.
-bool NotPlayingLocked(const DeviceRecord& record) { return SilentForGame(UserOfLocked(record), record.not_playing); }
 // What the game, the menus' buttons and the entries see of a guest's pad: nothing while it is mute. What it holds
 // when it gets live stays hidden until let go, as on the keystroke path: a held A came out as a fresh press on the
 // frame it got live, maybe at player 2's join (code review 2026-12-14). Every read of a pad goes through here.
@@ -246,6 +245,22 @@ std::function<void()> g_menu_closer;  // UI thread only
 std::atomic<bool> g_menu_closable{false};
 std::optional<DeviceId> g_keyboard;
 std::vector<DeviceId> g_connected;  // the devices the input system has now
+// Another connected controller plays for somebody. Not the keyboard and no guest's pad: whoever holds this one may have
+// neither. A script's pad only counts beside another script's.
+bool OtherPadPlaysLocked(const DeviceRecord& record) {
+  for (const DeviceId id : g_connected) {
+    const auto it = g_devices.find(uint64_t(id));
+    if (it == g_devices.end() || &it->second == &record) continue;
+    const DeviceRecord& other = it->second;
+    if (!other.driver || other.keyboard || other.guest || (other.synthetic && !record.synthetic)) continue;
+    if (UserPlays(UserOfLocked(other))) return true;
+  }
+  return false;
+}
+// In "Not playing" by hand: the game sees it untouched, its button entries still open the menus. Never the only one.
+bool NotPlayingLocked(const DeviceRecord& record) {
+  return record.not_playing && SilentForGame(UserOfLocked(record), true, OtherPadPlaysLocked(record));
+}
 
 struct OpenEntry {
   uint16_t buttons = 0;
@@ -756,11 +771,20 @@ class MenuInputDriver final : public InputDriver {
   X_RESULT SetDeviceVibration(DeviceId id, rex::input::X_INPUT_VIBRATION* vibration) override {
     if (!vibration) return inner_->SetDeviceVibration(id, vibration);
     uint32_t user = 0;
+    bool silent = false, shaking = false;
     {
       std::lock_guard lock(g_mutex);
-      const DeviceRecord& record = g_devices[uint64_t(id)];
-      if (NotPlayingLocked(record)) return X_ERROR_SUCCESS;  // it plays for nobody
+      DeviceRecord& record = g_devices[uint64_t(id)];
+      silent = NotPlayingLocked(record);
+      shaking = std::exchange(record.motors_on,
+                              !silent && (uint16_t(vibration->left_motor_speed) || uint16_t(vibration->right_motor_speed)));
       user = UserOfLocked(record);
+    }
+    if (silent) {
+      // It plays for nobody. It may have become silent mid-rumble (another pad was plugged in): off then, but only then,
+      // because it can be a second entry of the pad that plays, with the same motors.
+      rex::input::X_INPUT_VIBRATION off{};
+      return shaking ? inner_->SetDeviceVibration(id, &off) : X_RESULT(X_ERROR_SUCCESS);
     }
     const int percent = std::clamp(user == 0 ? REXCVAR_GET(pad_rumble_p1) : REXCVAR_GET(pad_rumble_p2), 0, 100);
     rex::input::X_INPUT_VIBRATION scaled = *vibration;
@@ -1323,7 +1347,7 @@ uint32_t GuestHomeUser(DeviceId device) {
 }
 
 void SetDevicePlayer(DeviceId device, std::optional<uint32_t> user, bool not_playing) {
-  std::lock_guard lock(g_mutex);
+  std::unique_lock lock(g_mutex);
   if (user && *user >= rex::input::kMaxGuestUsers) {
     return;
   }
@@ -1334,6 +1358,13 @@ void SetDevicePlayer(DeviceId device, std::optional<uint32_t> user, bool not_pla
   record.forced_user = user;
   record.swapped_for.reset();  // placed by hand now
   record.not_playing = not_playing && !record.guest;  // a guest there is mute already (GuestMutedLocked)
+  MenuInputDriver* const driver = record.not_playing && record.motors_on ? record.driver : nullptr;
+  if (driver) record.motors_on = false;
+  lock.unlock();
+  if (driver) {  // the game's "stop" may never come: its motors off now
+    rex::input::X_INPUT_VIBRATION off{};
+    driver->SetVibrationAsIs(device, &off);
+  }
 }
 
 void TapButton(uint32_t user, uint16_t button) {
