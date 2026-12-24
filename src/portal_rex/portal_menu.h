@@ -48,9 +48,13 @@ REXCVAR_DECLARE(std::string, portal_menu_games);
 REXCVAR_DECLARE(bool, portal_menu_auto_open);
 REXCVAR_DECLARE(std::string, portal_menu_hidden_games);
 REXCVAR_DECLARE(bool, portal_menu_owned_only);
+REXCVAR_DECLARE(bool, portal_figure_wishes);
 REXCVAR_DECLARE(int32_t, portal_menu_open_delay_ms);
 
 namespace skylanders {
+
+// Asking for real figures (portal/figure_wish.h, portal_figure_wishes): off everywhere until it is tested in the games.
+inline constexpr bool kFigureWishesOffered = false;
 
 // Adds the fonts the menu draws with (Segoe UI Black/Bold where available). Call from
 // ReXApp::OnConfigureFonts; without it the menu falls back to the default font.

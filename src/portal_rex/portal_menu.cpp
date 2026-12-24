@@ -49,6 +49,7 @@
 #include "portal/figure_file.h"
 #include "portal/figure_info.h"
 #include "portal/figure_stats.h"
+#include "portal/figure_wish.h"
 #include "portal/hybrid/real_portal_bridge.h"
 #include "portal/imaginator_picture.h"
 #include "portal/menu_favourites.h"
@@ -63,6 +64,7 @@
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/player_menu.h"
 #include "portal_rex/element_shape.h"
+#include "portal_rex/figure_wish_look.h"
 #include "portal_rex/portal_look.h"
 #include "portal/network_pad_block.h"
 #include "portal/picture_shape.h"
@@ -92,6 +94,9 @@ REXCVAR_DEFINE_STRING(portal_menu_hidden_games, "", "Portal",
                       "with Start in the menu)");
 REXCVAR_DEFINE_BOOL(portal_menu_owned_only, false, "Portal",
                     "The portal menu lists only figures that have a figure file");
+REXCVAR_DEFINE_BOOL(portal_figure_wishes, false, "Portal",
+                    "With a real portal, players 2 to 4 ask for one of your real figures in the portal menu instead of putting on "
+                    "its copy: everybody sees who would like which one, and it goes to that player when you put it on");
 REXCVAR_DEFINE_BOOL(portal_menu_owned_first, false, "Portal",
                     "Within a column of the portal menu the Skylanders with a figure file come before the others. Off: always "
                     "the same order, the game's own kind (Giants, Swappers ...), its new Skylanders, the returning ones, the Minis");
@@ -356,6 +361,13 @@ enum class Text {
   kNewNuzlockeDone,
   kFallenInRun,
   kNobodyFell,
+  kFigureWishes,
+  kAskFor,
+  kAskNoMore,
+  kWouldLike,
+  kOtherAsks,
+  kNoRealToys,
+  kNeverReal,
   kCount,
 };
 
@@ -563,6 +575,13 @@ constexpr const char* kEnglish[] = {
     "New run: choose your first Skylander.",
     "%u in the run, fallen: %s",
     "%u in the run, nobody fell",
+    "Players 2 to 4 ask for real figures",
+    "Ask for it",
+    "Don't ask any more",
+    "Player %u would like %s",
+    "Another player already asks for %s",
+    "No Skylander has been on the real portal yet. Put each one on once, then it stands here.",
+    "%s has never been on the real portal",
 };
 constexpr const char* kGerman[] = {
     "MAGISCHES PORTAL",
@@ -781,6 +800,13 @@ constexpr const char* kGerman[] = {
     "Neuer Durchlauf: Such dir deinen ersten Skylander aus.",
     "%u im Durchlauf, gefallen: %s",
     "%u im Durchlauf, niemand gefallen",
+    "Spieler 2 bis 4 fragen nach echten Figuren",
+    "Danach fragen",
+    "Nicht mehr fragen",
+    "Spieler %u h\xC3\xA4tte gern %s",
+    "Ein anderer Spieler fragt schon nach %s",
+    "Auf dem echten Portal stand noch kein Skylander. Stell jeden einmal drauf, dann steht er hier.",
+    "%s stand noch nie auf dem echten Portal",
 };
 static_assert(std::size(kEnglish) == size_t(Text::kCount));
 static_assert(std::size(kGerman) == size_t(Text::kCount));
@@ -1298,6 +1324,8 @@ CompanionKind GameCompanionKind() {
   return CompanionKind::kSidekick;
 }
 
+bool IsItem(const SkylanderInfo* sky) { return sky && sky->category == "Items"; }
+
 bool IsCompanion(const SkylanderInfo* sky) {
   if (!sky) return false;
   // An unreleased figure is the kind of its released twin: Instant Hot Streak is a vehicle, not a
@@ -1611,6 +1639,10 @@ class Library {
     const std::vector<std::string> shown = ShownGames(games);
     const std::string running_game = RunningGame();  // for OfferUnreleased
     const bool owned_only = REXCVAR_GET(portal_menu_owned_only);
+    // Asked for, a Skylander needs its toy, a Swapper both.
+    const auto toy_there = [&](const SkylanderInfo* sky, const SkylanderInfo* bottom) {
+      return IsItem(sky) || IsCompanion(sky) || (Owned(sky) && (!bottom || Owned(bottom)));
+    };
     // A version is listed unless its game is hidden or, with "only my figures", neither of its
     // figures has a file.
     // Imaginators' toys only with a file: they carry 32 bytes in sector 0 (blocks 2 and 4) that the
@@ -1623,7 +1655,8 @@ class Library {
       return sky->game != "Imaginators" || Owned(sky);
     };
     auto listed = [&](const SkylanderInfo* sky, const SkylanderInfo* bottom) {
-      return possible(sky) && (!owned_only || Owned(sky) || (bottom && Owned(bottom)));
+      return possible(sky) && (!owned_only || Owned(sky) || (bottom && Owned(bottom))) &&
+             (!real_toys_only_ || toy_there(sky, bottom));
     };
 
     // Characters with all their versions (catalog order is release order). Figures from later
@@ -1728,7 +1761,7 @@ class Library {
       // A Nuzlocke run draws from everyone the menu can put on, and whoever is in it is listed, also with "only my
       // figures": a Skylander out of a pack without a file of it was in the run and nowhere to be found.
       if (possible(version.sky)) playable.emplace_back(portal::CharacterName(sky));
-      const bool in_run = run::Nuzlocke() && portal::run::IsRunCharacter(sky) && !run::Hidden(sky);
+      const bool in_run = !real_toys_only_ && run::Nuzlocke() && portal::run::IsRunCharacter(sky) && !run::Hidden(sky);
       if (in_run ? !possible(version.sky) : !listed(version.sky, version.bottom)) continue;
       if (run::Hidden(sky)) continue;  // a Nuzlocke run shows only who is or was in it (the owner, 2026-12-22)
       auto [it, inserted] = index.emplace(name, characters_.size());
@@ -1746,7 +1779,8 @@ class Library {
       characters_[it->second].versions.push_back(version);
     }
 
-    run::SetPlayable(playable);
+    // Not from the shorter list of the toys at hand: the run's draw is the same for every player.
+    if (!real_toys_only_) run::SetPlayable(playable);
 
     // Recent first, then the favourites and one tab per game with every character that has a
     // version from that game (Drobot is in Spyro's Adventure with Series 1 and in Giants with
@@ -1804,6 +1838,8 @@ class Library {
         entry.paths.push_back(path);
         entry.figures.push_back(it->second->sky);
       }
+      // One half of a Swapper is a toy, the other a file of the menu's: nothing to ask for.
+      if (real_toys_only_ && entry.paths.size() != paths.size()) return;
       // An unreleased figure's file only where the list offers it (OfferUnreleased): its id is a
       // released character's that later games know, but they weren't tried with it.
       const bool unoffered =
@@ -1838,7 +1874,7 @@ class Library {
     // first game, or in the first tab when that game is hidden: a Series 2 Spyro was nowhere to be found in Spyro's
     // Adventure, which plays it (evelynclover, 2026-12-23).
     const auto elsewhere = [&](const Character& character, const std::string& game) {
-      return owned_only && game == (Contains(tab_games, character.debut_game) ? character.debut_game : tab_games.front()) &&
+      return (owned_only || real_toys_only_) && game == (Contains(tab_games, character.debut_game) ? character.debut_game : tab_games.front()) &&
              std::none_of(tab_games.begin(), tab_games.end(), [&](const std::string& g) { return character.HasVersionFrom(g); });
     };
     for (const std::string& game : tab_games) {
@@ -2342,6 +2378,14 @@ class Library {
   // The files other players have on, for the next Build.
   void SetOthersFiles(std::vector<std::filesystem::path> files) { others_files_ = std::move(files); }
 
+  // For the next Build: of the Skylanders only the toys that stood on the real portal once (portal/figure_wish.h).
+  void SetRealToysOnly(bool only) { real_toys_only_ = only; }
+  // What the toy with this serial number is, or nullptr.
+  const SkylanderInfo* SkyOfToy(uint32_t uid) const {
+    const auto it = std::ranges::find(storage_, uid, &OwnedFigure::uid);
+    return !uid || it == storage_.end() ? nullptr : it->sky;
+  }
+
   // A figure without a file here: a co-op guest's.
   static OwnedFigure FromData(const portal::FigureData& data) {
     OwnedFigure figure;
@@ -2376,6 +2420,10 @@ class Library {
       Read(figure, *data);
       figure.path = entry.path;
       figure.mtime = entry.mtime;
+      if (real_toys_only_ && figure.catalog && !IsItem(figure.catalog) && !IsCompanion(figure.catalog) &&
+          !portal::IsRealToyFile(entry.path, FiguresDir())) {
+        continue;
+      }
       all.push_back(std::move(figure));
     }
     storage_ = std::move(all);
@@ -2483,6 +2531,7 @@ class Library {
 
   std::vector<OwnedFigure> storage_;
   std::vector<std::filesystem::path> others_files_;
+  bool real_toys_only_ = false;  // SetRealToysOnly
   std::unordered_map<uint32_t, OwnedFigure> owned_;
   std::unordered_map<const SkylanderInfo*, OwnedFigure> split_owned_;  // the split-off toys' files
   // The toys split off each catalog entry in this scan, in file order (SplitToys).
@@ -3042,6 +3091,18 @@ std::array<int, rex::input::kMaxGuestUsers> g_vehicle_slots = [] {
   return slots;
 }();
 
+// What the players ask for (portal/figure_wish.h). UI thread only.
+portal::FigureWishes g_wishes;
+
+// Whether this player asks for the host's toys instead of putting a copy on: any but the first, while a real portal is in use
+// and the emulated one takes its toys (portal_mode "hybrid").
+bool AsksForToys(uint32_t user) {
+  return kFigureWishesOffered && REXCVAR_GET(portal_figure_wishes) && PlayerIndexOfUser(user) > 0 && RealPortalConnected() &&
+         GetSoftwarePortal();
+}
+
+void ShowWishes();  // with the messages at the top, below
+
 int& CompanionSlot(uint32_t user) {
   return GameCompanionKind() == CompanionKind::kVehicle ? g_vehicle_slots[user % g_vehicle_slots.size()]
                                                        : g_sidekick_slot;
@@ -3075,7 +3136,6 @@ const SkylanderInfo* FigureIn(int slot) {
   return SkyOfFile(*data, software->Source(slot));
 }
 
-bool IsItem(const SkylanderInfo* sky) { return sky && sky->category == "Items"; }
 // Adventure packs are the items 300-399 (Spyro's Adventure's location pieces on, its battle arena too) and Swap Force's two.
 bool IsAdventurePack(const SkylanderInfo* sky) {
   return IsItem(sky) && ((sky->id >= 300 && sky->id < 400) || sky->id == 3300 || sky->id == 3301);
@@ -3347,6 +3407,17 @@ std::vector<LiftedFigure> LiftPlayer(uint32_t user) {
   }
   slots = stays;
   return lifted;
+}
+
+// A co-op guest's figures lifted here for good are off for that guest's add-on too, unless another of that guest's own comes
+// instead (`instead_of`: the guest whose pick that is, -1 without one).
+void GuestFiguresStayOff(const std::vector<LiftedFigure>& lifted, int instead_of = -1) {
+  for (const LiftedFigure& f : lifted) {
+    if (f.path || !f.data) continue;
+    if (const int guest = NetworkGuestFigureSlot(f.slot, *f.data); guest >= 0) {
+      NetworkGuestFigureStaysOff(guest, guest == instead_of);
+    }
+  }
 }
 
 int FreeSlot(uint32_t user, const std::vector<int>& preferred, const std::vector<int>& taken) {
@@ -3862,6 +3933,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         others_files.push_back(source->lexically_normal());
       }
       library_.SetOthersFiles(std::move(others_files));
+      asks_ = !companion_request_ && AsksForToys(user_);
+      library_.SetRealToysOnly(asks_);
       library_.Build(user_);
       // After Build, which knows the chase figures by their files' names.
       for (const OtherFigure& other : OtherPlayersFigures(user_)) taken_versions_.emplace_back(other.sky, other.owner);
@@ -3869,6 +3942,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       // request); it comes off only if the player picks another Skylander after all. The same in a
       // game that keeps it on (KeepSkylanderOnWhileMenuOpen, Giants: its gold, #99), unless the player wants it off.
       stays_on_ = companion_request_.has_value() || (g_keep_on_open.load() && !REXCVAR_GET(portal_menu_take_off));
+      // A quick swap that only asks changes nothing on the portal, so their Skylander plays on.
+      if (asks_ && !quick_paths.empty()) stays_on_ = true;
       if (!stays_on_) lifted_ = LiftPlayer(user_);
       lift_time_ = Clock::now();
       // What this player has on the portal, for the cards' pills: the Skylander just lifted (back on
@@ -3898,6 +3973,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       OpenFirstTab();
       if (!guest_.empty() && !companion_request_) OpenGuestTab();
       if (companion_request_) OpenCompanionTab(*companion_request_);
+      // On the one this player asks for already: A there withdraws it.
+      if (const portal::FigureWish* wish = asks_ ? g_wishes.Of(user_) : nullptr) {
+        const SkylanderInfo* sky = library_.SkyOfToy(wish->picked.front().uid);
+        if (sky && library_.Locate(sky, tab_, element_, selected_)) kind_ = CurrentTab().kind;
+      }
     }
     // A quick swap (QuickSwap): the figures are chosen already; the dialog only lifts, waits and
     // places, and never comes up (the waiting state draws nothing).
@@ -3958,6 +4038,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // hybrid: the player put a figure on the real portal while the menu was open, so that one is
   // theirs now; the menu closes without putting the lifted figure back.
   void RealFigurePlaced() {
+    // The toy this player just asked for is on before their own figure went back: it stays off.
+    if (asks_ && state_ == State::kWaiting) restore_ = false;
     if (state_ == State::kWaiting || state_ == State::kDone) return;
     pending_paths_.clear();
     restore_ = false;
@@ -4063,12 +4145,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           // A co-op guest's figure lifted here stays off now: off for that guest's add-on too, unless another of
           // that guest's own figures comes instead, which only this menu's own guest can pick (code review
           // 2026-12-14: its card kept "On the portal" and the add-on kept it on).
-          for (const LiftedFigure& f : lifted_) {
-            if (f.path || !f.data) continue;
-            if (const int guest = NetworkGuestFigureSlot(f.slot, *f.data); guest >= 0) {
-              NetworkGuestFigureStaysOff(guest, guest_pick_.has_value() && guest == guest_slot_);
-            }
-          }
+          GuestFiguresStayOff(lifted_, guest_pick_ ? guest_slot_ : -1);
           PlaceForPlayer(user_, pending_paths_, preferred);
           if (guest_pick_) PickNetworkFigure(guest_slot_, user_, *guest_pick_, preferred);
         }
@@ -4408,6 +4485,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       return nullptr;
     }
     return &library_.recent()[std::min(selected_ - extras_.size(), library_.recent().size() - 1)];
+  }
+
+  // Nothing to ask for: no toy has a file yet.
+  bool NoToysYet() const {
+    return asks_ && std::ranges::none_of(library_.characters(), [](const Character& c) { return !c.item && !c.sidekick; });
   }
 
   // A card on a game tab, or on the Favourites or "All" tab, which have the same cards.
@@ -5037,7 +5119,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   struct OptionRow {
     enum class Kind {
-      kLeave, kGame, kOwnedOnly, kOwnedFirst, kAskVersion, kClassic, kGameMode,  // the first page
+      kLeave, kGame, kOwnedOnly, kOwnedFirst, kAskVersion, kWishes, kClassic, kGameMode,  // the first page
       kRunMode, kRunRandom, kRunPick, kRunShop, kShop, kRedraw, kTeamSize, kNoHealing, kNewRun  // the page "Game mode"
     } kind;
     std::string game;
@@ -5068,6 +5150,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     rows.push_back({OptionRow::Kind::kOwnedOnly, {}});
     rows.push_back({OptionRow::Kind::kOwnedFirst, {}});
     rows.push_back({OptionRow::Kind::kAskVersion, {}});
+    if (kFigureWishesOffered && RealPortalConnected()) rows.push_back({OptionRow::Kind::kWishes, {}});
     rows.push_back({OptionRow::Kind::kClassic, {}});
     rows.push_back({OptionRow::Kind::kGameMode, {}});
     return rows;
@@ -5141,6 +5224,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       case OptionRow::Kind::kAskVersion:
         SetOption("portal_menu_ask_version", REXCVAR_GET(portal_menu_ask_version) ? "false" : "true");
         REXLOG_INFO("Portal menu: option: ask for the version {}", REXCVAR_GET(portal_menu_ask_version) ? "on" : "off");
+        break;
+      case OptionRow::Kind::kWishes:
+        SetOption("portal_figure_wishes", REXCVAR_GET(portal_figure_wishes) ? "false" : "true");
+        REXLOG_INFO("Portal menu: option: asking for real figures {}", REXCVAR_GET(portal_figure_wishes) ? "on" : "off");
+        asks_ = !companion_request_ && AsksForToys(user_);
+        library_.SetRealToysOnly(asks_);
         break;
       case OptionRow::Kind::kClassic:
         SetOption("portal_menu_classic", REXCVAR_GET(portal_menu_classic) ? "false" : "true");
@@ -5553,6 +5642,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           label = T(Text::kAskVersion);
           on = REXCVAR_GET(portal_menu_ask_version);
           break;
+        case OptionRow::Kind::kWishes:
+          label = T(Text::kFigureWishes);
+          on = REXCVAR_GET(portal_figure_wishes);
+          break;
         case OptionRow::Kind::kClassic:
           label = T(Text::kClassicLook);
           on = REXCVAR_GET(portal_menu_classic);
@@ -5833,6 +5926,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       for (size_t i = 0; keep && i < keep->figures.size() && i < keep->paths.size(); ++i) {
         if (keep->figures[i] == sky) path = keep->paths[i];
       }
+      if (!path && asks_ && !library_.Owned(sky)) return;  // its file went away meanwhile; nothing is made for a wish
       if (!path) {
         // A toy known only by a file's name is never made: when its file went away after the list was built
         // (renamed or deleted outside the game), the base figure goes on instead (review).
@@ -5934,6 +6028,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                   figures.front()->name);
       return;
     }
+    if (asks_) {
+      AskFor(paths, figures);
+      return;
+    }
     // This player's Skylander stands on the real portal: it stays (LiftPlayer left it on), so
     // another one goes on only once the toy is lifted off (TrapTeamRecomp #22); a lone swapper half
     // there takes the other half (above).
@@ -5969,6 +6067,55 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     state_ = State::kWaiting;
     REXLOG_INFO("Portal menu: player {} places {}", player_ + 1,
                 figures.empty() ? std::string("?") : ComboName(figures));
+  }
+
+  // The toys behind these figures, for a wish; empty when one isn't there.
+  std::vector<portal::WishedToy> ToysOf(const std::vector<const SkylanderInfo*>& figures) const {
+    std::vector<portal::WishedToy> toys;
+    for (const SkylanderInfo* sky : figures) {
+      const OwnedFigure* owned = library_.Owned(sky);
+      if (!owned) return {};
+      toys.push_back(portal::WishedToyOf(*sky, owned->uid));
+    }
+    return toys;
+  }
+
+  // Instead of putting a copy on: everybody reads what this player would like, and the toy is theirs when it comes
+  // (RealFigureArrived). The run's rules were asked above, as for any pick. The menu closes as with B, so the player goes on
+  // with the Skylander they have.
+  void AskFor(const std::vector<std::filesystem::path>& paths, const std::vector<const SkylanderInfo*>& figures) {
+    if (paths.size() != figures.size()) return;
+    portal::FigureWish wish;
+    wish.player = user_;
+    wish.name = ShownComboName(figures);
+    for (size_t i = 0; i < paths.size(); ++i) {
+      const OwnedFigure* owned = library_.OwnedAt(paths[i]);
+      if (!owned || !figures[i]) {
+        // The swap wheel can hold a file no toy stands behind.
+        char line[256];
+        std::snprintf(line, sizeof(line), T(Text::kNeverReal), wish.name.c_str());
+        ShowToast(line, 3.5f);
+        return;
+      }
+      wish.toys.push_back(portal::WishedToyOf(*figures[i], owned->uid));
+    }
+    const std::string name = wish.name;
+    switch (g_wishes.Ask(std::move(wish), Clock::now())) {
+      case portal::FigureWishes::Answer::kOtherAsked: {
+        char line[256];
+        std::snprintf(line, sizeof(line), T(Text::kOtherAsks), name.c_str());
+        ShowToast(line, 3.5f);
+        return;
+      }
+      case portal::FigureWishes::Answer::kWithdrawn:
+        REXLOG_INFO("Portal menu: player {} no longer asks for {}", player_ + 1, ComboName(figures));
+        break;
+      case portal::FigureWishes::Answer::kAsked:
+        REXLOG_INFO("Portal menu: player {} asks for {}", player_ + 1, ComboName(figures));
+        ShowWishes();
+        break;
+    }
+    StartCancel();
   }
 
   // A: one of the co-op guest's own figures. The run's rules as for any figure, then the usual wait (the game
@@ -6153,6 +6300,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                                                current_sidekick_->id == ShownVersion(*character).sky->id
                                            ? T(Text::kTakeOff)
                                            : T(Text::kBringAlong))
+                         : asks_ && !item && !SelectedGuest()
+                             ? T(g_wishes.Asks(user_, ToysOf(PreviewFigures())) ? Text::kAskNoMore : Text::kAskFor)
                                     : T(Text::kPlace);
     add("A", Rgba(76, 175, 80), accept, true, "Enter");
     add("B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
@@ -6759,6 +6908,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (listed) {
       if (!ItemCount()) {
         const char* text = tab.empty_text                                              ? T(*tab.empty_text)
+                           : NoToysYet()                                               ? T(Text::kNoRealToys)
                            : REXCVAR_GET(portal_menu_owned_only) && !tab.recent ? T(Text::kNothingOwned)
                                                                                 : T(Text::kNothingRecent);
         OutlinedLabel(dl, BoldFont(), S(28), {area0.x, area0.y + S(20)}, kWhite, text, S(1.5f));
@@ -6834,6 +6984,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (!count) {
       const bool filtered = REXCVAR_GET(portal_menu_owned_only) && !tab.recent;
       const char* text = tab.empty_text  ? T(*tab.empty_text)
+                         : NoToysYet()   ? T(Text::kNoRealToys)
                          : filtered      ? T(Text::kNothingOwned)
                                          : T(Text::kNothingRecent);
       Label(dl, BoldFont(), S(26), {area0.x, area0.y + S(10)}, kDim, text, grid1.x - area0.x);
@@ -8348,6 +8499,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   bool choosing_companion_ = false;           // the version list is a companion's
   bool keyboard_controls_ = false;
   bool software_ = false;
+  bool asks_ = false;  // AsksForToys: A asks for the host's toy
   bool revealed_ = true;
   std::optional<Clock::time_point> reveal_at_;  // RevealSoon
   Clock::time_point reveal_time_ = Clock::now();
@@ -8452,6 +8604,72 @@ rex::ui::ImGuiDrawer* g_drawer = nullptr;
 rex::ui::WindowedAppContext* g_app_context = nullptr;
 std::atomic<rex::ui::WindowedAppContext*> g_menu_thread_context{nullptr};  // CallInMenuThread, any thread
 
+// Whether the wishes can be seen: not over a menu, where they would cover its tabs for a minute.
+bool WishesShown() { return !g_wishes.All().empty() && !menu_input::MenuOpen(); }
+
+// What the players ask for, at the top of the screen for everybody, until each has it, withdraws it, leaves, or its time is
+// over (portal/figure_wish.h).
+class WishBars final : public rex::ui::ImGuiDialog {
+ public:
+  WishBars(rex::ui::ImGuiDrawer* drawer, std::function<void()> on_done) : ImGuiDialog(drawer), on_done_(std::move(on_done)) {}
+
+ protected:
+  void OnDraw(ImGuiIO& io) override {
+    if (!on_done_) return;
+    // Who is still here is asked once a second; the time counts in every frame.
+    const auto now = Clock::now();
+    const bool look = now - looked_ >= std::chrono::seconds(1);
+    if (look) looked_ = now;
+    g_wishes.Keep(now, [&](uint32_t user) {
+      if (!look || (AsksForToys(user) && menu_input::DeviceForUser(user) && !CoopGuestGone(user))) return true;
+      REXLOG_INFO("Portal menu: player {}'s wish is over (they or the real portal are gone)", PlayerIndexOfUser(user) + 1);
+      return false;
+    });
+    if (g_wishes.All().empty()) {
+      std::exchange(on_done_, nullptr)();
+      return;
+    }
+    if (!WishesShown()) return;
+    SetScale(io.DisplaySize.y / 1080.0f);
+    std::vector<WishLook> bars;
+    for (const portal::FigureWish& wish : g_wishes.All()) {
+      WishLook bar;
+      bar.player = PlayerIndexOfUser(wish.player);
+      bar.name = wish.name;
+      char text[256];
+      std::snprintf(text, sizeof(text), T(Text::kWouldLike), unsigned(bar.player + 1), wish.name.c_str());
+      bar.text = text;
+      // The first toy still to come: of a Swapper the half that is missing.
+      const SkylanderInfo* sky = portal::FindSkylander(wish.toys.front().id, wish.toys.front().variant);
+      bar.picture = [sky](ImDrawList* dl, ImVec2 c, float r) {
+        dl->AddCircleFilled(c, r, ElementColor(sky ? ElementOf(*sky) : Element::kNone, 0.42f), 48);
+        DrawFigurePicture(dl, {c.x - r, c.y - r}, {c.x + r, c.y + r}, sky, r);
+      };
+      bars.push_back(std::move(bar));
+    }
+    // Above every window, as the messages.
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const int first = dl->VtxBuffer.Size;
+    DrawWishBars(dl, io.DisplaySize.x, bars);
+    FadeVertices(dl, first, std::min(1.0f, std::chrono::duration<float>(now - start_).count() / 0.15f));
+  }
+
+ private:
+  std::function<void()> on_done_;
+  Clock::time_point start_ = Clock::now(), looked_ = start_;
+};
+std::unique_ptr<WishBars> g_wish_bars;  // UI thread only
+
+void ShowWishes() {
+  if (g_wish_bars || !g_drawer || !g_app_context) return;
+  g_wish_bars = std::make_unique<WishBars>(g_drawer, [] {
+    g_app_context->CallInUIThreadDeferred([] {
+      g_wish_bars.reset();
+      if (!g_wishes.All().empty()) ShowWishes();  // asked for between the last frame and now
+    });
+  });
+}
+
 // A short message at the top of the screen, fading out after two seconds.
 class Toast final : public rex::ui::ImGuiDialog {
  public:
@@ -8474,7 +8692,8 @@ class Toast final : public rex::ui::ImGuiDialog {
     const ImVec2 ts = TextSize(BoldFont(), S(26), text_);
     const bool stone = NewLook();
     const float pad = S(stone ? 52 : 30);
-    const ImVec2 a{(io.DisplaySize.x - ts.x) / 2 - pad, S(60)};
+    const float top = WishBarsTop() + (WishesShown() ? WishBarsHeight(g_wishes.All().size()) : 0);
+    const ImVec2 a{(io.DisplaySize.x - ts.x) / 2 - pad, top};
     const ImVec2 b{a.x + ts.x + 2 * pad, a.y + ts.y + S(stone ? 32 : 24)};
     if (stone) {
       DrawMenuBar(dl, a, b);
@@ -8563,11 +8782,14 @@ void QuickSwap(DeviceId device, uint32_t user) {
       figures.push_back(sky);
     }
     if (!usable || OtherPlayerWith(user, paths, figures)) continue;
+    // Who asks for the host's toys skips the entries that are none.
+    const bool asks = AsksForToys(user);
+    if (asks && !std::ranges::all_of(paths, [](const auto& path) { return portal::IsRealToyFile(path, FiguresDir()); })) continue;
     // Somebody who isn't in the Nuzlocke run, or fell in it: the one before.
     if (std::any_of(figures.begin(), figures.end(), [](const SkylanderInfo* sky) { return run::Nuzlocke() && run::Locked(*sky); })) continue;
     char text[160];
     std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), ShownComboName(figures).c_str());
-    ShowToast(text);
+    if (!asks) ShowToast(text);  // else the wish says it
     OpenMenu(device, user, false, false, paths, figures);
     return;
   }
@@ -8732,7 +8954,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
       return Close();
     }
     std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), ShownComboName(place.figures).c_str());
-    ShowToast(text);
+    if (!AsksForToys(user_)) ShowToast(text);
     REXLOG_INFO("Swap wheel: player {} takes place {} ({})", PlayerIndexOfUser(user_) + 1, *chosen_ + 1,
                 ComboName(place.figures));
     OpenMenu(device_, user_, false, false, place.paths, place.figures);
@@ -10199,16 +10421,30 @@ void JudgeRealToys(const std::vector<portal::RealToy>& toys) {
   });
 }
 
-// hybrid: a figure from the real portal arrived in `slot`. A Skylander belongs to the player whose
-// menu is open (the game waits for that player's figure, and the menu closes), else to the player
-// with the other half for a swapper half, else to the first player without a figure; with a run on,
-// to the one its rules were asked for. Items and sidekicks belong to no one, as from the menu.
+// The player who asked for the toy in `slot`, whose wish that ends. With another player's menu open only for the very toy or
+// version: they may have put on what they just chose.
+std::optional<uint32_t> TakeWish(int slot, const SkylanderInfo& sky) {
+  portal::SoftwarePortal* software = GetSoftwarePortal();
+  const auto data = software && !g_wishes.All().empty() ? software->Figure(slot) : std::nullopt;
+  if (!data) return std::nullopt;
+  const portal::WishedToy toy = portal::WishedToyOf(sky, portal::RealPortalBridge::UidOf(*data));
+  const auto now = Clock::now();
+  const std::optional<uint32_t> who = g_wishes.WhoAsked(toy, now);
+  return g_wishes.Arrived(toy, now, who && g_menu && g_menu->user() != *who);
+}
+
+// hybrid: a figure from the real portal arrived in `slot`. A Skylander belongs to the player who asked for it
+// (portal/figure_wish.h), else to the player whose menu is open (the game waits for that player's figure, and the menu
+// closes), else to the player with the other half for a swapper half, else to the first player without a figure; with a run
+// on, to the one its rules were asked for, unless somebody asked for the toy. Items and sidekicks belong to no one, as from
+// the menu.
 void RealFigureArrived(int slot) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   const SkylanderInfo* sky = FigureIn(slot);
   if (!software || !sky || IsItem(sky) || IsCompanion(sky)) return;
-  std::optional<uint32_t> owner;
-  if (const auto data = software->Figure(slot); data && run::AnyRule()) {
+  const std::optional<uint32_t> wished = TakeWish(slot, *sky);
+  std::optional<uint32_t> owner = wished;
+  if (const auto data = software->Figure(slot); !owner && data && run::AnyRule()) {
     owner = RealToyGate().PlayerOf(portal::RealPortalBridge::UidOf(*data));
   }
   if (g_menu && (!owner || *owner == g_menu->user())) {
@@ -10222,8 +10458,10 @@ void RealFigureArrived(int slot) {
   }
   for (auto& slots : g_player_slots) slots.erase(std::remove(slots.begin(), slots.end(), slot), slots.end());
   if (!owner) return;
+  // The one they played until now came from the menu: it goes, the toy they asked for is in its place.
+  if (wished) GuestFiguresStayOff(LiftPlayer(*wished));
   g_player_slots[*owner].push_back(slot);
-  REXLOG_INFO("Portal menu: {} from the real portal is player {}'s", sky->name, *owner + 1);
+  REXLOG_INFO("Portal menu: {} from the real portal is player {}'s{}", sky->name, *owner + 1, wished ? " (asked for)" : "");
 }
 
 }  // namespace
