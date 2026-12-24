@@ -852,10 +852,8 @@ Setting CheatsPauseAchievementsSetting() {
 
 Setting ShowCheatsSetting() {
   return {"show_cheats", "Show cheats", "Cheats anzeigen",
-          "Off takes every cheat off this page and switches them off; achievements unlock as usual "
-          "again. The page leaves them out from the next time the menu opens.",
-          "Aus nimmt alle Cheats von dieser Seite und schaltet sie ab; Erfolge werden wieder normal "
-          "freigeschaltet. Ab dem n\xC3\xA4" "chsten \xC3\x96" "ffnen des Men\xC3\xBC" "s fehlen sie hier."};
+          "Off takes every cheat off this page and switches them off; achievements unlock as usual again.",
+          "Aus nimmt alle Cheats von dieser Seite und schaltet sie ab; Erfolge werden wieder normal freigeschaltet."};
 }
 
 namespace {
