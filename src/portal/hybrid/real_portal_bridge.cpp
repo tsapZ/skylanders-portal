@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <initializer_list>
 #include <system_error>
+#include <utility>
 
 #include "portal/audio.h"
 #include "portal/figure_catalog.h"
@@ -136,6 +137,9 @@ void RealPortalBridge::LookAfterStall() {
 }
 
 void RealPortalBridge::Step(PortalDevice* real) {
+  if (closed_.load()) {
+    for (const auto& say : std::exchange(later_, {})) say();
+  }
   LookAfterStall();
   if (real != real_) {
     for (int slot = 0; slot < kMaxFigures; ++slot) {
@@ -416,7 +420,7 @@ void RealPortalBridge::SaveEvents(int real_slot) {
       Log("Hybrid portal: block " + std::to_string(s.save->failed_block()) + " of " + s.name + " could not be written and read back; " +
           "its other save area stays as it is, and the backup file has the save");
       KeepUnsaved(real_slot);
-      if (!s.told && options_.on_save) options_.on_save(s.name, false);
+      if (!s.told && options_.on_save) Tell([this, name = s.name] { options_.on_save(name, false); });
       s.told = true;
       return;
     case ToySave::Event::kOtherToy:
@@ -424,7 +428,7 @@ void RealPortalBridge::SaveEvents(int real_slot) {
       return;
     case ToySave::Event::kLocked:
       Log("Hybrid portal: the game saved to " + s.name + ", whose header is wrong; the save is only in the backup file");
-      if (!s.told && options_.on_save) options_.on_save(s.name, false);
+      if (!s.told && options_.on_save) Tell([this, name = s.name] { options_.on_save(name, false); });
       s.told = true;
       return;
     case ToySave::Event::kSaved:
@@ -432,7 +436,7 @@ void RealPortalBridge::SaveEvents(int real_slot) {
   }
   Log("Hybrid portal: " + s.name + " has its last save now");
   KeepUnsaved(real_slot);
-  if (s.told && options_.on_save) options_.on_save(s.name, true);
+  if (s.told && options_.on_save) Tell([this, name = s.name] { options_.on_save(name, true); });
   s.told = false;
 }
 
@@ -459,6 +463,14 @@ bool RealPortalBridge::KeepUnsaved(int real_slot, bool ahead) {
     Log("Hybrid portal: could not keep what " + s.name + " goes without");
   }
   return rest.has_value();
+}
+
+void RealPortalBridge::Tell(std::function<void()> say) {
+  if (closing_.load() && !closed_.load()) {
+    later_.push_back(std::move(say));
+  } else {
+    say();
+  }
 }
 
 void RealPortalBridge::Close(std::chrono::milliseconds limit) {
@@ -706,7 +718,7 @@ void RealPortalBridge::Place(int real_slot) {
         s.source.clear();
         Log("Hybrid portal: " + s.name + "'s backup file is on the portal through the menu; the toy is "
             "left out until that is taken off and the toy put on again");
-        if (options_.on_backup_in_use) options_.on_backup_in_use(s.name);
+        if (options_.on_backup_in_use) Tell([this, name = s.name] { options_.on_backup_in_use(name); });
         return;
       }
     }
@@ -771,7 +783,9 @@ void RealPortalBridge::Place(int real_slot) {
     if (state == s.data) {
       std::filesystem::remove(UnsavedPath(s.source), ec);
       // The last write had arrived after all, only its read back was missing.
-      if (s.unsaved->want == s.data && s.unsaved->area < 0 && options_.on_save) options_.on_save(s.name, true);
+      if (s.unsaved->want == s.data && s.unsaved->area < 0 && options_.on_save) {
+        Tell([this, name = s.name] { options_.on_save(name, true); });
+      }
     } else {
       s.told = true;
       std::lock_guard lock(mu_);
@@ -790,7 +804,7 @@ void RealPortalBridge::Place(int real_slot) {
     Mirror(real_slot, state);
     if (s.told) s.save->TellWhenSaved();
   }
-  if (options_.on_arrived) options_.on_arrived(target);
+  if (options_.on_arrived) Tell([this, target] { options_.on_arrived(target); });
 }
 
 void RealPortalBridge::Fill(int real_slot, int block) {
@@ -952,7 +966,7 @@ void RealPortalBridge::Gone(int real_slot, const char* why) {
                        (s.source.empty() ? "" : ", which is finished when it is put on again unchanged")
          : kept  ? "; the game's last writes are in the backup"
                  : std::string()));
-    if (unsaved && !s.told && options_.on_save) options_.on_save(s.name, false);
+    if (unsaved && !s.told && options_.on_save) Tell([this, name = s.name] { options_.on_save(name, false); });
   }
   s = RealSlot{};
 }

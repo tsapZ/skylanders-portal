@@ -89,6 +89,8 @@ class RealPortalBridge {
   // Before the game closes or the portal's mode changes: a save area being written is finished first, at most `limit`
   // from the next step on; nothing else is written to a toy from then on. What a toy goes without is kept beside its
   // backup file and finished the next time it is put on, if it is unchanged then (UnsavedToy).
+  // Until that is done none of the Options' calls that tell something is made (on_arrived, on_save, on_backup_in_use):
+  // they go to the window's thread, and that one is waiting for this. They come right after.
   void Close(std::chrono::milliseconds limit);
   bool Closed() const { return closed_.load(); }
   // Close, and waits until that is done (another thread keeps stepping). false: it took longer than `limit`.
@@ -224,12 +226,16 @@ class RealPortalBridge {
   SoftwarePortal* emulated_;
   Options options_;
 
+  // Makes a call that tells something, now or, while Close is waited for, after it.
+  void Tell(std::function<void()> say);
+
   // Bridge thread only.
   PortalDevice* real_ = nullptr;
   std::array<RealSlot, kMaxFigures> slots_{};
   std::optional<Command> pending_;
   Clock::time_point last_light_{};
   std::optional<Clock::time_point> close_at_;  // Close: not later than this
+  std::vector<std::function<void()>> later_;   // told once closed (Tell)
   uint16_t last_light_key_ = 0;  // TakeLight's turn: the key of the light sent last
   Wake wake_ = Wake::kActive;
   Clock::time_point last_alive_{};  // the last sign of an active real portal
