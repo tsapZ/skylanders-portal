@@ -553,12 +553,12 @@ bool LeaveOutOfSharedProgress(const std::filesystem::path& file, FiguresFolderUs
   return SetLeftOut(file, use, figures_dir, true, also_first);
 }
 
-bool LeaveOutOfSharedProgress(std::span<const std::filesystem::path> files, const std::filesystem::path& figures_dir) {
-  std::error_code ec;
-  if (files.empty() || !std::filesystem::exists(SharedNotesFile(figures_dir), ec)) return true;
+bool LeaveOutOfSharedProgress(std::span<const std::filesystem::path> files, const std::filesystem::path& figures_dir,
+                              bool also_first) {
+  if (files.empty() || (!also_first && IsGone(SharedNotesFile(figures_dir)))) return true;
   FiguresFolderUse use(figures_dir);
   bool all = true;
-  for (const std::filesystem::path& file : files) all = SetLeftOut(file, use, figures_dir, true) && all;
+  for (const std::filesystem::path& file : files) all = SetLeftOut(file, use, figures_dir, true, also_first) && all;
   return all;
 }
 
@@ -586,7 +586,8 @@ bool ShareOnlyThis(const std::filesystem::path& file, FiguresFolderUse& use, con
   if (!member) return false;
   const auto& [m, character] = *member;
   SharedProgress has;  // a figure never played: from the start
-  if (const SharedState state = ReadSharedProgress(m.data, has, rules);
+  uint32_t seconds = 0;
+  if (const SharedState state = ReadSharedProgress(m.data, has, rules, &seconds);
       state != SharedState::kOk && state != SharedState::kNeverPlayed) {
     return false;
   }
@@ -610,7 +611,7 @@ bool ShareOnlyThis(const std::filesystem::path& file, FiguresFolderUse& use, con
     const auto old = read.notes.files.find(entry.first);
     return old != read.notes.files.end() && &old->second == notes.front();
   });
-  next.files[m.key] = {character, Uid(m.data), has};
+  next.files[m.key] = {character, Uid(m.data), has, std::nullopt, false, seconds};
   next.characters[character] = has;
   return WriteNotes(figures_dir, next);
 }

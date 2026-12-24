@@ -78,9 +78,9 @@ inline constexpr uint32_t kGivesNothing = 0xFFFFFFFF;
 // Whether `p` has all the XP and all the upgrades `of` has.
 bool HasAll(const SharedProgress& p, const SharedProgress& of);
 
-// What a figure has of it, from its newest whole save areas; `progress` is only set for kOk.
+// What a figure has of it, from its newest whole save areas; `progress`, and its play time in `seconds`, are only set for kOk.
 SharedState ReadSharedProgress(const FigureData& data, SharedProgress& progress,
-                               const SharedRules& rules = kSharedRules);
+                               const SharedRules& rules = kSharedRules, uint32_t* seconds = nullptr);
 
 struct SharedMember {
   FigureData data{};

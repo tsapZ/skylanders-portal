@@ -1,4 +1,5 @@
 // Shared progress with files (portal/shared_files.h), on figures made here in a folder of the test's own.
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -14,6 +15,7 @@
 #include <windows.h>
 #endif
 
+#include "portal/figure_crypto.h"
 #include "portal/figure_file.h"
 #include "portal/figure_stats.h"
 #include "portal/figures_folder_use.h"
@@ -31,6 +33,22 @@ constexpr uint16_t kSpyro = 16, kLegendarySpyro = 416, kEruptor = 9, kSeries2 = 
 FigureData Made(uint16_t id, uint16_t variant, uint8_t serial, uint32_t xp, uint16_t gold) {
   FigureData d = CreateBlankFigure(id, variant, {serial, 0x22, 0x33, 0xAB});
   CHECK(CreateFigureSaveArea(d, gold, xp));
+  return d;
+}
+// The figure as made by Made, with a play time (+0x05 of its one save area, from block 0x24 on).
+FigureData WithPlayTime(FigureData d, uint32_t seconds) {
+  auto head = DecryptFigureBlock(d, 0x24);
+  CHECK(head.has_value());
+  if (!head) return d;
+  for (int i = 0; i < 4; ++i) (*head)[0x05 + i] = uint8_t(seconds >> (8 * i));
+  (*head)[0x0E] = 5;  // the header's checksum counts itself as 05 00
+  (*head)[0x0F] = 0;
+  const uint16_t sum = FigureCrc16(head->data(), head->size());
+  (*head)[0x0E] = uint8_t(sum);
+  (*head)[0x0F] = uint8_t(sum >> 8);
+  const auto block = EncryptFigureBlock(d, 0x24, *head);
+  CHECK(block.has_value());
+  if (block) std::copy(block->begin(), block->end(), d.begin() + 0x24 * kBlockSize);
   return d;
 }
 void Put(const fs::path& path, const FigureData& d) {
@@ -399,6 +417,22 @@ int main() {
     CHECK(LeaveOutOfSharedProgress(p.series1, use, p.figures, true) && IsLeftOutOfSharedProgress(p.series1, p.figures));
     CHECK(ShareInto(p.series1, use, p.Options()).result == ShareResult::kLeftOut && Xp(p.series1) == 300);
   }
+  // The same from the launcher, which says whether a game has the setting on.
+  {
+    const Profile p(base, "launcher_first");
+    Put(p.series1, Made(kSpyro, 0, 1, 300, 30));
+    Put(p.series2, Made(kSpyro, kSeries2, 2, 9000, 2000));
+    Put(p.legendary, Made(kLegendarySpyro, 0, 3, 100, 10));
+    const std::vector<fs::path> back = {p.series1};
+    CHECK(LeaveOutOfSharedProgress(back, p.figures) && !fs::exists(p.Notes()));
+    CHECK(LeaveOutOfSharedProgress(back, p.figures, true) && IsLeftOutOfSharedProgress(p.series1, p.figures));
+    FiguresFolderUse use(p.figures);
+    CHECK(ShareInto(p.series1, use, p.Options()).result == ShareResult::kLeftOut && Xp(p.series1) == 300);
+    // The others share as if it weren't there.
+    const ShareReport r = ShareInto(p.legendary, use, p.Options());
+    CHECK(r.result == ShareResult::kChanged && r.versions == 2 && Xp(p.legendary) == 9000);
+    CHECK(IsLeftOutOfSharedProgress(p.series1, p.figures));
+  }
 
   // Damaged notes: nothing is shared and nothing written, also no figure left out, until they are gone.
   {
@@ -450,6 +484,23 @@ int main() {
     Put(p.series2, Made(kSpyro, kSeries2, 2, 400, 30));
     CHECK(ShareInto(p.series1, use, p.Options()).result == ShareResult::kChanged);
     CHECK(Xp(p.series1) == 400 && Gold(p.series1) == 30);
+  }
+
+  // Started over at a level cap, then an older file comes back: its play time tells, right from the first time on.
+  {
+    const Profile p(base, "start_over_older");
+    const auto played = [](uint16_t gold, uint32_t seconds) {
+      return WithPlayTime(Made(kSpyro, 0, 1, 33000, gold), seconds);
+    };
+    Put(p.series1, played(5000, 90000));
+    Put(p.series2, Made(kSpyro, kSeries2, 2, 33000, 9000));
+    FiguresFolderUse use(p.figures);
+    CHECK(ShareOnlyThis(p.series1, use, p.figures));
+    const auto notes = ParseSharedNotes(Text(p.Notes()));
+    CHECK(notes && notes->files.at("Spyros Adventure/Spyro.dump").seconds == 90000);
+    Put(p.series1, played(1000, 40000));
+    CHECK(ShareInto(p.series2, use, p.Options()).result == ShareResult::kChanged && Gold(p.series2) == 5000);
+    CHECK(ShareInto(p.series1, use, p.Options()).result == ShareResult::kChanged && Gold(p.series1) == 5000);
   }
 
   // Many changes: the first copy stays, of the later ones the last ten, and two within a second are two.

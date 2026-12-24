@@ -349,10 +349,14 @@ bool HasAll(const SharedProgress& p, const SharedProgress& of) {
          (p.path_upgrades[1] & of.path_upgrades[1]) == of.path_upgrades[1];
 }
 
-SharedState ReadSharedProgress(const FigureData& data, SharedProgress& progress, const SharedRules& rules) {
+SharedState ReadSharedProgress(const FigureData& data, SharedProgress& progress, const SharedRules& rules,
+                               uint32_t* seconds) {
   Figure figure;
   const SharedState state = ReadFigure(data, figure);
-  if (state == SharedState::kOk) progress = ProgressOf(data, figure, rules);
+  if (state == SharedState::kOk) {
+    progress = ProgressOf(data, figure, rules);
+    if (seconds) *seconds = PlaySeconds(figure);
+  }
   return state;
 }
 
