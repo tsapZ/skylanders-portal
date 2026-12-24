@@ -152,15 +152,15 @@ void FitPagesToSystem([[maybe_unused]] std::vector<SettingsPage>& pages) {
         o.de = "Automatisch (Vulkan)";
       }
       s.help_en =
-          "How the game talks to the graphics card.\n"
-          "Vulkan: the tested one.\n"
-          "Native Vulkan (experimental): a different renderer, faster on weak graphics cards and "
-          "handhelds. Some effects may not be right yet.";
+          "Two ways for the game to use your graphics card. If all is well, leave it on Automatic.\n"
+          "Vulkan: tested the most.\n"
+          "New Vulkan (experimental, was called Native Vulkan): faster on weak graphics cards and "
+          "handhelds. Some effects may look wrong.";
       s.help_de =
-          "Wie das Spiel mit der Grafikkarte spricht.\n"
-          "Vulkan: getestet.\n"
-          "Natives Vulkan (experimentell): ein anderer Renderer, schneller auf schwachen Grafikkarten "
-          "und Handhelds. Vielleicht stimmt noch nicht jeder Effekt.";
+          "Zwei Wege, wie das Spiel deine Grafikkarte nutzt. L\xC3\xA4uft alles gut, lass es auf Automatisch.\n"
+          "Vulkan: am meisten getestet.\n"
+          "Neues Vulkan (experimentell, hie\xC3\x9F Natives Vulkan): schneller auf schwachen Grafikkarten "
+          "und Handhelds. Manche Effekte k\xC3\xB6nnen falsch aussehen.";
     }
   }
 #endif

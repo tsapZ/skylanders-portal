@@ -57,7 +57,7 @@ bool NativeRenderer();
 // and so does its fallback). Textures are replaced in the D3D12 cache only.
 bool VulkanRenderer();
 
-// Fits a game's pages to this system: without D3D12 (Linux) "Graphics interface" doesn't offer it and says that
+// Fits a game's pages to this system: without D3D12 (Linux) "DirectX or Vulkan" doesn't offer it and says that
 // Automatic is Vulkan (SSARecomp #80). The settings menu and the launcher's schema both call it.
 void FitPagesToSystem(std::vector<SettingsPage>& pages);
 
