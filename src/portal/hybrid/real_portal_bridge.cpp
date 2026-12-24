@@ -885,6 +885,29 @@ void RealPortalBridge::Fill(int real_slot, int block) {
   std::copy(bytes.begin(), bytes.end(), written_[real_slot].begin() + size_t(block) * kBlockSize);
 }
 
+bool RealPortalBridge::SaveOverBackup(const RealSlot& s, int real_slot) {
+  FigureData written;
+  std::bitset<kBlockCount> game_wrote;
+  {
+    std::lock_guard lock(mu_);
+    written = written_[real_slot];
+    game_wrote = game_wrote_[real_slot];
+  }
+  if (s.source.empty() || game_wrote.none()) return false;
+  std::optional<FigureData> file = LoadFigureFile(s.source);
+  if (!file) return false;
+  for (int block = 0; block < int(kBlockCount); ++block) {
+    const auto at = block * kBlockSize;
+    if (game_wrote[size_t(block)]) {
+      std::copy_n(written.begin() + at, kBlockSize, file->begin() + at);
+    } else if (s.read[size_t(block)] && !std::equal(s.data.begin() + at, s.data.begin() + at + kBlockSize,
+                                                    file->begin() + at)) {
+      return false;  // another state of it: the blocks not read may differ too
+    }
+  }
+  return SaveFigureFileAtomic(s.source, *file);
+}
+
 void RealPortalBridge::KeepOldBackup(RealSlot& s) {
   // A backup with other data than the toy's (played from the portal menu meanwhile, or an older
   // state) is kept under another name rather than overwritten. Once, before the copy is saved there.
@@ -992,7 +1015,8 @@ void RealPortalBridge::Gone(int real_slot, const char* why) {
   if (copy >= 0 && HoldsCopy(copy, s)) emulated_->RemoveFigure(copy);
   if (s.phase == RealSlot::Phase::kMirrored || s.phase == RealSlot::Phase::kLoading ||
       s.phase == RealSlot::Phase::kFinishing || s.phase == RealSlot::Phase::kDraining) {
-    const bool kept = !s.source.empty() && (s.saved || s.phase == RealSlot::Phase::kMirrored);
+    const bool kept = !s.source.empty() && (s.saved || s.phase == RealSlot::Phase::kMirrored ||
+                                            SaveOverBackup(s, real_slot));
     Log(std::string("Hybrid portal: real slot ") + std::to_string(real_slot) + " " + why +
         (dropped ? "; " + std::to_string(dropped) + " blocks not written, " +
                        (kept ? "they are in the backup" : "the toy has only a part of the game's last save")

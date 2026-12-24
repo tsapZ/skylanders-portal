@@ -211,6 +211,8 @@ class RealPortalBridge {
   void Drain(int real_slot);
   // Under mu_ or not (bridge thread): where a block that didn't get onto the toy is, for the log.
   std::string KeptWhere(const RealSlot& s) const;
+  // The game's writes to a toy that wasn't read whole, over its backup file: only if that is the toy as far as it was read.
+  bool SaveOverBackup(const RealSlot& s, int real_slot);
   // The backup file there, if it has other data than the toy, under another name.
   void KeepOldBackup(RealSlot& s);
   // Whether the emulated slot holds this toy's copy: the portal menu may have put another figure there.

@@ -519,6 +519,47 @@ int main() {
     CHECK(FilesIn(folder) == 2);
   }
 
+  // Lifted before it was read whole, with a save of the game not yet on it: the save goes into its backup file, if that is
+  // the toy as far as it was read. Another file stays as it is, and none is made of a toy known only in part.
+  for (const bool refused : {false, true}) {
+    for (const int file_is : {0, 1, 2}) {  // the toy's, another state, not there
+      const auto folder = dir();
+      Table t(folder);
+      const FigureData toy = Toy(*spyro, 72);
+      t.real.portal.PlaceFigure(0, toy);
+      t.RunFor(milliseconds(1000));
+      REQUIRE_OR_RETURN(t.arrived.size() == 1);
+      const auto file = t.game.Source(t.arrived[0]);
+      REQUIRE_OR_RETURN(file && LoadFigureFile(*file) == toy);
+      t.real.portal.RemoveFigure(0);
+      t.RunFor(milliseconds(200));
+      FigureData other = toy;
+      other[3 * kBlockSize] ^= 0xFF;
+      if (file_is == 1) CHECK(SaveFigureFileAtomic(*file, other));
+      if (file_is == 2) CHECK(std::filesystem::remove(*file));
+
+      t.real.latency = milliseconds(140);
+      t.real.portal.PlaceFigure(0, toy);
+      for (int i = 0; i < 3000 && t.arrived.size() == 1; ++i) t.RunFor(milliseconds(1));
+      REQUIRE_OR_RETURN(t.arrived.size() == 2);
+      FigureData after = toy;
+      for (const int block : {8, 9, 10, 36, 60}) {
+        GameWrite(t.game, t.arrived[1], block, uint8_t(0x80 + block));
+        std::fill_n(after.begin() + block * int(kBlockSize), kBlockSize, uint8_t(0x80 + block));
+      }
+      if (refused) t.locked = {"Spyro"};
+      t.RunFor(milliseconds(refused ? 1900 : 300));
+      CHECK(t.Count() == (refused ? 0u : 1u));
+      CHECK(!t.last_toys.empty() && !t.last_toys[0].whole);
+      t.real.portal.RemoveFigure(0);
+      t.RunFor(milliseconds(500));
+      CHECK(t.Count() == 0);
+      if (file_is == 0) CHECK(LoadFigureFile(*file) == after);
+      if (file_is == 1) CHECK(LoadFigureFile(*file) == other);
+      CHECK(FilesIn(folder) == (file_is == 2 ? 0u : 1u));
+    }
+  }
+
   // A game that saves only a moment after the fall still gets it onto the toy.
   {
     Table t(dir());
