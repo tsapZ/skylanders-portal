@@ -185,6 +185,8 @@ class RealPortalBridge {
   void Finish(int real_slot);
   // The emulated slot of a real slot's copy, or -1.
   int CopyOf(int real_slot) const;
+  // The game's writes to a toy that wasn't read whole, over its backup file: only if that is the toy as far as it was read.
+  bool SaveOverBackup(const RealSlot& s, int real_slot);
   // The copy of a toy given up while it was loading comes off the emulated portal.
   void DropCopy(int real_slot);
   // A block of the figure being read wasn't read (refused or no answer): asked again after the
@@ -220,6 +222,7 @@ class RealPortalBridge {
   mutable std::mutex mu_;
   std::array<int, kMaxFigures> copy_slot_{};  // real slot -> emulated slot, -1 for none
   std::array<FigureData, kMaxFigures> written_{};  // what the real figure holds (or will)
+  std::array<std::bitset<kBlockCount>, kMaxFigures> game_wrote_{};  // the blocks of written_ that are the game's
   std::array<uint32_t, kMaxFigures> uid_{};
   std::array<bool, kMaxFigures> mirrored_{};
   std::deque<PendingWrite> writes_;
