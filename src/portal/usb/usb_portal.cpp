@@ -305,6 +305,7 @@ void UsbPortal::Write(const Report& report) {
   // reaching real hardware (see DumpFigure's comment).
   if (dumping_slot_.load() >= 0) return;
   if (IsOpen()) traffic_.OnCommand(report);
+  if (report[0] == 'M') speaker_switch_.Sent(report, std::chrono::steady_clock::now());
   if (report[0] == 'C' || report[0] == 'J' || report[0] == 'L') {
     const std::pair<uint8_t, uint8_t> light{report[0], report[0] == 'C' ? 0 : report[1]};
     auto it = std::find(lights_used_.begin(), lights_used_.end(), light);
@@ -438,9 +439,19 @@ Report UsbPortal::Read() {
   } else {
     return report;  // nothing queued
   }
+  if (report[0] == 0x4D) speaker_switch_.Answer();
   ObserveReply(report);
   traffic_.OnReply(report);
   return report;
+}
+
+void UsbPortal::RepeatSpeakerSwitch() {
+  std::lock_guard<std::mutex> lock(io_mutex_);
+  if (dumping_slot_.load() >= 0) return;
+  if (const std::optional<Report> again = speaker_switch_.Again(std::chrono::steady_clock::now())) {
+    traffic_.OnCommand(*again);
+    SendRaw(*again);
+  }
 }
 
 bool UsbPortal::FigurePresent() const {
@@ -597,7 +608,7 @@ std::optional<FigureData> UsbPortal::CachedFigureData(int slot) const {
 
 void UsbPortal::WriteAudio(std::span<const int16_t> pcm) {
   if (!IsOpen()) return;
-  if (SpeakerGaveUp()) return;
+  if (SpeakerGaveUp() || !SpeakerAnswered()) return;
   std::call_once(audio_thread_started_,
                  [this] { audio_thread_ = std::thread([this] { AudioWriterLoop(); }); });
   // Never blocks the game thread: full packets go to the writer thread's bounded queue.

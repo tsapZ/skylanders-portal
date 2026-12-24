@@ -19,6 +19,7 @@
 #include "portal/audio.h"
 #include "portal/portal_claim.h"
 #include "portal/portal_device.h"
+#include "portal/speaker_switch.h"
 #include "portal/traffic_log.h"
 
 namespace skylanders::portal {
@@ -69,7 +70,7 @@ class UsbPortal final : public PortalDevice {
   void Write(const Report& report) override;
   Report Read() override;
   // Repacks speaker audio into the portal's 64-byte packets and queues them for the audio writer
-  // thread; never blocks the caller.
+  // thread; never blocks the caller. Dropped until the portal has said that it has a speaker (SpeakerAnswered).
   void WriteAudio(std::span<const int16_t> pcm) override;
   // Speaker pacing (portal_speaker_pacing): 0 sends each packet as soon as it is queued (as always);
   // N > 0 starts a sound with N packets (N x 4 ms) sent at once, then one packet every 4 ms, so the
@@ -85,6 +86,12 @@ class UsbPortal final : public PortalDevice {
 
   // The speaker took no sound; callers send it to the PC instead.
   bool SpeakerGaveUp() const { return speaker_health_.GaveUp(); }
+
+  // The portal answered the game's speaker switch ('M'); until then callers send the sound to the PC.
+  bool SpeakerAnswered() const { return speaker_switch_.Answered(); }
+  // Sends the game's last switch once more when the portal left it unanswered (SpeakerSwitch::Again). For the USB mode; the
+  // hybrid mode's bridge repeats it itself.
+  void RepeatSpeakerSwitch();
 
   // Turns off every light the game set on this portal ('C', and the Traptanium sides' 'J' and trap
   // light 'L'): each such command once more with its colour, brightness and time zeroed. For closing
@@ -157,6 +164,7 @@ class UsbPortal final : public PortalDevice {
   void WriteAudioPacket(const AudioPacket& packet);  // io_mutex_ only when audio_device_ didn't open
   void OpenAudioHandle();                             // writer thread, once
   SpeakerWriteHealth speaker_health_;
+  SpeakerSwitch speaker_switch_;  // under io_mutex_, but for Answered
   // The speaker's own handle to the HID portal (OpenAudioHandle; Core of Light #102), or nullptr: then
   // the writes share device_ under io_mutex_. Writer thread only, closed by the destructor after the join.
   hid_device* audio_device_ = nullptr;
