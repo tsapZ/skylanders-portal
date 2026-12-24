@@ -81,7 +81,9 @@ std::filesystem::path SharedFiguresDir(const std::filesystem::path& user_data_ro
 // Loads the figure at `path` and places it in `slot`; future writes to that slot save back to
 // `path`, replacing any earlier file that slot saved to. Returns false, and changes nothing, if
 // there is no active software portal or `path` cannot be loaded as a figure.
-bool PlaceFigureFromFile(int slot, const std::filesystem::path& path);
+// `share`: with Shared progress on, the file gets the other versions' progress first; not for a figure put back after it was
+// only lifted.
+bool PlaceFigureFromFile(int slot, const std::filesystem::path& path, bool share = true);
 
 // From any thread: whether saving a figure's changes back to `file` worked. The first failure since
 // the file last saved fine shows a message with the reason, so a file that can't be written doesn't

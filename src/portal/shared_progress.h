@@ -8,7 +8,9 @@
 //   - XP: the higher total. It never goes down in play.
 //   - Gold: the first time the higher amount, after that what each figure gained or spent since the last merge. The higher
 //     amount every time would give back what was just spent.
-//   - Path: the one a figure changed to since the last merge, else the one the versions had.
+//   - Path: the one a figure changed to since the last merge, else the one the versions had. The first time the one of the
+//     figure with the most XP: Spyro's Adventure never lets go of a path, so a figure hardly played must not turn the
+//     one the player has raised.
 //   - Upgrades: every one any of them has, both paths' (the figure has bits for the path not chosen).
 //   - Wow Pow: only between figures of one year, as each year's figure has its own (Spyro's Series 2 "Fireslam", Series 3
 //     "Magical Worm"; read from the games' character files 2026-12-24: twelve characters have two or three).
@@ -70,6 +72,12 @@ enum class SharedState {
   kCryptoFailed,  // the crypto provider failed: nothing is known about it
 };
 
+// As the XP of SharedMember::seen: the figure gives nothing, whatever it holds, until it has been given the shared progress.
+inline constexpr uint32_t kGivesNothing = 0xFFFFFFFF;
+
+// Whether `p` has all the XP and all the upgrades `of` has.
+bool HasAll(const SharedProgress& p, const SharedProgress& of);
+
 // What a figure has of it, from its newest whole save areas; `progress` is only set for kOk.
 SharedState ReadSharedProgress(const FigureData& data, SharedProgress& progress,
                                const SharedRules& rules = kSharedRules);
@@ -78,8 +86,10 @@ struct SharedMember {
   FigureData data{};
   // On a portal: what it has counts, but its bytes are never changed. The game writes it from its own memory.
   bool on_portal = false;
-  // What it had after the last merge; nullopt for a figure that wasn't in one. The caller keeps it between merges.
+  // What it had after the last merge; nullopt for a figure that wasn't in one. The caller keeps it between merges, and the
+  // play time it had then.
   std::optional<SharedProgress> seen;
+  uint32_t seen_seconds = 0;
 
   // Set by MergeSharedProgress.
   SharedState state = SharedState::kNotShared;
@@ -91,8 +101,10 @@ struct SharedMember {
 // members' `data`, `seen`, `state` and `changed` set. nullopt, with nobody's `data` or `seen` changed, when there is nothing
 // to share or the crypto provider fails.
 //
-// A figure whose XP went down since the last merge was reset in the game or restored from a backup. It gives nothing and
-// gets the shared progress back.
+// A figure whose XP went down since the last merge was reset in the game or is an older file. It gives nothing and gets the
+// shared progress back. So does one with the same XP (all are at a level cap) that has less play time, less gold or fewer
+// upgrades than then, and no new upgrade: an older file, not one that spent something. Less play time alone says nothing:
+// Spyro's Adventure starts it anew on a figure it sees for the first time.
 //
 // The values go into every whole save area, the older one too, so whichever the game takes holds them, and all of the
 // area's checksums are made new. An area that isn't whole stays as it is. A figure that needs the second pair of areas

@@ -37,7 +37,12 @@ FiguresFolderUse::FiguresFolderUse(const std::filesystem::path& figures_dir) {
   file_ = open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0644);
   if (file_ < 0) return;
 #endif
-  joined_ = Lock(kPlace, false, std::chrono::seconds(2));
+  Join(std::chrono::seconds(2));
+}
+
+bool FiguresFolderUse::Join(std::chrono::milliseconds wait) {
+  if (!joined_) joined_ = Lock(kPlace, false, wait);
+  return joined_;
 }
 
 FiguresFolderUse::~FiguresFolderUse() {

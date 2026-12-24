@@ -21,6 +21,9 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <io.h>
+#else
+#include <unistd.h>
 #endif
 
 namespace skylanders::portal {
@@ -41,6 +44,16 @@ bool DiskFull(int code) {
   return code == ERROR_DISK_FULL || code == ERROR_HANDLE_DISK_FULL || code == ERROR_DISK_QUOTA_EXCEEDED;
 #else
   return code == ENOSPC || code == EDQUOT;
+#endif
+}
+
+// What was written to `file` is on the disk, not only in the system's memory.
+bool FlushToDisk(std::FILE* file) {
+  if (std::fflush(file) != 0) return false;
+#ifdef _WIN32
+  return _commit(_fileno(file)) == 0;
+#else
+  return fsync(fileno(file)) == 0;
 #endif
 }
 
@@ -85,7 +98,8 @@ std::optional<FigureData> LoadFigureFileKept(const std::filesystem::path& path, 
   return data;
 }
 
-bool SaveFigureFileAtomic(const std::filesystem::path& path, const FigureData& data, SaveError* failure, int tries) {
+bool SaveFigureFileAtomic(const std::filesystem::path& path, const FigureData& data, SaveError* failure, int tries,
+                          bool on_disk) {
   const auto fail = [failure](SaveFailure what, int code) {
     if (failure) *failure = {DiskFull(code) ? SaveFailure::kFull : what, code};
     return false;
@@ -110,7 +124,7 @@ bool SaveFigureFileAtomic(const std::filesystem::path& path, const FigureData& d
     std::FILE* out = std::fopen(tmp.c_str(), "wbx");
 #endif
     if (!out) return fail(SaveFailure::kFolder, LastFileError());
-    bool written = std::fwrite(data.data(), 1, data.size(), out) == data.size();
+    bool written = std::fwrite(data.data(), 1, data.size(), out) == data.size() && (!on_disk || FlushToDisk(out));
     int code = written ? 0 : LastFileError();
     if (std::fclose(out) != 0) {  // writes what the stream still holds: a full disk shows only here
       if (written) code = LastFileError();
@@ -183,16 +197,29 @@ std::filesystem::path BackUpFigureFile(const std::filesystem::path& file, const 
     std::strftime(text, sizeof(text), "%Y-%m-%d %H-%M-%S.dump", &local);
     file_name = text;
   }
-  const std::filesystem::path copy = backup_dir / file_name;
+  std::filesystem::path copy = backup_dir / file_name;
+  if (std::filesystem::exists(copy, ec)) {  // two within a second
+    copy = UniqueFigurePath(backup_dir, std::string_view(file_name).substr(0, file_name.rfind('.')));
+  }
   std::filesystem::copy_file(file, copy, std::filesystem::copy_options::overwrite_existing, ec);
   if (ec) return {};
+  // As good as it goes: a read-only file's copy can't be opened for it, and is a good copy all the same.
+#ifdef _WIN32
+  std::FILE* written = _wfopen(copy.c_str(), L"r+b");
+#else
+  std::FILE* written = std::fopen(copy.c_str(), "r+b");
+#endif
+  if (written) {
+    FlushToDisk(written);
+    std::fclose(written);
+  }
   // The names sort by time; the oldest go first.
   std::vector<std::filesystem::path> copies;
   for (std::filesystem::directory_iterator it(backup_dir, ec), end; !ec && it != end; it.increment(ec)) {
-    if (it->path().extension() == ".dump") copies.push_back(it->path());
+    if (it->path().extension() == ".dump" && it->path().filename() != copy.filename()) copies.push_back(it->path());
   }
   std::sort(copies.begin(), copies.end());
-  for (size_t i = 0; keep >= 0 && copies.size() - i > static_cast<size_t>(keep); ++i) {
+  for (size_t i = 0; keep >= 0 && i < copies.size() && copies.size() - i + 1 > static_cast<size_t>(keep); ++i) {
     std::error_code ignore;
     std::filesystem::remove(copies[i], ignore);
   }
@@ -221,7 +248,7 @@ bool RestoreFigureBackup(const std::filesystem::path& backup, const std::filesys
   if (!data) return false;
   std::error_code ec;
   if (std::filesystem::exists(file, ec) && BackUpFigureFile(file, backup_dir).empty()) return false;
-  return SaveFigureFileAtomic(file, *data);
+  return SaveFigureFileAtomic(file, *data, nullptr, 5, true);
 }
 
 namespace {
@@ -250,6 +277,10 @@ uint16_t ReadFigureId(const FigureData& data) {
 
 uint16_t ReadFigureVariant(const FigureData& data) {
   return static_cast<uint16_t>(data[0x1C] | (static_cast<uint16_t>(data[0x1D]) << 8));
+}
+
+bool IsWholeTag(const FigureData& data) {
+  return Crc16Ccitt(data.data(), 0x1E, 0xFFFF) == (data[0x1E] | (static_cast<uint16_t>(data[0x1F]) << 8));
 }
 
 FigureData CreateBlankFigure(uint16_t id, uint16_t variant, std::array<uint8_t, 4> serial) {

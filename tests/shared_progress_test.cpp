@@ -147,6 +147,16 @@ FigureData Later(uint16_t id, uint16_t variant, const Save& s, uint8_t serial = 
   return d;
 }
 
+// The same figure with another play time in its newer area.
+FigureData Played(FigureData d, uint32_t seconds) {
+  Main a = Plain<0x70>(d, 0x24);
+  Put16(&a[0x05], seconds);
+  Put16(&a[0x07], seconds >> 16);
+  Put16(&a[0x0E], MainHeader(a));
+  Store(d, 0x24, a);
+  return d;
+}
+
 SharedMember Of(const FigureData& d) {
   SharedMember m;
   m.data = d;
@@ -275,6 +285,32 @@ int main() {
     REQUIRE_OR_RETURN(shared.has_value());
     CHECK(shared->gold == 900 && shared->xp == 5400 && shared->upgrades == 0x0C);
     CHECK(Read(m[0].data) == *shared && Read(m[1].data) == *shared);
+  }
+
+  // At a level cap the XP is the same whatever happens. An older file has less play time and nothing new: it gives nothing and
+  // takes nothing. Spyro's Adventure starts the play time anew: what is spent on an upgrade or found then counts.
+  {
+    constexpr uint32_t kTop = 33000;
+    std::vector<SharedMember> m = {Of(Played(Old(kSpyro, 0, {kTop, 5000, 0x00C}), 90000)),
+                                   Of(Played(Old(kSpyro, kSeries2, {kTop, 5000, 0x00C}, 9), 100000))};
+    const auto shared = MergeSharedProgress(m);
+    REQUIRE_OR_RETURN(shared.has_value());
+    CHECK(m[0].seen_seconds == 90000 && m[1].seen_seconds == 100000);
+    struct Case {
+      uint32_t seconds, gold, bits, now_gold, now_upgrades;
+    };
+    for (const Case& c : {Case{80000, 1000, 0x00C, 5000, 0x00C},    // an older file
+                          Case{80000, 7000, 0x004, 5000, 0x00C},    // one from before an upgrade was bought
+                          Case{95000, 1000, 0x00C, 1000, 0x00C},    // spent
+                          Case{300, 1000, 0x02C, 1000, 0x02C},      // the time began anew, an upgrade bought
+                          Case{300, 5200, 0x00C, 5200, 0x00C}}) {   // and gold found
+      std::vector<SharedMember> now = m;
+      now[0].data = Played(Old(kSpyro, 0, {kTop, c.gold, c.bits}), c.seconds);
+      const auto after = MergeSharedProgress(now, shared);
+      REQUIRE_OR_RETURN(after.has_value());
+      CHECK(after->gold == c.now_gold && after->upgrades == c.now_upgrades);
+      CHECK(Read(now[0].data) == *after && Read(now[1].data) == *after);
+    }
   }
 
   // A figure on the portal counts but keeps its bytes; it catches up after, and its gold isn't counted twice.

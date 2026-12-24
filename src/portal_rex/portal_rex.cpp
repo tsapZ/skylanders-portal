@@ -1292,7 +1292,7 @@ void FillGold(int slot, portal::FigureData& data) {
 
 // Each refusal says why in the log (the dev kit's live 'place' only said "could not place", 2026-12-05: three
 // different causes looked the same). The file's name only: players share their logs, and a full path has their name.
-bool PlaceFigureFromFile(int slot, const std::filesystem::path& path) {
+bool PlaceFigureFromFile(int slot, const std::filesystem::path& path, bool share) {
   const std::string name = Utf8Path(path.filename());
   // One at a time: between Shared progress' change of the file and the figure on its slot nobody else puts it on.
   static std::mutex placing;
@@ -1327,8 +1327,8 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path) {
     REXLOG_WARN("Portal: '{}' not placed: its toy stands on the real portal", name);
     return false;
   }
-  if (ShareBeforePlacing(path, software->FilesInUse(), BackUpBeforeFirstSave)) {
-    if (const auto shared = portal::LoadFigureFile(path)) figure = shared;
+  if (share) {
+    if (const auto shared = ShareBeforePlacing(path, software->FilesInUse())) figure = shared;
   }
   if (REXCVAR_GET(cheat_full_gold)) FillGold(slot, *figure);
   if (!software->PlaceFigure(slot, *figure, path)) {

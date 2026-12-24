@@ -64,6 +64,12 @@ int main() {
     CHECK(!fs::exists(dir / L"2026-11-02 15-00-00.dump"));
     CHECK(!fs::exists(dir / L"2026-11-02 15-00-01.dump"));
     CHECK(fs::exists(dir / L"2026-11-02 15-00-11.dump"));
+    // A clock that went back: the new copy sorts first and stays all the same. A second one of that name is one more.
+    const fs::path early = BackUpFigureFile(figure, dir, kFigureBackups, "2001-01-01 00-00-00.dump");
+    CHECK(!early.empty() && fs::exists(early) && ListFigureBackups(dir).size() == size_t(kFigureBackups));
+    CHECK(!fs::exists(dir / L"2026-11-02 15-00-02.dump") && fs::exists(dir / L"2026-11-02 15-00-03.dump"));
+    const fs::path again = BackUpFigureFile(figure, dir, -1, "2001-01-01 00-00-00.dump");
+    CHECK(!again.empty() && again != early && ListFigureBackups(dir).size() == size_t(kFigureBackups) + 1);
     // A missing file gives no copy.
     CHECK(BackUpFigureFile(data / L"Figures" / L"missing.dump", dir).empty());
     fs::remove_all(data, ec);

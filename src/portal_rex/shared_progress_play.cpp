@@ -1,5 +1,6 @@
 #include "portal_rex/shared_progress_play.h"
 
+#include <chrono>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -37,6 +38,7 @@ struct Folder {
   std::filesystem::path dir;
   std::unique_ptr<portal::FiguresFolderUse> use;
   bool told_other_game = false;
+  bool told_damaged = false;
 
   // This game's place in the figures folder in use (the F6 window can change it); with `mutex` held.
   portal::FiguresFolderUse& Use() {
@@ -45,6 +47,8 @@ struct Folder {
       use = std::make_unique<portal::FiguresFolderUse>(now);
       dir = now;
       if (!use->Joined()) REXLOG_WARN("Shared progress: the figures folder can't be locked, so nothing is shared there");
+    } else if (!use->Joined() && use->Join(std::chrono::milliseconds(0))) {
+      REXLOG_INFO("Shared progress: the figures folder is locked now");
     }
     return *use;
   }
@@ -55,8 +59,7 @@ Folder& F() {
   return folder;
 }
 
-unsigned LevelOf(const std::filesystem::path& file) {
-  const auto data = portal::LoadFigureFile(file);
+unsigned LevelOf(const std::optional<portal::FigureData>& data) {
   const auto stats = data ? portal::ParseFigureStats(*data) : std::nullopt;
   return stats ? unsigned(stats->level) : 1;
 }
@@ -67,9 +70,20 @@ bool SharedProgressOn() { return REXCVAR_GET(portal_shared_progress) && !run::Ac
 
 void StartSharedProgress() {
   Folder& f = F();
+  bool joined = false;
   {
     std::lock_guard lock(f.mutex);
-    f.Use();
+    joined = f.Use().Joined();
+  }
+  if (!joined) {
+    // Another game was just changing a file for longer than that. With the setting off nothing else would ask again.
+    std::thread([&f] {
+      for (int i = 0; i < 60; ++i) {
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+        std::lock_guard lock(f.mutex);
+        if (f.Use().Joined()) return;
+      }
+    }).detach();
   }
   if (!REXCVAR_GET(portal_shared_progress)) return;
   // The first look at some hundred figure files takes a moment (a virus scanner reads along); done here, it isn't in the way
@@ -81,25 +95,24 @@ void StartSharedProgress() {
   }).detach();
 }
 
-bool ShareBeforePlacing(const std::filesystem::path& file, std::vector<std::filesystem::path> in_use,
-                        std::function<void(const std::filesystem::path&)> before_change) {
-  if (!SharedProgressOn()) return false;
+std::optional<portal::FigureData> ShareBeforePlacing(const std::filesystem::path& file,
+                                                     std::vector<std::filesystem::path> in_use) {
+  if (!SharedProgressOn()) return std::nullopt;
   Folder& f = F();
   std::lock_guard lock(f.mutex);
   portal::FiguresFolderUse& use = f.Use();
-  if (!use.Joined()) return false;
+  if (!use.Joined()) return std::nullopt;
   portal::ShareOptions options;
   options.figures_dir = f.dir;
   options.in_use = std::move(in_use);
-  options.before_change = std::move(before_change);
-  const unsigned level = LevelOf(file);
+  const unsigned level = LevelOf(portal::LoadFigureFile(file));
   const portal::ShareReport report = portal::ShareInto(file, use, options);
   // Which figure is in the lines around this one; players share their logs, so no path here.
   switch (report.result) {
     case portal::ShareResult::kChanged:
-      REXLOG_INFO("Shared progress: level {} and {} gold from {} versions (it had level {} and {} gold)", LevelOf(file),
+      REXLOG_INFO("Shared progress: level {} and {} gold from {} versions (it had level {} and {} gold)", LevelOf(report.written),
                   report.now->gold, report.versions, level, report.before ? report.before->gold : 0);
-      return true;
+      return report.written;
     case portal::ShareResult::kUpToDate:
       REXLOG_INFO("Shared progress: the figure has everything of its {} versions", report.versions);
       break;
@@ -116,21 +129,26 @@ bool ShareBeforePlacing(const std::filesystem::path& file, std::vector<std::file
     case portal::ShareResult::kFailed:
       REXLOG_WARN("Shared progress: the figure file or shared_progress.txt couldn't be written, nothing changed");
       break;
+    case portal::ShareResult::kNotesDamaged:
+      REXLOG_WARN("Shared progress: shared_progress.txt in the figures folder is damaged, nothing is shared until it is deleted");
+      if (!f.told_damaged) f.told_damaged = TellSharedNotesDamaged();
+      break;
     case portal::ShareResult::kNothing:
     case portal::ShareResult::kInUse: break;
   }
-  return false;
+  return std::nullopt;
 }
 
-bool KeepRestoredFigure(const std::filesystem::path& file) {
+RestoredFigure KeepRestoredFigure(const std::filesystem::path& file) {
   Folder& f = F();
   std::lock_guard lock(f.mutex);
   portal::FiguresFolderUse& use = f.Use();
-  if (!portal::LeaveOutOfSharedProgress(file, use, f.dir)) {
+  const bool on = REXCVAR_GET(portal_shared_progress);
+  if (!portal::LeaveOutOfSharedProgress(file, use, f.dir, on)) {
     REXLOG_WARN("Shared progress: the restored figure could not be left out, it gets the shared progress again");
-    return false;
+    return RestoredFigure::kNotKept;
   }
-  return REXCVAR_GET(portal_shared_progress) && portal::IsLeftOutOfSharedProgress(file, f.dir);
+  return on && portal::IsLeftOutOfSharedProgress(file, f.dir) ? RestoredFigure::kKeepsItsOwn : RestoredFigure::kNotShared;
 }
 
 bool FigureLeftOut(const std::filesystem::path& file) {
@@ -146,28 +164,46 @@ bool TakeFigureBack(const std::filesystem::path& file) {
   return done;
 }
 
+bool FigureCanLead(const std::filesystem::path& file) {
+  return REXCVAR_GET(portal_shared_progress) && portal::IsSharedSkylander(file, FiguresFolder());
+}
+
+bool LeadSharedProgress(const std::filesystem::path& file) {
+  Folder& f = F();
+  std::lock_guard lock(f.mutex);
+  portal::FiguresFolderUse& use = f.Use();
+  const bool done = portal::ShareOnlyThis(file, use, f.dir);
+  if (!done) REXLOG_WARN("Shared progress: the figure's progress could not be made the one for all versions");
+  return done;
+}
+
 Setting SharedProgressSetting() {
   // portal::SharedRules has two switches these texts go by: the remakes, and hat and nickname.
   return {"portal_shared_progress", "Shared progress", "Geteilter Fortschritt",
-          "On: all versions of a Skylander (Series 1 and 2, LightCore, Legendary and so on) have the same level, gold and "
-          "upgrades. A figure gets them when you put it on.\n"
-          "Each figure keeps its hat and nickname, and each series its own Wow Pow. SuperChargers' remakes such as Super Shot "
-          "Stealth Elf fight differently and count as Skylanders of their own.\n"
+          "On: all versions of a Skylander (Series 1 and 2, LightCore, Legendary and so on) have the same level, gold, "
+          "upgrades and upgrade path. A figure gets them when you put it on.\n"
+          "The first time, the path of the version with the most XP counts, and the highest gold. Each figure keeps its hat "
+          "and nickname, and each series its own Wow Pow. SuperChargers' remakes such as Super Shot Stealth Elf fight "
+          "differently and count as Skylanders of their own.\n"
           "If you reset a figure in the game, it gets the progress back. If you restore one from a backup, it keeps the "
-          "backup's until you choose Share progress again in its list of backups.\n"
+          "backup's until you choose Share progress again in its list of backups. To start a Skylander over, choose Use this "
+          "progress for all versions there, on the figure that should count.\n"
           "Real toys, Senseis and creation crystals never change. Pauses in a Soul Gem run, in Nuzlocke and while another "
           "Skylanders game is open.\n"
-          "A copy from before the first change stays in Backups\\Shared progress.",
+          "A copy from before the first change stays in Backups\\Shared progress, the last ten later ones in "
+          "Backups\\Shared progress changes.",
           "An: Alle Versionen eines Skylanders (Serie 1 und 2, LightCore, Legendary und so weiter) haben dasselbe Level, "
-          "dasselbe Gold und dieselben Upgrades. Eine Figur bekommt sie, wenn du sie aufstellst.\n"
-          "Jede Figur beh\xC3\xA4lt ihren Hut und Spitznamen, jede Serie ihr eigenes Wow Pow. Die Neuauflagen aus "
-          "SuperChargers wie Super Shot Stealth Elf k\xC3\xA4mpfen anders und z\xC3\xA4hlen als eigene Skylander.\n"
-          "Setzt du eine Figur im Spiel zur\xC3\xBC" "ck, bekommt sie den Fortschritt wieder. Holst du eine aus einer "
-          "Sicherung zur\xC3\xBC" "ck, beh\xC3\xA4lt sie deren Stand, bis du in der Liste ihrer Sicherungen Fortschritt wieder teilen "
-          "w\xC3\xA4hlst.\n"
+          "dasselbe Gold, dieselben Upgrades und denselben Upgrade-Pfad. Eine Figur bekommt sie, wenn du sie aufstellst.\n"
+          "Beim ersten Mal z\xC3\xA4hlen der Pfad der Version mit den meisten XP und das meiste Gold. Jede Figur beh\xC3\xA4lt ihren "
+          "Hut und Spitznamen, jede Serie ihr eigenes Wow Pow. Die Neuauflagen aus SuperChargers wie Super Shot Stealth "
+          "Elf k\xC3\xA4mpfen anders und z\xC3\xA4hlen als eigene Skylander.\n"
+          "Setzt du eine Figur im Spiel zur\xC3\xBC" "ck, bekommt sie den Fortschritt wieder. Holst du eine aus einer Sicherung "
+          "zur\xC3\xBC" "ck, beh\xC3\xA4lt sie deren Stand, bis du in der Liste ihrer Sicherungen Fortschritt wieder teilen w\xC3\xA4hlst. Soll ein "
+          "Skylander neu anfangen, w\xC3\xA4hle dort bei der Figur, die gelten soll, Diesen Stand f\xC3\xBCr alle Versionen nehmen.\n"
           "Echte Figuren, Senseis und Creation Crystals werden nie ver\xC3\xA4ndert. Pausiert im Soul-Gem-Run, in Nuzlocke "
           "und solange ein anderes Skylanders-Spiel offen ist.\n"
-          "Eine Kopie von vor der ersten \xC3\x84nderung bleibt in Backups\\Shared progress."};
+          "Eine Kopie von vor der ersten \xC3\x84nderung bleibt in Backups\\Shared progress, die letzten zehn sp\xC3\xA4teren in "
+          "Backups\\Shared progress changes."};
 }
 
 }  // namespace skylanders

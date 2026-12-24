@@ -73,6 +73,7 @@ struct Profile {
   }
   fs::path Notes() const { return SharedNotesFile(figures); }
   fs::path Copies() const { return root / "Backups" / "Shared progress"; }
+  fs::path Changes() const { return root / "Backups" / "Shared progress changes"; }
 };
 
 }  // namespace
@@ -81,7 +82,7 @@ int main() {
   const fs::path base = fs::temp_directory_path() /
                         ("shared_files_test_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
 
-  // The notes: what is written comes back; a broken line is left out, a newer version's notes are nobody's here.
+  // The notes: what is written comes back; a text that isn't whole is damaged, a newer version's notes are nobody's here.
   {
     SharedNotes notes;
     SharedProgress p;
@@ -96,7 +97,7 @@ int main() {
     look.look.nickname[31] = 0xFE;
     const std::string umlauts = "Eigene/S\xC3\xBC\xC3\x9F.dump";
     notes.characters[kSpyro] = p;
-    notes.files["Giants/Spyro (Series 2).dump"] = {kSpyro, 0xAB332201, p, std::nullopt, false};
+    notes.files["Giants/Spyro (Series 2).dump"] = {kSpyro, 0xAB332201, p, std::nullopt, false, 7200};
     notes.files[umlauts] = {kSpyro, 5, std::nullopt, look, false};
     notes.files["b.dump"] = {kSpyro, 6, std::nullopt, std::nullopt, true};
     const std::string text = SharedNotesText(notes);
@@ -105,12 +106,19 @@ int main() {
     CHECK(SharedNotesText(*back) == text);
     CHECK(back->characters.size() == 1 && back->characters.at(kSpyro) == p && back->files.size() == 3);
     CHECK(back->files.at(umlauts).target == look && !back->files.at(umlauts).counted);
-    CHECK(back->files.at("b.dump").left_out);
-    const auto some = ParseSharedNotes(text + "figure 16 zz - - c.dump\nfigure 16 1 1/2 - d.dump\nskylander 9 1/2/9/0/0/0/0\nx");
-    CHECK(some && SharedNotesText(*some) == text);
-    CHECK(!ParseSharedNotes("shared progress 2\n"));
-    CHECK(ParseSharedNotes("") && ParseSharedNotes(std::string(64, '\0'))->files.empty());
-    CHECK(ParseSharedNotes(text.substr(0, text.size() / 2)).has_value());  // cut off in the middle
+    CHECK(back->files.at("b.dump").left_out && back->files.at("Giants/Spyro (Series 2).dump").seconds == 7200);
+    bool damaged = true;
+    CHECK(!ParseSharedNotes("shared progress 2\n", &damaged) && !damaged);
+    for (const std::string& line : {"figure 16 zz 0 - - c.dump", "figure 16 1 0 1/2 - d.dump", "skylander 9 1/2/9/0/0/0/0"}) {
+      CHECK(!ParseSharedNotes(text + line + "\n", &damaged) && damaged);
+    }
+    CHECK(ParseSharedNotes(text + "something new\n", &damaged) && !damaged);
+    std::string zeros = text;
+    zeros.replace(text.size() / 2, 20, 20, '\0');
+    for (const std::string& bad : {std::string(), std::string(64, '\0'), text.substr(0, text.size() / 2),
+                                   text.substr(0, text.size() - 4), zeros}) {
+      CHECK(!ParseSharedNotes(bad, &damaged) && damaged);
+    }
   }
 
   // Which files take part.
@@ -125,6 +133,7 @@ int main() {
     CHECK(IsSharedFile(base / "Spyro AB332212.dump", d, base));
     CHECK(!IsSharedFile(base / "Spyro.txt", d, base));
     CHECK(!IsSharedFile(base.parent_path() / "Spyro.dump", d, base));
+    CHECK(!IsSharedFile(base / "Spyro.dump", FigureData{}, base));
   }
 
   // The folder's locks: one alone, two not, and the notes to one at a time.
@@ -144,6 +153,14 @@ int main() {
     CHECK(one.LockNotes({}) && one.Alone());
     one.AllowOthers();
     one.UnlockNotes();
+    // Locked for longer than it waited: it gets its place later.
+    CHECK(one.LockNotes({}) && one.Alone());
+    FiguresFolderUse late(p.figures);
+    CHECK(!late.Joined() && !late.Join({}));
+    one.AllowOthers();
+    one.UnlockNotes();
+    CHECK(late.Join({}) && late.Joined() && one.LockNotes({}) && !one.Alone());
+    one.UnlockNotes();
     CHECK(!FiguresFolderUse(p.figures / "not there").Joined());
     CHECK(!FiguresFolderUse(fs::path()).Joined());
   }
@@ -158,40 +175,43 @@ int main() {
     Put(p.legendary, CreateBlankFigure(kLegendarySpyro, 0, {3, 3, 3, 3}));
     Put(eruptor, Made(kEruptor, 0, 4, 9000, 9000));
     const FigureData series1 = *LoadFigureFile(p.series1), series2 = *LoadFigureFile(p.series2);
-    std::vector<fs::path> usual;
     ShareOptions options = p.Options();
-    options.before_change = [&](const fs::path& f) { usual.push_back(f); };
     FiguresFolderUse use(p.figures);
 
     ShareReport r = ShareInto(p.series2, use, options);
     CHECK(r.result == ShareResult::kChanged && r.versions == 3);
     CHECK(r.before && r.before->xp == 800 && r.now && r.now->xp == 5000 && r.now->gold == 3000);
-    CHECK(Xp(p.series2) == 5000 && Gold(p.series2) == 3000);
+    CHECK(Xp(p.series2) == 5000 && Gold(p.series2) == 3000 && r.written == LoadFigureFile(p.series2));
     CHECK(LoadFigureFile(p.series1) == series1);
     CHECK(Xp(eruptor) == 9000 && !Stats(p.legendary));
-    CHECK(usual.empty() && FilesUnder(p.Copies()) == 1);
+    CHECK(FilesUnder(p.Changes()) == 0 && FilesUnder(p.Copies()) == 1);
     const auto copies = ListFigureBackups(SharedFirstCopyDir(p.series2, p.figures));
     CHECK(copies.size() == 1 && LoadFigureFile(copies[0]) == series2);
     CHECK(SharedFirstCopyDir(p.series2, p.figures) == p.Copies() / "Giants" / "Spyro (Series 2)");
 
     const std::string notes = Text(p.Notes());
-    CHECK(ShareInto(p.series2, use, options).result == ShareResult::kUpToDate && Text(p.Notes()) == notes);
+    r = ShareInto(p.series2, use, options);
+    CHECK(r.result == ShareResult::kUpToDate && !r.written && Text(p.Notes()) == notes);
 
     // Played: 200 XP and 50 gold more, 2000 spent. Series 1 gets it, with its own copy first.
     Put(p.series2, Made(kSpyro, kSeries2, 2, 5200, 1050));
     r = ShareInto(p.series1, use, options);
     CHECK(r.result == ShareResult::kChanged && Xp(p.series1) == 5200 && Gold(p.series1) == 1050);
-    CHECK(FilesUnder(p.Copies()) == 2 && usual.empty());
+    CHECK(FilesUnder(p.Copies()) == 2 && FilesUnder(p.Changes()) == 0);
     // A figure never played gets it too.
     r = ShareInto(p.legendary, use, options);
     CHECK(r.result == ShareResult::kChanged && !r.before && Xp(p.legendary) == 5200 && Gold(p.legendary) == 1050);
+    const FigureData legendary = *LoadFigureFile(p.legendary);
     // Two versions played before the third goes on: both amounts count.
     Put(p.series1, Made(kSpyro, 0, 1, 5300, 1150));
     Put(p.series2, Made(kSpyro, kSeries2, 2, 5250, 1000));
     CHECK(ShareInto(p.legendary, use, options).result == ShareResult::kChanged);
     CHECK(Xp(p.legendary) == 5300 && Gold(p.legendary) == 1100);
-    CHECK(usual == std::vector<fs::path>{p.legendary});  // changed before: the usual backup now, not a second first copy
-    CHECK(FilesUnder(p.Copies()) == 3);
+    // Changed before: among the later copies now, not a second first one.
+    CHECK(FilesUnder(p.Copies()) == 3 && FilesUnder(p.Changes()) == 1);
+    SharedCopies copied = ListSharedCopies(p.legendary, p.figures);
+    CHECK(copied.changes.size() == 1 && LoadFigureFile(copied.changes[0]) == legendary);
+    CHECK(copied.first.parent_path() == SharedFirstCopyDir(p.legendary, p.figures));
     CHECK(Gold(p.series1) == 1150 && Gold(p.series2) == 1000);
     CHECK(ShareInto(p.series1, use, options).result == ShareResult::kChanged && Gold(p.series1) == 1100);
     CHECK(ShareInto(p.series2, use, options).result == ShareResult::kChanged && Gold(p.series2) == 1100);
@@ -209,10 +229,14 @@ int main() {
     fs::create_directories(moved.parent_path());
     fs::rename(p.legendary, moved);
     CHECK(ShareInto(moved, use, options).result == ShareResult::kChanged && Gold(moved) == 100);
+    // Its first copy is still the one of the old name.
+    CHECK(FilesUnder(p.Copies()) == 3 && ListSharedCopies(moved, p.figures).first == copied.first);
     CHECK(Text(p.Notes()).find("Legendary Spyro.dump") == std::string::npos);
     // Another toy under a known name is a new one.
     Put(p.series1, Made(kSpyro, 0, 77, 10, 5));
     CHECK(ShareInto(p.series1, use, options).result == ShareResult::kChanged && Xp(p.series1) == 5300);
+    // And has a first copy of its own, next to the other's.
+    CHECK(FilesUnder(p.Copies()) == 4 && Xp(ListSharedCopies(p.series1, p.figures).first) == 10);
 
     // Alone, not there, on the portal, another game.
     CHECK(ShareInto(eruptor, use, options).result == ShareResult::kNothing);
@@ -317,7 +341,10 @@ int main() {
     CloseHandle(held);
     CHECK(LoadFigureFile(p.series1) == before);
     const auto notes = ParseSharedNotes(Text(p.Notes()));
-    CHECK(notes && notes->files.contains("Spyros Adventure/Spyro.dump") && notes->files.at("Spyros Adventure/Spyro.dump").target);
+    // The note says again what the figure has.
+    REQUIRE_OR_RETURN(notes && notes->files.contains("Spyros Adventure/Spyro.dump"));
+    const SharedNotes::File& note = notes->files.at("Spyros Adventure/Spyro.dump");
+    CHECK(!note.target && note.counted && note.counted->xp == 5000 && note.counted->gold == 1000);
     CHECK(ShareInto(p.series1, use, p.Options()).result == ShareResult::kChanged && Gold(p.series1) == 1300);
     CHECK(FilesUnder(p.Copies()) == 1);
   }
@@ -361,6 +388,84 @@ int main() {
     CHECK(views[0].changed && ParseFigureStats(views[0].data)->xp == 9500);
     CHECK(ShareInto(p.series1, use, p.Options()).result == ShareResult::kChanged);
     CHECK(Xp(p.series1) == 9500 && Gold(p.series1) == 2500);
+  }
+
+  // Restored with the setting on, before anything was shared: it keeps its own all the same.
+  {
+    const Profile p(base, "restored_first");
+    Put(p.series1, Made(kSpyro, 0, 1, 300, 30));
+    Put(p.series2, Made(kSpyro, kSeries2, 2, 9000, 2000));
+    FiguresFolderUse use(p.figures);
+    CHECK(LeaveOutOfSharedProgress(p.series1, use, p.figures, true) && IsLeftOutOfSharedProgress(p.series1, p.figures));
+    CHECK(ShareInto(p.series1, use, p.Options()).result == ShareResult::kLeftOut && Xp(p.series1) == 300);
+  }
+
+  // Damaged notes: nothing is shared and nothing written, also no figure left out, until they are gone.
+  {
+    const Profile p(base, "damaged");
+    Put(p.series1, Made(kSpyro, 0, 1, 300, 30));
+    Put(p.series2, Made(kSpyro, kSeries2, 2, 9000, 2000));
+    FiguresFolderUse use(p.figures);
+    CHECK(ShareInto(p.series2, use, p.Options()).result == ShareResult::kUpToDate);
+    const std::string half = Text(p.Notes()).substr(0, 60);
+    Write(p.Notes(), half);
+    CHECK(ShareInto(p.series1, use, p.Options()).result == ShareResult::kNotesDamaged && Xp(p.series1) == 300);
+    CHECK(!LeaveOutOfSharedProgress(p.series1, use, p.figures) && !ShareOnlyThis(p.series1, use, p.figures));
+    CHECK(Text(p.Notes()) == half);
+    fs::remove(p.Notes());
+    CHECK(ShareInto(p.series1, use, p.Options()).result == ShareResult::kChanged && Xp(p.series1) == 9000);
+  }
+
+  // Start over from one figure: the others give nothing more, whichever goes on first, until they have its progress.
+  {
+    const Profile p(base, "start_over");
+    Put(p.series1, Made(kSpyro, 0, 1, 5000, 1000));
+    Put(p.series2, Made(kSpyro, kSeries2, 2, 9000, 2000));
+    Put(p.legendary, Made(kLegendarySpyro, 0, 3, 100, 10));
+    FiguresFolderUse use(p.figures);
+    CHECK(!IsSharedSkylander(p.series1, p.figures));
+    CHECK(ShareInto(p.series1, use, p.Options()).result == ShareResult::kChanged && Xp(p.series1) == 9000);
+    CHECK(IsSharedSkylander(p.legendary, p.figures));
+    Put(p.series1, Made(kSpyro, 0, 1, 0, 0));
+    CHECK(LeaveOutOfSharedProgress(p.series1, use, p.figures));
+    CHECK(ShareOnlyThis(p.series1, use, p.figures) && !IsLeftOutOfSharedProgress(p.series1, p.figures));
+    CHECK(ShareInto(p.series1, use, p.Options()).result == ShareResult::kUpToDate && Xp(p.series1) == 0);
+    CHECK(Xp(p.series2) == 9000);
+    Put(p.series1, Made(kSpyro, 0, 1, 250, 40));
+    CHECK(ShareInto(p.series1, use, p.Options()).result == ShareResult::kUpToDate);
+    // Series 2 was on a portal meanwhile and goes on from what it had: still nothing.
+    Put(p.series2, Made(kSpyro, kSeries2, 2, 9500, 2500));
+    CHECK(ShareInto(p.legendary, use, p.Options()).result == ShareResult::kChanged);
+    CHECK(Xp(p.legendary) == 250 && Gold(p.legendary) == 40);
+#ifdef _WIN32
+    const HANDLE held = CreateFileW(p.series2.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    CHECK(ShareInto(p.series2, use, p.Options()).result == ShareResult::kFailed);
+    CloseHandle(held);
+#endif
+    const FigureData had = *LoadFigureFile(p.series2);
+    CHECK(ShareInto(p.series2, use, p.Options()).result == ShareResult::kChanged);
+    CHECK(Xp(p.series2) == 250 && Gold(p.series2) == 40);
+    CHECK(LoadFigureFile(ListSharedCopies(p.series2, p.figures).first) == had);
+    // From then on as always.
+    Put(p.series2, Made(kSpyro, kSeries2, 2, 400, 30));
+    CHECK(ShareInto(p.series1, use, p.Options()).result == ShareResult::kChanged);
+    CHECK(Xp(p.series1) == 400 && Gold(p.series1) == 30);
+  }
+
+  // Many changes: the first copy stays, of the later ones the last ten, and two within a second are two.
+  {
+    const Profile p(base, "many");
+    Put(p.series1, Made(kSpyro, 0, 1, 100, 1));
+    Put(p.series2, Made(kSpyro, kSeries2, 2, 200, 2));
+    const FigureData at_first = *LoadFigureFile(p.series1);
+    FiguresFolderUse use(p.figures);
+    for (uint32_t i = 0; i < 14; ++i) {
+      Put(p.series2, Made(kSpyro, kSeries2, 2, 200 + i, uint16_t(2 + i)));
+      CHECK(ShareInto(p.series1, use, p.Options()).result == ShareResult::kChanged && Xp(p.series1) == 200 + i);
+    }
+    const SharedCopies copies = ListSharedCopies(p.series1, p.figures);
+    CHECK(LoadFigureFile(copies.first) == at_first && !copies.changes.empty() && copies.changes.size() <= size_t(kFigureBackups));
+    CHECK(FilesUnder(p.root / "Backups" / "Figures") == 0);
   }
 
   // The remakes' switch reaches the files.

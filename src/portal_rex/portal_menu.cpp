@@ -375,6 +375,12 @@ enum class Text {
   kShareAgain,
   kSharesAgain,
   kBeforeSharing,
+  kRestoredNotKept,
+  kShareNotWritten,
+  kForAll,
+  kForAllAsk,
+  kForAllInfo,
+  kForAllDone,
   kNextVersion,
   kNextVersionKey,
   kVersionOf,
@@ -597,6 +603,14 @@ constexpr const char* kEnglish[] = {
     "Share progress again",
     "This figure shares its progress again, from the next time you put it on.",
     "(before sharing)",
+    "Restored the backup from %s, but the figure gets the shared progress again: shared_progress.txt in the figures "
+    "folder could not be written.",
+    "That didn't work: shared_progress.txt in the figures folder could not be written.",
+    "Use this progress for all versions",
+    "Use this progress for all?",
+    "Every version of this Skylander gets exactly this level, gold and upgrades the next time you put it on, also one that "
+    "has more now. Each is copied first. Versions restored from a backup keep theirs.",
+    "All versions get this figure's progress, from the next time you put them on.",
     "Next version",
     "P / right click",
     "Version %u of %u",
@@ -830,6 +844,15 @@ constexpr const char* kGerman[] = {
     "Fortschritt wieder teilen",
     "Diese Figur teilt ihren Fortschritt wieder, ab dem n\xC3\xA4" "chsten Aufstellen.",
     "(vor dem Teilen)",
+    "Sicherung vom %s wiederhergestellt, aber die Figur bekommt den geteilten Fortschritt wieder: "
+    "shared_progress.txt im Figurenordner lie\xC3\x9F sich nicht schreiben.",
+    "Das hat nicht geklappt: shared_progress.txt im Figurenordner lie\xC3\x9F sich nicht schreiben.",
+    "Diesen Stand f\xC3\xBCr alle Versionen nehmen",
+    "Diesen Stand f\xC3\xBCr alle nehmen?",
+    "Jede Version dieses Skylanders bekommt beim n\xC3\xA4" "chsten Aufstellen genau dieses Level, dieses Gold und diese "
+    "Upgrades, auch eine, die jetzt mehr hat. Vorher wird jede gesichert. Aus einer Sicherung geholte Versionen "
+    "behalten ihren Stand.",
+    "Alle Versionen bekommen den Stand dieser Figur, ab dem n\xC3\xA4" "chsten Aufstellen.",
     "N\xC3\xA4" "chste Version",
     "P / Rechtsklick",
     "Version %u von %u",
@@ -3559,7 +3582,7 @@ void RestoreLifted(uint32_t user, const std::vector<LiftedFigure>& lifted) {
     }
     bool placed = false;
     if (figure.path) {
-      placed = PlaceFigureFromFile(figure.slot, *figure.path);
+      placed = PlaceFigureFromFile(figure.slot, *figure.path, false);  // the one the game knows
     } else if (figure.data) {
       placed = software->PlaceFigure(figure.slot, *figure.data);
     }
@@ -6353,7 +6376,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       if (backups_open_ && backup_ask_) {
         add("A", Rgba(76, 175, 80), T(Text::kChoose), true, "Enter");
       } else if (backups_open_ && !backups_.empty()) {
-        add("A", Rgba(76, 175, 80), T(Text::kRestore), true, "Enter");
+        const bool copy = backup_ < backups_.size() && backups_[backup_].kind == BackupEntry::Kind::kCopy;
+        add("A", Rgba(76, 175, 80), T(copy ? Text::kRestore : Text::kChoose), true, "Enter");
       }
       add("B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
       if (!backups_open_) add_half();
@@ -8401,7 +8425,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // while the figure is off the portal: the game would save its own data over it.
 
   struct BackupEntry {
-    std::filesystem::path path;  // empty: the row that takes a restored figure back into Shared progress
+    enum class Kind { kCopy, kShareAgain, kForAll };  // the other two: rows for Shared progress, the figure as it is
+    Kind kind = Kind::kCopy;
+    std::filesystem::path path;
     std::string when;            // its date and time as the menu writes them
     std::optional<portal::FigureStats> stats;
   };
@@ -8431,16 +8457,22 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   void LoadBackups() {
     backups_.clear();
     std::vector<std::filesystem::path> files = portal::ListFigureBackups(portal::FigureBackupDir(backups_file_, FiguresDir()));
-    // And the one from before Shared progress changed the figure, which is kept for good.
-    const auto first = portal::ListFigureBackups(portal::SharedFirstCopyDir(backups_file_, FiguresDir()));
-    files.insert(files.end(), first.begin(), first.end());
+    // And those from before Shared progress changed the figure; the first of them is kept for good.
+    const portal::SharedCopies shared = portal::ListSharedCopies(backups_file_, FiguresDir());
+    files.insert(files.end(), shared.changes.begin(), shared.changes.end());
+    if (!shared.first.empty()) files.push_back(shared.first);
     std::ranges::stable_sort(files, std::greater{}, [](const std::filesystem::path& p) { return p.filename(); });
-    if (FigureLeftOut(backups_file_)) backups_.push_back({{}, T(Text::kShareAgain), {}});
+    if (FigureLeftOut(backups_file_)) backups_.push_back({BackupEntry::Kind::kShareAgain, {}, T(Text::kShareAgain), {}});
+    if (FigureCanLead(backups_file_)) {
+      BackupEntry entry{BackupEntry::Kind::kForAll, {}, T(Text::kForAll), {}};
+      if (const auto data = portal::LoadFigureFile(backups_file_)) entry.stats = portal::ParseFigureStats(*data);
+      backups_.push_back(std::move(entry));
+    }
     for (const auto& path : files) {
       BackupEntry entry;
       entry.path = path;
       entry.when = BackupTime(path);
-      if (std::ranges::find(first, path) != first.end()) entry.when += std::string(" ") + T(Text::kBeforeSharing);
+      if (path == shared.first) entry.when += std::string(" ") + T(Text::kBeforeSharing);
       if (const auto data = portal::LoadFigureFile(path)) entry.stats = portal::ParseFigureStats(*data);
       backups_.push_back(std::move(entry));
     }
@@ -8470,8 +8502,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // A on a backup: the question, unless the figure is on the portal now.
   void AskRestore() {
     if (backup_ >= backups_.size()) return;
-    if (backups_[backup_].path.empty()) {
-      if (!TakeFigureBack(backups_file_)) return;
+    if (backups_[backup_].kind == BackupEntry::Kind::kShareAgain) {
+      if (!TakeFigureBack(backups_file_)) {
+        ShowToast(T(Text::kShareNotWritten), 5.0f);
+        return;
+      }
       REXLOG_INFO("Portal menu: a restored figure is back in Shared progress");
       ShowToast(T(Text::kSharesAgain));
       library_.Rescan();
@@ -8503,6 +8538,17 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       ShowOnPortalToast();
       return;
     }
+    if (entry.kind == BackupEntry::Kind::kForAll) {
+      if (!LeadSharedProgress(backups_file_)) {
+        ShowToast(T(Text::kShareNotWritten), 5.0f);
+        return;
+      }
+      REXLOG_INFO("Portal menu: one figure's progress is the shared one for all its versions now");
+      ShowToast(T(Text::kForAllDone), 5.0f);
+      library_.Rescan();
+      backups_open_ = false;
+      return;
+    }
     if (!portal::RestoreFigureBackup(entry.path, backups_file_,
                                      portal::FigureBackupDir(backups_file_, FiguresDir()))) {
       REXLOG_WARN("Portal menu: could not restore a figure backup");
@@ -8513,20 +8559,24 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     REXLOG_INFO("Portal menu: player {} restored {} from its backup of {}", player_ + 1,
                 backups_sky_ ? std::string(backups_sky_->name) : std::string("a figure"),
                 PathUtf8(entry.path.stem()));
-    const bool own = KeepRestoredFigure(backups_file_);
+    const RestoredFigure restored = KeepRestoredFigure(backups_file_);
     // The details view shows what the file holds now.
     library_.Reload(backups_file_);
     backups_open_ = false;
     char text[256];
-    std::snprintf(text, sizeof(text), T(own ? Text::kRestoredOwn : Text::kRestored), entry.when.c_str());
-    ShowToast(text, own ? 5.0f : 2.4f);
+    std::snprintf(text, sizeof(text),
+                  T(restored == RestoredFigure::kKeepsItsOwn ? Text::kRestoredOwn
+                    : restored == RestoredFigure::kNotKept   ? Text::kRestoredNotKept
+                                                             : Text::kRestored),
+                  entry.when.c_str());
+    ShowToast(text, restored == RestoredFigure::kNotShared ? 2.4f : 6.0f);
   }
 
   // One backup as a line: its date and time at the left, the level and gold it holds at the right.
   void DrawBackupLine(ImDrawList* dl, ImVec2 r0, ImVec2 r1, const BackupEntry& entry) {
     const float cy = (r0.y + r1.y) / 2;
-    Label(dl, BoldFont(), S(23), {r0.x + S(20), CapCentredY(cy, S(23))}, entry.path.empty() ? kGold : kWhite, entry.when);
-    if (entry.path.empty()) return;
+    Label(dl, BoldFont(), S(23), {r0.x + S(20), CapCentredY(cy, S(23))}, entry.kind == BackupEntry::Kind::kCopy ? kWhite : kGold, entry.when);
+    if (entry.kind == BackupEntry::Kind::kShareAgain) return;
     float x = r1.x - S(20);
     if (!entry.stats) {
       const char* text = T(Text::kNoProgressShort);
@@ -8593,13 +8643,14 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const BackupEntry& entry = backups_[std::min(backup_, backups_.size() - 1)];
     const float w = std::min(S(760), area1.x - area0.x - S(40));
     const float tw = w - S(72);
-    const char* info = T(Text::kRestoreInfo);
+    const bool for_all = entry.kind == BackupEntry::Kind::kForAll;
+    const char* info = T(for_all ? Text::kForAllInfo : Text::kRestoreInfo);
     const float info_h = TextSize(BoldFont(), S(20), info, tw).y;
     ImVec2 a, b;
     // The list behind it goes dark: the question is what counts now.
     if (NewLook()) dl->AddRectFilled({0, 0}, ImGui::GetIO().DisplaySize, Rgba(5, 9, 26, 165));
     DrawOverlayPanel(dl, area0, area1, {w, S(316) + info_h}, a, b);
-    OutlinedLabel(dl, TitleFont(), S(32), {a.x + S(36), a.y + S(26)}, kGold, T(Text::kRestoreAsk), S(2));
+    OutlinedLabel(dl, TitleFont(), S(32), {a.x + S(36), a.y + S(26)}, kGold, T(for_all ? Text::kForAllAsk : Text::kRestoreAsk), S(2));
     const ImVec2 l0{a.x + S(36), a.y + S(80)}, l1{b.x - S(36), a.y + S(132)};
     dl->AddRectFilled(l0, l1, Rgba(8, 10, 30, 170), S(12));
     DrawBackupLine(dl, l0, l1, entry);
@@ -10149,6 +10200,19 @@ void NoteFigureSave(const std::filesystem::path& file, portal::SaveFailure failu
                      : "\"" + name + "\" isn't saved: " + why,
               9.0f);
   });
+}
+
+bool TellSharedNotesDamaged() {
+  if (!g_app_context || !g_drawer) return false;
+  g_app_context->CallInUIThreadDeferred([] {
+    ShowToast(menu_draw::GermanText()
+                  ? "Geteilter Fortschritt pausiert: shared_progress.txt im Figurenordner ist besch\xC3\xA4" "digt. L\xC3\xB6sch die Datei, "
+                    "dann wird wieder geteilt. Aus einer Sicherung geholte Figuren teilen dann auch wieder."
+                  : "Shared progress is paused: shared_progress.txt in the figures folder is damaged. Delete it and sharing "
+                    "starts again, also for figures you restored from a backup.",
+              12.0f);
+  });
+  return true;
 }
 
 ImTextureID menu_draw::GameArtTexture(const std::string& key) { return ArtTexture(key); }

@@ -18,6 +18,9 @@ class FiguresFolderUse {
   FiguresFolderUse(const FiguresFolderUse&) = delete;
   FiguresFolderUse& operator=(const FiguresFolderUse&) = delete;
 
+  // Tries again to take the place when the last try failed (another program had the folder to itself for longer): without
+  // one the other games take themselves for alone. Joined().
+  bool Join(std::chrono::milliseconds wait);
   // False when the folder can't be written or its file system has no locks: nothing is known about other games then.
   bool Joined() const { return joined_; }
 

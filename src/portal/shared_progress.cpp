@@ -215,6 +215,8 @@ SharedState ReadFigure(const FigureData& data, Figure& figure) {
   return SharedState::kOk;
 }
 
+uint32_t PlaySeconds(const Figure& figure) { return U32(&figure.main.area[size_t(figure.main.newest)][0x05]); }
+
 SharedProgress ProgressOf(const FigureData& data, const Figure& figure, const SharedRules& rules) {
   const MainArea& main = figure.main.area[size_t(figure.main.newest)];
   const ExtraArea* extra = figure.extra.newest < 0 ? nullptr : &figure.extra.area[size_t(figure.extra.newest)];
@@ -341,6 +343,12 @@ std::optional<uint16_t> SharedCharacter(uint16_t id, const SharedRules& rules) {
   return plays ? std::optional<uint16_t>(id) : std::nullopt;
 }
 
+bool HasAll(const SharedProgress& p, const SharedProgress& of) {
+  return p.xp >= of.xp && (p.upgrades & of.upgrades) == of.upgrades && (p.wow_pows & of.wow_pows) == of.wow_pows &&
+         (p.path_upgrades[0] & of.path_upgrades[0]) == of.path_upgrades[0] &&
+         (p.path_upgrades[1] & of.path_upgrades[1]) == of.path_upgrades[1];
+}
+
 SharedState ReadSharedProgress(const FigureData& data, SharedProgress& progress, const SharedRules& rules) {
   Figure figure;
   const SharedState state = ReadFigure(data, figure);
@@ -353,11 +361,17 @@ std::optional<SharedProgress> MergeSharedProgress(std::span<SharedMember> member
                                                   std::optional<size_t> played, const SharedRules& rules) {
   std::optional<uint16_t> character;
   std::vector<SharedProgress> has(members.size());
+  std::vector<uint32_t> seconds(members.size());
   bool any = group.has_value();
   for (size_t i = 0; i < members.size(); ++i) {
     SharedMember& m = members[i];
     m.changed = false;
-    m.state = ReadSharedProgress(m.data, has[i], rules);
+    Figure figure;
+    m.state = ReadFigure(m.data, figure);
+    if (m.state == SharedState::kOk) {
+      has[i] = ProgressOf(m.data, figure, rules);
+      seconds[i] = PlaySeconds(figure);
+    }
     if (m.state == SharedState::kCryptoFailed) return std::nullopt;
     if (m.state == SharedState::kNotShared) continue;
     const auto own = SharedCharacter(ReadFigureId(m.data), rules);
@@ -381,7 +395,11 @@ std::optional<SharedProgress> MergeSharedProgress(std::span<SharedMember> member
     if (m.state != SharedState::kOk) continue;
     const SharedProgress& p = has[i];
     const bool known = group && m.seen;
-    if (known && p.xp < m.seen->xp) continue;  // reset or restored: gives nothing
+    if (known && p.xp < m.seen->xp) continue;  // reset or an older file: gives nothing
+    if (known && p.xp == m.seen->xp && seconds[i] < m.seen_seconds && HasAll(*m.seen, p) &&
+        (p.gold < m.seen->gold || !HasAll(p, *m.seen))) {
+      continue;
+    }
     shared.xp = std::max(shared.xp, p.xp);
     most_gold = std::max<uint32_t>(most_gold, p.gold);
     if (known) gold += int64_t(p.gold) - m.seen->gold;
@@ -432,8 +450,10 @@ std::optional<SharedProgress> MergeSharedProgress(std::span<SharedMember> member
       m.changed = true;
       m.state = SharedState::kOk;
       m.seen = OwnPart(shared, m.data, has[i], level_only(i));
-    } else if (m.state == SharedState::kOk) {
+      m.seen_seconds = seconds[i];
+    } else if (m.state == SharedState::kOk && !(m.on_portal && m.seen && m.seen->xp == kGivesNothing)) {
       m.seen = has[i];
+      m.seen_seconds = seconds[i];
     }
   }
   return shared;
