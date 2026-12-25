@@ -402,7 +402,7 @@ SettingsPage KeyboardPage() {
                 "Delete: puts the default back.\n"
                 "\n"
                 "Y saves.";
-    s.help_de = "Die Taste, die diese Controller-Taste spielt.\n"
+    s.help_de = "Die Taste f\xC3\xBCr diese Controller-Taste.\n"
                 "A (oder ein Klick), dann die gew\xC3\xBC" "nschte Taste dr\xC3\xBC" "cken.\n"
                 "Esc: l\xC3\xA4sst die alte.\n"
                 "Entf: holt die Standardtaste zur\xC3\xBC" "ck.\n"
@@ -418,7 +418,7 @@ SettingsPage KeyboardPage() {
   reset.en = "Reset all keys";
   reset.de = "Alle Tasten zur\xC3\xBC" "cksetzen";
   reset.help_en = "Puts every key on this page back to its default. Y saves, B leaves them as they were.";
-  reset.help_de = "Alle Tasten dieser Seite wieder auf die, die sie am Anfang hatten. Y speichert, B l\xC3\xA4sst "
+  reset.help_de = "Setzt alle Tasten dieser Seite auf den Standard zur\xC3\xBC" "ck. Y speichert, B l\xC3\xA4sst "
                   "sie, wie sie waren.";
   reset.keep_open = true;
   reset.action = [] {
@@ -466,7 +466,7 @@ SettingsPage ControllerPage() {
                 "bottom one (B) goes back, in the game and in these menus. Other controllers stay as they are.\n"
                 "The Nintendo button pictures follow when the game starts again.";
     s.help_de = "Xbox: die Tasten nach ihrer Lage, die untere best\xC3\xA4tigt (wie auf einem Xbox-Controller).\n"
-                "Nintendo: auf einem Nintendo-Controller die Tasten nach ihrer Beschriftung: die rechte (A) "
+                "Nintendo: auf einem Nintendo-Controller die Tasten nach ihrer Beschriftung: Die rechte (A) "
                 "best\xC3\xA4tigt, die untere (B) geht zur\xC3\xBC" "ck, im Spiel und in diesen Men\xC3\xBCs. Andere "
                 "Controller bleiben, wie sie sind.\n"
                 "Die Nintendo-Tastenbilder folgen beim n\xC3\xA4" "chsten Spielstart.";
@@ -1458,8 +1458,8 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         "Every menu key on the keyboard, and the keys you play with: each shows the controller "
         "button it stands for. You change them on the Keyboard page.";
     static const std::string kKeyboardHelpDe =
-        "Alle Men\xC3\xBC-Tasten auf der Tastatur und die Tasten, mit denen du spielst: Auf jeder "
-        "steht die Controller-Taste, f\xC3\xBCr die sie steht. "
+        "Alle Men\xC3\xBC-Tasten auf der Tastatur und die Tasten, mit denen du spielst: Bei jeder steht, welche "
+        "Controller-Taste sie ist. "
         "\xC3\x84ndern kannst du sie auf der Seite Tastatur.";
     const std::string help =
         keyboard_view_ && IsOverview(s) ? Tr(kKeyboardHelpEn, kKeyboardHelpDe) : Tr(s.help_en, s.help_de);
@@ -2138,19 +2138,19 @@ void AddQuitSettings(SettingsPage& page) {
       "keyboard if you like).\n" +
       quick_key + " in the game does it at once, without this menu: the picture, the place and the settings.\n"
       "\n"
-      "It also puts a report file on your desktop (this game's settings and logs) to attach to an issue.";
+      "It also puts a report file on your desktop (this game's settings and logs) for Discord or GitHub.";
   report.help_de =
       "Speichert das Bild von genau jetzt und welche Art Problem es ist (auf Wunsch mit ein paar "
       "Worten von der Tastatur).\n" +
       quick_key + " im Spiel macht das sofort, ohne dieses Men\xC3\xBC: Bild, Ort und Einstellungen.\n"
       "\n"
-      "Dazu legt es eine Bericht-Datei auf deinen Desktop (Einstellungen und Logs dieses Spiels), die du an "
-      "ein Issue h\xC3\xA4ngst.";
+      "Dazu legt es eine Bericht-Datei auf deinen Desktop (Einstellungen und Logs dieses Spiels) f\xC3\xBCr Discord "
+      "oder GitHub.";
   report.action = [] { OpenProblemNote(); };
   Setting quit;
   quit.en = "Quit the game";
   quit.de = "Spiel beenden";
-  quit.help_en = "Closes the game, as its window's X does. What the game saved stays saved.";
+  quit.help_en = "Closes the game, like the X of its window. What the game saved stays saved.";
   quit.help_de =
       "Schlie\xC3\x9F" "t das Spiel wie das X des Fensters. Was das Spiel gespeichert hat, bleibt "
       "gespeichert.";

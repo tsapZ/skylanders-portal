@@ -145,7 +145,7 @@ void SayAlreadyRunning(std::string_view game, bool denied) {
              :
       name + L" is already running. If its window doesn't show up, it may be frozen: end it in Task Manager, then start "
              L"the game again.\n\n" +
-      name + L" l\u00e4uft schon. Zeigt sich sein Fenster nicht, h\u00e4ngt es vielleicht: beende es im Task-Manager und "
+      name + L" l\u00e4uft schon. Zeigt sich sein Fenster nicht, h\u00e4ngt es vielleicht: Beende es im Task-Manager und "
              L"starte das Spiel dann noch einmal.";
   MessageBoxW(nullptr, text.c_str(), name.c_str(), MB_OK | MB_ICONINFORMATION);
 #else

@@ -473,7 +473,7 @@ class AchievementsMenu final : public rex::ui::ImGuiDialog {
       gem_max_scroll_ = 0;
       Label(dl, BoldFont(), S(24), a, kDim,
             Tr("No save yet: the Soul Gems show up once the game has one.",
-               "Noch kein Spielstand: die Seelensteine erscheinen, sobald das Spiel einen hat."));
+               "Noch kein Spielstand: Die Seelensteine erscheinen, sobald das Spiel einen hat."));
       return;
     }
     const portal::SoulGemViewSlot& slot = gems_->slots[gem_slot_];
@@ -884,7 +884,7 @@ Setting GoldMultiplierCheatSetting() {
   Setting s{"cheat_gold_multiplier", "Gold multiplier", "Gold-Multiplikator",
             "Gold your Skylanders pick up counts this many times. The game saves it to the figure "
             "like any gold it earns, up to its limit of 65000.",
-            "Gold, das deine Skylander aufsammeln, z\xC3\xA4hlt so viele Male. Das Spiel speichert "
+            "Gold, das deine Skylander aufsammeln, z\xC3\xA4hlt so oft. Das Spiel speichert "
             "es auf der Figur wie verdientes Gold, bis zur Grenze von 65000."};
   s.options = MultiplierOptions();
   return CheatSetting(std::move(s));
@@ -894,7 +894,7 @@ Setting XpMultiplierCheatSetting() {
   Setting s{"cheat_xp_multiplier", "XP multiplier", "EP-Multiplikator",
             "XP your Skylanders pick up counts this many times, so they level up faster. The game "
             "saves the levels to the figure.",
-            "EP, die deine Skylander aufsammeln, z\xC3\xA4hlen so viele Male, sie steigen also "
+            "EP, die deine Skylander aufsammeln, z\xC3\xA4hlen so oft, sie steigen also "
             "schneller auf. Das Spiel speichert die Stufen auf der Figur."};
   s.options = MultiplierOptions();
   return CheatSetting(std::move(s));
@@ -904,8 +904,8 @@ Setting GearbitMultiplierCheatSetting() {
   Setting s{"cheat_gearbit_multiplier", "Gearbit multiplier", "Gearbit-Multiplikator",
             "Gearbits you pick up count this many times. What you win, buy or get back stays as it is. The game "
             "keeps them in its save. In a Soul Gem or Nuzlocke run this stays off.",
-            "Gearbits, die du aufsammelst, z\xC3\xA4hlen so viele Male. Was du gewinnst, kaufst oder "
-            "zur\xC3\xBC" "ckbekommst, bleibt gleich. Das Spiel beh\xC3\xA4lt sie in seinem Spielstand. Im "
+            "Gearbits, die du aufsammelst, z\xC3\xA4hlen so oft. Was du gewinnst, kaufst oder "
+            "zur\xC3\xBC" "ckbekommst, bleibt gleich. Das Spiel speichert sie im Spielstand. Im "
             "Seelenstein- oder Nuzlocke-Durchlauf bleibt das aus."};
   s.options = MultiplierOptions();
   return CheatSetting(std::move(s));

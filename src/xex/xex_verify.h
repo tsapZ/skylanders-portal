@@ -68,9 +68,9 @@ const char* OriginLine();
 // Human-readable explanation for anything other than XexCheck::Match; for a match, a title update's default.xexp
 // next to the xex (RomTitleUpdateProblem, title_update.h), else empty. UTF-8, so
 // a game folder with any Unicode characters is shown exactly as it was tried (see Utf8()).
-// `game` names the disc to put in, e.g. "Skylanders: SuperChargers".
+// `game` names the disc to put in, e.g. "Skylanders: SuperChargers". `german`: in German, where a player reads it.
 std::string DescribeXexProblem(const std::filesystem::path& xex, const XexCheckResult& result,
-                               std::string_view expected_sha256, std::string_view game);
+                               std::string_view expected_sha256, std::string_view game, bool german = false);
 
 // Files every copy of the disc has, checked at start: `required` is a comma separated list of paths
 // relative to the rom folder ('/' between the parts), where a "*" part stands for any one folder
@@ -82,6 +82,6 @@ std::string MissingRomFile(const std::filesystem::path& rom, std::string_view re
 
 // The message for MissingRomFile's result: which file, and how to get a complete copy.
 std::string DescribeMissingRomFile(const std::filesystem::path& rom, std::string_view missing,
-                                   std::string_view game);
+                                   std::string_view game, bool german = false);
 
 }  // namespace skylanders::xex

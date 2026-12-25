@@ -198,22 +198,38 @@ std::string Utf8(const std::filesystem::path& p) {
 }
 
 std::string DescribeXexProblem(const std::filesystem::path& xex, const XexCheckResult& result,
-                               std::string_view expected_sha256, std::string_view game) {
+                               std::string_view expected_sha256, std::string_view game, bool german) {
   switch (result.status) {
     case XexCheck::Match:
     case XexCheck::SameCode:
       // The disc is right; a title update's default.xexp beside it is not (title_update.h): the SDK applies it to
       // this exe, whose code is the disc's alone, and the game breaks (2026-12-15, all six games).
-      return RomTitleUpdateProblem(xex.parent_path(), expected_sha256);
+      return RomTitleUpdateProblem(xex.parent_path(), expected_sha256, german);
     case XexCheck::Unreadable:
       // The path is the one the game reads (rom\default.xex in the game's folder): saying "the game
       // folder" alone had people put the disc next to the exe (seen on a fresh Windows, 2026-11-01).
+      if (german) {
+        return "Kann " + Utf8(xex) +
+               " nicht lesen.\nDie entpackte Disc von " + std::string(game) +
+               " geh\xC3\xB6rt in den Ordner rom im Spielordner, mit default.xex direkt darin."
+               "\nStarte das Setup noch einmal und w\xC3\xA4hle deine Disc, oder richte das Spiel in Core of Light ein.";
+      }
       return "Cannot read " + Utf8(xex) +
              "\nThe extracted " + std::string(game) +
              " disc belongs in the rom folder in the game's folder, with default.xex directly in it."
              "\nRun the setup again and pick your disc, or set the game up in Core of Light.";
     case XexCheck::Mismatch: {
       // The game starts the sibling exe itself; this text is for when it isn't there (or the setup's check).
+      if (german && result.other_build && !result.sibling_exe.empty()) {
+        return "Diese Disc von " + std::string(game) + " ist eine andere Fassung des Spiels (" + result.header +
+               "). Sie l\xC3\xA4uft mit " + result.sibling_exe + ". Diese Datei geh\xC3\xB6rt neben die exe des Spiels und fehlt dort.\n"
+               "Starte das Setup noch einmal, oder aktualisiere das Spiel in Core of Light.";
+      }
+      if (german && result.other_build) {
+        return "Diese Disc von " + std::string(game) + " ist eine andere Fassung des Spiels (" + result.header +
+               "). Dieser Download ist aus einer anderen gemacht und kann sie nicht ausf\xC3\xBChren.\n"
+               "Aus dem Quellcode mit dieser Disc gebaut l\xC3\xA4uft sie (docs/development.md).";
+      }
       if (result.other_build && !result.sibling_exe.empty()) {
         return "This " + std::string(game) + " disc is another build of the game (" + result.header +
                "). It runs with " + result.sibling_exe + ", which belongs next to this game's exe but isn't "
@@ -226,10 +242,14 @@ std::string DescribeXexProblem(const std::filesystem::path& xex, const XexCheckR
       }
       size_t count = 0;
       const std::string hashes = ExpectedHashes(expected_sha256, count);
-      std::string text = "default.xex is not a supported build.\nExpected SHA-256" +
-                         std::string(count == 1 ? ": " : " (one of): ") + hashes +
-                         "\nFound SHA-256:    " + result.actual_sha256;
-      if (!result.header.empty()) {
+      std::string text =
+          german ? "default.xex ist keine Fassung, die hier l\xC3\xA4uft.\nErwartet, SHA-256" + std::string(count == 1 ? ": " : " (eine davon): ") +
+                       hashes + "\nGefunden, SHA-256: " + result.actual_sha256
+                 : "default.xex is not a supported build.\nExpected SHA-256" + std::string(count == 1 ? ": " : " (one of): ") +
+                       hashes + "\nFound SHA-256:    " + result.actual_sha256;
+      if (!result.header.empty() && german) {
+        text += "\nGefunden: " + result.header + "\nDas ist nicht der Code der unterst\xC3\xBCtzten Disc, deshalb l\xC3\xA4uft das Spiel damit nicht.";
+      } else if (!result.header.empty()) {
         text += "\nFound: " + result.header + "\nIts code isn't the supported disc's, so this port can't run it.";
       }
       return text;
@@ -278,15 +298,21 @@ std::string MissingRomFile(const std::filesystem::path& rom, std::string_view re
 }
 
 std::string DescribeMissingRomFile(const std::filesystem::path& rom, std::string_view missing,
-                                   std::string_view game) {
+                                   std::string_view game, bool german) {
   std::string shown(missing);
   for (char& c : shown) {
     if (c == '/') c = '\\';
   }
   const bool any_folder = shown.find('*') != std::string::npos;
+  if (german) {
+    return "Die Disc von " + std::string(game) + " in " + Utf8(rom) + " ist unvollst\xC3\xA4ndig: " + shown + " fehlt" +
+           (any_folder ? " (* steht f\xC3\xBCr einen Sprachordner wie eng)." : ".") +
+           "\nManche Programme lassen beim Entpacken Unterordner weg."
+           "\nRichte die Disc noch einmal von der ISO ein: Starte das Setup des Spiels und w\xC3\xA4hle sie, oder nimm Core of Light.";
+  }
   return "The " + std::string(game) + " disc in " + Utf8(rom) + " is incomplete: " +
          (any_folder ? "no " + shown + " (* is a language folder such as eng)." : shown + " is missing.") +
-         "\nSome extraction tools leave out the folders inside the disc's folders."
+         "\nSome extraction tools leave out subfolders."
          "\nSet the disc up again from the ISO: run the game's setup again and pick it, or use Core of Light.";
 }
 

@@ -149,7 +149,7 @@ SettingsPage ModsPage(std::string_view game) {
   open.help_de = "Ein Mod ist ein Ordner hier drin mit einer mod.toml und einem Ordner files,\n"
                  "dessen Dateien die der Disc am selben Pfad ersetzen (wie unter rom).\n"
                  "\n"
-                 "Mods kommen von Spielern, nicht von diesem Projekt: nimm die, denen du traust.";
+                 "Mods kommen von Spielern, nicht von diesem Projekt: Nimm die, denen du traust.";
   open.action = [folder] {
     if (folder.empty()) return;
     std::error_code ec;
