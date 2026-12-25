@@ -48,7 +48,8 @@ std::filesystem::path PngTempPath(const std::filesystem::path& path) {
 #ifndef _WIN32
 namespace {
 
-constexpr int kMaxPngDimension = 4096;
+constexpr int kMaxPngDimension = 4096;    // read: a figure's or a menu's picture
+constexpr int kMaxPngWritten = 16384;     // written: the game's own picture, at 4x or on a very wide screen
 
 void AppendBe32(std::vector<uint8_t>& out, uint32_t value) {
   out.push_back(uint8_t((value >> 24) & 0xFF));
@@ -117,7 +118,7 @@ bool WritePng(const std::filesystem::path& path, int width, int height, const ui
   if (!ok) std::filesystem::remove(temp, ec);
   return ok;
 #else
-  if (width <= 0 || height <= 0 || width > kMaxPngDimension || height > kMaxPngDimension || !rgba) {
+  if (width <= 0 || height <= 0 || width > kMaxPngWritten || height > kMaxPngWritten || !rgba) {
     return false;
   }
   const size_t stride = size_t(width) * 4;

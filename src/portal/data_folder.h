@@ -20,6 +20,11 @@ namespace skylanders {
 
 // Documents (the shell's known folder, so a moved Documents folder counts).
 std::filesystem::path DocumentsFolder();
+// Pictures (the shell's known folder; on Linux the desktop's, user-dirs.dirs); empty if there is none.
+std::filesystem::path PicturesFolder();
+// A folder out of the text of a user-dirs.dirs, by its name there ("XDG_PICTURES_DIR"); empty when it isn't named, names
+// no whole path, or is the home folder itself, which stands for "none" there.
+std::string XdgFolder(std::string_view dirs, std::string_view name, const std::string& home);
 // Documents\Skylanders.
 std::filesystem::path DefaultDataFolder();
 // Where a picked data folder is written down for every game: %APPDATA%\Skylanders\data-folder.txt,
