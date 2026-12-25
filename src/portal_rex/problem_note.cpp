@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <future>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -18,6 +19,10 @@
 
 #include <imgui.h>
 #include <rex/cvar.h>
+#if __has_include(<rex/graphics/util/draw_list.h>)  // an SDK from before it: no lists
+#include <rex/graphics/util/draw_list.h>
+#define SKYLANDERS_DRAW_LIST 1
+#endif
 #include <rex/input/input.h>
 #include <rex/logging.h>
 #include <rex/ui/imgui_dialog.h>
@@ -47,12 +52,20 @@ using Clock = std::chrono::steady_clock;
 
 const char* Tr(const char* en, const char* de) { return GermanText() ? de : en; }
 
-// The message after a note without a report file (F12, or the file couldn't be written).
+// The message after a note without a report file (F12 without a picture, or the file couldn't be written).
 const char* NotedText() {
   return Tr("Problem noted.\n"
             "\"Report a problem\" in Core of Light includes it.",
             "Problem notiert.\n"
             "\xE2\x80\x9EProblem melden\xE2\x80\x9C in Core of Light schickt es mit.");
+}
+
+// The message after F12: the picture waits for the next report.
+const char* KeptText() {
+  return Tr("Picture kept for your next report.\n"
+            "To send it: F4, Game, Report a problem.",
+            "Bild gemerkt f\xC3\xBCr deinen n\xC3\xA4" "chsten Bericht.\n"
+            "Zum Melden: F4, Spiel, Problem melden.");
 }
 
 // When the program started, for "running for" in the note.
@@ -62,7 +75,6 @@ struct Kind {
   const char* en;
   const char* de;
 };
-constexpr int kPictureKind = 0;  // the kind whose picture goes next to the report
 constexpr Kind kKinds[] = {
     {"Picture or graphics", "Grafikfehler"},
     {"Sound", "Ton"},
@@ -162,7 +174,32 @@ struct Note {
   bool has_picture = false;
   int picture_w = 0, picture_h = 0;
   std::vector<uint8_t> picture;
+  std::filesystem::path base;  // in the logs folder, without an extension: the note's own name (NoteName)
 };
+
+// base + ".txt" without path::string() (it throws for a folder name outside the Windows code page).
+std::filesystem::path WithExtension(const std::filesystem::path& base, const char* extension) {
+  return std::filesystem::path(base.native() + std::filesystem::path(extension).native());
+}
+
+// problem-<date> in the logs folder, problem-<date>-2 and on when that name is taken.
+std::filesystem::path NoteName(const std::tm& when) {
+  std::error_code ec;
+  const std::filesystem::path dir = std::filesystem::current_path(ec) / "logs";
+  std::filesystem::create_directories(dir, ec);
+  char stamp[32];
+  std::strftime(stamp, sizeof(stamp), "%Y-%m-%d-%H%M%S", &when);
+  std::filesystem::path base = dir / (std::string("problem-") + stamp);
+  for (int n = 2; std::filesystem::exists(WithExtension(base, ".txt"), ec); ++n) {
+    base = dir / (std::string("problem-") + stamp + "-" + std::to_string(n));
+  }
+  return base;
+}
+
+// The list of what the game drew in the frame after the note's picture, <name>.drawlist beside the note: numbers only (the
+// SDK's draw_list.h). A wrong picture on one player's PC only can be laid beside the same place on another PC with it. Not
+// .txt, which would make it a note of its own.
+constexpr const char* kDrawList = ".drawlist";
 
 // A note of this moment: the picture first, as close to the key press as can be, then the place,
 // the portal and the settings. UI thread.
@@ -182,18 +219,40 @@ Note TakeNote(std::string kind) {
   localtime_r(&now, &note.when);
 #endif
   note.ran = std::chrono::duration_cast<std::chrono::seconds>(Clock::now() - g_started).count();
+  note.base = NoteName(note.when);
+#if defined(SKYLANDERS_DRAW_LIST)
+  rex::graphics::RequestDrawList(WithExtension(note.base, kDrawList));
+#endif
   return note;
 }
 
-// base + ".txt" without path::string() (it throws for a folder name outside the Windows code page).
-std::filesystem::path WithExtension(const std::filesystem::path& base, const char* extension) {
-  return std::filesystem::path(base.native() + std::filesystem::path(extension).native());
+// Puts the draw lists of these notes at the end of a report, a part each, as the report's other parts. UI thread; each was
+// written a frame or two after its note.
+size_t AddDrawLists(const std::filesystem::path& report, const std::vector<std::filesystem::path>& notes) {
+  size_t added = 0;
+  for (const std::filesystem::path& note : notes) {
+    std::ifstream in(WithExtension(note, kDrawList), std::ios::binary);
+    if (!in) continue;
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (text.empty()) continue;
+    std::ofstream out(report, std::ios::binary | std::ios::app);
+    out << "\n===== draw list of " << Utf8Path(note.filename()) << " =====\n" << text;
+    out.close();
+    if (out) ++added;
+  }
+  return added;
 }
 
 // Pictures being packed on their threads; a note made while two are still at it keeps no picture,
 // so a burst of notes can't pile up frames (about 15 MB each at 2x) and threads.
 std::atomic<int> g_pictures_packing{0};
-constexpr int kMaxPicturesPacking = 2;
+constexpr int kMaxPicturesPacking = 2;  // a report gets one more: its own picture matters most, also right after two F12
+
+// Threads that still write or copy a picture; closing the game waits a moment for them (FinishProblemPictures).
+std::atomic<int> g_pictures_under_way{0};
+struct PictureUnderWay {
+  ~PictureUnderWay() { g_pictures_under_way.fetch_sub(1); }
+};
 
 // Saves a note into the logs folder as problem-<date>.txt (problem-<date>-2 and on when that name is
 // taken) and its picture as .png beside it. The text is written here and now, which also takes the
@@ -203,21 +262,15 @@ constexpr int kMaxPicturesPacking = 2;
 struct SavedNote {
   std::string name;      // the note's file name without extension
   bool picture = false;  // it is being packed as <name>.png
+  std::filesystem::path picture_file;     // that file, with `picture`
+  std::shared_future<bool> picture_done;  // with `picture`: whether it could be written, once it is packed
   // Asked for with `second_picture`, and only with a picture: set it to where a copy goes once it is packed, or to nothing.
   std::optional<std::promise<std::filesystem::path>> copy_to;
 };
 SavedNote SaveNote(Note note, bool second_picture = false) {
-  std::error_code ec;
-  const std::filesystem::path dir = std::filesystem::current_path(ec) / "logs";
-  std::filesystem::create_directories(dir, ec);
-  char stamp[32];
-  std::strftime(stamp, sizeof(stamp), "%Y-%m-%d-%H%M%S", &note.when);
-  std::filesystem::path base = dir / (std::string("problem-") + stamp);
-  for (int n = 2; std::filesystem::exists(WithExtension(base, ".txt"), ec); ++n) {
-    base = dir / (std::string("problem-") + stamp + "-" + std::to_string(n));
-  }
+  const std::filesystem::path base = note.base;
   const std::string name = Utf8Path(base.filename());
-  const bool packing = note.has_picture && g_pictures_packing.fetch_add(1) < kMaxPicturesPacking;
+  const bool packing = note.has_picture && g_pictures_packing.fetch_add(1) < kMaxPicturesPacking + (second_picture ? 1 : 0);
   if (note.has_picture && !packing) g_pictures_packing.fetch_sub(1);
   char when[64];
   std::strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", &note.when);
@@ -245,14 +298,22 @@ SavedNote SaveNote(Note note, bool second_picture = false) {
                                                        : std::string("none"))
         << "\n";
   }
-  SavedNote saved{name, packing, std::nullopt};
+  SavedNote saved;
+  saved.name = name;
+  saved.picture = packing;
   if (packing) {
+    saved.picture_file = WithExtension(base, ".png");
+    std::promise<bool> done;
+    saved.picture_done = done.get_future().share();
     std::optional<std::future<std::filesystem::path>> copy_to;
     if (second_picture) copy_to = saved.copy_to.emplace().get_future();
-    std::thread([png = WithExtension(base, ".png"), w = note.picture_w, h = note.picture_h,
-                 rgba = std::move(note.picture), copy_to = std::move(copy_to)]() mutable {
+    g_pictures_under_way.fetch_add(1);
+    std::thread([png = saved.picture_file, w = note.picture_w, h = note.picture_h,
+                 rgba = std::move(note.picture), copy_to = std::move(copy_to), done = std::move(done)]() mutable {
+      const PictureUnderWay under_way;
       const bool written = WritePng(png, w, h, rgba.data());
       g_pictures_packing.fetch_sub(1);
+      done.set_value(written);
       if (!copy_to) return;
       const std::filesystem::path copy = copy_to->get();
       if (copy.empty()) return;
@@ -262,6 +323,42 @@ SavedNote SaveNote(Note note, bool second_picture = false) {
     }).detach();
   }
   return saved;
+}
+
+// The pictures of the quick notes (F12) of this session that no report took along yet, the newest last. A problem is often
+// over when its report is written: the zeppelin of SSA #81 was reported from the hub, minutes later. UI thread.
+struct KeptPicture {
+  std::filesystem::path note;  // Note::base, for its draw list
+  std::filesystem::path file;
+  std::shared_future<bool> done;
+};
+std::vector<KeptPicture> g_kept_pictures;
+constexpr size_t kMaxKeptPictures = 3;
+
+// Puts them next to `report` as <its name>-F12-1.png and on, the oldest first, and forgets them. On a thread: the last one may
+// still be packing. Returns how many. UI thread.
+size_t TakeKeptPicturesAlong(const std::filesystem::path& report) {
+  if (report.empty() || g_kept_pictures.empty()) return 0;
+  const size_t count = g_kept_pictures.size();
+  std::filesystem::path base = report;
+  base.replace_extension();
+  g_pictures_under_way.fetch_add(1);
+  std::thread([base, pictures = std::move(g_kept_pictures)] {
+    const PictureUnderWay under_way;
+    int number = 0;
+    for (const KeptPicture& picture : pictures) {
+      const std::string ending = "-F12-" + std::to_string(++number) + ".png";
+      std::error_code ec;
+      if (picture.done.get()) {
+        std::filesystem::copy_file(picture.file, WithExtension(base, ending.c_str()),
+                                   std::filesystem::copy_options::overwrite_existing, ec);
+        if (!ec) continue;
+      }
+      REXLOG_WARN("Problem report: picture {} kept with F12 could not be put next to it ({})", number, ec.message());
+    }
+  }).detach();
+  g_kept_pictures.clear();  // moved from: empty in any case from here on
+  return count;
 }
 
 // Edges for one controller: up / down with repeat, A, B.
@@ -320,6 +417,7 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
     // The picture first, before anything of the dialog could be in it (the guest output has no
     // menus anyway); the place, the portal and the settings of this moment with it (TakeNote).
     note_ = TakeNote({});
+    base_ = note_.base;
     menu_input::SetMenuOpen(true);
     menu_input::SetMenuCloser([this] { Close(); });
     REXLOG_INFO("Problem note: opened ({})", note_.has_picture ? "picture kept" : "no picture");
@@ -331,6 +429,10 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
   void Close() {
     if (done_) return;
     done_ = true;
+    if (!saved_) {  // cancelled: no note, so no list either
+      std::error_code ec;
+      std::filesystem::remove(WithExtension(base_, kDrawList), ec);
+    }
     menu_input::SetMenuOpen(false);
     if (on_done_) on_done_();
   }
@@ -457,18 +559,28 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
     note_.since = kSince[chosen_[1]].en;
     note_.again = kAgain[chosen_[2]].en;
     const std::string place = note_.place;
-    SavedNote saved = SaveNote(std::move(note_), chosen_[0] == kPictureKind);
+    SavedNote saved = SaveNote(std::move(note_), true);
+    saved_ = true;
     const std::string& name = saved.name;
     std::string report_error;
     const std::filesystem::path report = WriteGameProblemReport(ProgramName(), report_error);
     REXLOG_WARN("Problem noted by the player: {}{}{} ({}.txt)", kind, words_[0] ? ": " : "",
                 words_, name);
-    // About the picture: it goes along, with the report's name and .png (the owner, 2026-12-24).
+    // Its picture goes along, with the report's name and .png, and the ones kept with F12 before (the owner, 2026-12-24:
+    // first only for a report about the picture, the same evening for every kind). They stay on the player's own PC: what is
+    // sent is what the player attaches.
     const bool with_picture = saved.copy_to && !report.empty();
     if (saved.copy_to) {
       std::filesystem::path beside = report;
       saved.copy_to->set_value(with_picture ? beside.replace_extension(".png") : std::filesystem::path());
     }
+    if (!report.empty()) {
+      std::vector<std::filesystem::path> notes{base_};
+      for (const KeptPicture& picture : g_kept_pictures) notes.push_back(picture.note);
+      REXLOG_INFO("Problem report: {} draw list(s) in it", AddDrawLists(report, notes));
+    }
+    const size_t kept = TakeKeptPicturesAlong(report);
+    const size_t pictures = kept + (with_picture ? 1 : 0);
     // The files' names are for the log, the message on the screen only says where to look (the owner, 2026-12-24: it was
     // one line wider than the screen).
     if (!report.empty()) {
@@ -476,6 +588,7 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
                   with_picture    ? "next to it"
                   : saved.picture ? name + ".png in the logs folder"
                                   : std::string("none"));
+      if (kept) REXLOG_INFO("Problem report: {} earlier picture(s) kept with F12 go along", kept);
     }
     if (!place.empty()) REXLOG_INFO("Where (problem note): {}", place);
     if (report.empty()) {
@@ -483,12 +596,16 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
       ShowPortalToast(NotedText());
     } else {
 #if defined(_WIN32)
-      const char* where = with_picture ? Tr("Report saved on your desktop, the picture follows.",
+      const char* where = pictures > 1 ? Tr("Report saved on your desktop, the pictures follow.",
+                                            "Bericht liegt auf deinem Desktop, die Bilder folgen gleich.")
+                          : pictures   ? Tr("Report saved on your desktop, the picture follows.",
                                             "Bericht liegt auf deinem Desktop, das Bild folgt gleich.")
                                        : Tr("Report saved on your desktop.", "Der Bericht liegt auf deinem Desktop.");
 #else
       // Linux puts it in ~/Documents (problem_report.cpp ReportFolder), not on the desktop (CoL #135).
-      const char* where = with_picture ? Tr("Report saved in your Documents folder, the picture follows.",
+      const char* where = pictures > 1 ? Tr("Report saved in your Documents folder, the pictures follow.",
+                                            "Bericht liegt im Ordner Dokumente, die Bilder folgen gleich.")
+                          : pictures   ? Tr("Report saved in your Documents folder, the picture follows.",
                                             "Bericht liegt im Ordner Dokumente, das Bild folgt gleich.")
                                        : Tr("Report saved in your Documents folder.", "Der Bericht liegt im Ordner Dokumente.");
 #endif
@@ -501,6 +618,8 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
 
   std::function<void()> on_done_;
   bool done_ = false;
+  bool saved_ = false;
+  std::filesystem::path base_;  // the note's, also after it is saved
   bool first_frame_ = true;
   bool next_ = false;
   int step_ = 0;                // the kind, since when, again after a restart
@@ -552,10 +671,16 @@ void QuickProblemNote() {
   if (repeat || !g_drawer || g_dialog || menu_input::MenuOpen()) return;
   Note note = TakeNote("Picture or graphics (quick note, " + QuickProblemNoteKey() + ")");
   const std::string place = note.place;
-  const std::string name = SaveNote(std::move(note)).name;
+  const std::filesystem::path base = note.base;
+  const SavedNote saved = SaveNote(std::move(note));
+  const std::string& name = saved.name;
+  if (saved.picture) {
+    if (g_kept_pictures.size() >= kMaxKeptPictures) g_kept_pictures.erase(g_kept_pictures.begin());
+    g_kept_pictures.push_back({base, saved.picture_file, saved.picture_done});
+  }
   REXLOG_WARN("Problem noted by the player: quick note ({}.txt)", name);
   if (!place.empty()) REXLOG_INFO("Where (problem note): {}", place);
-  ShowPortalToast(NotedText());
+  ShowPortalToast(saved.picture ? KeptText() : NotedText());
 }
 
 void OpenProblemNote() {
@@ -563,6 +688,15 @@ void OpenProblemNote() {
   g_dialog = std::make_unique<ProblemNoteDialog>(g_drawer, [] {
     g_app_context->CallInUIThreadDeferred([] { g_dialog.reset(); });
   });
+}
+
+bool FinishProblemPictures(std::chrono::milliseconds limit) {
+  const auto until = std::chrono::steady_clock::now() + limit;
+  while (g_pictures_under_way.load() > 0) {
+    if (std::chrono::steady_clock::now() >= until) return false;
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+  return true;
 }
 
 void ShutdownProblemNote() {

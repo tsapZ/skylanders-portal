@@ -2136,16 +2136,19 @@ void AddQuitSettings(SettingsPage& page) {
   report.help_en =
       "Keeps the picture of this moment and what kind of problem it is (and a few words typed on the "
       "keyboard if you like).\n" +
-      quick_key + " in the game does it at once, without this menu: the picture, the place and the settings.\n"
+      quick_key + " in the game keeps the picture of that very moment, without this menu. Your next report takes the last three "
+      "along.\n"
       "\n"
-      "It also puts a report file on your desktop (this game's settings and logs) for Discord or GitHub.";
+      "It puts a report file (this game's settings and logs) and the pictures on your desktop. Nothing is sent by itself: attach "
+      "them to your Discord post or GitHub issue.";
   report.help_de =
       "Speichert das Bild von genau jetzt und welche Art Problem es ist (auf Wunsch mit ein paar "
       "Worten von der Tastatur).\n" +
-      quick_key + " im Spiel macht das sofort, ohne dieses Men\xC3\xBC: Bild, Ort und Einstellungen.\n"
+      quick_key + " im Spiel merkt sich das Bild von genau dem Moment, ohne dieses Men\xC3\xBC. Dein n\xC3\xA4" "chster Bericht nimmt "
+      "die letzten drei mit.\n"
       "\n"
-      "Dazu legt es eine Bericht-Datei auf deinen Desktop (Einstellungen und Logs dieses Spiels) f\xC3\xBCr Discord "
-      "oder GitHub.";
+      "Bericht (Einstellungen und Logs dieses Spiels) und Bilder landen auf deinem Desktop. Von allein wird nichts verschickt: "
+      "H\xC3\xA4ng sie auf Discord oder an dein GitHub-Issue an.";
   report.action = [] { OpenProblemNote(); };
   Setting quit;
   quit.en = "Quit the game";
