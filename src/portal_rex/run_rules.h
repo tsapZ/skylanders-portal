@@ -16,6 +16,7 @@
 //   coins instead; run_shop, off, coins per level and a small shop whose stock changes with a level.
 // - Nuzlocke run (run_nuzlocke, Core of Light #263): run_logic.h. Its new Skylanders come with finished levels, or, with
 //   run_nuzlocke_gems, by Soul Gems, and levels only bring those without one in the game. A run keeps the way it began with.
+// - run_gem_random, off: in a Soul Gem run a gem brings a random Skylander instead of its own (the owner, 2026-12-24).
 // - Team size (run_team_size, 0 = off, 1 to 6): in a level, each player puts on at most that many
 //   different Skylanders (a placement is one member, a swapper's two halves too); the teams start
 //   empty when the level changes (dev/where.h), and the hubs don't count. Without a run the game mode is Challenge then.
@@ -38,6 +39,7 @@
 #include "portal/run_logic.h"
 
 REXCVAR_DECLARE(bool, run_soul_gems);
+REXCVAR_DECLARE(bool, run_gem_random);
 REXCVAR_DECLARE(bool, run_level_random);
 REXCVAR_DECLARE(bool, run_level_pick);
 REXCVAR_DECLARE(bool, run_shop);
@@ -167,10 +169,26 @@ bool TeamRefuses(uint32_t user, const portal::SkylanderInfo& lead, bool german, 
 // may be set later in the level). Counted once, however often it is told.
 void Placed(uint32_t user, const portal::SkylanderInfo& lead);
 
-// A Skylander's Soul Gem was found (its catalog or game name): true if that frees it now (not a
-// starter, not free yet, not in a hub unless the find came from the save; in a Nuzlocke run only with
-// run_nuzlocke_gems, and nobody who fell). Writes the run file.
-bool SoulGemFound(std::string_view skylander, bool from_save = false);
+// Whether a Soul Gem brings a random Skylander now (a Soul Gem run with run_gem_random): the game's gems then show a
+// question mark instead of their own Skylander. Any thread.
+bool GemsAreRandom();
+
+// Who comes out of this game's Soul Gems with run_gem_random, by the gem's own Skylander (its catalog name): who would
+// join if that gem were the next one, or "" (nobody). `opened`: found before in this run. Draws the run's seed when it has
+// none, so what a gem says before it is found is what it brings. Nothing when the switch is off, the run file can't be
+// read right now or `generation` (in and out, 0 at first) says nothing changed since the last call. UI thread.
+struct GemContent {
+  std::string gem;
+  std::string joins;
+  bool opened = false;
+};
+std::vector<GemContent> GemContents(uint64_t& generation, uint32_t& seed);
+
+// A Skylander's Soul Gem was found (its catalog or game name): the Skylander that frees now, its own or with
+// run_gem_random the one the run's seed put there; "" when it brings nobody (a starter's, one opened before, one in a hub
+// unless the find came from the save; in a Nuzlocke run only with run_nuzlocke_gems, always its own, and nobody who fell).
+// Writes the run file.
+std::string SoulGemFound(std::string_view skylander, bool from_save = false);
 
 // A level was finished (the game's own signal): the Skylanders its first finish in this run frees,
 // picked at random; empty for a hub, a level finished before, or when none is left. Writes the run
