@@ -103,7 +103,8 @@ bool MenuLeftAlone(uint32_t user, rex::input::DeviceId opener);
 struct MenuWatch {
   bool left = false;        // its player's controller has been gone for 5 s and somebody else waits (MenuLeftAlone)
   bool may_close = false;   // its player has done nothing for 10 s: the others may close it, not steer it
-  bool quiet = false;       // the others play on behind it (SetMenuOwner) and its player has done nothing for 30 s
+  // Another player plays on behind it (SetMenuOwner; input in the last 30 s) and its own has done nothing for 30 s.
+  bool quiet = false;
   // The game stands still and one of the others has a controller in hand (any input since the game started) to do it
   // with, holding B. Not with a menu the others play on behind: B is a move there.
   bool pad_may = false;
