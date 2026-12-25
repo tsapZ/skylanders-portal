@@ -6193,15 +6193,24 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const portal::run::ModePage& page = run::Page() ? *run::Page() : no_page;  // the rows of the page "Game mode" say what it says
     // Rows of 62 while they fit (Imaginators lists six games), lower ones without their second
     // line when not.
-    const float row_h = std::max(S(40), std::min(S(62), (area1.y - area0.y - S(110)) / rows.size() - S(8)));
+    // The page "Game mode" keeps its second lines (every rule says what it does) and scrolls instead.
+    const size_t fit = std::max<size_t>(size_t(std::max((area1.y - area0.y - S(110)) / S(70), 1.0f)), 4);
+    const size_t visible = game_mode_page_ ? std::min(rows.size(), fit) : rows.size();
+    const float row_h = std::max(S(40), std::min(S(62), (area1.y - area0.y - S(110)) / visible - S(8)));
+    ScrollList(option_scroll_, followed_option_, wheel_, option_, visible, rows.size(),
+               state_ == State::kOptions && !new_run_ask_);
     const bool roomy = row_h >= S(58);
     ImVec2 a, b;
-    DrawOverlayPanel(dl, area0, area1, {S(660), S(96) + rows.size() * (row_h + S(8))}, a, b);
+    DrawOverlayPanel(dl, area0, area1, {S(660), S(96) + visible * (row_h + S(8))}, a, b);
     Label(dl, BoldFont(), S(28), {a.x + S(28), a.y + S(22)}, kGold,
           T(game_mode_page_ ? Text::kGameMode : Text::kOptions));
-    for (size_t i = 0; i < rows.size(); ++i) {
+    if (visible < rows.size()) {  // more rows than places: which one this is
+      const std::string at = std::to_string(option_ + 1) + " / " + std::to_string(rows.size());
+      Label(dl, BoldFont(), S(20), {b.x - S(28) - TextSize(BoldFont(), S(20), at).x, a.y + S(28)}, kDim, at);
+    }
+    for (size_t i = option_scroll_; i < rows.size() && i < option_scroll_ + visible; ++i) {
       const OptionRow& row = rows[i];
-      const ImVec2 r0{a.x + S(24), a.y + S(78) + i * (row_h + S(8))};
+      const ImVec2 r0{a.x + S(24), a.y + S(78) + (i - option_scroll_) * (row_h + S(8))};
       const ImVec2 r1{b.x - S(24), r0.y + row_h};
       const bool active = i == option_;
       if (state_ == State::kOptions && !new_run_ask_) {
@@ -9325,6 +9334,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   bool leave_lifted_ = false;                      // the Skylander came off with "Leave the game", not when the menu opened
   std::optional<Clock::time_point> leave_asked_;  // the game's portal screen for this player since then
   size_t option_ = 0;
+  size_t option_scroll_ = 0;
+  size_t followed_option_ = SIZE_MAX;  // ScrollList's, for the options
   bool new_run_ask_ = false;    // the options view asks before a new run
   int new_run_ask_choice_ = 1;  // 0 yes, 1 no
   // State::kOlderHint: what goes on after it, the card's version to keep then (ConfirmChoice), and where B goes back to.
