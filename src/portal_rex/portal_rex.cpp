@@ -15,6 +15,7 @@
 #include <fstream>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -27,9 +28,11 @@
 #include <rex/runtime.h>
 
 #include "portal/data_folder.h"
+#include "portal/edited_figures.h"
 #include "portal/figure_catalog.h"
 #include "portal/figure_file.h"
 #include "portal/figure_stats.h"
+#include "portal_rex/achievements_ui.h"
 #include "portal_rex/closing.h"
 #include "portal_rex/network_figures.h"
 #include "portal_rex/one_copy_guard.h"
@@ -1082,6 +1085,23 @@ namespace {
 std::string g_data_folder_note;
 // What UseSharedDataFolder settled on (SharedUserDataRoot).
 std::filesystem::path g_shared_user_data_root;
+// Which slots hold a figure from the figure editor (portal/edited_figures.h).
+void NoteEditedFigure(int slot, bool edited) {
+  static std::mutex mutex;
+  static std::set<int> slots;
+  bool any = false;
+  {
+    std::lock_guard lock(mutex);
+    if (edited) {
+      slots.insert(slot);
+    } else {
+      slots.erase(slot);
+    }
+    any = !slots.empty();
+  }
+  SetEditedFigureOnPortal(any);
+}
+
 // What RemoveFigureFromSlot took off each slot last (TakenOffFrom).
 std::mutex g_taken_off_mutex;
 std::map<int, TakenOffFigure> g_taken_off;
@@ -1391,6 +1411,8 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path) {
                 slot, slot);
     return false;
   }
+  NoteEditedFigure(slot, portal::ReadEditedFigures(Utf8ToPath(REXCVAR_GET(portal_figures_dir)))
+                             .contains(portal::EditedFigureKey(*figure)));
   return true;
 }
 
@@ -1417,6 +1439,7 @@ bool RemoveFigureFromSlot(int slot) {
   std::optional<portal::FigureData> data = software->Figure(slot);
   std::optional<std::filesystem::path> path = software->Source(slot);
   if (!software->RemoveFigure(slot)) return false;
+  NoteEditedFigure(slot, false);
   if (data) {
     std::lock_guard lock(g_taken_off_mutex);
     g_taken_off[slot] = {slot, ++g_taken_off_count, std::move(path), *data};
