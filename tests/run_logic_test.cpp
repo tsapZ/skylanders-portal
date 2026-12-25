@@ -363,9 +363,13 @@ void TestVersionsApart() {
     for (const SkylanderInfo& sky : AllSkylanders()) {
       if (sky.name == name) return LifeOf(sky);
     }
+    for (const SkylanderInfo& sky : ChaseTwins()) {
+      if (sky.name == name) return LifeOf(sky);
+    }
     return std::string("no such figure");
   };
   CHECK(life("Spyro") == "Spyro" && life("Chrome Spyro") == "Spyro");
+  CHECK(life("Metallic Blue Chop Chop") == "Chop Chop (Series 2)");
   CHECK(life("Spyro (Series 2)") == "Spyro (Series 2)" && life("Legendary Spyro") == "Legendary Spyro");
   CHECK(life("Freeze Blade Top") == "Freeze Blade" && life("Nitro Freeze Blade Bottom") == "Freeze Blade");
   for (const SkylanderInfo& sky : AllSkylanders()) {

@@ -540,9 +540,10 @@ std::string LifeOf(const SkylanderInfo& sky) {
   const std::string_view character = CharacterName(sky);
   if (character.empty() || GetSwapperHalf(sky) != SwapperHalf::kNone || sky.category == "Sidekicks") return std::string(character);
   if (sky.category == "Chase Variants") {
-    // The figure it is a recolour of has the same toy id and variant.
+    // The figure it is a recolour of: its toy id in the same game ("Metallic Blue Chop Chop" is the Series 2 one).
     for (const SkylanderInfo& other : AllSkylanders()) {
-      if (other.id == sky.id && other.variant == sky.variant && other.category != sky.category && IsRunCategory(other.category)) {
+      if (other.id == sky.id && other.game == sky.game && other.category != "Chase Variants" && other.category != "Variants" &&
+          IsRunCategory(other.category)) {
         return LifeOf(other);
       }
     }
