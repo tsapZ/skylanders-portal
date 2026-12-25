@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <future>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -18,6 +19,10 @@
 
 #include <imgui.h>
 #include <rex/cvar.h>
+#if __has_include(<rex/graphics/util/draw_list.h>)  // an SDK from before it: no lists
+#include <rex/graphics/util/draw_list.h>
+#define SKYLANDERS_DRAW_LIST 1
+#endif
 #include <rex/input/input.h>
 #include <rex/logging.h>
 #include <rex/ui/imgui_dialog.h>
@@ -169,7 +174,32 @@ struct Note {
   bool has_picture = false;
   int picture_w = 0, picture_h = 0;
   std::vector<uint8_t> picture;
+  std::filesystem::path base;  // in the logs folder, without an extension: the note's own name (NoteName)
 };
+
+// base + ".txt" without path::string() (it throws for a folder name outside the Windows code page).
+std::filesystem::path WithExtension(const std::filesystem::path& base, const char* extension) {
+  return std::filesystem::path(base.native() + std::filesystem::path(extension).native());
+}
+
+// problem-<date> in the logs folder, problem-<date>-2 and on when that name is taken.
+std::filesystem::path NoteName(const std::tm& when) {
+  std::error_code ec;
+  const std::filesystem::path dir = std::filesystem::current_path(ec) / "logs";
+  std::filesystem::create_directories(dir, ec);
+  char stamp[32];
+  std::strftime(stamp, sizeof(stamp), "%Y-%m-%d-%H%M%S", &when);
+  std::filesystem::path base = dir / (std::string("problem-") + stamp);
+  for (int n = 2; std::filesystem::exists(WithExtension(base, ".txt"), ec); ++n) {
+    base = dir / (std::string("problem-") + stamp + "-" + std::to_string(n));
+  }
+  return base;
+}
+
+// The list of what the game drew in the frame after the note's picture, <name>.drawlist beside the note: numbers only (the
+// SDK's draw_list.h). A wrong picture on one player's PC only can be laid beside the same place on another PC with it. Not
+// .txt, which would make it a note of its own.
+constexpr const char* kDrawList = ".drawlist";
 
 // A note of this moment: the picture first, as close to the key press as can be, then the place,
 // the portal and the settings. UI thread.
@@ -189,12 +219,28 @@ Note TakeNote(std::string kind) {
   localtime_r(&now, &note.when);
 #endif
   note.ran = std::chrono::duration_cast<std::chrono::seconds>(Clock::now() - g_started).count();
+  note.base = NoteName(note.when);
+#if defined(SKYLANDERS_DRAW_LIST)
+  rex::graphics::RequestDrawList(WithExtension(note.base, kDrawList));
+#endif
   return note;
 }
 
-// base + ".txt" without path::string() (it throws for a folder name outside the Windows code page).
-std::filesystem::path WithExtension(const std::filesystem::path& base, const char* extension) {
-  return std::filesystem::path(base.native() + std::filesystem::path(extension).native());
+// Puts the draw lists of these notes at the end of a report, a part each, as the report's other parts. UI thread; each was
+// written a frame or two after its note.
+size_t AddDrawLists(const std::filesystem::path& report, const std::vector<std::filesystem::path>& notes) {
+  size_t added = 0;
+  for (const std::filesystem::path& note : notes) {
+    std::ifstream in(WithExtension(note, kDrawList), std::ios::binary);
+    if (!in) continue;
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (text.empty()) continue;
+    std::ofstream out(report, std::ios::binary | std::ios::app);
+    out << "\n===== draw list of " << Utf8Path(note.filename()) << " =====\n" << text;
+    out.close();
+    if (out) ++added;
+  }
+  return added;
 }
 
 // Pictures being packed on their threads; a note made while two are still at it keeps no picture,
@@ -222,15 +268,7 @@ struct SavedNote {
   std::optional<std::promise<std::filesystem::path>> copy_to;
 };
 SavedNote SaveNote(Note note, bool second_picture = false) {
-  std::error_code ec;
-  const std::filesystem::path dir = std::filesystem::current_path(ec) / "logs";
-  std::filesystem::create_directories(dir, ec);
-  char stamp[32];
-  std::strftime(stamp, sizeof(stamp), "%Y-%m-%d-%H%M%S", &note.when);
-  std::filesystem::path base = dir / (std::string("problem-") + stamp);
-  for (int n = 2; std::filesystem::exists(WithExtension(base, ".txt"), ec); ++n) {
-    base = dir / (std::string("problem-") + stamp + "-" + std::to_string(n));
-  }
+  const std::filesystem::path base = note.base;
   const std::string name = Utf8Path(base.filename());
   const bool packing = note.has_picture && g_pictures_packing.fetch_add(1) < kMaxPicturesPacking + (second_picture ? 1 : 0);
   if (note.has_picture && !packing) g_pictures_packing.fetch_sub(1);
@@ -290,6 +328,7 @@ SavedNote SaveNote(Note note, bool second_picture = false) {
 // The pictures of the quick notes (F12) of this session that no report took along yet, the newest last. A problem is often
 // over when its report is written: the zeppelin of SSA #81 was reported from the hub, minutes later. UI thread.
 struct KeptPicture {
+  std::filesystem::path note;  // Note::base, for its draw list
   std::filesystem::path file;
   std::shared_future<bool> done;
 };
@@ -378,6 +417,7 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
     // The picture first, before anything of the dialog could be in it (the guest output has no
     // menus anyway); the place, the portal and the settings of this moment with it (TakeNote).
     note_ = TakeNote({});
+    base_ = note_.base;
     menu_input::SetMenuOpen(true);
     menu_input::SetMenuCloser([this] { Close(); });
     REXLOG_INFO("Problem note: opened ({})", note_.has_picture ? "picture kept" : "no picture");
@@ -389,6 +429,10 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
   void Close() {
     if (done_) return;
     done_ = true;
+    if (!saved_) {  // cancelled: no note, so no list either
+      std::error_code ec;
+      std::filesystem::remove(WithExtension(base_, kDrawList), ec);
+    }
     menu_input::SetMenuOpen(false);
     if (on_done_) on_done_();
   }
@@ -516,6 +560,7 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
     note_.again = kAgain[chosen_[2]].en;
     const std::string place = note_.place;
     SavedNote saved = SaveNote(std::move(note_), true);
+    saved_ = true;
     const std::string& name = saved.name;
     std::string report_error;
     const std::filesystem::path report = WriteGameProblemReport(ProgramName(), report_error);
@@ -528,6 +573,11 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
     if (saved.copy_to) {
       std::filesystem::path beside = report;
       saved.copy_to->set_value(with_picture ? beside.replace_extension(".png") : std::filesystem::path());
+    }
+    if (!report.empty()) {
+      std::vector<std::filesystem::path> notes{base_};
+      for (const KeptPicture& picture : g_kept_pictures) notes.push_back(picture.note);
+      REXLOG_INFO("Problem report: {} draw list(s) in it", AddDrawLists(report, notes));
     }
     const size_t kept = TakeKeptPicturesAlong(report);
     const size_t pictures = kept + (with_picture ? 1 : 0);
@@ -568,6 +618,8 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
 
   std::function<void()> on_done_;
   bool done_ = false;
+  bool saved_ = false;
+  std::filesystem::path base_;  // the note's, also after it is saved
   bool first_frame_ = true;
   bool next_ = false;
   int step_ = 0;                // the kind, since when, again after a restart
@@ -619,11 +671,12 @@ void QuickProblemNote() {
   if (repeat || !g_drawer || g_dialog || menu_input::MenuOpen()) return;
   Note note = TakeNote("Picture or graphics (quick note, " + QuickProblemNoteKey() + ")");
   const std::string place = note.place;
+  const std::filesystem::path base = note.base;
   const SavedNote saved = SaveNote(std::move(note));
   const std::string& name = saved.name;
   if (saved.picture) {
     if (g_kept_pictures.size() >= kMaxKeptPictures) g_kept_pictures.erase(g_kept_pictures.begin());
-    g_kept_pictures.push_back({saved.picture_file, saved.picture_done});
+    g_kept_pictures.push_back({base, saved.picture_file, saved.picture_done});
   }
   REXLOG_WARN("Problem noted by the player: quick note ({}.txt)", name);
   if (!place.empty()) REXLOG_INFO("Where (problem note): {}", place);
