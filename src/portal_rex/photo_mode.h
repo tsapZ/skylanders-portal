@@ -61,7 +61,7 @@ bool PhotoModeOpen();
 // The camera to draw this frame with. `game`: the camera the game would draw with, the same in every frame while it
 // stands still (the first one after opening is where the photo camera starts); `middle`: what the camera stays around
 // (player 1); `walls`: the game's own test for walls and ground (photo_walls.h), may be empty; asked only while the camera
-// moves, up to some 40 rays a frame, before this returns. The game's thread, once a frame while PhotoModeOpen(). When the
+// moves, some 15 rays a frame, up to 60 in a corner, before this returns. The game's thread, once a frame while PhotoModeOpen(). When the
 // mode has just closed the game's own camera comes back.
 portal::PhotoPose PhotoCameraFrame(const portal::PhotoPose& game, portal::PhotoVec middle,
                                    const portal::PhotoWalls& walls);

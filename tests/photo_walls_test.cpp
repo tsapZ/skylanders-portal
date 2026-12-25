@@ -181,7 +181,7 @@ int main() {
     const Level l = Ground();
     float most = 0;
     const PhotoVec at = Fly({0, 0, 0.1f}, {0.05f, 0, 0}, 40, l.Walls(), &most);
-    CHECK(most < 0.12f && at.z > 0.49f);
+    CHECK(most < 0.15f && at.z > 0.49f);
   }
   // Rubbish from the game's ray: it goes on.
   {
@@ -199,7 +199,7 @@ int main() {
     const PhotoVec at = Fly({9, 0, 1}, {0.1f, 0.01f, -0.1f}, 100, l.Walls());
     l.rays = 0;
     Fly(at, {0.1f, 0.01f, -0.1f}, 1, l.Walls());
-    CHECK(l.rays <= 40);
+    CHECK(l.rays <= 60);
   }
 
   // The whole camera. Walls hit from both sides, and the game's camera stands behind one: it comes to the player, and

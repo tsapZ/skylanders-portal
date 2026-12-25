@@ -29,7 +29,7 @@ struct PhotoWalls {
   bool two_sided = false;
 };
 
-// Where the camera ends up when it wants to go from one place to another. Never further than about twice the way itself.
+// Where the camera ends up when it wants to go from one place to another. Never further than about three times the way itself.
 PhotoVec PhotoWay(PhotoVec from, PhotoVec to, const PhotoWalls& walls);
 
 // Whether no surface is in between, seen from either end.
