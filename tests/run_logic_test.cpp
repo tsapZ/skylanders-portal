@@ -293,7 +293,8 @@ void TestWayTexts() {
   CHECK(std::string_view(kGems.In(false)) == "Soul Gems" && std::string_view(kGems.In(true)) == "Seelensteine");
   CHECK(std::string_view(kNextRun.In(true)).find("n\xC3\xA4" "chsten") != std::string_view::npos);
   CHECK(std::string_view(kNuzlockeInfo.In(true)).find("f\xC3\xA4llt") != std::string_view::npos);
-  for (const Line* line : {&kTitle, &kLevels, &kGems, &kLevelsInfo, &kGemsInfo, &kNextRun, &kNuzlockeInfo}) {
+  for (const Line* line : {&kTitle, &kLevels, &kGems, &kLevelsInfo, &kGemsInfo, &kNextRun, &kNuzlockeInfo, &kRandomInfo, &kPickInfo,
+                           &kShopInfo, &kRedrawInfo}) {
     const std::string_view english = line->In(false), german = line->In(true);
     CHECK(!english.empty() && !german.empty() && english != german);
     for (const char c : english) CHECK(static_cast<unsigned char>(c) < 0x80);

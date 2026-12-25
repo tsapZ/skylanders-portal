@@ -6270,15 +6270,18 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           continue;
         }
         case OptionRow::Kind::kRunRandom:
-          label = T(Text::kRunRandom);
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, T(Text::kRunRandom));
+          if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, run_way_text::kRandomInfo.In(German()));
           on = page.On("run_level_random");
           break;
         case OptionRow::Kind::kRunPick:
-          label = T(Text::kRunPick);
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, T(Text::kRunPick));
+          if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, run_way_text::kPickInfo.In(German()));
           on = page.On("run_level_pick");
           break;
         case OptionRow::Kind::kRunShop:
-          label = T(Text::kRunShop);
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, T(Text::kRunShop));
+          if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, run_way_text::kShopInfo.In(German()));
           on = page.On("run_shop");
           break;
         case OptionRow::Kind::kShop:
@@ -6316,7 +6319,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           continue;
         }
         case OptionRow::Kind::kRedraw: {
-          Label(dl, BoldFont(), S(23), {r0.x + S(20), mid}, kWhite, T(Text::kRedraw));
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, T(Text::kRedraw));
+          if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, run_way_text::kRedrawInfo.In(German()));
           const int times = page.Number("run_redraw");
           const std::string value = times > 0 ? std::to_string(times) + "x" : std::string(T(Text::kNever));
           const ImVec2 vs = TextSize(BoldFont(), S(23), value.c_str());
