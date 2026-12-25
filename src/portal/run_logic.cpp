@@ -157,6 +157,7 @@ RunState ParseRunState(std::string_view text) {
     if (line.starts_with("packs=")) state.packs = std::string(line.substr(6));
     if (line.starts_with("starters=")) state.starters = std::min<uint32_t>(Number(line.substr(9)), 99);
     if (line.starts_with("redrawn=")) state.redrawn = std::min<uint32_t>(Number(line.substr(8)), 99);
+    if (line.starts_with("way=")) state.gems = line.substr(4) == "gems";
     start = end + 1;
   }
   return state;
@@ -173,6 +174,7 @@ std::string FormatRunState(const RunState& state) {
   if (!state.packs.empty()) out += "packs=" + state.packs + "\n";
   if (state.starters) out += "starters=" + std::to_string(state.starters) + "\n";
   if (state.redrawn) out += "redrawn=" + std::to_string(state.redrawn) + "\n";
+  if (state.gems) out += "way=gems\n";
   return out;
 }
 
@@ -346,9 +348,13 @@ std::vector<std::string> NuzlockeCandidates(std::string_view game, const std::un
 
 namespace {
 
-// Who this run can still bring in `game`, by its rules.
+// Who the levels, the choices and the shop can still bring in `game`, by the run's rules.
 std::vector<std::string> Candidates(const RunState& state, std::string_view game) {
-  return state.nuzlocke ? NuzlockeCandidates(game, state.only) : RewardCandidates(game);
+  if (!state.nuzlocke) return RewardCandidates(game);
+  std::vector<std::string> out = NuzlockeCandidates(game, state.only);
+  // By Soul Gems: only those without one here. No starters are left out, a Nuzlocke run has none.
+  if (state.gems) std::erase_if(out, [&](const std::string& name) { return HasSoulGem(game, name); });
+  return out;
 }
 
 // Who can't come any more: in the run already, or fallen in it.
@@ -426,6 +432,30 @@ std::string OpenPack(RunState& state, uint32_t player, size_t index) {
   state.packs.clear();
   state.starters |= 1u << player;
   return packs[index];
+}
+
+bool RunBegun(const RunState& state) {
+  return state.starters != 0 || !state.open.empty() || !state.fallen.empty() || !state.done.empty();
+}
+
+void ChooseWay(RunState& state, bool gems) {
+  if (state.nuzlocke && !RunBegun(state)) state.gems = gems;
+}
+
+bool FindGem(RunState& state, std::string_view game, std::string_view name) {
+  if (!state.nuzlocke) {
+    if (NameKey(name).empty() || IsStarter(game, name) || ListHas(state.open, name)) return false;
+    // The run was played in this game: its starters stay free in the games after it.
+    state.open = WithStarters(ListAdd(state.open, name), game);
+    return true;
+  }
+  if (!state.gems || ListHas(Taken(state), name)) return false;
+  for (const std::string& candidate : NuzlockeCandidates(game, state.only)) {
+    if (NameKey(candidate) != NameKey(name)) continue;
+    state.open = ListAdd(state.open, candidate);
+    return true;
+  }
+  return false;
 }
 
 bool Fall(RunState& state, std::string_view name, std::string_view place, uint32_t level) {
@@ -671,8 +701,9 @@ std::vector<std::string> FinishLevel(RunState& state, std::string_view game, std
     levels_left += ListHas(state.done, LevelKey(game, name)) ? 0 : 1;
   }
   const size_t count =
-      // A Nuzlocke run brings one per level, as Pokemon's one catch per area.
-      story.empty() || state.nuzlocke ? std::min<size_t>(left, 1) : RewardCount(left, std::max<size_t>(levels_left, 1));
+      // A Nuzlocke run brings one per level, as Pokemon's one catch per area; by Soul Gems it goes as in a Soul Gem run.
+      story.empty() || (state.nuzlocke && !state.gems) ? std::min<size_t>(left, 1)
+                                                       : RewardCount(left, std::max<size_t>(levels_left, 1));
   // Choices not made yet stay open and count among the Skylanders still to come.
   const size_t choices = !rules.pick ? 0 : rules.random ? std::min<size_t>(count, 1) : count;
   for (size_t i = choices; rules.random && i < count; ++i) {
