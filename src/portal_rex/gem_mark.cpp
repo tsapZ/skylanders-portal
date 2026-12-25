@@ -40,7 +40,17 @@ FetchWords Read(uint8_t* base, uint32_t address) {
 // Whether the game still has the memory of the six words: a level's end can give the page back, and reading it is a crash then.
 bool There(uint32_t address) {
   auto* heap = rex::system::kernel_state()->memory()->LookupHeap(address);
-  return heap && heap->QueryRangeAccess(address, address + uint32_t(sizeof(FetchWords)) - 1) == rex::memory::PageAccess::kReadWrite;
+  if (!heap) return false;
+  // Asked for the commit too: a decommitted page keeps its protection in the heap's table (QueryRangeAccess says readable).
+  constexpr uint32_t kReadWrite = rex::memory::kMemoryProtectRead | rex::memory::kMemoryProtectWrite;
+  for (const uint32_t at : {address, address + uint32_t(sizeof(FetchWords)) - 1}) {
+    rex::memory::HeapAllocationInfo info{};
+    if (!heap->QueryRegionInfo(at, &info) || !(info.state & rex::memory::kMemoryAllocationCommit) ||
+        (info.protect & kReadWrite) != kReadWrite) {
+      return false;
+    }
+  }
+  return true;
 }
 void Put(uint8_t* base, uint32_t address, const FetchWords& words) {
   for (uint32_t i = 0; i < words.size(); ++i) rex::memory::store_and_swap<uint32_t>(base + address + 4 * i, words[i]);
