@@ -975,6 +975,33 @@ void ReplayGameSetup(skylanders::portal::SoftwarePortal* software) {
   if (replies) REXLOG_INFO("Portal: the game's set-up sent again to the new portal");
 }
 
+// Which slots hold a figure from the figure editor (portal/edited_figures.h).
+std::mutex g_edited_mutex;
+std::set<int> g_edited_slots;
+
+void NoteEditedFigure(int slot, bool edited) {
+  bool any = false;
+  {
+    std::lock_guard lock(g_edited_mutex);
+    if (edited) {
+      g_edited_slots.insert(slot);
+    } else {
+      g_edited_slots.erase(slot);
+    }
+    any = !g_edited_slots.empty();
+  }
+  skylanders::SetEditedFigureOnPortal(any);
+}
+
+// The portal goes with everything on it: nobody takes its figures off, so the achievements would stay held.
+void ForgetEditedFigures() {
+  {
+    std::lock_guard lock(g_edited_mutex);
+    g_edited_slots.clear();
+  }
+  skylanders::SetEditedFigureOnPortal(false);
+}
+
 // Switches the active portal to `mode`, live -- called both once at startup and again every time
 // the portal_mode cvar changes afterward (e.g. from the F4 Settings overlay). The previous
 // PortalDevice, if any, is never freed: the game's hook thread reads g_portal via a fresh
@@ -1006,6 +1033,7 @@ void SwitchPortalMode(std::string_view mode_text) {
     if (skylanders::portal::Xbox360Portal* x360 = g_xbox360.exchange(nullptr)) x360->Close();
     DropUsbPortal();  // the next mode opens it anew
   }
+  ForgetEditedFigures();
   if (*mode == skylanders::portal::PortalMode::kNone) {
     g_portal.store(nullptr);
     g_software_portal.store(nullptr);
@@ -1086,22 +1114,6 @@ namespace {
 std::string g_data_folder_note;
 // What UseSharedDataFolder settled on (SharedUserDataRoot).
 std::filesystem::path g_shared_user_data_root;
-// Which slots hold a figure from the figure editor (portal/edited_figures.h).
-void NoteEditedFigure(int slot, bool edited) {
-  static std::mutex mutex;
-  static std::set<int> slots;
-  bool any = false;
-  {
-    std::lock_guard lock(mutex);
-    if (edited) {
-      slots.insert(slot);
-    } else {
-      slots.erase(slot);
-    }
-    any = !slots.empty();
-  }
-  SetEditedFigureOnPortal(any);
-}
 
 // What RemoveFigureFromSlot took off each slot last (TakenOffFrom).
 std::mutex g_taken_off_mutex;
