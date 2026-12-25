@@ -27,6 +27,9 @@ REXCVAR_DEFINE_INT32(settings_version, 0, "Runtime",
 REXCVAR_DEFINE_BOOL(hd_textures, true, "Graphics",
                     "Use the HD texture pack in Documents\\Skylanders\\Textures\\<game> when there "
                     "is one (false: the game's own textures); read at start");
+REXCVAR_DEFINE_BOOL(plain_picture, false, "Launcher",
+                    "For one start: the picture as plain as on the console, to find out where a wrong picture comes from "
+                    "(F4 > Game). Your own picture settings stay in the settings file");
 
 namespace skylanders {
 namespace {
@@ -166,7 +169,46 @@ void FitPagesToSystem([[maybe_unused]] std::vector<SettingsPage>& pages) {
 #endif
 }
 
+bool PlainPicture() { return REXCVAR_GET(plain_picture); }
+
+namespace {
+// What the plain picture leaves out: everything a wrong picture came from before that a setting switches (native surfaces and
+// the larger 3D scene in Core of Light #120 and others), and what is only there to look better.
+constexpr std::pair<const char*, const char*> kPlain[] = {
+    {"resolution_scale", "1"},        {"scene_size", ""},
+    {"gpu_native_surfaces", "false"}, {"gpu_lazy_resolve_copies", "false"},
+    {"present_effect", "bilinear"},   {"present_dither", "false"},
+    {"swap_post_effect", "none"},     {"anisotropic_override", "-1"},
+    {"sharper_pictures", "false"},    {"hd_textures", "false"},
+    {"ultrawide_fov", "false"},       {"ultrawide_hud", "false"},
+};
+
+void UsePlainPicture() {
+  std::string without;
+  for (const auto& [name, value] : kPlain) {
+    if (!rex::cvar::GetFlagInfo(name)) continue;  // another renderer's, or another game's
+    if (rex::cvar::SetFlagFromCommandLine(name, value) && rex::cvar::GetFlagByName(name) == value) continue;
+    without += (without.empty() ? "" : ", ") + std::string(name);
+  }
+  REXLOG_INFO("Plain picture: on for this start, nothing of it is saved{}{}", without.empty() ? "" : "; not set: ", without);
+}
+}  // namespace
+
 void LoadChosenGpuPlugin(rex::RuntimeConfig& config) {
+  struct AfterLoading {  // the plugin's own settings exist from then on
+    ~AfterLoading() {
+      if (PlainPicture()) UsePlainPicture();
+    }
+  } after_loading;
+  if (PlainPicture()) {
+#if defined(_WIN32)
+    rex::cvar::SetFlagFromCommandLine("gpu_backend", "d3d12");
+#else
+    rex::cvar::SetFlagFromCommandLine("gpu_backend", "vulkan");
+#endif
+    rex::cvar::SetFlagFromCommandLine("gpu_plugin", "xenos");
+    config.gpu_plugin = "xenos";
+  }
 #if !defined(_WIN32)
   // A settings file from Windows, or from before the choice went away on Linux: the plugin would refuse it with an
   // error in the log and the SDK take Vulkan after all. "any" is what it means here, also in the menu.
@@ -310,8 +352,9 @@ void WriteSettingsSchemaIfRequested(rex::RuntimeConfig& config,
   }
   ApplyGraphicsDefaults();  // as the game sets them once it runs
   const std::u8string file = config_file.u8string();
+  // plain_picture: this game knows the start with the plain picture, so the launcher offers it.
   std::string out = "{\"version\": 1, \"config_file\": " + Json(std::string(file.begin(), file.end())) +
-                    ", \"pages\": [";
+                    ", \"plain_picture\": true, \"pages\": [";
   bool first_page = true;
   std::vector<SettingsPage> all = pages();
   FitPagesToSystem(all);

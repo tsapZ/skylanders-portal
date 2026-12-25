@@ -2003,8 +2003,10 @@ void CloseGameWindow() {
 namespace {
 
 // The same exe with the same command line (without an earlier restart's wait), told to wait for
-// this process; then this one closes.
-void RestartGame() {
+// this process; then this one closes. `plain`: once with the plain picture (settings_schema.h), else without it.
+constexpr const char kPlainFlag[] = "--plain_picture=true";
+
+void RestartGame(bool plain = false) {
 #if defined(_WIN32)
   wchar_t exe[MAX_PATH] = L"", dir[MAX_PATH] = L"";
   GetModuleFileNameW(nullptr, exe, MAX_PATH);
@@ -2014,6 +2016,9 @@ void RestartGame() {
     const size_t end = line.find(L' ', at + 1);
     line.erase(at, end == std::wstring::npos ? std::wstring::npos : end - at);
   }
+  const std::wstring plain_flag = L" " + std::wstring(kPlainFlag, kPlainFlag + sizeof(kPlainFlag) - 1);
+  for (size_t at; (at = line.find(plain_flag)) != std::wstring::npos;) line.erase(at, plain_flag.size());
+  if (plain) line += plain_flag;
   line += L" --restart_wait_pid=" + std::to_wstring(GetCurrentProcessId());
   STARTUPINFOW startup = {sizeof(startup)};
   PROCESS_INFORMATION info = {};
@@ -2040,7 +2045,7 @@ void RestartGame() {
       const size_t nul = raw.find('\0', pos);
       std::string arg = raw.substr(pos, nul == std::string::npos ? std::string::npos : nul - pos);
       pos = nul == std::string::npos ? raw.size() : nul + 1;
-      if (arg.starts_with("--restart_wait_pid=")) continue;
+      if (arg.starts_with("--restart_wait_pid=") || arg == kPlainFlag) continue;
       if (arg == "--restart_wait_pid") {
         const size_t next_nul = raw.find('\0', pos);
         pos = next_nul == std::string::npos ? raw.size() : next_nul + 1;
@@ -2050,6 +2055,7 @@ void RestartGame() {
     }
   }
   if (args.empty()) args.push_back(exe.string());
+  if (plain) args.push_back(kPlainFlag);
   args.push_back("--restart_wait_pid=" + std::to_string(getpid()));
   std::vector<char*> argv;
   argv.reserve(args.size() + 1);
@@ -2177,6 +2183,37 @@ void AddQuitSettings(SettingsPage& page) {
   restart.action = [] { RestartGame(); };
   if (!REXCVAR_GET(started_by_launcher)) top.push_back(std::move(restart));
   top.push_back(std::move(report));
+  // The start that tells where a wrong picture comes from (the owner, 2026-12-25: a photo shows that something is wrong, not
+  // why). In that start the row leads back.
+  Setting plain;
+  if (PlainPicture()) {
+    plain.en = "Back to your own picture";
+    plain.de = "Zur\xC3\xBC" "ck zu deinem Bild";
+    plain.help_en = "This start has the plain picture. Restarts the game with your own picture settings.\n"
+                    "\n"
+                    "Is the picture still wrong here? Then report it from here.";
+    plain.help_de = "Dieser Start hat das schlichte Bild. Startet das Spiel mit deinen eigenen Bild-Einstellungen neu.\n"
+                    "\n"
+                    "Ist das Bild auch hier falsch? Dann melde es von hier aus.";
+  } else {
+    plain.en = "Try the plain picture";
+    plain.de = "Schlichtes Bild testen";
+    plain.help_en = "For a picture that looks wrong. Restarts the game once without everything that makes it look better than "
+                    "on the Xbox 360. Go back to the place and look: is it right now?\n"
+                    "\n"
+                    "Write that into your report, it tells me where to look. Your settings stay as they are, and the next "
+                    "start is as always.";
+    plain.help_de = "F\xC3\xBCr ein Bild, das falsch aussieht. Startet das Spiel einmal ohne alles, was es sch\xC3\xB6ner macht "
+                    "als auf der Xbox 360. Geh zur selben Stelle und schau: Stimmt das Bild jetzt?\n"
+                    "\n"
+                    "Schreib das in deinen Bericht, dann wei\xC3\x9F ich, wo ich suchen muss. Deine Einstellungen bleiben, wie "
+                    "sie sind, und der n\xC3\xA4" "chste Start ist wie immer.";
+  }
+  plain.confirm_en = "Restart the game?";
+  plain.confirm_de = "Spiel neu starten?";
+  plain.action = [] { RestartGame(!PlainPicture()); };
+  // From the launcher it would come up behind the launcher's window.
+  if (!REXCVAR_GET(started_by_launcher)) top.push_back(std::move(plain));
   page.settings.insert(page.settings.begin(), std::make_move_iterator(top.begin()), std::make_move_iterator(top.end()));
 }
 

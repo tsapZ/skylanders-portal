@@ -61,6 +61,11 @@ bool VulkanRenderer();
 // Automatic is Vulkan (SSARecomp #80). The settings menu and the launcher's schema both call it.
 void FitPagesToSystem(std::vector<SettingsPage>& pages);
 
+// Whether this start is the one with the plain picture (plain_picture, F4 > Game): Core of Light's and the game's own
+// settings for the picture are the console's, on the renderer tested most. LoadChosenGpuPlugin sets them as if they stood on
+// the command line, so they win over the settings file and are never written into it.
+bool PlainPicture();
+
 // Loads the GPU plugin for that choice into config.graphics, unless one is there: the native one on Vulkan, else
 // config.gpu_plugin ("xenos" when empty) on gpu_backend. When the native one can't be loaded (its DLL missing),
 // the Xenos one on Vulkan instead, with a line in the log, not the SDK's fatal message. Call in OnPreSetup, so the
