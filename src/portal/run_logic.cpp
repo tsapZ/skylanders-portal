@@ -1024,9 +1024,10 @@ void RefreshWares(RunState& state, std::string_view game, const Random& random) 
   for (const std::string& name : stock) state.shop = ListAdd(state.shop, name);
 }
 
-void Teams::Follow(std::string_view level) {
-  if (followed_ && level == level_) return;
+void Teams::Follow(std::string_view level, uint32_t visit) {
+  if (followed_ && level == level_ && visit == visit_) return;
   followed_ = true;
+  visit_ = visit;
   level_ = level;
   for (auto& team : teams_) team.clear();
 }

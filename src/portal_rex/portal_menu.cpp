@@ -3780,18 +3780,21 @@ constexpr auto kTiredCheckTime = std::chrono::seconds(10);
 // With a team size per level (run_rules.h, Core of Light #52) a Skylander out of health stays out
 // until the level ends, so the marks go when dev/where.h names another level.
 std::string g_tired_level;
+uint32_t g_tired_visit = 0;  // dev::LevelVisits then: left and come back is a new level too
 std::set<std::string> g_saved_here;  // the Nuzlocke run's second chance in this level: it doesn't fall twice in it
 
 // The marks belong to the level they were made in: another level, and they go. Run before a mark is
 // made too, so a mark made in a new level is that level's (a check only in IsTired would come later
 // and take it away).
 void FollowTiredLevel() {
-  if (std::string level = dev::CurrentLevel(); level != g_tired_level) {
+  const uint32_t visit = dev::LevelVisits();
+  if (std::string level = dev::CurrentLevel(); level != g_tired_level || visit != g_tired_visit) {
+    if (visit != g_tired_visit) g_saved_here.clear();  // not for a level without a name for a moment
     g_tired_level = std::move(level);
+    g_tired_visit = visit;
     if (!g_tired.empty()) REXLOG_INFO("Portal menu: a new level, the Skylanders out of health are back");
     g_tired.clear();
     g_tired_checks.clear();
-    g_saved_here.clear();
   }
 }
 
@@ -11230,7 +11233,9 @@ void PlayerSkylanderTired(uint32_t user, std::chrono::milliseconds on_for) {
         }
       }
       const std::string name = run::FallName(*sky);
-      if (g_saved_here.contains(name)) continue;  // the game says it again while the same one lies there
+      // The game says it again while the same one lies there; a game that tells the fall itself (on_for) doesn't, so there
+      // the next one counts, also after the level was started again.
+      if (on_for.count() == 0 && g_saved_here.contains(name)) continue;
       const run::FellHow how = run::Fell(*sky, CurrentLevelName(), level);
       if (how == run::FellHow::kNot) continue;
       char line[256];

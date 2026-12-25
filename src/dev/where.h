@@ -23,6 +23,10 @@ std::string PlaceText();
 // The level of the last report ("Level_014"), or empty before the first. Any thread.
 std::string CurrentLevel();
 
+// How often a level began so far: goes up when a report names another level than the last one with a name, so coming back
+// to a level is seen although its name is the same. A level started again without another one in between isn't. Any thread.
+uint32_t LevelVisits();
+
 // Whether the last report had player 1 in a level (not the title, its menus or a load). Any thread, cheap (the
 // co-op guest's pad stays mute without it: portal_menu_input.cpp).
 bool HasPlayer();

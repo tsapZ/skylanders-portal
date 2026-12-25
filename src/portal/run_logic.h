@@ -361,8 +361,9 @@ class Teams {
  public:
   static constexpr uint32_t kPlayers = 4;
 
-  // The level now; another level than before starts every team empty.
-  void Follow(std::string_view level);
+  // The level now; another level than before starts every team empty, and so does the same one entered again (`visit`:
+  // dev::LevelVisits).
+  void Follow(std::string_view level, uint32_t visit = 0);
   // Whether a team of `size` (0: no limit) is full for `key` joining `user`'s team: false for a key
   // already in it, in a hub and for a player number out of range.
   bool Refuses(uint32_t user, std::string_view key, size_t size) const;
@@ -375,6 +376,7 @@ class Teams {
   bool InPlay() const;
 
   std::string level_;
+  uint32_t visit_ = 0;
   bool followed_ = false;
   std::vector<std::string> teams_[kPlayers];
 };

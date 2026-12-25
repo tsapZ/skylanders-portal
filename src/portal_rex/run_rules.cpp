@@ -658,7 +658,7 @@ bool TeamRefuses(uint32_t user, const portal::SkylanderInfo& lead, bool german, 
   if (size <= 0) return false;
   const std::string key = logic::NameKey(portal::CharacterName(lead));
   std::lock_guard lock(g_mutex);
-  g_teams.Follow(dev::CurrentLevel());
+  g_teams.Follow(dev::CurrentLevel(), dev::LevelVisits());
   if (!g_teams.Refuses(user, key, size_t(size))) return false;
   why = logic::TeamFullText(size, german);
   return true;
@@ -668,7 +668,7 @@ void Placed(uint32_t user, const portal::SkylanderInfo& lead) {
   const int32_t size = REXCVAR_GET(run_team_size);
   const std::string key = logic::NameKey(portal::CharacterName(lead));
   std::lock_guard lock(g_mutex);
-  g_teams.Follow(dev::CurrentLevel());
+  g_teams.Follow(dev::CurrentLevel(), dev::LevelVisits());
   if (g_teams.Add(user, key) && size > 0) {
     REXLOG_INFO("Run: player {}'s team in {}: {} of {}", user + 1, g_teams.level(), g_teams.Count(user), size);
   }

@@ -920,6 +920,9 @@ int main() {
   teams.Follow("Level_028");            // a new level: every team starts empty
   CHECK(teams.Count(0) == 0);
   CHECK(!teams.Refuses(0, "spyro", 1));
+  CHECK(teams.Add(0, "spyro"));
+  teams.Follow("Level_028", 1);         // the same level entered again: empty too
+  CHECK(teams.Count(0) == 0);
   teams.Follow("Level_Hub");            // the hub: nothing is refused or counted
   CHECK(!teams.Add(0, "bash"));
   CHECK(!teams.Refuses(0, "spyro", 1));
