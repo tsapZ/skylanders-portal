@@ -79,6 +79,9 @@ struct RunState {
   std::string offer;   // the Skylanders to choose from now; kept, so leaving the game doesn't deal new ones
   std::string shop;    // what the shop has until the next level is finished for the first time
   std::string theme;   // the seller's theme for that stock, an element's name (ThemeNamed); empty: no seller
+  // Random Soul Gems (OpenGem below), only once that switch was on in this run:
+  uint32_t seed = 0;  // decides who is in which gem; 0: not drawn yet
+  std::string gems_opened;  // the gems opened so far, "<game>/<the gem's own Skylander>"
   // A Nuzlocke run only (Core of Light #263), kept in a file of its own, so a Soul Gem run going on stays as it is:
   std::string fallen;     // the Skylanders that fell: gone until a new run
   std::string graves;     // where they fell: a ';' list of "<name>|<level's name>|<the Skylander's level>"
@@ -214,7 +217,7 @@ bool RunLost(const RunState& state);
 // file. The settings it may have; other names are left alone (a newer version's).
 inline constexpr std::string_view kModeSettings[] = {"run_soul_gems", "run_nuzlocke", "run_level_random", "run_level_pick",
                                                      "run_shop",      "run_redraw",   "run_team_size",
-                                                     "run_no_healing", "run_nuzlocke_gems"};
+                                                     "run_no_healing", "run_nuzlocke_gems", "run_gem_random"};
 // The lines of `text` with a name of kModeSettings and a value, in the file's order, each name once (its last line).
 std::vector<std::pair<std::string, std::string>> ParseModeFile(std::string_view text);
 // `text` with `name` set to `value`: its line replaced, or added at the end. Every other line stays.
@@ -294,6 +297,28 @@ class ModePage {
 bool HasSoulGem(std::string_view game, std::string_view character);
 // Bash, Zap, Drobot and Boomer in Spyro's Adventure: freed by their Soul Gem or by a level's reward, whichever is first.
 bool GemOrLevels(std::string_view game, std::string_view character);
+// Everyone with a Soul Gem in `game`, those four too, in the catalog's order: a place per gem.
+std::vector<std::string> GemSkylanders(std::string_view game);
+
+// Random Soul Gems (run_gem_random, the owner 2026-12-24; off by default): a gem brings a Skylander the run's seed
+// decides, not its own. The game's gem Skylanders but the starters are dealt over all its gems, so nobody comes twice and
+// everybody comes; the gems left over (as many as starters with a gem) bring somebody the levels would bring, as long as
+// there is one. The same seed deals the same way after a restart and on another player's own copy.
+struct GemDeal {
+  std::vector<std::string> of_gem;  // who is in each gem, by GemSkylanders' order; "": a left-over gem
+  std::vector<std::string> spare;   // who comes when that one is in the run already, in this order
+};
+GemDeal DealGems(uint32_t seed, std::string_view game);
+// The Soul Gem of `gem` (a name as GemSkylanders has it) is opened: the Skylander that joins, "" when nobody does (a gem
+// opened before in this run, or nobody left). Changes `state`. `random` false: the gem's own Skylander, and for a run
+// that never had the switch on `state` stays as it always was (no seed, no list of gems).
+std::string OpenGem(RunState& state, std::string_view game, std::string_view gem, bool random, const Random& draw);
+// Draws the seed of a run that has none yet; OpenGem does it too. Who is in the run by a Soul Gem already came out of
+// the own one.
+void SeedGems(RunState& state, const Random& draw);
+// Who would join from each gem of the game if it were the next one opened with `random` on, by GemSkylanders' order; ""
+// for a gem opened before, when nobody is left, and everywhere without a seed.
+std::vector<std::string> GemJoiners(const RunState& state, std::string_view game);
 // Whether a figure is one of the run's Skylanders (a character, a Mini or a version of one), not a
 // sidekick figure, vehicle, trap, item, creation crystal or one of the Nintendo-only two.
 bool IsRunCharacter(const SkylanderInfo& sky);
