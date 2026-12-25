@@ -842,7 +842,7 @@ constexpr const char* kGerman[] = {
     "Deine Figuren",
     "Figuren deines Freundes",
     "Sie geh\xC3\xB6ren deinem Freund. Was du erspielst, bleibt auf ihnen.",
-    "Noch kein Level und Gold von deinem PC",
+    "Noch keine Stufe und kein Gold von deinem PC",
     "Von deinen eigenen Figuren kann hier keine spielen.",
     "Spielmodus",
     "Herausforderung, Seelenstein-Durchlauf, Nuzlocke",
@@ -902,7 +902,7 @@ constexpr const char* kGerman[] = {
     "Das hat nicht geklappt: shared_progress.txt im Figurenordner lie\xC3\x9F sich nicht schreiben.",
     "Diesen Stand f\xC3\xBCr alle Versionen nehmen",
     "Diesen Stand f\xC3\xBCr alle nehmen?",
-    "Jede Version dieses Skylanders bekommt beim n\xC3\xA4" "chsten Aufstellen genau dieses Level, dieses Gold und diese "
+    "Jede Version dieses Skylanders bekommt beim n\xC3\xA4" "chsten Aufstellen genau diese Stufe, dieses Gold und diese "
     "Upgrades, auch eine, die jetzt mehr hat. Vorher wird jede gesichert. Aus einer Sicherung geholte Versionen "
     "behalten ihren Stand.",
     "Alle Versionen bekommen den Stand dieser Figur, ab dem n\xC3\xA4" "chsten Aufstellen.",
