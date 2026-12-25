@@ -27,8 +27,8 @@ bool Square(const PhotoPose& p) {
          std::fabs(Dot(p.forward, p.forward) - 1) < 1e-4f && std::fabs(Dot(p.right, p.up)) < 1e-4f &&
          std::fabs(Dot(p.right, p.forward)) < 1e-4f && std::fabs(Dot(p.up, p.forward)) < 1e-4f;
 }
-void Run(PhotoCamera& camera, const PhotoInput& in, float seconds, const PhotoCamera::Wall& wall = {}) {
-  for (int i = 0; i < int(seconds * 50 + 0.5f); ++i) camera.Step(in, 0.02f, wall);
+void Run(PhotoCamera& camera, const PhotoInput& in, float seconds, const PhotoWalls& walls = {}) {
+  for (int i = 0; i < int(seconds * 50 + 0.5f); ++i) camera.Step(in, 0.02f, walls);
 }
 
 // A camera 20 behind and 10 above the player at (100, 50, 5), looking at him along +y.
@@ -161,20 +161,28 @@ int main() {
     Run(c, in, 10);
     CHECK(c.Pose().forward.z < -0.99f && c.Pose().up.z > 0 && Square(c.Pose()));
   }
-  // A wall says where it ends up; rubbish from it leaves the camera where it is.
+  // It stops in front of a wall; rubbish from the game's ray makes it neither jump nor vanish.
   {
     PhotoCamera c;
     c.Start(GameCamera(), kPlayer, {});
     PhotoInput in;
     in.side = 1;
-    Run(c, in, 3, [](PhotoVec, PhotoVec to) {
-      to.x = std::min(to.x, 105.0f);
-      return to;
-    });
-    CHECK(std::fabs(c.Pose().eye.x - 105) < 1e-3f);
+    PhotoWalls walls;
+    walls.ray = [](PhotoVec from, PhotoVec to, PhotoHit& hit) {
+      if (from.x > 105 || to.x <= 105) return false;
+      hit.point = Mix(from, (to.x - 105) / (to.x - from.x), to, (105 - from.x) / (to.x - from.x));
+      hit.normal = {-1, 0, 0};
+      return true;
+    };
+    Run(c, in, 3, walls);
+    CHECK(std::fabs(c.Pose().eye.x - 104.5f) < 1e-2f);
     const PhotoVec before = c.Pose().eye;
-    c.Step(in, 0.02f, [](PhotoVec, PhotoVec) { return PhotoVec{NAN, 0, 0}; });
-    CHECK(Far(before, c.Pose().eye) == 0);
+    walls.ray = [](PhotoVec, PhotoVec, PhotoHit& hit) {
+      hit.point = hit.normal = {NAN, 0, 0};
+      return true;
+    };
+    c.Step(in, 0.02f, walls);
+    CHECK(Far(before, c.Pose().eye) < 0.25f);
   }
   // Broken input (a stick that isn't a number) and a long hitch do nothing bad.
   {

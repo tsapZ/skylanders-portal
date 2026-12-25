@@ -8,13 +8,9 @@
 // World axes: z is up, as in all six games. The game's camera may be mirrored (its right axis on the other side of
 // forward x up); the camera keeps whatever handedness it was started with.
 
-#include <functional>
+#include "portal/photo_walls.h"
 
 namespace skylanders::portal {
-
-struct PhotoVec {
-  float x = 0, y = 0, z = 0;
-};
 
 struct PhotoPose {
   PhotoVec eye;
@@ -45,12 +41,9 @@ struct PhotoLimits {
 
 class PhotoCamera {
  public:
-  // `wall`: where the camera ends up when it wants to go from one place to another (the game's collision); without one it
-  // goes everywhere.
-  using Wall = std::function<PhotoVec(PhotoVec from, PhotoVec to)>;
-
   void Start(const PhotoPose& game, PhotoVec middle, const PhotoLimits& limits);
-  void Step(const PhotoInput& input, float seconds, const Wall& wall = {});
+  // `walls`: the game's level; without one the camera goes everywhere in the ball.
+  void Step(const PhotoInput& input, float seconds, const PhotoWalls& walls = {});
   void Reset();
   PhotoPose Pose() const;
   // How much closer than at the start (1 = as the game shows it).
@@ -65,6 +58,8 @@ class PhotoCamera {
   PhotoVec eye_, speed_;
   float heading_ = 0, elevation_ = 0, roll_ = 0, fov_ = 45;
   bool moved_ = false;  // untouched, the pose is the game's own to the last bit
+  bool sees_known_ = false;  // `behind_` was looked up since the start
+  bool behind_ = false;      // two-sided walls only: something stood between the start and the player
 };
 
 }  // namespace skylanders::portal

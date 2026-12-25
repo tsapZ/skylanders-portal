@@ -48,6 +48,8 @@ REXCVAR_DEFINE_DOUBLE(photo_mode_range, 60.0, "Game",
                       "Photo mode: how far the camera may fly from your Skylander, in the game's units (a Skylander walks "
                       "about 7 a second)")
     .range(10.0, 500.0);
+REXCVAR_DEFINE_BOOL(photo_mode_walls, true, "Game",
+                    "Photo mode: the camera stays in front of walls and above the ground (off: it flies through everything)");
 
 namespace skylanders {
 namespace {
@@ -561,7 +563,7 @@ Setting PhotoModeSetting() {
 bool PhotoModeOpen() { return g_open.load(std::memory_order_acquire); }
 
 portal::PhotoPose PhotoCameraFrame(const portal::PhotoPose& game, portal::PhotoVec middle,
-                                   const portal::PhotoCamera::Wall& wall) {
+                                   const portal::PhotoWalls& walls) {
   if (!g_open.load(std::memory_order_acquire)) return game;
   portal::PhotoInput input;
   bool reset = false;
@@ -582,7 +584,7 @@ portal::PhotoPose PhotoCameraFrame(const portal::PhotoPose& game, portal::PhotoV
     if (reset) g_camera.Reset();
     const float dt = std::chrono::duration<float>(now - g_last_step).count();
     g_last_step = now;
-    g_camera.Step(input, dt, wall);
+    g_camera.Step(input, dt, REXCVAR_GET(photo_mode_walls) ? walls : portal::PhotoWalls{});
     g_zoom = g_camera.Zoom();
     g_frames.fetch_add(1);
     return g_camera.Pose();

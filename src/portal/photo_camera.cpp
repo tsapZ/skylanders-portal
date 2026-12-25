@@ -55,6 +55,7 @@ void PhotoCamera::Reset() {
   speed_ = {};
   fov_ = start_.fov;
   moved_ = false;
+  sees_known_ = behind_ = false;
   const PhotoVec f = start_.forward;
   elevation_ = std::asin(std::clamp(f.z, -1.0f, 1.0f));
   // Straight up or down has no heading: the one its up axis points to.
@@ -72,7 +73,7 @@ void PhotoCamera::Reset() {
   }
 }
 
-void PhotoCamera::Step(const PhotoInput& in, float seconds, const Wall& wall) {
+void PhotoCamera::Step(const PhotoInput& in, float seconds, const PhotoWalls& walls) {
   const float dt = std::clamp(seconds, 0.0f, 0.1f);
   auto unit = [](float v) { return std::isfinite(v) ? std::clamp(v, -1.0f, 1.0f) : 0.0f; };
   auto amount = [](float v) { return std::isfinite(v) ? v : 0.0f; };
@@ -105,12 +106,21 @@ void PhotoCamera::Step(const PhotoInput& in, float seconds, const Wall& wall) {
   if (Length(want) == 0 && Length(speed_) < 0.02f) speed_ = {};
   if (dt <= 0 || Length(speed_) == 0) return;
   PhotoVec to = eye_ + speed_ * dt;
-  if (wall) {
-    to = wall(eye_, to);
-    if (!Finite(to)) to = eye_;
-  }
+  if (!Finite(to)) return;
+  // The ball first: pulled back into it after the walls, the camera could end up behind one.
   const PhotoVec out = to - middle_;
   if (const float l = Length(out); l > radius_) to = middle_ + out * (radius_ / l);
+  if (walls.ray) {
+    // The game's own camera may stand behind a wall. Where a ray can't tell the two sides apart, the way towards the
+    // player is free until the camera has seen him once.
+    const PhotoVec player = middle_ + PhotoVec{0, 0, 1};
+    if (!sees_known_) {
+      sees_known_ = true;
+      behind_ = walls.two_sided && !PhotoSees(eye_, player, walls);
+    }
+    if (!behind_ || Length(to - player) >= Length(eye_ - player)) to = PhotoWay(eye_, to, walls);
+    if (behind_ && PhotoSees(to, player, walls)) behind_ = false;
+  }
   eye_ = to;
   moved_ = true;
 }
