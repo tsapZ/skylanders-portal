@@ -306,6 +306,10 @@ std::optional<FigureStats> ParseFigureStats(const FigureData& data) {
   return stats;
 }
 
+int LevelOfXp(uint32_t xp) { return LevelForXp(xp, kFirstLevels.size()); }
+
+uint32_t LevelStartXp(int level) { return kFirstLevels[size_t(std::clamp(level, 1, int(kFirstLevels.size())) - 1)]; }
+
 bool CreateFigureSaveArea(FigureData& data, uint16_t gold, uint32_t xp) {
   xp = std::min<uint32_t>(xp, 33000);  // Spyro's Adventure's part ends at its level 10
   // An area's 7 data blocks from its first block on, the sector trailers (every 4th block) skipped.

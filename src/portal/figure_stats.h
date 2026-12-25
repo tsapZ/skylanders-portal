@@ -38,6 +38,10 @@ struct FigureStats {
   std::optional<uint8_t> battle_class;
 };
 
+// A Skylander's level (1 to 20) at `xp`, all games' parts together, and the XP a level starts at.
+int LevelOfXp(uint32_t xp);
+uint32_t LevelStartXp(int level);
+
 // Upgrades bought: the upgrade bits without the two path bits.
 int UpgradeCount(const FigureStats& stats);
 // 0 = no path chosen yet, 1 = the first, 2 = the second.
