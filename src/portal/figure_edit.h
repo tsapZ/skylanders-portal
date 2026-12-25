@@ -51,6 +51,7 @@ struct FigureEdit {
   uint16_t hat = 0;      // the games' hat number, 0 none
   std::string nickname;  // UTF-8
   uint32_t heroic = 0;   // Spyro's Adventure's 32 Heroic Challenges, a bit for each done one
+  uint32_t giants_heroic = 0;  // Giants' own 24, the same way
 
   bool operator==(const FigureEdit&) const = default;
 };
@@ -79,11 +80,13 @@ inline constexpr int kMaxNickname = 15;  // characters, as the games write it
 // What a nickname can be: at most kMaxNickname characters the figure can hold (one UTF-16 unit each), no control characters.
 bool NicknameFits(const std::string& nickname);
 
-// Whether the figure is one of Spyro's Adventure's, whose Heroic Challenges can be set: all or none. The game keeps nothing
-// but these 32 bits on the figure and adds the bonuses up from them each time (82763630, 826A1B00), so level, gold and
-// the rest have no part in it. Giants' own challenges are somewhere else on the figure and stay as they are.
+// Whether the figure is one of Spyro's Adventure's or Giants', whose Heroic Challenges can be set: in each of the two sets
+// all or none. Spyro's Adventure keeps nothing but its 32 bits on the figure and adds the bonuses up from them each time
+// (82763630, 826A1B00), so level, gold and the rest have no part in it; Swap Force reads both sets (82A76698) and asks for
+// no character.
 bool HasHeroicChallenges(uint16_t id);
 inline constexpr uint32_t kAllHeroicChallenges = 0xFFFFFFFF;
+inline constexpr uint32_t kAllGiantsHeroicChallenges = 0xFFFFFF;
 
 // `data` with `edit`; the same bytes when nothing differs. nullopt when WhyNotEditable refuses it, when a value that differs
 // from the figure's is outside the rules above, or when the crypto provider fails. What isn't changed keeps its bytes, also

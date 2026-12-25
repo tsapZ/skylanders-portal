@@ -23,7 +23,7 @@ namespace {
 //     them at 8275AC68; the end of a challenge sets its bit, 8276D5A0)
 //   extra (blocks 17 or 45 on, 4 data blocks): +0x00 its checksum, over all four with 06 01 in its place; +0x02 its number;
 //     +0x03 u16 XP, Giants' part; +0x05 u8 hat; +0x06 upgrade bits 10-13 in its bits 0-3, more above; +0x08 u32 XP, Swap
-//     Force's part; +0x0C and +0x0E u8 hats
+//     Force's part; +0x0C and +0x0E u8 hats; +0x14 three bytes, Giants' own Heroic Challenges (Swap Force 82A8AA70)
 constexpr size_t kMainBlocks = 7, kExtraBlocks = 4;
 constexpr std::array<uint8_t, 2> kMainStarts = {8, 36}, kExtraStarts = {17, 45};
 constexpr size_t kMainNumber = 0x09, kExtraNumber = 0x02;
@@ -31,7 +31,7 @@ constexpr size_t kMainNumber = 0x09, kExtraNumber = 0x02;
 // What each part of the XP holds (82D65438). A part is full before the next one gets any.
 constexpr uint32_t kFirstXp = 33000, kSecondXp = 63500;
 
-constexpr size_t kHeroic = 0x46;
+constexpr size_t kHeroic = 0x46, kGiantsHeroic = 0x14;
 constexpr int kFirstUpgradeBit = 2, kWowPowBit = 10, kOtherPathBit = 11;
 
 uint16_t U16(const uint8_t* p) { return uint16_t(p[0] | (uint16_t(p[1]) << 8)); }
@@ -243,6 +243,7 @@ FigureEdit EditOf(const Figure& figure, const UpgradeLayout& layout) {
   edit.hat = e && e[0x0E] ? uint16_t(e[0x0E] + 256) : e && e[0x0C] ? e[0x0C] : e && e[0x05] ? e[0x05] : U16(m + 0x14);
   edit.nickname = NicknameOf(*main);
   edit.heroic = U32(m + kHeroic);
+  if (e) edit.giants_heroic = uint32_t(U16(e + kGiantsHeroic)) | (uint32_t(e[kGiantsHeroic + 2]) << 16);
   return edit;
 }
 
@@ -272,6 +273,10 @@ bool SameUpgrades(const FigureEdit& a, const FigureEdit& b) {
 
 bool InRules(const FigureEdit& now, const FigureEdit& edit, const UpgradeLayout& layout, uint16_t id) {
   if (edit.heroic != now.heroic && (!HasHeroicChallenges(id) || (edit.heroic && edit.heroic != kAllHeroicChallenges))) return false;
+  if (edit.giants_heroic != now.giants_heroic &&
+      (!HasHeroicChallenges(id) || (edit.giants_heroic && edit.giants_heroic != kAllGiantsHeroicChallenges))) {
+    return false;
+  }
   if (edit.xp != now.xp && edit.xp > LevelStartXp(kMaxEditLevel)) return false;
   if (edit.gold != now.gold && edit.gold > kMaxFigureGold) return false;
   if (edit.hat != now.hat && (layout.half || (edit.hat && !HatExists(edit.hat)))) return false;
@@ -375,6 +380,7 @@ bool HatExists(uint16_t hat) {
 }
 
 bool HasHeroicChallenges(uint16_t id) {
+  if (id >= 100 && id <= 115) return true;  // Giants' new Skylanders and its giants
   return std::any_of(AllSkylanders().begin(), AllSkylanders().end(), [&](const SkylanderInfo& sky) {
     return sky.id == id && sky.game == "Spyro's Adventure" && sky.category != "Items";
   });
@@ -399,6 +405,8 @@ std::optional<FigureData> WriteFigureEdit(const FigureData& data, const FigureEd
   uint8_t* e = extra.bytes.data();
   Put16(m + 0x03, edit.gold);
   Put32(m + kHeroic, edit.heroic);
+  Put16(e + kGiantsHeroic, uint16_t(edit.giants_heroic));
+  e[kGiantsHeroic + 2] = uint8_t(edit.giants_heroic >> 16);  // the byte behind it is something else
   const auto put_xp = [&] {
     const uint32_t first = std::min(edit.xp, kFirstXp), second = std::min(edit.xp - first, kSecondXp);
     Put16(m, uint16_t(first));

@@ -110,6 +110,8 @@ FigureData Played(uint16_t id) {
   Put16(e, 0x0A, 0);
   e[0x0C] = 98;
   e[0x0E] = 0;
+  Put16(e, 0x14, 0x0201);  // three of Giants' own
+  e[0x16] = 0x80;
   e[0x02] = 255;
   PutExtra(d, 0, e);
   e[0x02] = 0;  // follows 255
@@ -338,8 +340,9 @@ int main() {
     CHECK(count == 267);  // the 266 with a name, and none
   }
 
-  // Spyro's Adventure's Heroic Challenges: all or none, only on its own figures, nothing else touched.
+  // Spyro's Adventure's Heroic Challenges: all or none, only on its and Giants' figures, nothing else touched.
   CHECK(HasHeroicChallenges(16) && HasHeroicChallenges(28) && HasHeroicChallenges(404));
+  CHECK(HasHeroicChallenges(100) && HasHeroicChallenges(115));
   CHECK(!HasHeroicChallenges(457) && !HasHeroicChallenges(200) && !HasHeroicChallenges(2003));
   {
     const FigureData d = Played(16);
@@ -359,7 +362,28 @@ int main() {
       CHECK(before == after);
       CHECK(SameBlocks(d, *out, 17, 4) && SameBlocks(d, *out, 45, 4));
     }
+    // Giants' own the same way, in the other pair; the main areas stay.
+    for (const uint16_t id : {uint16_t(16), uint16_t(100)}) {
+      const FigureData g = Played(id);
+      CHECK(ReadFigureEdit(g)->giants_heroic == 0x800201);
+      for (const uint32_t bits : {kAllGiantsHeroicChallenges, 0u}) {
+        FigureEdit edit = *ReadFigureEdit(g);
+        edit.giants_heroic = bits;
+        const auto out = WriteFigureEdit(g, edit);
+        CHECK(out.has_value());
+        if (!out) continue;
+        CheckWritten(g, *out, edit);
+        auto before = Get(g, 45, 4), after = Get(*out, 17, 4);
+        CHECK(after[0x14] == uint8_t(bits) && after[0x15] == uint8_t(bits) && after[0x16] == uint8_t(bits));
+        for (const size_t at : {0x00, 0x01, 0x02, 0x14, 0x15, 0x16}) before[at] = after[at] = 0;
+        CHECK(before == after);
+        CHECK(SameBlocks(g, *out, 8, 7) && SameBlocks(g, *out, 36, 7));
+      }
+    }
     FigureEdit some = now;
+    some.giants_heroic = 0x800203;
+    CHECK(!WriteFigureEdit(d, some));
+    some = now;
     some.heroic = 0x0107;
     CHECK(!WriteFigureEdit(d, some));
     some = *ReadFigureEdit(played);
