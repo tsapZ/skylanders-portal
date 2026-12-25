@@ -473,7 +473,7 @@ class AchievementsMenu final : public rex::ui::ImGuiDialog {
       gem_max_scroll_ = 0;
       Label(dl, BoldFont(), S(24), a, kDim,
             Tr("No save yet: the Soul Gems show up once the game has one.",
-               "Noch kein Spielstand: die Seelensteine erscheinen, sobald das Spiel einen hat."));
+               "Noch kein Spielstand: Die Seelensteine erscheinen, sobald das Spiel einen hat."));
       return;
     }
     const portal::SoulGemViewSlot& slot = gems_->slots[gem_slot_];

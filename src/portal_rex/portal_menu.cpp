@@ -624,7 +624,7 @@ constexpr const char* kGerman[] = {
     "Spitzname",
     "Datei",
     "Magische Objekte",
-    "Swapper zusammenbauen",
+    "Swap Force-Skylander bauen",
     "Oben / Unten",
     "Belegt \xC2\xB7 SP%u",
     "Auf dem Portal",
@@ -673,7 +673,7 @@ constexpr const char* kGerman[] = {
     "MAX",
     "Noch kein Spielstand: Das Spiel speichert ihn auf der Figur, sobald es mit ihr gespielt hat.",
     "Ein Mini-Skylander kommt neben die Skylander aufs Portal und l\xC3\xA4uft mit. Das Spiel nimmt "
-    "immer nur einen: ein neuer ersetzt den, der schon dort ist. Er sammelt keine Erfahrung "
+    "immer nur einen: Ein neuer ersetzt den, der schon dort ist. Er sammelt keine Erfahrung "
     "und speichert nichts auf der Figur.",
     "Ein magisches Objekt wirkt, sobald es aufs Portal kommt.",
     "Wirkt %d Sekunden",
@@ -749,7 +749,7 @@ constexpr const char* kGerman[] = {
     "Kein Spielstand",
     "Schnelltausch: %s",
     "Noch kein anderer Skylander gespielt",
-    "Senseis, Kreationskristalle und die anderen Spielzeuge von Imaginators sind signiert: Das "
+    "Sensei, Kreationskristalle und die anderen Spielzeuge von Imaginators sind signiert: Das "
     "Men\xC3\xBC kann sie nicht selbst erzeugen. Sie erscheinen hier, sobald eine Datei des echten "
     "Spielzeugs im Figurenordner liegt, etwa von einem echten Portal gelesen (Portal auf "
     "\xE2\x80\x9E" "Automatisch\xE2\x80\x9C).",
@@ -774,8 +774,8 @@ constexpr const char* kGerman[] = {
     "Neuer Durchlauf: Nur die Starter sind freigeschaltet.",
     "%s ist ersch\xC3\xB6pft: im n\xC3\xA4" "chsten Level wieder dabei.",
     "Level geschafft, neu im Durchlauf: %s",
-    "B\xC3\xB6sewicht in deiner Falle",
-    "B\xC3\xB6sewicht in neuer Falle",
+    "Schurke in deiner Falle",
+    "Schurke in neuer Falle",
     "Welche Falle?",
     "Deine Figuren",
     "Spielmodus",
@@ -870,7 +870,7 @@ std::string_view ElementLabel(Element element) {
       case Element::kLight:
         return "Licht";
       case Element::kDark:
-        return "Dunkelheit";
+        return "Schatten";
       case Element::kKaos:
         return "Kaos";
       case Element::kNone:
@@ -882,15 +882,18 @@ std::string_view ElementLabel(Element element) {
 }
 
 // The German words are the games' own (Imaginators' German text: "Fahrzeug", "Kreationskristall",
-// "Falle", "Mini-Skylander", read 2026-10-21); names the German games keep in English (Eon's
-// Elite, LightCore, Trap Master, SuperChargers) stay as they are.
+// "Falle", "Mini-Skylander", "Riese", "Eons Elite", read 2026-10-21 and 2026-12-25; "Swap Force" from Trap
+// Team's); names the German games keep in English (LightCore, Trap Master, SuperChargers) stay as they
+// are. No game names a chase variant. Core of Light's figure library says the same.
 std::string BadgeLabel(const std::string& badge) {
   if (badge == "Items") return T(Text::kItems);
   if (German()) {
     if (badge.rfind("Series ", 0) == 0) return "Serie " + badge.substr(7);
     if (badge == "Variant") return "Variante";
-    if (badge == "Chase") return "Chase-Variante";
-    if (badge == "Giant") return "Gigant";
+    if (badge == "Chase") return "Seltene Variante";
+    if (badge == "Giant") return "Riese";
+    if (badge == "Swapper") return "Swap Force";
+    if (badge == "Eon's Elite") return "Eons Elite";
     if (badge == "Sidekick" || badge == "Mini") return "Mini-Skylander";
     if (badge == "Trap") return "Falle";
     if (badge == "Vehicle") return "Fahrzeug";

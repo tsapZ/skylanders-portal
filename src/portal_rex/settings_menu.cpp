@@ -466,7 +466,7 @@ SettingsPage ControllerPage() {
                 "bottom one (B) goes back, in the game and in these menus. Other controllers stay as they are.\n"
                 "The Nintendo button pictures follow when the game starts again.";
     s.help_de = "Xbox: die Tasten nach ihrer Lage, die untere best\xC3\xA4tigt (wie auf einem Xbox-Controller).\n"
-                "Nintendo: auf einem Nintendo-Controller die Tasten nach ihrer Beschriftung: die rechte (A) "
+                "Nintendo: auf einem Nintendo-Controller die Tasten nach ihrer Beschriftung: Die rechte (A) "
                 "best\xC3\xA4tigt, die untere (B) geht zur\xC3\xBC" "ck, im Spiel und in diesen Men\xC3\xBCs. Andere "
                 "Controller bleiben, wie sie sind.\n"
                 "Die Nintendo-Tastenbilder folgen beim n\xC3\xA4" "chsten Spielstart.";
