@@ -1660,10 +1660,12 @@ const SkylanderInfo* GuestEntry(int guest, const SkylanderInfo& sky, uint32_t co
 }
 
 // A split toy's name (SplitToys) with its file's: the file's alone when the two differ only in their
-// digits (a dump pack's "Bronze Mystery Chest 22" for the catalog's "Bronze Mystery Chest 1"), else both
+// digits (a dump pack's "Bronze Mystery Chest 22" for the catalog's "Bronze Mystery Chest 1") or the file's only goes on
+// ("Drill Sergeant (2)", not "Drill Sergeant (Drill Sergeant (2))"), else both
 // ("Magic Brawler (Magic Lantern 0)"); the name alone without a note or when they are the same.
 std::string WithFileNote(const std::string& name, const std::string& note) {
   if (note.empty() || note == name) return name;
+  if (note.starts_with(name)) return note;
   auto letters = [](const std::string& text) {
     std::string out;
     for (char c : text) {
@@ -2038,8 +2040,9 @@ class Library {
     const Tab all = AllTab(friend_title_, games, !menu_draw::NewLook());
     Tab item_tab = ItemTab(shown, items);
     if (!menu_draw::NewLook()) {
-      if (!item_tab.rows.empty()) tabs_.push_back(std::move(item_tab));
+      // The friend's Skylanders first: right behind the guest's own tabs, "Magic Items" would read as the guest's.
       tabs_.push_back(all);
+      if (!item_tab.rows.empty()) tabs_.push_back(std::move(item_tab));
       return;
     }
     tabs_.push_back(all);
