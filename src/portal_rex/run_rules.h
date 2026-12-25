@@ -47,6 +47,9 @@ REXCVAR_DECLARE(bool, run_seller);
 REXCVAR_DECLARE(bool, run_nuzlocke);
 REXCVAR_DECLARE(bool, run_nuzlocke_offered);
 REXCVAR_DECLARE(bool, run_nuzlocke_gems);
+REXCVAR_DECLARE(bool, run_fall_here);
+REXCVAR_DECLARE(bool, run_second_chance);
+REXCVAR_DECLARE(bool, run_versions_apart);
 REXCVAR_DECLARE(int32_t, run_redraw);
 REXCVAR_DECLARE(int32_t, run_team_size);
 
@@ -100,16 +103,23 @@ std::string OpenPack(uint32_t user, size_t index);
 uint32_t RedrawsLeft();
 bool RedrawPacks(uint32_t user);
 
-// The game says this Skylander is out of health: in a Nuzlocke run it is gone now. True when it was in the run; not in a
-// hub, and not in Battle Mode against another player.
+// The game says this Skylander is out of health: in a Nuzlocke run it is gone now, in all six games or in this one
+// (run_fall_here), or it stays for the run's one second chance (run_second_chance). kNot: it wasn't in the run, a hub, or
+// Battle Mode against another player.
+enum class FellHow { kNot, kGone, kGoneHere, kSaved };
 // `place`: the level's name, `level`: the Skylander's own (0: not known).
-bool Fell(const portal::SkylanderInfo& sky, std::string_view place, uint32_t level);
+FellHow Fell(const portal::SkylanderInfo& sky, std::string_view place, uint32_t level);
+// The name it falls by: its character's, or the version's own with run_versions_apart ("Legendary Spyro").
+std::string FallName(const portal::SkylanderInfo& sky);
+// Fallen in this game only: in the others it is still in the run.
+bool FallenHere(const portal::SkylanderInfo& sky);
 
 // How the Nuzlocke run stands.
 struct Standing {
   std::vector<std::string> alive, fallen;
   size_t levels = 0;
   bool lost = false;
+  bool lost_here = false;  // with `lost`: in this game only, others are left in another one
   bool begun = false;  // RunBegun: `gems` counts until a new run, whatever run_nuzlocke_gems says by now
   bool gems = false;
 };

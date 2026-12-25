@@ -53,6 +53,14 @@ REXCVAR_DEFINE_BOOL(run_nuzlocke_offered, true, "Portal",
 REXCVAR_DEFINE_BOOL(run_nuzlocke_gems, false, "Portal",
                     "Nuzlocke run: a Soul Gem found brings its Skylander, and finished levels only bring those without a "
                     "Soul Gem in the game. Off, new ones come with finished levels alone. A run keeps what it began with");
+REXCVAR_DEFINE_BOOL(run_fall_here, false, "Portal",
+                    "Nuzlocke run: a Skylander that falls is gone in this game only and still there in the other five. Off, "
+                    "in all six games. Counts from the next one that falls");
+REXCVAR_DEFINE_BOOL(run_second_chance, false, "Portal",
+                    "Nuzlocke run: the first Skylander that falls stays in the run, once per run");
+REXCVAR_DEFINE_BOOL(run_versions_apart, false, "Portal",
+                    "Nuzlocke run: the versions of a Skylander (Series 2, LightCore, Legendary, ...) fall on their own. Off, "
+                    "all of them are gone with the one that fell. Counts from the next one that falls");
 REXCVAR_DEFINE_INT32(run_redraw, 1, "Portal", "Nuzlocke run: how often the three packs can be drawn again")
     .range(0, 3);
 REXCVAR_DEFINE_INT32(run_team_size, 0, "Portal",
@@ -137,7 +145,7 @@ const logic::RunState& State() {
       REXLOG_WARN("Run: the run file is damaged, {}", use ? "its copy is used" : "and there is no whole copy of it");
       if (use) text = std::move(*copy);
     }
-    state = logic::ParseRunState(text);
+    state = logic::ViewOf(logic::ParseRunState(text), ThisGame());
   }
   g_file.path = path;
   g_file.time = ec ? std::filesystem::file_time_type{} : time;
@@ -164,7 +172,7 @@ void Write(const logic::RunState& state) {
     std::error_code ec;
     std::filesystem::copy_file(g_file.path, CopyOf(g_file.path), std::filesystem::copy_options::overwrite_existing, ec);
   }
-  if (g_file.path.empty() || !Replace(g_file.path, logic::FormatRunState(state))) return;
+  if (g_file.path.empty() || !Replace(g_file.path, logic::FormatRunState(logic::WholeOf(state, ThisGame())))) return;
   std::error_code ec;
   g_file.time = std::filesystem::last_write_time(g_file.path, ec);
   g_file.checked = Clock::now();
@@ -230,6 +238,19 @@ const std::string& KeyOf(const portal::SkylanderInfo& sky) {
     it = g_cache.key_of.emplace(&sky, run ? logic::NameKey(character) : std::string()).first;
   }
   return it->second;
+}
+
+// The life of a run's figure (logic::LifeOf goes through the catalog for a recolour). g_mutex held.
+const std::string& LifeOf(const portal::SkylanderInfo& sky) {
+  static std::unordered_map<const portal::SkylanderInfo*, std::string> lives;
+  auto it = lives.find(&sky);
+  if (it == lives.end()) it = lives.emplace(&sky, logic::LifeOf(sky)).first;
+  return it->second;
+}
+
+// Whether this version fell on its own (run_versions_apart, also when it was switched off since). g_mutex held.
+bool LifeFell(const logic::RunState& state, const portal::SkylanderInfo& sky) {
+  return !state.versions.empty() && logic::VersionFell(state, ThisGame(), LifeOf(sky));
 }
 
 // g_mutex held.
@@ -439,15 +460,35 @@ bool Fallen(const portal::SkylanderInfo& figure) {
   if (!Nuzlocke()) return false;
   const portal::SkylanderInfo& sky = RunFigure(figure);
   std::lock_guard lock(g_mutex);
-  const std::string& fallen = State().fallen;
-  return !fallen.empty() && logic::ListHas(fallen, portal::CharacterName(sky));
+  const logic::RunState& state = State();
+  return (!state.fallen.empty() && logic::ListHas(state.fallen, portal::CharacterName(sky))) || LifeFell(state, sky);
+}
+
+std::string FallName(const portal::SkylanderInfo& figure) {
+  const portal::SkylanderInfo& sky = RunFigure(figure);
+  if (!REXCVAR_GET(run_versions_apart)) return std::string(portal::CharacterName(sky));
+  std::lock_guard lock(g_mutex);
+  return LifeOf(sky);
+}
+
+bool FallenHere(const portal::SkylanderInfo& figure) {
+  if (!Nuzlocke()) return false;
+  const portal::SkylanderInfo& sky = RunFigure(figure);
+  std::lock_guard lock(g_mutex);
+  const logic::RunState& state = State();
+  const std::string_view name = portal::CharacterName(sky);
+  // The version first: with the last of them the character is gone in this game only, whatever the version is.
+  if (LifeFell(state, sky)) return logic::VersionFellHere(state, ThisGame(), LifeOf(sky));
+  return !state.away.empty() && logic::ListHas(state.fallen, name) &&
+         logic::ListHas(logic::WholeOf(state, ThisGame()).open, name);
 }
 
 logic::Grave GraveOf(const portal::SkylanderInfo& figure) {
   if (!Nuzlocke()) return {};
   const portal::SkylanderInfo& sky = RunFigure(figure);
   std::lock_guard lock(g_mutex);
-  return logic::GraveOf(State(), portal::CharacterName(sky));
+  const logic::RunState& state = State();
+  return logic::GraveOf(state, LifeFell(state, sky) ? std::string_view(LifeOf(sky)) : portal::CharacterName(sky));
 }
 
 bool Hidden(const portal::SkylanderInfo& sky) { return Nuzlocke() && Locked(sky) && !Fallen(sky); }
@@ -487,12 +528,30 @@ bool RedrawPacks(uint32_t user) {
   }, "three new packs", {});
 }
 
-bool Fell(const portal::SkylanderInfo& figure, std::string_view place, uint32_t level) {
-  if (!Nuzlocke() || !InPlay() || logic::IsVersusLevel(dev::CurrentLevel())) return false;
+FellHow Fell(const portal::SkylanderInfo& figure, std::string_view place, uint32_t level) {
+  if (!Nuzlocke() || !InPlay() || logic::IsVersusLevel(dev::CurrentLevel())) return FellHow::kNot;
   const portal::SkylanderInfo& sky = RunFigure(figure);
-  if (KeyOf(sky).empty()) return false;
+  if (KeyOf(sky).empty()) return FellHow::kNot;
   const std::string_view name = portal::CharacterName(sky);
-  return Change([&](logic::RunState& state) { return logic::Fall(state, name, place, level); }, "fell and is out of the run", name);
+  const std::string game = ThisGame();
+  std::string life;
+  {
+    std::lock_guard lock(g_mutex);
+    if (LifeFell(State(), sky)) return FellHow::kNot;  // one that fell before costs no second chance
+    if (REXCVAR_GET(run_versions_apart) && !game.empty()) life = LifeOf(sky);
+  }
+  if (REXCVAR_GET(run_second_chance) &&
+      Change([&](logic::RunState& state) { return logic::TakeSecondChance(state, name); }, "fell and stays, the second chance", name)) {
+    return FellHow::kSaved;
+  }
+  const std::string here = REXCVAR_GET(run_fall_here) ? game : std::string();
+  if (!Change([&](logic::RunState& state) {
+        return life.empty() ? logic::Fall(state, name, place, level, here)
+                            : logic::FallVersion(state, game, name, life, place, level, !here.empty());
+      }, here.empty() ? "fell and is out of the run" : "fell and is out in this game", life.empty() ? name : std::string_view(life))) {
+    return FellHow::kNot;
+  }
+  return here.empty() ? FellHow::kGone : FellHow::kGoneHere;
 }
 
 Standing CurrentStanding() {
@@ -502,8 +561,12 @@ Standing CurrentStanding() {
   const logic::RunState& state = State();
   out.alive = logic::SplitList(state.open);
   out.fallen = logic::SplitList(state.fallen);
+  if (!state.versions.empty()) {
+    for (std::string& life : logic::FallenVersions(state, ThisGame())) out.fallen.push_back(std::move(life));
+  }
   out.levels = logic::SplitList(state.done).size();
   out.lost = logic::RunLost(state);
+  out.lost_here = out.lost && !logic::WholeOf(state, ThisGame()).open.empty();
   out.begun = logic::RunBegun(state);
   out.gems = state.gems;
   return out;
@@ -523,17 +586,23 @@ bool Locked(const portal::SkylanderInfo& figure) {
     if (mini == g_cache.mini_of.end()) mini = g_cache.mini_of.emplace(&sky, logic::IsMiniToy(sky)).first;
     if (mini->second) return false;
   }
-  return !g_cache.open_keys.contains(key);
+  return !g_cache.open_keys.contains(key) || (Nuzlocke() && LifeFell(State(), sky));
 }
 
 bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& why) {
   if (!Locked(sky)) return false;
-  const std::string name(portal::CharacterName(RunFigure(sky)));
+  std::string name(portal::CharacterName(RunFigure(sky)));
   if (Nuzlocke()) {
     bool fell = false;
     {
       std::lock_guard lock(g_mutex);
-      fell = logic::ListHas(State().fallen, name);
+      const portal::SkylanderInfo& figure = RunFigure(sky);
+      if (LifeFell(State(), figure)) {
+        fell = true;
+        name = LifeOf(figure);
+      } else {
+        fell = logic::ListHas(State().fallen, name);
+      }
     }
     if (fell) {
       why = german ? fmt::format("{} ist in diesem Durchlauf gefallen.", name)
@@ -595,7 +664,7 @@ bool TeamRefuses(uint32_t user, const portal::SkylanderInfo& lead, bool german, 
   if (size <= 0) return false;
   const std::string key = logic::NameKey(portal::CharacterName(lead));
   std::lock_guard lock(g_mutex);
-  g_teams.Follow(dev::CurrentLevel());
+  g_teams.Follow(dev::CurrentLevel(), dev::LevelVisits());
   if (!g_teams.Refuses(user, key, size_t(size))) return false;
   why = logic::TeamFullText(size, german);
   return true;
@@ -605,7 +674,7 @@ void Placed(uint32_t user, const portal::SkylanderInfo& lead) {
   const int32_t size = REXCVAR_GET(run_team_size);
   const std::string key = logic::NameKey(portal::CharacterName(lead));
   std::lock_guard lock(g_mutex);
-  g_teams.Follow(dev::CurrentLevel());
+  g_teams.Follow(dev::CurrentLevel(), dev::LevelVisits());
   if (g_teams.Add(user, key) && size > 0) {
     REXLOG_INFO("Run: player {}'s team in {}: {} of {}", user + 1, g_teams.level(), g_teams.Count(user), size);
   }

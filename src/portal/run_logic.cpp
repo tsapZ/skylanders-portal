@@ -158,6 +158,9 @@ RunState ParseRunState(std::string_view text) {
     if (line.starts_with("gems=")) state.gems_opened = std::string(line.substr(5));
     if (line.starts_with("fallen=")) state.fallen = std::string(line.substr(7));
     if (line.starts_with("graves=")) state.graves = std::string(line.substr(7));
+    if (line.starts_with("away=")) state.away = std::string(line.substr(5));
+    if (line.starts_with("chances=")) state.chances = std::min<uint32_t>(Number(line.substr(8)), 99);
+    if (line.starts_with("versions=")) state.versions = std::string(line.substr(9));
     if (line.starts_with("packs=")) state.packs = std::string(line.substr(6));
     if (line.starts_with("starters=")) state.starters = std::min<uint32_t>(Number(line.substr(9)), 99);
     if (line.starts_with("redrawn=")) state.redrawn = std::min<uint32_t>(Number(line.substr(8)), 99);
@@ -178,6 +181,9 @@ std::string FormatRunState(const RunState& state) {
   if (!state.gems_opened.empty()) out += "gems=" + state.gems_opened + "\n";
   if (!state.fallen.empty()) out += "fallen=" + state.fallen + "\n";
   if (!state.graves.empty()) out += "graves=" + state.graves + "\n";
+  if (!state.away.empty()) out += "away=" + state.away + "\n";
+  if (state.chances) out += "chances=" + std::to_string(state.chances) + "\n";
+  if (!state.versions.empty()) out += "versions=" + state.versions + "\n";
   if (!state.packs.empty()) out += "packs=" + state.packs + "\n";
   if (state.starters) out += "starters=" + std::to_string(state.starters) + "\n";
   if (state.redrawn) out += "redrawn=" + std::to_string(state.redrawn) + "\n";
@@ -602,18 +608,154 @@ bool FindGem(RunState& state, std::string_view game, std::string_view name) {
   return false;
 }
 
-bool Fall(RunState& state, std::string_view name, std::string_view place, uint32_t level) {
+namespace {
+
+// The name in "<game>/<name>" when it is one of `game`'s ("": any game's); no game or character has a '/'.
+std::string_view AwayName(std::string_view item, std::string_view game) {
+  const size_t slash = item.find('/');
+  if (slash == std::string_view::npos || (!game.empty() && NameKey(item.substr(0, slash)) != NameKey(game))) return {};
+  return item.substr(slash + 1);
+}
+
+// Where `name` fell, for its page in the menu; nothing when neither is known.
+void AddGrave(RunState& state, std::string_view name, std::string_view place, uint32_t level) {
+  if (place.empty() && !level) return;
+  std::string grave = std::string(name) + "|";
+  for (const char c : place) grave += c == ';' || c == '|' || c == '\n' || c == '\r' ? ' ' : c;  // the list's own signs
+  state.graves += (state.graves.empty() ? "" : ";") + grave + "|" + std::to_string(level);
+}
+
+}  // namespace
+
+RunState ViewOf(RunState state, std::string_view game) {
+  if (game.empty()) return state;
+  for (const std::string& item : SplitList(state.away)) {
+    const std::string_view name = AwayName(item, game);
+    if (name.empty() || !ListHas(state.open, name)) continue;
+    state.open = Without(state.open, name);
+    state.fallen = ListAdd(state.fallen, name);
+  }
+  return state;
+}
+
+RunState WholeOf(RunState state, std::string_view game) {
+  if (game.empty()) return state;
+  for (const std::string& item : SplitList(state.away)) {
+    const std::string_view name = AwayName(item, game);
+    if (name.empty() || !ListHas(state.fallen, name)) continue;
+    state.fallen = Without(state.fallen, name);
+    state.open = ListAdd(state.open, name);
+  }
+  return state;
+}
+
+bool TakeSecondChance(RunState& state, std::string_view name) {
+  if (!state.nuzlocke || state.chances > 0 || !ListHas(state.open, name)) return false;
+  ++state.chances;
+  return true;
+}
+
+bool Fall(RunState& state, std::string_view name, std::string_view place, uint32_t level, std::string_view here) {
   if (!state.nuzlocke || !ListHas(state.open, name)) return false;
   for (const std::string& item : SplitList(state.open)) {
     // The list's own spelling, whatever the caller's.
     if (NameKey(item) != NameKey(name)) continue;
     state.fallen = ListAdd(state.fallen, item);
-    if (place.empty() && !level) continue;
-    std::string grave = item + "|";
-    for (const char c : place) grave += c == ';' || c == '|' || c == '\n' || c == '\r' ? ' ' : c;  // the list's own signs
-    state.graves += (state.graves.empty() ? "" : ";") + grave + "|" + std::to_string(level);
+    if (!here.empty()) {
+      state.away = ListAdd(state.away, std::string(here) + "/" + item);
+    } else {
+      // Gone everywhere now: not back in the file for a game it fell in before.
+      std::string rest;
+      for (const std::string& other : SplitList(state.away)) {
+        if (NameKey(AwayName(other, {})) != NameKey(name)) rest = ListAdd(rest, other);
+      }
+      state.away = std::move(rest);
+    }
+    AddGrave(state, item, place, level);
   }
   state.open = Without(state.open, name);
+  return true;
+}
+
+std::string LifeOf(const SkylanderInfo& sky) {
+  const std::string_view character = CharacterName(sky);
+  if (character.empty() || GetSwapperHalf(sky) != SwapperHalf::kNone || sky.category == "Sidekicks") return std::string(character);
+  if (sky.category == "Chase Variants") {
+    // The figure it is a recolour of: its toy id in the same game ("Metallic Blue Chop Chop" is the Series 2 one).
+    for (const SkylanderInfo& other : AllSkylanders()) {
+      if (other.id == sky.id && other.game == sky.game && other.category != "Chase Variants" && other.category != "Variants" &&
+          IsRunCategory(other.category)) {
+        return LifeOf(other);
+      }
+    }
+    return std::string(character);
+  }
+  return DisplayName(sky.name);
+}
+
+std::vector<std::string> LivesIn(std::string_view game, std::string_view character) {
+  std::vector<std::string> out;
+  const int rank = GameRank(game);
+  for (const SkylanderInfo& sky : AllSkylanders()) {
+    const int home = GameRank(sky.game);
+    if (home < 0 || home > rank || !IsRunCharacter(sky) || CharacterName(sky) != character) continue;
+    std::string life = LifeOf(sky);
+    if (std::find(out.begin(), out.end(), life) == out.end()) out.push_back(std::move(life));
+  }
+  return out;
+}
+
+namespace {
+
+// Whether `life` fell on its own in `game` (""  : in all six).
+bool VersionIn(const RunState& state, std::string_view game, std::string_view life) {
+  for (const std::string& item : SplitList(state.versions)) {
+    const size_t slash = item.find('/');
+    if (slash == std::string::npos || NameKey(std::string_view(item).substr(0, slash)) != NameKey(game)) continue;
+    if (NameKey(std::string_view(item).substr(slash + 1)) == NameKey(life)) return true;
+  }
+  return false;
+}
+
+}  // namespace
+
+bool VersionFell(const RunState& state, std::string_view game, std::string_view life) {
+  if (state.versions.empty() || life.empty()) return false;
+  return VersionIn(state, {}, life) || (!game.empty() && VersionIn(state, game, life));
+}
+
+bool VersionFellHere(const RunState& state, std::string_view game, std::string_view life) {
+  return !game.empty() && !life.empty() && VersionIn(state, game, life) && !VersionIn(state, {}, life);
+}
+
+std::vector<std::string> FallenVersions(const RunState& state, std::string_view game) {
+  std::vector<std::string> out;
+  for (const std::string& item : SplitList(state.versions)) {
+    const size_t slash = item.find('/');
+    if (slash == std::string::npos) continue;
+    std::string life = item.substr(slash + 1);
+    if (!VersionFell(state, game, life) || std::find(out.begin(), out.end(), life) != out.end()) continue;
+    const SkylanderInfo* sky = nullptr;
+    for (const SkylanderInfo& other : AllSkylanders()) {
+      if (IsRunCharacter(other) && LifeOf(other) == life) {
+        sky = &other;
+        break;
+      }
+    }
+    if (!sky || !ListHas(state.fallen, CharacterName(*sky))) out.push_back(std::move(life));
+  }
+  return out;
+}
+
+bool FallVersion(RunState& state, std::string_view game, std::string_view character, std::string_view life,
+                 std::string_view place, uint32_t level, bool here) {
+  if (!state.nuzlocke || life.empty() || !ListHas(state.open, character) || VersionFell(state, game, life)) return false;
+  state.versions = ListAdd(state.versions, std::string(here ? game : std::string_view()) + "/" + std::string(life));
+  AddGrave(state, life, place, level);
+  const std::vector<std::string> lives = LivesIn(game, character);
+  if (std::all_of(lives.begin(), lives.end(), [&](const std::string& other) { return VersionFell(state, game, other); })) {
+    Fall(state, character, {}, 0, game);
+  }
   return true;
 }
 
@@ -1023,9 +1165,10 @@ void RefreshWares(RunState& state, std::string_view game, const Random& random) 
   for (const std::string& name : stock) state.shop = ListAdd(state.shop, name);
 }
 
-void Teams::Follow(std::string_view level) {
-  if (followed_ && level == level_) return;
+void Teams::Follow(std::string_view level, uint32_t visit) {
+  if (followed_ && level == level_ && visit == visit_) return;
   followed_ = true;
+  visit_ = visit;
   level_ = level;
   for (auto& team : teams_) team.clear();
 }
