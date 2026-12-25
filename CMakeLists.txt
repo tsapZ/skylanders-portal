@@ -48,7 +48,8 @@ endif()
 # skylanders_portal_figures: only the figure files (catalog, names, elements, stats), for programs
 # without the SDK such as the Core of Light launcher. On Windows it needs no SDK tree: AES and MD5
 # come from Windows (CNG). Built whenever REXSDK_DIR isn't set. one_copy.cpp: the launcher looks up a
-# game that runs already on a data folder (FindDataFolderHolder).
+# game that runs already on a data folder (FindDataFolderHolder). shared_files.cpp and what it needs: a figure the
+# launcher resets or replaces keeps out of the games' Shared progress (LeaveOutOfSharedProgress).
 set(SKYLANDERS_PORTAL_FIGURE_SOURCES
     src/portal/data_folder.cpp
     src/portal/edited_figures.cpp
@@ -58,9 +59,13 @@ set(SKYLANDERS_PORTAL_FIGURE_SOURCES
     src/portal/figure_file.cpp
     src/portal/figure_info.cpp
     src/portal/figure_stats.cpp
+    src/portal/figure_wish.cpp
+    src/portal/figures_folder_use.cpp
     src/portal/menu_favourites.cpp
     src/portal/one_copy.cpp
     src/portal/save_area.cpp
+    src/portal/shared_files.cpp
+    src/portal/shared_progress.cpp
     src/portal/soul_gem_cache.cpp
     src/portal/soul_gem_view.cpp
     src/portal/trap_villain.cpp
@@ -118,6 +123,7 @@ add_library(skylanders_portal_core STATIC
     src/portal/figure_info.cpp
     src/portal/figure_stats.cpp
     src/portal/figure_wish.cpp
+    src/portal/figures_folder_use.cpp
     src/portal/g726.cpp
     src/portal/hybrid/real_portal_bridge.cpp
     src/portal/hybrid/toy_gate.cpp
@@ -140,6 +146,8 @@ add_library(skylanders_portal_core STATIC
     src/portal/save_area.cpp
     src/portal/save_medals.cpp
     src/portal/settings_lines.cpp
+    src/portal/shared_files.cpp
+    src/portal/shared_progress.cpp
     src/portal/soul_gem_cache.cpp
     src/portal/soul_gem_view.cpp
     src/portal/soul_gem_names.cpp
@@ -177,7 +185,8 @@ if(SKYLANDERS_PORTAL_TESTS)
               soul_gem_cache_test soul_gem_view_test slot_saves_test player_ring_test script_numbers_test tab_row_test imaginator_picture_test
               player_columns_test twin_pads_test gone_pads_test data_folder_test one_copy_test network_figures_test guest_library_test network_pad_test
               settings_lines_test setting_look_test picture_preset_test swap_wheel_test screen_place_test object_toy_test
-              health_ledger_test enlarge_picture_test toy_gate_test figure_wish_test toast_text_test figure_edit_test edited_figures_test)
+              health_ledger_test enlarge_picture_test toy_gate_test figure_wish_test toast_text_test figure_edit_test edited_figures_test shared_progress_test
+              shared_files_test shared_files_review_test)
         add_executable(skylanders_${t} tests/${t}.cpp)
         target_include_directories(skylanders_${t} PRIVATE tests)
         target_link_libraries(skylanders_${t} PRIVATE skylanders_portal_core)
@@ -253,6 +262,7 @@ if(TARGET rex::runtime)
         src/portal_rex/run_files.cpp
         src/portal_rex/run_rules.cpp
         src/portal_rex/no_healing.cpp
+        src/portal_rex/shared_progress_play.cpp
         src/portal_rex/mods.cpp
         src/portal_rex/remapper_check.cpp
         src/portal/usb/usb_portal.cpp

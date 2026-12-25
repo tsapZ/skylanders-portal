@@ -35,6 +35,7 @@
 #include "portal_rex/achievements_ui.h"
 #include "portal_rex/closing.h"
 #include "portal_rex/network_figures.h"
+#include "portal_rex/shared_progress_play.h"
 #include "portal_rex/one_copy_guard.h"
 #include "portal_rex/settings_menu.h"
 #include "portal_rex/settings_schema.h"
@@ -1302,6 +1303,7 @@ void InstallPortal(const std::filesystem::path& default_figures_dir) {
     REXCVAR_SET(portal_figures_dir, std::string(reinterpret_cast<const char*>(u8.data()), u8.size()));
   }
 
+  StartSharedProgress();
   SwitchPortalMode(REXCVAR_GET(portal_mode));
   WatchForWindowsShutdown();
   // portal_audio = "pc": the PC's speaker stream opens now, as the software portal's does, not on the
@@ -1373,8 +1375,11 @@ void FillGold(int slot, portal::FigureData& data) {
 
 // Each refusal says why in the log (the dev kit's live 'place' only said "could not place", 2026-12-05: three
 // different causes looked the same). The file's name only: players share their logs, and a full path has their name.
-bool PlaceFigureFromFile(int slot, const std::filesystem::path& path) {
+bool PlaceFigureFromFile(int slot, const std::filesystem::path& path, bool share) {
   const std::string name = Utf8Path(path.filename());
+  // One at a time: between Shared progress' change of the file and the figure on its slot nobody else puts it on.
+  static std::mutex placing;
+  std::lock_guard placing_lock(placing);
   portal::SoftwarePortal* software = g_software_portal.load();
   if (!software) {
     REXLOG_WARN("Portal: '{}' not placed: the software portal isn't in use", name);
@@ -1401,11 +1406,14 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path) {
     REXLOG_WARN("Portal: '{}' not placed: {}", name, why);
     return false;
   }
-  if (REXCVAR_GET(cheat_full_gold)) FillGold(slot, *figure);
   if (RealPortalHoldsBack(portal::RealPortalBridge::UidOf(*figure))) {
     REXLOG_WARN("Portal: '{}' not placed: its toy stands on the real portal", name);
     return false;
   }
+  if (share) {
+    if (const auto shared = ShareBeforePlacing(path, software->FilesInUse())) figure = shared;
+  }
+  if (REXCVAR_GET(cheat_full_gold)) FillGold(slot, *figure);
   if (!software->PlaceFigure(slot, *figure, path)) {
     REXLOG_WARN("Portal: '{}' not placed in slot {}: the same file is on another slot, or there is no slot {}", name,
                 slot, slot);

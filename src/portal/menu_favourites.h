@@ -28,11 +28,17 @@ bool HasFavourite(const std::vector<std::string>& names, std::string_view name);
 // Adds `name` at the end, or removes it; true if it was added.
 bool ToggleFavourite(std::vector<std::string>& names, std::string_view name);
 
-// The version of a character the player picked (portal_menu_ask_version = false), kept in a file like the favourites',
-// one "<character>\t<version's catalog name>" per line. Empty when none was picked.
+// The version of a character its card in the portal menu shows (portal_menu_ask_version = false), kept in a file like the
+// favourites', one "<character>\t<version's catalog name>" per line. Empty when none was picked. `character` is
+// "<character> @ <game>" where each game's tab counts its own versions (portal_menu_later_versions).
 std::string PickedVersion(const std::vector<std::string>& lines, std::string_view character);
 // Sets or replaces it.
 void SetPickedVersion(std::vector<std::string>& lines, std::string_view character, std::string_view version);
+
+// Whether a character's card offers this version in `running_game`'s portal menu: one released with the game or before it,
+// a later one only when the player has a figure file for it, or with the later games' figures on
+// (portal_menu_later_versions). Without a running game every version.
+bool OffersVersion(const SkylanderInfo& version, bool has_file, std::string_view running_game, bool later_games);
 
 // The series in a figure's catalog name: 3 for "Mega Ram Spyro (Series 3)", 1 for one without a number.
 int SeriesOf(std::string_view name);

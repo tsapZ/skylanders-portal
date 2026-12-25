@@ -39,9 +39,11 @@ struct SaveError {
   SaveFailure what = SaveFailure::kNone;
   int code = 0;  // the system's error number, for the log
 };
-// `tries`: how often the replacing is tried, 50 ms apart, while another program has the file open.
+// `tries`: how often the replacing is tried, 50 ms apart, while another program has the file open. `on_disk`: the bytes are
+// on the disk before the file is replaced, so a power cut can't leave a file of zeros. Not for what a game writes in play:
+// it saves several times a second and stands meanwhile, and a hard disk takes 10 to 30 ms for it.
 bool SaveFigureFileAtomic(const std::filesystem::path& path, const FigureData& data, SaveError* failure = nullptr,
-                          int tries = 5);
+                          int tries = 5, bool on_disk = false);
 
 // Whether a file's name makes it a figure file, any case: ".dump" (ours), ".sky" (RPCS3's, Dolphin's
 // and Cemu's virtual figures, the same 1 KB of toy data; Core of Light #88), ".bin" (a raw NFC
@@ -60,8 +62,9 @@ bool IsFigureFileName(const std::filesystem::path& path);
 inline constexpr int kFigureBackups = 10;
 std::filesystem::path FigureBackupDir(const std::filesystem::path& file, const std::filesystem::path& figures_dir);
 // Copies `file` as it is now into `backup_dir` as <name> (default: the local date and time,
-// "2026-11-02 15-04-05.dump") and deletes the oldest copies there beyond `keep`. Returns the copy's
-// path, or empty when `file` doesn't exist or the copy failed. Never throws.
+// "2026-11-02 15-04-05.dump") and deletes the oldest copies there beyond `keep`, never the new one: with a clock that
+// went back it sorts before the others. A negative `keep`: all stay. Returns the copy's path, or empty when `file` doesn't
+// exist or the copy failed. Never throws.
 std::filesystem::path BackUpFigureFile(const std::filesystem::path& file, const std::filesystem::path& backup_dir,
                                        int keep = kFigureBackups, std::string_view name = {});
 // The copies in `backup_dir`, newest first (their names sort by time): only *.dump files of exactly
@@ -79,6 +82,9 @@ bool RestoreFigureBackup(const std::filesystem::path& backup, const std::filesys
 // offset (0x10 for id, 0x1C for variant). Never fails -- any 1024-byte figure has these bytes.
 uint16_t ReadFigureId(const FigureData& data);
 uint16_t ReadFigureVariant(const FigureData& data);
+// Whether the checksum over the toy's own blocks (0 and 1: serial, id, variant) is right, as on every real toy and every
+// made one. 1024 zeros, a file after a power cut, would else be a Whirlwind (id 0).
+bool IsWholeTag(const FigureData& data);
 
 // Builds a blank, valid figure for `id`/`variant`: correct manufacturer bytes, id, variant, CRC,
 // and Mifare sector-trailer access bits (see docs/architecture.md, "Figures"). The 4-byte serial is normally

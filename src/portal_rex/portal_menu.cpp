@@ -73,6 +73,7 @@
 #include "portal/picture_shape.h"
 #include "portal/run_logic.h"
 #include "portal/run_way_text.h"
+#include "portal/shared_files.h"
 #include "portal_rex/network_figures.h"
 #include "portal_rex/network_pad.h"
 #include "portal_rex/portal_menu_input.h"
@@ -83,6 +84,7 @@
 #include "portal_rex/no_healing.h"
 #include "portal_rex/run_rules.h"
 #include "portal_rex/settings_file.h"
+#include "portal_rex/shared_progress_play.h"
 #include "portal_rex/soul_gems.h"
 
 REXCVAR_DECLARE(std::string, portal_figure);       // portal_rex.cpp
@@ -108,13 +110,14 @@ REXCVAR_DEFINE_BOOL(portal_menu_owned_first, false, "Portal",
                     "Within a column of the portal menu the Skylanders with a figure file come before the others. Off: always "
                     "the same order, the game's own kind (Giants, Swappers ...), its new Skylanders, the returning ones, the Minis");
 REXCVAR_DEFINE_BOOL(portal_menu_ask_version, true, "Portal",
-                    "A Skylander with several versions: the portal menu asks which one goes on. Off: the one on the card goes on "
-                    "at once, which is the one picked last from the list (Y), else the highest series there is a figure file for");
+                    "A Skylander with several versions: the portal menu asks which one goes on. Off: its card shows one version, "
+                    "Y (P or a right click) changes it to the next one, and A puts on the one shown. The card keeps the version; "
+                    "before the first change it is the highest series there is a figure file for");
 REXCVAR_DEFINE_BOOL(portal_menu_later_versions, false, "Portal",
                     "The portal menu also shows the tabs of later games that have figures of the "
-                    "characters this game knows (those figures, Series 2 Spyro in Spyro's "
-                    "Adventure, are among each character's versions anyway; the game plays them as "
-                    "its own)");
+                    "characters this game knows (Series 2 Spyro in Spyro's Adventure; the game plays "
+                    "them as its own). A card then counts only the open tab's versions. Off: a card has "
+                    "the versions up to this game, and a later one only with a figure file for it");
 REXCVAR_DEFINE_BOOL(portal_menu_take_off, false, "Portal",
                     "Opening the portal menu during play takes the player's Skylander off the portal, and the game "
                     "shows its own portal screen; B puts it back. Off: the Skylander stays on and the game pauses. Not "
@@ -386,6 +389,20 @@ enum class Text {
   kModeNotSaved,
   kModeChanged,
   kHoldToClose,
+  kRestoredOwn,
+  kShareAgain,
+  kSharesAgain,
+  kBeforeSharing,
+  kRestoredNotKept,
+  kShareNotWritten,
+  kForAll,
+  kForAllAsk,
+  kForAllInfo,
+  kForAllDone,
+  kNextVersion,
+  kNextVersionKey,
+  kVersionOf,
+  kAskVersionInfo,
   kCount,
 };
 
@@ -611,6 +628,22 @@ constexpr const char* kEnglish[] = {
     "The game mode couldn't be saved.",
     "The game mode has since changed. Nothing was deleted.",
     "Hold to close",
+    "Restored the backup from %s. The figure keeps it for itself (see Backups).",
+    "Share progress again",
+    "This figure shares its progress again, from the next time you put it on.",
+    "(before sharing)",
+    "Restored the backup from %s, but the figure gets the shared progress again: shared_progress.txt in the figures "
+    "folder could not be written.",
+    "That didn't work: shared_progress.txt in the figures folder could not be written.",
+    "Use this progress for all versions",
+    "Use this progress for all?",
+    "Every version of this Skylander gets exactly this level, gold and upgrades the next time you put it on, also one that "
+    "has more now. Each is copied first. Versions restored from a backup keep theirs.",
+    "All versions get this figure's progress, from the next time you put them on.",
+    "Next version",
+    "P / right click",
+    "Version %u of %u",
+    "Off: the card shows one version, \"Next version\" changes it",
 };
 constexpr const char* kGerman[] = {
     "MAGISCHES PORTAL",
@@ -845,6 +878,23 @@ constexpr const char* kGerman[] = {
     "Der Spielmodus konnte nicht gespeichert werden.",
     "Der Spielmodus wurde inzwischen ge\xC3\xA4ndert. Es wurde nichts gel\xC3\xB6scht.",
     "Halten zum Schlie\xC3\x9F" "en",
+    "Sicherung vom %s wiederhergestellt. Die Figur teilt vorerst nicht mehr (siehe Sicherungen).",
+    "Fortschritt wieder teilen",
+    "Diese Figur teilt ihren Fortschritt wieder, ab dem n\xC3\xA4" "chsten Aufstellen.",
+    "(vor dem Teilen)",
+    "Sicherung vom %s wiederhergestellt, aber die Figur bekommt den geteilten Fortschritt wieder: "
+    "shared_progress.txt im Figurenordner lie\xC3\x9F sich nicht schreiben.",
+    "Das hat nicht geklappt: shared_progress.txt im Figurenordner lie\xC3\x9F sich nicht schreiben.",
+    "Diesen Stand f\xC3\xBCr alle Versionen nehmen",
+    "Diesen Stand f\xC3\xBCr alle nehmen?",
+    "Jede Version dieses Skylanders bekommt beim n\xC3\xA4" "chsten Aufstellen genau dieses Level, dieses Gold und diese "
+    "Upgrades, auch eine, die jetzt mehr hat. Vorher wird jede gesichert. Aus einer Sicherung geholte Versionen "
+    "behalten ihren Stand.",
+    "Alle Versionen bekommen den Stand dieser Figur, ab dem n\xC3\xA4" "chsten Aufstellen.",
+    "N\xC3\xA4" "chste Version",
+    "P / Rechtsklick",
+    "Version %u von %u",
+    "Aus: Die Karte zeigt eine Version, \"N\xC3\xA4" "chste Version\" wechselt sie",
 };
 static_assert(std::size(kEnglish) == size_t(Text::kCount));
 static_assert(std::size(kGerman) == size_t(Text::kCount));
@@ -1223,7 +1273,8 @@ struct OwnedFigure {
   const SkylanderInfo* catalog = nullptr;  // the catalog's entry for the file's id and variant
   uint16_t id = 0, variant = 0;            // the file's own (`catalog` may be the plainest of another variant)
   uint32_t uid = 0;                        // the toy's serial number (RealPortalBridge::UidOf)
-  std::optional<portal::FigureStats> stats;
+  std::optional<portal::FigureStats> stats;  // with Shared progress on: as they will be on the portal
+  bool played = false;                       // a game ever kept something on it
   std::optional<portal::TrapContents> trap;  // a trap's villain (TrapTeamRecomp #17)
   std::filesystem::file_time_type mtime{};
   // A co-op guest's own figure, by its entry in their list: on their PC, so `path` is empty and nothing here writes to
@@ -1232,11 +1283,7 @@ struct OwnedFigure {
   bool held = true;
 };
 
-// Whether a game ever kept something on it.
-bool EverPlayed(const OwnedFigure& figure) {
-  const auto& s = figure.stats;
-  return s && (s->play_seconds || s->xp || s->gold || s->last_played);
-}
+bool EverPlayed(const OwnedFigure& figure) { return figure.played; }
 
 // Who a trap holds, as its card and the portal overview show it (TrapTeamRecomp #17: two players
 // lost track of which trap held which villain): the villain's name, or "Empty".
@@ -1736,10 +1783,9 @@ class Library {
     // games count too when they carry the id of a character this game knows: the game goes by
     // the id, so "Eon's Elite Chop Chop" (id 30) plays as Chop Chop in Swap Force, while a
     // SuperChargers driver (own id) or a character new in a later game is unknown to it. They are
-    // always among a character's versions (Y: Spyro in Spyro's Adventure with Series 2 and 3,
-    // LightCore, Eon's Elite; the owner's wish, 2026-10-24), while the tabs stay the game's own
-    // unless portal_menu_later_versions adds the later games' (the menu looks like the game's own
-    // by default, 2026-10-21).
+    // among a character's versions when the player has a file of them, or all of them with
+    // portal_menu_later_versions, which adds their games' tabs too (portal::OffersVersion: "Version
+    // 3 of 8" read as if Spyro's Adventure had eight Spyros; tne5 and the owner, 2026-12-24).
     const bool later_versions = REXCVAR_GET(portal_menu_later_versions);
     std::unordered_map<std::string, size_t> index;
     std::unordered_map<std::string, std::string> debut;  // character -> first game, unfiltered
@@ -1839,6 +1885,7 @@ class Library {
       const bool in_run = !guest && !real_toys_only_ && run::Nuzlocke() && portal::run::IsRunCharacter(sky) && !run::Hidden(sky);
       if (in_run ? !possible(version.sky) : !listed(version.sky, version.bottom)) continue;
       if (run::Hidden(sky)) continue;  // a Nuzlocke run shows only who is or was in it (the owner, 2026-12-22)
+      if (!portal::OffersVersion(sky, Owned(version.sky) || Owned(version.bottom), running_game, later_versions)) continue;
       auto [it, inserted] = index.emplace(name, characters_.size());
       if (inserted) {
         Character character;
@@ -2518,6 +2565,8 @@ class Library {
     return false;
   }
 
+  // All files anew (a restored figure shares its progress again: every version may show something else).
+  void Rescan() { ScanOwned(); }
   // A figure file changed on disk (a backup put back from the details view): read again, so the
   // cards, the preview and the details view show what it holds now.
   void Reload(const std::filesystem::path& path) {
@@ -2553,6 +2602,8 @@ class Library {
     figure.sky = figure.catalog;
     figure.uid = portal::RealPortalBridge::UidOf(data);
     figure.stats = portal::ParseFigureStats(data);
+    const auto& s = figure.stats;
+    figure.played = s && (s->play_seconds || s->xp || s->gold || s->last_played);
     figure.trap = portal::ReadTrapVillain(data);
     figure.mtime = std::filesystem::last_write_time(figure.path, ec);
   }
@@ -2617,6 +2668,8 @@ class Library {
     }
     const auto start = std::chrono::steady_clock::now();
     std::vector<OwnedFigure> all;
+    const bool shared = SharedProgressOn();
+    std::vector<portal::SharedView> views;  // one for each of `all`
     for (const portal::FigureCatalogEntry& entry : portal::ScanFigureCatalog(FiguresDir())) {
       std::optional<portal::FigureData> data = portal::LoadFigureFileKept(entry.path, entry.mtime, entry.size);
       if (!data) continue;
@@ -2629,6 +2682,12 @@ class Library {
         continue;
       }
       all.push_back(std::move(figure));
+      if (shared) views.push_back({entry.path, *data});
+    }
+    // Shared progress: every version with the level, gold and upgrades it gets as it goes on (ShareBeforePlacing).
+    portal::ShowShared(views, FiguresDir());
+    for (size_t i = 0; i < views.size(); ++i) {
+      if (views[i].changed) all[i].stats = portal::ParseFigureStats(views[i].data);
     }
     storage_ = std::move(all);
     IndexOwned();
@@ -3754,7 +3813,7 @@ void RestoreLifted(uint32_t user, const std::vector<LiftedFigure>& lifted) {
     }
     bool placed = false;
     if (figure.path) {
-      placed = PlaceFigureFromFile(figure.slot, *figure.path);
+      placed = PlaceFigureFromFile(figure.slot, *figure.path, false);  // the one the game knows
     } else if (figure.data) {
       placed = software->PlaceFigure(figure.slot, *figure.data);
     }
@@ -4962,23 +5021,78 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
            character.versions.front().sky->category != "Creation Crystals";
   }
 
-  // Whether Y opens the list of versions on this card; on one the other player holds it stays the magic item's button.
-  bool OffersVersions(const Character& character) const {
-    return GoesOnAtOnce(character) && character.versions.size() > 1 && !TakenBy(character);
+  // The versions a card counts: all it has (portal::OffersVersion), or with the later games' tabs there (portal_menu_later_versions) only the
+  // open tab's own, as every other version is counted in its own tab (tne5 and the owner, 2026-12-24).
+  std::string VersionsGame(const Character& character) const {
+    return REXCVAR_GET(portal_menu_later_versions) && character.HasVersionFrom(CurrentTab().game) ? CurrentTab().game
+                                                                                                 : std::string();
+  }
+  // Which of them `sky` is, from 0, and how many there are; at == count when it is none of them.
+  struct VersionPlace {
+    size_t at = 0, count = 0;
+  };
+  VersionPlace PlaceOf(const Character& character, const SkylanderInfo* sky) const {
+    const std::string game = VersionsGame(character);
+    VersionPlace place{SIZE_MAX, 0};
+    for (const Version& v : character.versions) {
+      if (!game.empty() && v.sky->game != game) continue;
+      if (v.sky == sky) place.at = place.count;
+      ++place.count;
+    }
+    place.at = std::min(place.at, place.count);
+    return place;
   }
 
-  // The version picked last from the list, whatever game it is from, while its file is there; else the highest series there is a file for; else,
-  // without a file from the tab's own game, any there is (an Eon's Elite). nullptr: none of these.
+  // Whether the card can change to another version (StepVersion): two of them at least that no other player has on.
+  bool StepsVersions(const Character& character) const {
+    if (!GoesOnAtOnce(character)) return false;
+    const std::string game = VersionsGame(character);
+    size_t free = 0;
+    for (const Version& v : character.versions) {
+      free += (game.empty() || v.sky->game == game) && !TakenBy(v);
+    }
+    return free > 1;
+  }
+
+  // The name a card's version is kept under. One per tab where each tab counts its own versions.
+  std::string VersionKey(const Character& character) const {
+    const std::string game = VersionsGame(character);
+    return game.empty() ? character.FavouriteKey() : character.FavouriteKey() + " @ " + game;
+  }
+
+  // Y on a card without portal_menu_ask_version: the next version, round and round. Kept at once, so the card is the
+  // same one after a restart.
+  void StepVersion() {
+    const Character* character = SelectedCharacter();
+    if (!character || !StepsVersions(*character)) return;
+    const std::string game = VersionsGame(*character);
+    const std::vector<Version>& versions = character->versions;
+    const Version* shown = &ShownVersion(*character);
+    const size_t from = size_t(shown - versions.data());
+    for (size_t i = 1; i < versions.size(); ++i) {
+      const Version& v = versions[(from + i) % versions.size()];
+      if ((!game.empty() && v.sky->game != game) || TakenBy(v)) continue;
+      library_.PickVersion(user_, VersionKey(*character), v.sky->name);
+      REXLOG_INFO("Portal menu: player {}: the card shows {}", player_ + 1, v.sky->name);
+      return;
+    }
+  }
+
+  // The version the card was left on, with or without a figure file (A makes one); else the highest series there is a
+  // file for; else, without a file from the tab's own game, any there is (an Eon's Elite). nullptr: none of these.
   const Version* OwnVersion(const Character& character) const {
-    const std::string picked = library_.PickedVersion(character.FavouriteKey());
+    const std::string only = VersionsGame(character);
+    std::string picked = library_.PickedVersion(VersionKey(character));
+    if (picked.empty()) picked = library_.PickedVersion(character.FavouriteKey());
     const std::string& game = CurrentTab().game;
     const Version* highest = nullptr;
     const Version* any = nullptr;
     bool own_game = false;
     int series = 1;
     for (const Version& v : character.versions) {
-      if (!library_.Owned(v.sky) || TakenBy(v)) continue;
+      if ((!only.empty() && v.sky->game != only) || TakenBy(v)) continue;
       if (!picked.empty() && v.sky->name == picked) return &v;
+      if (!library_.Owned(v.sky)) continue;
       if (!any) any = &v;
       own_game |= game.empty() || v.sky->game == game;
       if (const int s = portal::SeriesOf(v.sky->name); s > series) {
@@ -4987,6 +5101,25 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       }
     }
     return highest ? highest : own_game ? nullptr : any;
+  }
+
+  // "Version 2 of 4" for the figure information; empty with one version only, and for what isn't a card's version (a
+  // recent entry, a swapper being built).
+  std::string VersionLine(const std::vector<const SkylanderInfo*>& figures) const {
+    if (figures.empty() || (state_ == State::kDetails ? previous_state_ : state_) == State::kBuilding) return {};
+    const Character* character = SelectedCharacter();
+    if (!character || character->item) return {};
+    const VersionPlace place = PlaceOf(*character, figures[0]);
+    if (place.count < 2 || place.at == place.count) return {};
+    char text[64];
+    std::snprintf(text, sizeof(text), T(Text::kVersionOf), unsigned(place.at + 1), unsigned(place.count));
+    return text;
+  }
+
+  // The name on a card: the character's, or the shown version's where the card stands for just that one.
+  std::string CardName(const Character& character, const SkylanderInfo& shown) const {
+    if (character.item) return portal::ChestCardName(FigureName(shown));
+    return GoesOnAtOnce(character) ? ShownName(shown) : character.Shown();
   }
 
   // What the preview shows: the swapper being built, the highlighted choice or recent entry, or
@@ -5153,9 +5286,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       StartCancel();
       return;
     }
-    if (const Character* character = SelectedCharacter();
-        a.take_off && character && OffersVersions(*character)) {
-      if (!LockedHere(*character)) OpenVersions(*character);
+    if (const Character* character = SelectedCharacter(); a.take_off && character && StepsVersions(*character)) {
+      StepVersion();
       return;
     }
     if (a.take_off && current_item_) {
@@ -5286,7 +5418,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       return;
     }
     if (GoesOnAtOnce(*character)) {
-      Confirm({ShownVersion(*character).sky});
+      const SkylanderInfo* shown = ShownVersion(*character).sky;
+      const std::string key = VersionKey(*character);
+      Confirm({shown});
+      // The card stays on it, unless it was refused (out of health, the team is full).
+      if (state_ == State::kWaiting) library_.PickVersion(user_, key, shown->name);
       return;
     }
     OpenVersions(*character);
@@ -5309,7 +5445,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                : TakenBy(choice.figures.front());
   }
 
-  // "Which version?", or the only one goes on. Starts at the one on the card when A no longer asks.
+  // "Which version?", or the only one goes on.
   void OpenVersions(const Character& character) {
     choosing_companion_ = false;
     choices_ = ChoicesFor(character);
@@ -5318,7 +5454,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       return;
     }
     choice_ = 0;
-    if (GoesOnAtOnce(character) || library_.FromGuest()) {
+    if (library_.FromGuest()) {
       const SkylanderInfo* shown = ShownVersion(character).sky;
       const auto at = std::find_if(choices_.begin(), choices_.end(),
                                    [&](const Choice& c) { return !c.figures.empty() && c.figures.front() == shown; });
@@ -6071,7 +6207,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           on = REXCVAR_GET(portal_menu_owned_first);
           break;
         case OptionRow::Kind::kAskVersion:
-          label = T(Text::kAskVersion);
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, T(Text::kAskVersion));
+          if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, T(Text::kAskVersionInfo));
           on = REXCVAR_GET(portal_menu_ask_version);
           break;
         case OptionRow::Kind::kWishes:
@@ -6357,15 +6494,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       ToggleItem(*choice.figures.front());  // a chest picked among its kind
       return;
     }
-    // Kept for the card once it goes on, not when it was refused (out of health, the team is full).
-    std::string key;
-    if (const Character* character = SelectedCharacter();
-        character && GoesOnAtOnce(*character) && !choice.figures.empty() && choice.figures.front()) {
-      key = character->FavouriteKey();
-    }
-    const std::string version = key.empty() ? std::string() : std::string(choice.figures.front()->name);
     Confirm(choice.figures);
-    if (!key.empty() && state_ == State::kWaiting) library_.PickVersion(user_, key, version);
   }
 
   // Each figure's file: the one `keep` (a recent entry) has for it, else the one played last, else
@@ -6733,7 +6862,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       if (backups_open_ && backup_ask_) {
         add("A", Rgba(76, 175, 80), T(Text::kChoose), true, "Enter");
       } else if (backups_open_ && !backups_.empty()) {
-        add("A", Rgba(76, 175, 80), T(Text::kRestore), true, "Enter");
+        const bool copy = backup_ < backups_.size() && backups_[backup_].kind == BackupEntry::Kind::kCopy;
+        add("A", Rgba(76, 175, 80), T(copy ? Text::kRestore : Text::kChoose), true, "Enter");
       }
       add("B", Rgba(232, 73, 43), T(Text::kBack), true, "Esc");
       if (!backups_open_) add_half();
@@ -6808,8 +6938,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                   T(library_.IsFavourite(character->FavouriteKey()) ? Text::kUnfavourite : Text::kFavourite),
                   false, "F");
       }
-      if (const Character* card = SelectedCharacter(); card && OffersVersions(*card)) {
-        add("Y", Rgba(230, 180, 40), T(Text::kVariant), true, "P");
+      if (const Character* card = SelectedCharacter(); card && StepsVersions(*card)) {
+        add("Y", Rgba(230, 180, 40), T(Text::kNextVersion), true, T(Text::kNextVersionKey));
       } else if (current_item_) {
         add("Y", Rgba(230, 180, 40), T(Text::kTakeOffItem), true, "P");
       }
@@ -6937,9 +7067,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       dl->AddLine({c.x + q, c.y - q}, {c.x - q, c.y + q}, Rgba(230, 50, 50, 235), S(6));
     }
     // How many versions there are to choose from, as on the Swappers' pictures (the cards before 2026-12-22 said "3 versions").
-    if (!character.item) {
-      const auto at = std::find_if(character.versions.begin(), character.versions.end(), [&](const Version& v) { return v.sky == shown; });
-      DrawVersionDots(dl, c, r, character.versions.size(), size_t(at - character.versions.begin()));
+    // None when the menu doesn't ask: the card stands for one version, and the figure information says which.
+    if (!character.item && REXCVAR_GET(portal_menu_ask_version)) {
+      const VersionPlace place = PlaceOf(character, shown);
+      DrawVersionDots(dl, c, r, place.count, place.at);
     }
     // How a Swapper gets around (climbing, digging ...), opposite the star: the game has a picture of each skill (cakemc, 2026-12-23).
     if (auto trait = TraitOf(shown); trait && trait->image.starts_with("swap:")) {
@@ -6978,7 +7109,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   bool FaceMouse(ImVec2 c, float r, bool chosen) {
     if (state_ != State::kBrowsing) return chosen;
     const ImVec2 a{c.x - r, c.y - r}, b{c.x + r, c.y + r};
-    return MouseSelects(a, b) || (ImGui::IsMouseHoveringRect(a, b) && ImGui::IsMouseClicked(0)) || chosen;
+    return MouseSelects(a, b) ||
+           (ImGui::IsMouseHoveringRect(a, b) && (ImGui::IsMouseClicked(0) || ImGui::IsMouseClicked(1))) || chosen;
   }
 
   void DrawScrollThumb(ImDrawList* dl, float x, float top, float bottom, size_t rows, size_t visible) {
@@ -7037,6 +7169,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
             Activate();
             if (state_ != State::kBrowsing || library_.FromGuest() != shown_guest) return;
           }
+          if (ImGui::IsMouseClicked(1)) StepVersion();
         }
         const bool chosen = e == element_ && i == std::min(selected_, row.size() - 1);
         const Character& character = library_.characters()[row[i]];
@@ -7165,6 +7298,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
             return;
           }
         }
+        if (ImGui::IsMouseClicked(1)) StepVersion();
       }
       const bool chosen = i == selected_;
       std::string name;
@@ -7190,7 +7324,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         const SkylanderInfo* sky = ShownVersion(character).sky;
         DrawFace(dl, c, r, sky, character.element != Element::kNone ? character.element : ElementOf(*sky), chosen);
         DrawFaceMarks(dl, c, r, character, !tab.recent && !character.item && library_.IsFavourite(character.FavouriteKey()));
-        name = character.item ? portal::ChestCardName(FigureName(*sky)) : character.Shown();
+        name = CardName(character, *sky);
       }
       // Two lines at most, each in the middle.
       const float size = S(18), wrap = step - S(8);
@@ -7305,8 +7439,15 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       Label(dl, BoldFont(), S(22), {lx + S(22), y}, kDim, trait->name);
     }
     y += S(44);
+    // Which version it is, in the row of the level and the gold: under the name, or right of `first` when that is longer.
+    const auto version_line = [&](std::string_view first, float first_size) {
+      const float after = first.empty() ? 0 : x + TextSize(BoldFont(), first_size, first).x + S(24);
+      Label(dl, BoldFont(), S(22), {std::max(nx, after), y + (first.empty() ? 0 : (first_size - S(22)) * 0.8f)}, kDim,
+            VersionLine(figures));
+    };
     if (run::Fallen(*figures[0])) {
       Label(dl, BoldFont(), S(30), {x, y}, Rgba(244, 96, 88), T(Text::kFallen));
+      version_line(T(Text::kFallen), S(30));
       const auto grave = run::GraveOf(*figures[0]);
       char where[256];
       std::snprintf(where, sizeof(where), "%s", T(Text::kFallenInfo));
@@ -7319,11 +7460,15 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // A swapper's details show one half at a time, each with its own level, gold and hat.
     const auto* shown = figures[state_ == State::kDetails ? std::min(detail_half_, figures.size() - 1) : 0];
     const OwnedFigure* owned = FileOf(shown);
-    if (item || !owned || !owned->stats || IsCompanion(shown)) return;  // no level on a trap or vehicle
+    if (item || !owned || !owned->stats || IsCompanion(shown)) {  // no level on a trap or vehicle
+      version_line({}, 0);
+      return;
+    }
     const portal::FigureStats& stats = *owned->stats;
     char text[64];
     std::snprintf(text, sizeof(text), German() ? "Stufe %u" : "Level %u", unsigned(stats.level));
     Label(dl, BoldFont(), S(27), {x, y}, kGold, text);
+    version_line(text, S(27));
     const std::string gold = std::to_string(stats.gold);
     const float gw = TextSize(BoldFont(), S(27), gold).x;
     Label(dl, BoldFont(), S(27), {x + width - gw, y}, kWhite, gold);
@@ -7514,6 +7659,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           // An item kept for the next Skylander goes back to the first tab: `count` is this one's.
           if (tab_ != shown_tab || element_ != shown_row || library_.FromGuest() != shown_guest) break;
         }
+        if (ImGui::IsMouseHoveringRect(a, b) && ImGui::IsMouseClicked(1)) {
+          selected_ = i;
+          StepVersion();
+        }
       }
       if (tab.recent && i < extras_.size()) {
         DrawCharacterCard(dl, a, b, library_.characters()[extras_[i]], i == selected_, false);
@@ -7660,7 +7809,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                          bool selected, bool favourite) {
     const Version& version = ShownVersion(character);
     const SkylanderInfo* shown = version.sky;
-    const std::string name = character.item ? portal::ChestCardName(FigureName(*shown)) : character.Shown();
+    const std::string name = CardName(character, *shown);
     const Element element = character.element != Element::kNone ? character.element : ElementOf(*shown);
     const auto [p0, p1] =
         DrawTile(dl, a, b, element, selected, shown, name, ShortBadge(*shown));
@@ -7699,10 +7848,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (auto trait = TraitOf(trait_sky, OwnedStats(trait_sky))) {
       DrawTraitSymbol(dl, {p1.x - S(21), p1.y - S(21)}, S(16), *trait);
     }
-    // Not under "on the portal" (a vehicle with variants: the two pills sat on each other).
-    if (character.versions.size() > 1 && !on_portal) {
+    // Not under "on the portal" (a vehicle with variants: the two pills sat on each other), nor when the menu doesn't ask.
+    const size_t versions = REXCVAR_GET(portal_menu_ask_version) ? PlaceOf(character, shown).count : 1;
+    if (versions > 1 && !on_portal) {
       Pill(dl, {p0.x + S(38), p1.y - S(27)},
-           std::to_string(character.versions.size()) + " " + T(Text::kVersions),
+           std::to_string(versions) + " " + T(Text::kVersions),
            Rgba(10, 12, 30, 200), kWhite);
     }
     const OwnedFigure* owned = library_.Owned(version.sky);
@@ -7726,7 +7876,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       if (owned->trap->villain_id != 0) {
         if (ImTextureID art = GameArtTexture("villain:" + std::to_string(owned->trap->villain_id))) {
           const float r = (p1.x - p0.x) * 0.56f / 2;
-          const bool versions_pill = character.versions.size() > 1 && !on_portal;
+          const bool versions_pill = versions > 1 && !on_portal;
           const float bottom = on_portal ? p1.y - S(36) : versions_pill ? p1.y - S(33) : p1.y - S(6);
           const ImVec2 c{p1.x - S(6) - r, bottom - r};
           dl->AddCircleFilled(c, r + S(3), Rgba(120, 40, 160, 235), 64);
@@ -8045,6 +8195,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       y += S(4);
     }
 
+    if (const std::string version = VersionLine(figures); !version.empty()) {
+      Label(dl, BoldFont(), S(18), {a.x + S(22), y - S(4)}, kWhite, version);
+      y += S(28);
+    }
     const OwnedFigure* owned = FileOf(main);
     if (owned && !item && owned->stats) {
       const portal::FigureStats& stats = *owned->stats;
@@ -8759,8 +8913,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // while the figure is off the portal: the game would save its own data over it.
 
   struct BackupEntry {
+    enum class Kind { kCopy, kShareAgain, kForAll };  // the other two: rows for Shared progress, the figure as it is
+    Kind kind = Kind::kCopy;
     std::filesystem::path path;
-    std::string when;  // its date and time as the menu writes them
+    std::string when;            // its date and time as the menu writes them
     std::optional<portal::FigureStats> stats;
   };
 
@@ -8788,10 +8944,23 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   void LoadBackups() {
     backups_.clear();
-    for (const auto& path : portal::ListFigureBackups(portal::FigureBackupDir(backups_file_, FiguresDir()))) {
+    std::vector<std::filesystem::path> files = portal::ListFigureBackups(portal::FigureBackupDir(backups_file_, FiguresDir()));
+    // And those from before Shared progress changed the figure; the first of them is kept for good.
+    const portal::SharedCopies shared = portal::ListSharedCopies(backups_file_, FiguresDir());
+    files.insert(files.end(), shared.changes.begin(), shared.changes.end());
+    if (!shared.first.empty()) files.push_back(shared.first);
+    std::ranges::stable_sort(files, std::greater{}, [](const std::filesystem::path& p) { return p.filename(); });
+    if (FigureLeftOut(backups_file_)) backups_.push_back({BackupEntry::Kind::kShareAgain, {}, T(Text::kShareAgain), {}});
+    if (FigureCanLead(backups_file_)) {
+      BackupEntry entry{BackupEntry::Kind::kForAll, {}, T(Text::kForAll), {}};
+      if (const auto data = portal::LoadFigureFile(backups_file_)) entry.stats = portal::ParseFigureStats(*data);
+      backups_.push_back(std::move(entry));
+    }
+    for (const auto& path : files) {
       BackupEntry entry;
       entry.path = path;
       entry.when = BackupTime(path);
+      if (path == shared.first) entry.when += std::string(" ") + T(Text::kBeforeSharing);
       if (const auto data = portal::LoadFigureFile(path)) entry.stats = portal::ParseFigureStats(*data);
       backups_.push_back(std::move(entry));
     }
@@ -8821,6 +8990,17 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // A on a backup: the question, unless the figure is on the portal now.
   void AskRestore() {
     if (backup_ >= backups_.size()) return;
+    if (backups_[backup_].kind == BackupEntry::Kind::kShareAgain) {
+      if (!TakeFigureBack(backups_file_)) {
+        ShowToast(T(Text::kShareNotWritten), 5.0f);
+        return;
+      }
+      REXLOG_INFO("Portal menu: a restored figure is back in Shared progress");
+      ShowToast(T(Text::kSharesAgain));
+      library_.Rescan();
+      backups_open_ = false;
+      return;
+    }
     if (FileOnPortal(backups_file_)) {
       ShowOnPortalToast();
       return;
@@ -8846,6 +9026,17 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       ShowOnPortalToast();
       return;
     }
+    if (entry.kind == BackupEntry::Kind::kForAll) {
+      if (!LeadSharedProgress(backups_file_)) {
+        ShowToast(T(Text::kShareNotWritten), 5.0f);
+        return;
+      }
+      REXLOG_INFO("Portal menu: one figure's progress is the shared one for all its versions now");
+      ShowToast(T(Text::kForAllDone), 5.0f);
+      library_.Rescan();
+      backups_open_ = false;
+      return;
+    }
     if (!portal::RestoreFigureBackup(entry.path, backups_file_,
                                      portal::FigureBackupDir(backups_file_, FiguresDir()))) {
       REXLOG_WARN("Portal menu: could not restore a figure backup");
@@ -8856,18 +9047,24 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     REXLOG_INFO("Portal menu: player {} restored {} from its backup of {}", player_ + 1,
                 backups_sky_ ? std::string(backups_sky_->name) : std::string("a figure"),
                 PathUtf8(entry.path.stem()));
+    const RestoredFigure restored = KeepRestoredFigure(backups_file_);
     // The details view shows what the file holds now.
     library_.Reload(backups_file_);
     backups_open_ = false;
-    char text[160];
-    std::snprintf(text, sizeof(text), T(Text::kRestored), entry.when.c_str());
-    ShowToast(text);
+    char text[256];
+    std::snprintf(text, sizeof(text),
+                  T(restored == RestoredFigure::kKeepsItsOwn ? Text::kRestoredOwn
+                    : restored == RestoredFigure::kNotKept   ? Text::kRestoredNotKept
+                                                             : Text::kRestored),
+                  entry.when.c_str());
+    ShowToast(text, restored == RestoredFigure::kNotShared ? 2.4f : 6.0f);
   }
 
   // One backup as a line: its date and time at the left, the level and gold it holds at the right.
   void DrawBackupLine(ImDrawList* dl, ImVec2 r0, ImVec2 r1, const BackupEntry& entry) {
     const float cy = (r0.y + r1.y) / 2;
-    Label(dl, BoldFont(), S(23), {r0.x + S(20), CapCentredY(cy, S(23))}, kWhite, entry.when);
+    Label(dl, BoldFont(), S(23), {r0.x + S(20), CapCentredY(cy, S(23))}, entry.kind == BackupEntry::Kind::kCopy ? kWhite : kGold, entry.when);
+    if (entry.kind == BackupEntry::Kind::kShareAgain) return;
     float x = r1.x - S(20);
     if (!entry.stats) {
       const char* text = T(Text::kNoProgressShort);
@@ -8934,13 +9131,14 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const BackupEntry& entry = backups_[std::min(backup_, backups_.size() - 1)];
     const float w = std::min(S(760), area1.x - area0.x - S(40));
     const float tw = w - S(72);
-    const char* info = T(Text::kRestoreInfo);
+    const bool for_all = entry.kind == BackupEntry::Kind::kForAll;
+    const char* info = T(for_all ? Text::kForAllInfo : Text::kRestoreInfo);
     const float info_h = TextSize(BoldFont(), S(20), info, tw).y;
     ImVec2 a, b;
     // The list behind it goes dark: the question is what counts now.
     if (NewLook()) dl->AddRectFilled({0, 0}, ImGui::GetIO().DisplaySize, Rgba(5, 9, 26, 165));
     DrawOverlayPanel(dl, area0, area1, {w, S(316) + info_h}, a, b);
-    OutlinedLabel(dl, TitleFont(), S(32), {a.x + S(36), a.y + S(26)}, kGold, T(Text::kRestoreAsk), S(2));
+    OutlinedLabel(dl, TitleFont(), S(32), {a.x + S(36), a.y + S(26)}, kGold, T(for_all ? Text::kForAllAsk : Text::kRestoreAsk), S(2));
     const ImVec2 l0{a.x + S(36), a.y + S(80)}, l1{b.x - S(36), a.y + S(132)};
     dl->AddRectFilled(l0, l1, Rgba(8, 10, 30, 170), S(12));
     DrawBackupLine(dl, l0, l1, entry);
@@ -10580,6 +10778,19 @@ void NoteFigureSave(const std::filesystem::path& file, portal::SaveFailure failu
                      : "\"" + name + "\" isn't saved: " + why,
               9.0f);
   });
+}
+
+bool TellSharedNotesDamaged() {
+  if (!g_app_context || !g_drawer) return false;
+  g_app_context->CallInUIThreadDeferred([] {
+    ShowToast(menu_draw::GermanText()
+                  ? "Geteilter Fortschritt pausiert: shared_progress.txt im Figurenordner ist besch\xC3\xA4" "digt. L\xC3\xB6sch die Datei, "
+                    "dann wird wieder geteilt. Aus einer Sicherung geholte Figuren teilen dann auch wieder."
+                  : "Shared progress is paused: shared_progress.txt in the figures folder is damaged. Delete it and sharing "
+                    "starts again, also for figures you restored from a backup.",
+              12.0f);
+  });
+  return true;
 }
 
 ImTextureID menu_draw::GameArtTexture(const std::string& key) { return ArtTexture(key); }

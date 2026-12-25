@@ -620,5 +620,29 @@ int main() {
     CHECK(settled_in(3s));
   }
 
+  // FilesInUse: every file the game can still write to, also in the middle of a swap and of a write.
+  {
+    using Files = std::vector<std::filesystem::path>;
+    SoftwarePortal portal;
+    Files during;
+    portal.SetWriteCallback([&](int slot, const FigureData&, const std::optional<std::filesystem::path>&) {
+      portal.RemoveFigure(slot);  // off while its last write is still being saved
+      during = portal.FilesInUse();
+    });
+    CHECK(portal.FilesInUse().empty());
+    portal.PlaceFigure(0, FigureData{}, "a.dump");
+    portal.PlaceFigure(1, FigureData{});
+    CHECK(portal.FilesInUse() == Files{"a.dump"});
+    portal.Write(Cmd({'A', 0x01}));
+    portal.PlaceFigure(0, FigureData{}, "b.dump");
+    CHECK((portal.FilesInUse() == Files{"a.dump", "b.dump"}));
+    while (portal.Read()[0] != 0x53) {
+    }
+    CHECK(portal.FilesInUse() == Files{"b.dump"});
+    portal.Write(Cmd({'W', 0x20, 8}));
+    CHECK(during == Files{"b.dump"});
+    CHECK(portal.FilesInUse().empty());
+  }
+
   return Finish("software_portal");
 }
