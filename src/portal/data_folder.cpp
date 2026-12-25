@@ -3,6 +3,9 @@
 #include <array>
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
+#include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -52,6 +55,40 @@ fs::path DocumentsFolder() {
 #endif
   const char* home = std::getenv("HOME");
   return fs::path(home ? home : ".") / "Documents";
+}
+
+std::string XdgFolder(std::string_view dirs, std::string_view name, const std::string& home) {
+  const auto trimmed = [](std::string_view s) {
+    while (!s.empty() && (s.front() == ' ' || s.front() == '\t')) s.remove_prefix(1);
+    while (!s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\r' || s.back() == '/')) s.remove_suffix(1);
+    return s;
+  };
+  while (!dirs.empty()) {
+    const size_t end = dirs.find('\n');
+    std::string_view line = trimmed(dirs.substr(0, end));
+    dirs = end == std::string_view::npos ? std::string_view() : dirs.substr(end + 1);
+    if (!line.starts_with(name) || line.substr(name.size(), 1) != "=") continue;
+    line = line.substr(name.size() + 1);
+    if (line.size() < 2 || line.front() != '"' || line.back() != '"') return {};
+    line = trimmed(line.substr(1, line.size() - 2));
+    if (line.starts_with("$HOME/")) return home + std::string(line.substr(5));
+    return line.starts_with("/") ? std::string(line) : std::string();
+  }
+  return {};
+}
+
+fs::path PicturesFolder() {
+#ifdef _WIN32
+  return KnownFolder(FOLDERID_Pictures);
+#else
+  const char* home = std::getenv("HOME");
+  if (!home || !*home) return {};
+  const char* config = std::getenv("XDG_CONFIG_HOME");
+  std::ifstream in((config && *config ? fs::path(config) : fs::path(home) / ".config") / "user-dirs.dirs", std::ios::binary);
+  const std::string dirs{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+  if (const std::string own = XdgFolder(dirs, "XDG_PICTURES_DIR", home); !own.empty()) return fs::path(own);
+  return fs::path(home) / "Pictures";
+#endif
 }
 
 fs::path DefaultDataFolder() { return DocumentsFolder() / "Skylanders"; }
