@@ -48,7 +48,8 @@ bool SettingsSchemaRequested();
 void ApplyGraphicsDefaults();
 
 // The SDK's native Vulkan renderer (rexgpu-native, rexglue-sdk PR #4) in place of the Xenos one: the games'
-// "Graphics API" choice gpu_backend = "native", or gpu_plugin = "native" by hand. Vulkan only; it has none
+// "Graphics API" choice gpu_backend = "native", gpu_plugin = "native" by hand, or Automatic with
+// automatic_renderer = "native" (unless a card was picked for Direct3D 12). Vulkan only; it has none
 // of the Xenos renderer's own settings (native surfaces) and loads no texture packs; texture patches work
 // (TexturePatchesWork). False again once LoadChosenGpuPlugin had to fall back to the Xenos one (no Vulkan, a failed
 // start before, rexgpu-native.dll missing).
@@ -63,8 +64,14 @@ bool VulkanRenderer();
 bool TexturePatchesWork();
 
 // Fits a game's pages to this system: without D3D12 (Linux) "Graphics interface" doesn't offer it and says that
-// Automatic is Vulkan (SSARecomp #80). The settings menu and the launcher's schema both call it.
+// Automatic is Vulkan (SSARecomp #80). And to the renderer of this start: what Automatic takes, why the native one is
+// left out, and which rows do nothing with it. The settings menu and the launcher's schema both call it.
 void FitPagesToSystem(std::vector<SettingsPage>& pages);
+
+// Tells the player once, on the screen and in his language, that the standard renderer runs because the native one failed or
+// can't run here (rex/system/gpu_start_guard.h). After FitPagesToSystem, once the menus exist: RegisterSettingsMenu
+// calls it. UI thread.
+void TellRendererLeftOut();
 
 // Loads the GPU plugin for that choice into config.graphics, unless one is there: the native one on Vulkan, else
 // config.gpu_plugin ("xenos" when empty) on gpu_backend. When the native one can't be loaded,

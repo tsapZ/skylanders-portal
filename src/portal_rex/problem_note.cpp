@@ -18,6 +18,7 @@
 #include <rex/cvar.h>
 #include <rex/input/input.h>
 #include <rex/logging.h>
+#include <rex/system/gpu_start_guard.h>
 #include <rex/ui/imgui_dialog.h>
 #include <rex/ui/imgui_drawer.h>
 #include <rex/ui/keybinds.h>
@@ -103,9 +104,13 @@ std::string SettingsText() {
   for (const char* name : kNames) {
     if (!rex::cvar::GetFlagInfo(name)) continue;  // not in this game
     text += (text.empty() ? "" : ", ") + std::string(name) + "=" + rex::cvar::GetFlagByName(name);
-    // The setting still says native when that couldn't be loaded (LoadChosenGpuPlugin): say what really runs.
-    if (std::string_view(name) == "gpu_backend" && rex::cvar::GetFlagByName(name) == "native" && !NativeRenderer()) {
-      text += " (left out: the standard renderer runs)";
+    // The setting doesn't say what really runs when Automatic chose, or when native had to be left out.
+    if (std::string_view(name) == "gpu_backend") {
+      if (const auto fallback = rex::system::GetGpuFallback()) {
+        text += " (native left out, the standard renderer runs: " + fallback->reason + ")";
+      } else if (NativeRenderer() && rex::cvar::GetFlagByName(name) != "native") {
+        text += " (native runs)";
+      }
     }
   }
   return text;

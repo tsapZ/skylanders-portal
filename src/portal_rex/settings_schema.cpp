@@ -13,10 +13,13 @@
 #include <rex/logging.h>
 #include <rex/runtime.h>
 #include <rex/system/gpu_plugin.h>
+#include <rex/system/gpu_start_guard.h>
 
 #include "portal/data_folder.h"
 #include "portal/renderer_choice.h"
 #include "portal_rex/button_prompts.h"
+#include "portal_rex/menu_draw.h"
+#include "portal_rex/portal_menu.h"
 #include "portal_rex/sharper_pictures.h"
 #include "portal_rex/settings_file.h"
 
@@ -121,6 +124,15 @@ std::string SettingJson(const Setting& s) {
 
 bool SettingsSchemaRequested() { return !REXCVAR_GET(settings_schema).empty(); }
 
+// What Automatic takes. "standard" goes back to Direct3D 12 (the standard Vulkan renderer on Linux) without a new
+// build: one line in the settings file. A game changes the default for everyone with SetFlagAsProgramDefault, or the
+// word here does for all six.
+REXCVAR_DEFINE_STRING(automatic_renderer, "standard", "GPU",
+                      "What gpu_backend = any (Automatic) takes: standard (Direct3D 12, on Linux the standard Vulkan "
+                      "renderer) or native (the native Vulkan renderer, where it works)")
+    .allowed({"standard", "native"})
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+
 namespace {
 // Set by LoadChosenGpuPlugin when the native renderer was chosen but couldn't be loaded (the Xenos one runs in its
 // place, on Direct3D 12 where there is one): from then on the games set the Xenos defaults as usual.
@@ -135,7 +147,43 @@ auto Ask(Question question) {
 #if !defined(_WIN32)
   choice.has_d3d12 = false;  // whatever the settings file says
 #endif
+  choice.automatic_native = REXCVAR_GET(automatic_renderer) == "native";
+  const std::string card = rex::cvar::GetFlagByName("d3d12_adapter");
+  choice.card_chosen = !card.empty() && card != "-1";
   return question(choice);
+}
+
+// How the settings menu names the renderers, by language (0 English, 1 German): from the page itself, so a new name
+// there is right here too.
+struct RendererNames {
+  std::string native[2] = {"Native Vulkan", "Natives Vulkan"};
+#if defined(_WIN32)
+  std::string standard[2] = {"D3D12", "D3D12"};
+#else
+  std::string standard[2] = {"Vulkan", "Vulkan"};
+#endif
+  std::string where[2] = {"F4", "F4"};
+};
+RendererNames g_names;
+
+// Why the standard renderer runs, as LeftOutNote tells it; empty when it was chosen or nothing is to tell.
+std::string LeftOutText(int language) {
+  const auto fallback = rex::system::GetGpuFallback();
+  if (!fallback) return {};
+  using rex::system::GpuFailure;
+  const portal::LeftOut why = fallback->failure == GpuFailure::kNoVulkan   ? portal::LeftOut::kNoVulkan
+                              : fallback->failure == GpuFailure::kNoDevice ? portal::LeftOut::kUnable
+                                                                           : portal::LeftOut::kFailed;
+  return portal::LeftOutNote(why, fallback->by_hand, language == 1, g_names.native[language], g_names.standard[language],
+                             g_names.where[language]);
+}
+
+void ReplaceAutomaticName(Setting& s, const std::string (&name)[2]) {
+  for (SettingOption& o : s.options) {
+    if (o.value != "any") continue;
+    o.en = "Automatic (" + name[0] + ")";
+    o.de = "Automatisch (" + name[1] + ")";
+  }
 }
 }  // namespace
 
@@ -145,7 +193,61 @@ bool VulkanRenderer() { return Ask(portal::RunsVulkan); }
 
 bool TexturePatchesWork() { return Ask(portal::PatchesTextures); }
 
-void FitPagesToSystem([[maybe_unused]] std::vector<SettingsPage>& pages) {
+// "Graphics interface": the names for the notes, and what Automatic takes in this start.
+static void FitRendererRow(const SettingsPage& page, Setting& s) {
+  for (const SettingOption& o : s.options) {
+#if defined(_WIN32)
+    constexpr std::string_view kStandard = "d3d12";
+#else
+    constexpr std::string_view kStandard = "vulkan";
+#endif
+    std::string* const names = o.value == "native" ? g_names.native : o.value == kStandard ? g_names.standard : nullptr;
+    if (!names) continue;
+    names[0] = portal::PlainName(o.en);
+    names[1] = portal::PlainName(o.de);
+  }
+  if (rex::cvar::GetFlagByName("started_by_launcher") == "true") {
+    // This menu has no Graphics page then: the launcher changes it.
+    g_names.where[0] = g_names.where[1] = "Core of Light";
+  } else {
+    g_names.where[0] = "F4 > " + page.en + " > " + s.en;
+    g_names.where[1] = "F4 > " + page.de + " > " + s.de;
+  }
+  if (Ask(portal::AutomaticTakesNative)) ReplaceAutomaticName(s, NativeRenderer() ? g_names.native : g_names.standard);
+  for (int language = 0; language < 2; ++language) {
+    const std::string note = LeftOutText(language);
+    if (!note.empty()) (language ? s.help_de : s.help_en) += "\n\n" + note + ".";
+  }
+}
+
+// Rows that do nothing with the renderer of this start say so, and one whose setting its plugin doesn't even have goes.
+static void FitRowsToRenderer(SettingsPage& page) {
+  // The render path belongs to the standard renderer's Direct3D 12 part.
+  std::erase_if(page.settings, [](const Setting& s) {
+    return s.cvar == "render_target_path_d3d12" && !rex::cvar::GetFlagInfo(s.cvar);
+  });
+  if (!VulkanRenderer()) return;
+  for (Setting& s : page.settings) {
+    // hd_textures: texture packs load in the Direct3D 12 cache only (texture_replace_dir). The other settings of these
+    // pages were looked up in the native renderer one by one, 2026-12-26: they work there.
+    if (s.cvar != "d3d12_adapter" && s.cvar != "hd_textures") continue;
+#if defined(_WIN32)
+    s.help_en = "Does nothing with the renderer that runs now (" + g_names.native[0] + " or Vulkan): only " +
+                g_names.standard[0] + " has it.\n" + s.help_en;
+    s.help_de = "Bewirkt beim gerade laufenden Renderer (" + g_names.native[1] + " oder Vulkan) nichts: das kann nur " +
+                g_names.standard[1] + ".\n" + s.help_de;
+    if (s.cvar == "d3d12_adapter" && Ask(portal::AutomaticTakesNative)) {
+      s.help_en += "\nWith a card chosen here, Automatic uses " + g_names.standard[0] + ".";
+      s.help_de += "\nMit einer hier gew\xC3\xA4hlten Karte nutzt Automatisch " + g_names.standard[1] + ".";
+    }
+#else
+    s.help_en = "Does nothing here: only the Windows version has it.\n" + s.help_en;
+    s.help_de = "Bewirkt hier nichts: das kann nur die Windows-Version.\n" + s.help_de;
+#endif
+  }
+}
+
+void FitPagesToSystem(std::vector<SettingsPage>& pages) {
 #if !defined(_WIN32)
   for (SettingsPage& page : pages) {
     for (Setting& s : page.settings) {
@@ -169,6 +271,20 @@ void FitPagesToSystem([[maybe_unused]] std::vector<SettingsPage>& pages) {
     }
   }
 #endif
+  for (SettingsPage& page : pages) {
+    for (Setting& s : page.settings) {
+      if (s.cvar == "gpu_backend") FitRendererRow(page, s);
+    }
+  }
+  for (SettingsPage& page : pages) FitRowsToRenderer(page);
+}
+
+void TellRendererLeftOut() {
+  const std::string en = LeftOutText(0), de = LeftOutText(1);
+  if (en.empty() || !rex::system::TakeGpuFallbackNote()) return;
+  REXLOG_INFO("Renderer: told the player: {}", en);
+  // Long enough to be still there when the black start is over.
+  PostPortalToast(en.c_str(), de.c_str(), 20.0f);
 }
 
 void LoadChosenGpuPlugin(rex::RuntimeConfig& config) {
@@ -180,6 +296,16 @@ void LoadChosenGpuPlugin(rex::RuntimeConfig& config) {
     rex::cvar::SetFlagByName("gpu_backend", "any");
   }
 #endif
+  // The launcher's look at the settings makes no graphics device and remembers nothing.
+  if (SettingsSchemaRequested()) rex::system::SetGpuDeviceCheck({});
+  // The program has to end when the native renderer fails this late, so no note in the game can say it.
+  rex::system::SetGpuStartFailedText([] {
+    const int language = menu_draw::GermanText() ? 1 : 0;
+    const std::string& native = g_names.native[language];
+    const std::string& standard = g_names.standard[language];
+    return language ? native + " konnte nicht starten. Starte das Spiel noch einmal: Es nimmt dann " + standard + "."
+                    : native + " could not start. Start the game again: it uses " + standard + " then.";
+  });
   if (NativeRenderer()) config.gpu_plugin = "native";
   if (config.gpu_plugin.empty()) config.gpu_plugin = "xenos";
   if (config.graphics) return;
@@ -188,7 +314,8 @@ void LoadChosenGpuPlugin(rex::RuntimeConfig& config) {
     // failed to load and the SDK stopped with a message box (2026-12-04).
     config.graphics = rex::system::LoadGpuPlugin("native", "vulkan");
     if (config.graphics) {
-      REXLOG_INFO("Renderer: native Vulkan (experimental)");
+      REXLOG_INFO("Renderer: native Vulkan (experimental){}",
+                  Ask(portal::NativeChosen) ? "" : ", taken by Automatic (automatic_renderer = native)");
       return;
     }
     // No Vulkan on this PC, a failed start before (the SDK's gpu_start_guard) or its DLL missing: "any", so that

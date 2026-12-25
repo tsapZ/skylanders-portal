@@ -22,6 +22,7 @@
 
 #include <rex/logging.h>
 #include <rex/ppc/func.h>
+#include <rex/system/gpu_start_guard.h>
 #include <rex/system/xmemory.h>
 
 #include "dev/where.h"
@@ -343,6 +344,28 @@ int BeginCrash() {
   return -1;
 }
 
+// Tells the start guard of the native renderer which files the crashing thread was in, innermost first: only a crash in
+// the renderer or the graphics driver makes the next start go without it.
+void NoteCrashModules(const uintptr_t* frames, int count) {
+  std::vector<std::string> modules;
+  for (int i = 0; i < count && frames[i]; ++i) {
+    HMODULE module = nullptr;
+    char path[MAX_PATH] = {};
+    if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCSTR>(frames[i]), &module) ||
+        !GetModuleFileNameA(module, path, MAX_PATH)) {
+      continue;
+    }
+    if (module == GetModuleHandleW(nullptr)) {
+      modules.emplace_back(rex::system::kProgramModule);
+    } else {
+      const char* name = std::strrchr(path, '\\');
+      modules.emplace_back(name ? name + 1 : path);
+    }
+  }
+  rex::system::NoteGpuCrash(modules);
+}
+
 void EndCrash(int which) {
   if (which == 0) {
     for (const auto& [name, addresses] : g_crash_words) {
@@ -383,6 +406,7 @@ LONG WINAPI OnCrash(PEXCEPTION_POINTERS info) {
     }
     REXLOG_ERROR("Crash: exception {:08X}{} on thread {}; call chain: {}", record.ExceptionCode,
                  fault, GetCurrentThreadId(), chain);
+    NoteCrashModules(frames, 16);
     const DWORD64 regs[16] = {ctx.Rax, ctx.Rcx, ctx.Rdx, ctx.Rbx, ctx.Rsp, ctx.Rbp,
                               ctx.Rsi, ctx.Rdi, ctx.R8,  ctx.R9,  ctx.R10, ctx.R11,
                               ctx.R12, ctx.R13, ctx.R14, ctx.R15};
@@ -443,6 +467,7 @@ void OnAbort(int) {
     chain += (chain.empty() ? "" : " <- ") + name;
   }
   REXLOG_ERROR("Crash: abort on thread {}; call chain: {}", GetCurrentThreadId(), chain);
+  NoteCrashModules(frames + 1, kAbortFrames - 1);  // without this handler
   if (guest_frame >= 0) {
     const CONTEXT& at = contexts[guest_frame];
     const DWORD64 regs[16] = {at.Rax, at.Rcx, at.Rdx, at.Rbx, at.Rsp, at.Rbp,

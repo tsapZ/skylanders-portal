@@ -3,11 +3,16 @@
 
 #include "test_util.h"
 
+using skylanders::portal::LeftOut;
+using skylanders::portal::LeftOutNote;
+using skylanders::portal::NativeChosen;
 using skylanders::portal::PatchesTextures;
+using skylanders::portal::PlainName;
 using skylanders::portal::RendererChoice;
 using skylanders::portal::RunsNative;
 using skylanders::portal::RunsVulkan;
 using skylanders::portal::StandardBackend;
+using skylanders::portal::WantsNative;
 
 int main() {
   // Windows, the standard renderer.
@@ -48,5 +53,59 @@ int main() {
   CHECK(RunsVulkan({"any", "", false, false}));
   CHECK(!PatchesTextures({"any", "", false, false}));
   CHECK(PatchesTextures({"native", "", false, false}));
+
+  // Automatic takes native: only when nothing was chosen by hand.
+  RendererChoice automatic{"any", ""};
+  automatic.automatic_native = true;
+  CHECK(WantsNative(automatic));
+  CHECK(!NativeChosen(automatic));
+  CHECK(RunsNative(automatic));
+  CHECK(RunsVulkan(automatic));
+  CHECK(PatchesTextures(automatic));
+  CHECK(StandardBackend(automatic) == "any");
+  for (const RendererChoice c : {RendererChoice{"d3d12", ""}, RendererChoice{"vulkan", ""}, RendererChoice{"any", "xenos"}}) {
+    RendererChoice by_hand = c;
+    by_hand.automatic_native = true;
+    CHECK(!WantsNative(by_hand));
+    CHECK(StandardBackend(by_hand) == c.backend);
+  }
+  RendererChoice no_setting{"", ""};
+  no_setting.automatic_native = true;
+  CHECK(RunsNative(no_setting));
+  RendererChoice failed = automatic;
+  failed.native_left_out = true;
+  CHECK(!RunsNative(failed));
+  CHECK(!RunsVulkan(failed));
+  failed.has_d3d12 = false;
+  CHECK(RunsVulkan(failed));
+  // A card picked for Direct3D 12 keeps Direct3D 12; on Linux that setting means nothing, and a renderer chosen by hand stays.
+  RendererChoice card = automatic;
+  card.card_chosen = true;
+  CHECK(!RunsNative(card));
+  card.has_d3d12 = false;
+  CHECK(RunsNative(card));
+  RendererChoice native_card{"native", ""};
+  native_card.card_chosen = true;
+  CHECK(RunsNative(native_card));
+
+  // What the player is told.
+  const std::string where = "F4 > Graphics > Graphics interface";
+  CHECK(LeftOutNote(LeftOut::kNoVulkan, false, false, "Native Vulkan", "D3D12", where).empty());
+  CHECK(LeftOutNote(LeftOut::kNoVulkan, true, false, "Native Vulkan", "D3D12", where) ==
+        "Native Vulkan can't run on this PC, so the game uses D3D12");
+  for (const bool german : {false, true}) {
+    for (const bool by_hand : {false, true}) {
+      const std::string unable = LeftOutNote(LeftOut::kUnable, by_hand, german, "Native Vulkan", "D3D12", where);
+      const std::string note = LeftOutNote(LeftOut::kFailed, by_hand, german, "Native Vulkan", "D3D12", where);
+      for (const std::string& text : {unable, note}) {
+        CHECK(text.starts_with("Native Vulkan "));
+        CHECK(text.find("D3D12") != std::string::npos);
+        CHECK(text.size() < 130);  // one line on the screen
+      }
+      CHECK(note.find(where) != std::string::npos);
+    }
+  }
+  CHECK(PlainName("Native Vulkan (experimental)") == "Native Vulkan");
+  CHECK(PlainName("D3D12") == "D3D12");
   return Finish("renderer_choice");
 }
