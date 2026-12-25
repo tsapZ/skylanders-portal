@@ -17,6 +17,7 @@
 // Spyro's Adventure's gather_buttons.
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -53,7 +54,7 @@ std::unique_ptr<rex::system::IInputSystem> CreatePortalMenuInputSystem(bool tool
 // Wraps an extra driver the app adds later (e.g. scripted input for tests) the same way.
 // `pollable`: its GetDeviceState may also be called from the UI thread.
 std::unique_ptr<rex::input::InputDriver> WrapForPortalMenu(
-    std::unique_ptr<rex::input::InputDriver> driver, bool pollable);
+    std::unique_ptr<rex::input::InputDriver> driver, bool pollable, bool keyboard = false);
 
 namespace menu_input {
 
@@ -88,6 +89,37 @@ bool MenuOpen();
 // An open menu that is this player's alone (guest user index): only their controllers are kept from the game, the others
 // play on. Right after SetMenuOpen(true); SetMenuOpen(false) ends it.
 void SetMenuOwner(uint32_t user);
+// Who steers the open menu, the others can't: the controllers that play as `user`, else the one that opened it (one in
+// "Not playing"), and with `keyboard` the keyboard and mouse. While it is open nobody else's settings buttons close it
+// either. Right after SetMenuOpen(true); SetMenuOpen(false) ends it. Without it (the player menu) everybody steers.
+void SetMenuSteeredBy(uint32_t user, rex::input::DeviceId opener, bool keyboard);
+// The controllers that steer a menu of this player's (SetMenuSteeredBy).
+std::vector<rex::input::DeviceId> MenuPads(uint32_t user, rex::input::DeviceId opener);
+// None of them is connected any more and the keyboard isn't this player's, while somebody else on this PC plays: for them
+// the game stands still behind a menu nobody can close. The keyboard alone is nobody else, it may be the same person's,
+// unless it plays on behind the menu (SetMenuOwner).
+bool MenuLeftAlone(uint32_t user, rex::input::DeviceId opener);
+// What the open menu (SetMenuSteeredBy) has to know each frame. UI thread.
+struct MenuWatch {
+  bool left = false;        // its player's controller has been gone for 5 s and somebody else waits (MenuLeftAlone)
+  bool may_close = false;   // its player has done nothing for 10 s: the others may close it, not steer it
+  // Another player plays on behind it (SetMenuOwner; input in the last 30 s) and its own has done nothing for 30 s.
+  bool quiet = false;
+  // The game stands still and one of the others has a controller in hand (any input since the game started) to do it
+  // with, holding B. Not with a menu the others play on behind: B is a move there.
+  bool pad_may = false;
+  bool pad_closes = false;  // held for 2 s
+};
+// `used`: the keyboard or the mouse did something since the last call. While the game stands still it asks for no
+// controller, so this looks itself which ones are there: one that comes back works again.
+MenuWatch WatchMenu(bool used, std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
+// The keyboard may close the open menu although it doesn't steer it (MenuWatch::may_close).
+bool KeyboardMayCloseMenu();
+// The keyboard and mouse may act on the open menu: no menu, one everybody steers, one they steer (SetMenuSteeredBy), or
+// one whose player has no controller now. The last not while the keyboard plays on as another player (SetMenuOwner).
+bool KeyboardSteersMenu();
+// The player the keyboard and mouse belong to, also with the keyboard as a controller off (keyboard_player).
+uint32_t KeyboardUser();
 // The same for one player only (guest user index), while the others play on: a quick swap. MenuOpen() stays false.
 void SetUserHidden(uint32_t user, bool hidden);
 // Only this player's right stick is kept from the game: it points in the swap wheel while the player walks on.
@@ -120,7 +152,8 @@ struct PlayerDevice {
 };
 std::optional<PlayerDevice> DeviceForUser(uint32_t user);
 
-// All controllers the menu can poll that play as this player.
+// All controllers the menu can poll that play as this player: not one in "Not playing" and not a fifth one, which the
+// game doesn't see.
 std::vector<rex::input::DeviceId> PadsOfUser(uint32_t user);
 // A controller or the keyboard of this PC (not a co-op guest's pad) plays as this user.
 bool LocalDeviceOfUser(uint32_t user);
@@ -213,7 +246,8 @@ struct ConnectedDevice {
   // portal menu, never the host's settings (co-op security review 2026-12-13).
   bool guest = false;
 };
-// Controllers, the keyboard and other wrapped devices (a test script), in connection order.
+// Controllers, the keyboard and other wrapped devices (a test script), in connection order. Without the ones left out as
+// a second entry of another controller (portal/twin_pads.h, controller_hide_remapped).
 std::vector<ConnectedDevice> ConnectedDevices();
 
 // The name of the controller that pressed a button last ("PS4 Controller"), empty before any: the

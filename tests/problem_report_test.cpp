@@ -223,6 +223,12 @@ int main() {
           std::string::npos);
     CHECK(SessionSummary("testgame", {first, at + "x\n"}, "").find("The session before: stopped without") != std::string::npos);
     CHECK(SessionSummary("testgame", {}, "").empty());
+    CHECK(SessionSummary("testgame", {at + "Input: controllers: none\n" + at +
+                                      "Input: controllers: 1. Some Pad (054C:0CE6, USB); 2. Some Pad (054C:0CE6, "
+                                      "Bluetooth), left out: the same controller as 1\n"},
+                         "")
+              .find("Controllers: 1. Some Pad (054C:0CE6, USB); 2. Some Pad (054C:0CE6, Bluetooth), left out: the same "
+                    "controller as 1\n") != std::string::npos);
 
     // The last events with their time: each level once, no other lines, the newest 20.
     CHECK(summary.find("Last events:\n  03:04:05 Level: Level_1\n  03:04:05 Level: Level_2\n") != std::string::npos);

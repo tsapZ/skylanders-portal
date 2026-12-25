@@ -1966,7 +1966,7 @@ void RegisterSettingsMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppCont
                                });
   // With the menu open, F4 is read by the menu itself (like B, so unsaved changes are asked about).
   rex::ui::RegisterBind("bind_settings_menu", "F4", "Open or close the settings menu", [] {
-    if (g_menu) return;
+    if (g_menu || !menu_input::KeyboardSteersMenu()) return;  // another player's portal menu is open
     g_opened_by_keyboard = true;
     g_opened_by_device.reset();
     OpenSettingsMenu();

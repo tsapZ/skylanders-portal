@@ -64,6 +64,19 @@ using rex::X_STATUS;
 
 constexpr auto kScriptDevice = static_cast<rex::input::DeviceId>(0x53435200);  // "SCR"
 
+// unplug / plug: each scripted controller's state, the lowest bit "pulled out", above it how often it came back. Every time
+// it is a new device, as with a real one.
+std::array<std::atomic<uint32_t>, 4> g_plugs{};
+rex::input::DeviceId ScriptPad(uint32_t pad) {
+  return static_cast<rex::input::DeviceId>(uint64_t(kScriptDevice) + pad + 16 * (g_plugs[pad & 3].load() >> 1));
+}
+
+// INPUT_SCRIPT_REAL_PADS=1 (input_script.h).
+bool RealPads() {
+  static const char* const env = std::getenv("INPUT_SCRIPT_REAL_PADS");
+  return env && *env == '1';
+}
+
 struct Event {
   enum class Kind {
     kPress,
@@ -74,6 +87,7 @@ struct Event {
     kPoke,
     kRenderDoc,
     kPlayer,
+    kPlug,
     kKey,
     kPlace,
     kRemove,
@@ -360,6 +374,10 @@ bool ParseScript(std::istream& in, std::vector<Event>& events, uint8_t* as_pad =
       e.kind = Event::Kind::kRenderDoc;
       e.frames = 1;
       if (words >> e.frames) ok = e.frames > 0;
+    } else if (cmd == "plug" || cmd == "unplug") {
+      ok = (words >> std::ws).eof();
+      e.kind = Event::Kind::kPlug;
+      e.text = cmd;
     } else if (cmd == "player") {
       ok = bool(words >> e.frames) && e.frames <= 4;
       e.kind = Event::Kind::kPlayer;
@@ -633,16 +651,31 @@ void RunEvent(const Event& e, const std::function<uint64_t()>& guest_frame_count
                 read_only ? " (read-only page)" : "");
   } else if (e.kind == Event::Kind::kRenderDoc) {
     CaptureGuestFrames(e.frames, guest_frame_count);
+  } else if (e.kind == Event::Kind::kPlug) {
+    std::atomic<uint32_t>& plug = g_plugs[e.pad & 3];
+    const bool out = plug.load() & 1;
+    if (e.text == "unplug" && !out) {
+      plug.store(plug.load() | 1);
+      REXLOG_INFO("Input script: controller {} pulled out", e.pad + 1);
+    } else if (e.text == "plug" && out && plug.load() < 30) {
+      // The same player as before: a real one gets the free number again. One that counts as real finds its player by
+      // itself, as the library does it for every controller that comes back.
+      const uint32_t user = skylanders::menu_input::UserOf(ScriptPad(e.pad)), next = plug.load() + 1;
+      if (!RealPads()) {
+        skylanders::menu_input::SetDevicePlayer(static_cast<rex::input::DeviceId>(uint64_t(kScriptDevice) + e.pad + 16 * (next >> 1)), user);
+      }
+      plug.store(next);
+      REXLOG_INFO("Input script: controller {} plugged in again", e.pad + 1);
+    }
   } else if (e.kind == Event::Kind::kPlayer) {
     // The controller `as` points at (controller 1 without one), not always controller 1.
     if (e.frames == 0) {
       // As the players page puts it there (player_menu.cpp Move): guest user 2 with two or three players.
-      skylanders::menu_input::SetDevicePlayer(static_cast<rex::input::DeviceId>(uint64_t(kScriptDevice) + e.pad), 2u, true);
+      skylanders::menu_input::SetDevicePlayer(ScriptPad(e.pad), 2u, true);
       REXLOG_INFO("Input script: controller {} is not playing now", e.pad + 1);
       return;
     }
-    skylanders::menu_input::SetDevicePlayer(static_cast<rex::input::DeviceId>(uint64_t(kScriptDevice) + e.pad),
-                                            e.frames - 1);
+    skylanders::menu_input::SetDevicePlayer(ScriptPad(e.pad), e.frames - 1);
     if (e.pad == 0) {
       REXLOG_INFO("Input script: now playing as player {}", e.frames);
     } else {
@@ -892,7 +925,7 @@ class ScriptInputDriver final : public rex::input::InputDriver {
     // Scripted controllers 2-4 (as <n>) play as players 2-4 from the start; controller 1 keeps the player the menu and
     // `player` give it.
     for (uint32_t i = 1; i < pads_; ++i) {
-      if (used_ >> i & 1) skylanders::menu_input::SetDevicePlayer(DeviceOf(i), i);
+      if ((used_ >> i & 1) && !RealPads()) skylanders::menu_input::SetDevicePlayer(DeviceOf(i), i);
     }
     // Logs, captures and quit fire at their time even while the game polls no input. The thread
     // works on copies and is detached, so it never outlives what it uses.
@@ -914,7 +947,7 @@ class ScriptInputDriver final : public rex::input::InputDriver {
 
   void EnumerateDevices(std::vector<rex::input::DeviceInfo>& out) override {
     for (uint32_t i = 0; i < pads_; ++i) {
-      if (!(used_ >> i & 1)) continue;
+      if (!(used_ >> i & 1) || g_plugs[i & 3].load() & 1) continue;
       rex::input::DeviceInfo info;
       info.id = DeviceOf(i);
       // It plays like an Xbox 360 pad (A/B/X/Y), so the menus draw that pad for it. INPUT_SCRIPT_PAD_NAMES
@@ -923,7 +956,7 @@ class ScriptInputDriver final : public rex::input::InputDriver {
       const std::string kind = PadNameOverride(i + 1);
       info.name = (i == 0 ? std::string("Input script") : "Input script " + std::to_string(i + 1)) + " (" +
                   (kind.empty() ? std::string("Xbox 360 pad") : kind) + ")";
-      info.synthetic = true;
+      info.synthetic = !RealPads();
       out.push_back(info);
     }
   }
@@ -945,12 +978,12 @@ class ScriptInputDriver final : public rex::input::InputDriver {
   }
 
   static rex::input::DeviceId DeviceOf(uint32_t pad) {
-    return static_cast<rex::input::DeviceId>(uint64_t(kScriptDevice) + pad);
+    return ScriptPad(pad);
   }
   // The scripted controller of a device id, or -1 for none of ours.
   int PadOf(rex::input::DeviceId id) const {
-    const uint64_t i = uint64_t(id) - uint64_t(kScriptDevice);
-    return i < pads_ && (used_ >> i & 1) ? int(i) : -1;
+    const uint64_t i = (uint64_t(id) - uint64_t(kScriptDevice)) & 15;
+    return i < pads_ && (used_ >> i & 1) && !(g_plugs[i & 3].load() & 1) && id == ScriptPad(uint32_t(i)) ? int(i) : -1;
   }
 
   // What the script presses right now.
