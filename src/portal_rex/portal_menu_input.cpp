@@ -133,6 +133,28 @@ constexpr size_t kBuiltInActions = 6;  // the ones with a setting of their own h
 
 class MenuInputDriver;
 
+// A controller as it last moved. A change counts as input, not what is down: one that is switched off behind its receiver
+// stands as it was last.
+struct PadMoves {
+  bool known = false;
+  uint16_t buttons = 0;
+  std::array<int, 6> axes{};
+  // Whether it moved since the last call; the first one is a move only with `first`.
+  bool Moved(const X_INPUT_GAMEPAD& pad, bool first) {
+    const std::array<int, 6> at{int(int16_t(pad.thumb_lx)), int(int16_t(pad.thumb_ly)), int(int16_t(pad.thumb_rx)),
+                                int(int16_t(pad.thumb_ry)), int(uint8_t(pad.left_trigger)) * 128,
+                                int(uint8_t(pad.right_trigger)) * 128};
+    bool change = !known || buttons != uint16_t(pad.buttons);
+    for (size_t i = 0; i < at.size(); ++i) change = change || std::abs(at[i] - axes[i]) > 6000;
+    if (!change) return false;
+    const bool counts = known || first;
+    known = true;
+    buttons = uint16_t(pad.buttons);
+    axes = at;
+    return counts;
+  }
+};
+
 struct DeviceRecord {
   MenuInputDriver* driver = nullptr;
   uint32_t ordinal = 0;
@@ -153,6 +175,8 @@ struct DeviceRecord {
   bool motors_on = false;  // the last vibration it got wasn't zero
   bool pressed = false;  // has pressed a button since the game started (FirstPadIsPlayerOne)
   bool in_hand = false;  // has given any input since the game started (NoteInputLocked)
+  PadMoves moves;
+  uint32_t inputs = 0;  // how often it moved, for WatchMenu
   // FirstPadIsPlayerOne moved this pad off player 1 for the pad that pressed first (its id): it plays as that pad's
   // own player, also after SetSlotUsers changes the order.
   std::optional<uint64_t> swapped_for;
@@ -280,6 +304,7 @@ portal::GonePads g_gone_pads;  // what was chosen for the ones that are gone; gu
 // Somebody has it in hand: a button, a trigger or a stick well off its middle. A second controller that lies there and a
 // virtual one nobody uses never get here.
 void NoteInputLocked(DeviceRecord& record, const X_INPUT_GAMEPAD& pad) {
+  if (record.moves.Moved(pad, false)) ++record.inputs;
   if (record.in_hand) return;
   const auto off = [](int axis) { return std::abs(axis) > 12000; };
   record.in_hand = uint16_t(pad.buttons) != 0 || uint8_t(pad.left_trigger) > 60 || uint8_t(pad.right_trigger) > 60 ||
@@ -299,11 +324,9 @@ struct MenuSteering {
   DeviceId opener{};
   bool keyboard = false;
   // WatchMenu's.
-  struct Pad {
-    uint16_t buttons = 0;
-    std::array<int, 6> axes{};
-  };
-  std::unordered_map<uint64_t, Pad> pads;  // as they last moved, by device
+  std::unordered_map<uint64_t, PadMoves> pads;  // its player's
+  std::unordered_map<uint64_t, uint32_t> inputs;  // the others' DeviceRecord::inputs, the keyboard's while it plays on
+  std::optional<Clock::time_point> others_used;   // when one of them did something last
   std::unordered_map<uint64_t, Clock::time_point> closing;  // since when somebody else's holds B
   std::optional<Clock::time_point> used, alone;  // the player did something last; the controller is gone since
   bool may_close = false;
@@ -1607,16 +1630,21 @@ MenuWatch WatchMenu(bool used, Clock::time_point now) {
   const bool keys = used && KeyboardSteersMenu();
   const bool alone = MenuLeftAlone(menu.user, menu.opener);
   std::vector<std::pair<MenuInputDriver*, DeviceId>> own, others;
-  bool all_stand = true, in_hand = false, keys_play = false;
+  bool all_stand = true, in_hand = false;
   {
     std::lock_guard lock(g_mutex);
+    const auto note = [&](DeviceId id, const DeviceRecord& record) {
+      const auto [it, first] = menu.inputs.try_emplace(uint64_t(id), record.inputs);
+      if (!first && std::exchange(it->second, record.inputs) != record.inputs) menu.others_used = now;
+    };
     const auto pads = MenuPadsLocked(menu.user, menu.opener);
     for (const DeviceId id : pads) own.emplace_back(g_devices[uint64_t(id)].driver, id);
     for (const DeviceId id : g_connected) {
       const DeviceRecord& record = g_devices[uint64_t(id)];
-      keys_play = keys_play || (record.keyboard && !MenuHidesLocked(record));
+      if (record.keyboard && !MenuHidesLocked(record)) note(id, record);
       if (!record.driver || record.keyboard || !record.driver->pollable() || GuestMutedLocked(record)) continue;
       if (std::find(pads.begin(), pads.end(), id) != pads.end() || GuestPadGone(uint32_t(id))) continue;
+      note(id, record);
       others.emplace_back(record.driver, id);
     }
     // The others play on behind a menu that is only this player's (SetMenuOwner), so B is a move of theirs there.
@@ -1625,17 +1653,7 @@ MenuWatch WatchMenu(bool used, Clock::time_point now) {
   bool moved = keys || !menu.used;
   for (const auto& [driver, id] : own) {
     const auto pad = driver->Poll(id, true);
-    if (!pad) continue;
-    const std::array<int, 6> axes{int(int16_t(pad->thumb_lx)), int(int16_t(pad->thumb_ly)), int(int16_t(pad->thumb_rx)),
-                                  int(int16_t(pad->thumb_ry)), int(uint8_t(pad->left_trigger)) * 128,
-                                  int(uint8_t(pad->right_trigger)) * 128};
-    const auto [it, first] = menu.pads.try_emplace(uint64_t(id));
-    // A change counts, not what is down: a controller that is switched off behind its receiver stands as it was last.
-    bool change = first || it->second.buttons != uint16_t(pad->buttons);
-    for (size_t i = 0; i < axes.size(); ++i) change = change || std::abs(axes[i] - it->second.axes[i]) > 6000;
-    if (!change) continue;
-    it->second = {uint16_t(pad->buttons), axes};
-    moved = true;
+    if (pad && menu.pads[uint64_t(id)].Moved(*pad, true)) moved = true;
   }
   if (moved) {
     menu.used = now;
@@ -1649,7 +1667,8 @@ MenuWatch WatchMenu(bool used, Clock::time_point now) {
   MenuWatch watch;
   watch.left = menu.alone && now - *menu.alone >= kMenuLeft;
   watch.may_close = now - *menu.used >= kMenuIdle;
-  watch.quiet = !all_stand && (keys_play || !others.empty()) && now - *menu.used >= kMenuQuiet;
+  // Only for somebody who really plays: one person who reads for a while keeps it, also with a second controller there.
+  watch.quiet = !all_stand && now - *menu.used >= kMenuQuiet && menu.others_used && now - *menu.others_used < kMenuQuiet;
   for (const auto& [driver, id] : others) {
     const auto pad = watch.may_close && all_stand ? driver->Poll(id, true) : std::nullopt;
     if (!pad || !(uint16_t(pad->buttons) & rex::input::X_INPUT_GAMEPAD_B)) {
