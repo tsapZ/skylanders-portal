@@ -182,6 +182,11 @@ int main() {
     CHECK(late.Join({}) && late.Joined() && one.LockNotes({}) && !one.Alone());
     one.UnlockNotes();
     CHECK(!FiguresFolderUse(p.figures / "not there").Joined());
+    // A folder made after the game's start: the next try has it.
+    FiguresFolderUse early(p.figures / "made later");
+    CHECK(!early.Joined() && !early.Join(std::chrono::milliseconds(0)));
+    fs::create_directories(p.figures / "made later");
+    CHECK(early.Join(std::chrono::milliseconds(0)) && early.Joined());
     CHECK(!FiguresFolderUse(fs::path()).Joined());
   }
 
