@@ -408,6 +408,29 @@ void TestVersionsApart() {
   CHECK(shown.empty());  // the character says it
   RunState there = ViewOf(WholeOf(s, sa), giants);
   CHECK(ListHas(there.open, "Spyro") && !VersionFell(there, giants, "Spyro (Series 2)") && VersionFell(there, giants, "Spyro"));
+
+  // The last version of an older game can fall in a newer one: gone in both, or the older game's run could never be lost.
+  RunState late;
+  late.nuzlocke = true;
+  late.open = "Spyro";
+  for (const std::string& other : second) CHECK(FallVersion(late, giants, "Spyro", other, {}, 0, false));
+  CHECK(RunLost(late));
+  RunState older = ViewOf(WholeOf(late, giants), sa), newer = ViewOf(WholeOf(late, giants), "Swap Force");
+  older.nuzlocke = newer.nuzlocke = true;
+  CHECK(!ListHas(older.open, "Spyro") && ListHas(older.fallen, "Spyro") && RunLost(older));
+  CHECK(ListHas(newer.open, "Spyro") && !RunLost(newer));  // Swap Force has more of them
+  // With the last one of all games the character is gone as without the switch.
+  RunState last;
+  last.nuzlocke = true;
+  last.open = "Spyro;Bash";
+  for (const std::string& other : LivesIn("Imaginators", "Spyro")) FallVersion(last, "Imaginators", "Spyro", other, {}, 0, false);
+  CHECK(last.away.empty() && WholeOf(last, "Imaginators").open == "Bash" && ListHas(last.fallen, "Spyro"));
+  // Fallen in one game only: the others keep all of them.
+  RunState one;
+  one.nuzlocke = true;
+  one.open = "Spyro";
+  for (const std::string& other : second) FallVersion(one, giants, "Spyro", other, {}, 0, true);
+  CHECK(RunLost(one) && one.away == "Giants/Spyro" && ListHas(ViewOf(WholeOf(one, giants), sa).open, "Spyro"));
 }
 
 // The profile's game mode file.

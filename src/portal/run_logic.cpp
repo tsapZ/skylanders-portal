@@ -693,14 +693,41 @@ std::string LifeOf(const SkylanderInfo& sky) {
   return DisplayName(sky.name);
 }
 
+namespace {
+
+// Every life, its character and the first game with a figure of it. Made once: CharacterName and LifeOf go through the
+// catalog, and the menu's page "Game mode" asks for the fallen versions in every frame.
+struct Life {
+  std::string name, character;
+  int home;
+};
+const std::vector<Life>& Lives() {
+  static const std::vector<Life> lives = [] {
+    std::vector<Life> out;
+    for (const SkylanderInfo& sky : AllSkylanders()) {
+      const int home = GameRank(sky.game);
+      if (home < 0 || !IsRunCharacter(sky)) continue;
+      const std::string_view character = CharacterName(sky);
+      std::string name = LifeOf(sky);
+      const auto same = std::find_if(out.begin(), out.end(), [&](const Life& l) { return l.name == name && l.character == character; });
+      if (same != out.end()) {
+        same->home = std::min(same->home, home);
+      } else {
+        out.push_back({std::move(name), std::string(character), home});
+      }
+    }
+    return out;
+  }();
+  return lives;
+}
+
+}  // namespace
+
 std::vector<std::string> LivesIn(std::string_view game, std::string_view character) {
   std::vector<std::string> out;
   const int rank = GameRank(game);
-  for (const SkylanderInfo& sky : AllSkylanders()) {
-    const int home = GameRank(sky.game);
-    if (home < 0 || home > rank || !IsRunCharacter(sky) || CharacterName(sky) != character) continue;
-    std::string life = LifeOf(sky);
-    if (std::find(out.begin(), out.end(), life) == out.end()) out.push_back(std::move(life));
+  for (const Life& life : Lives()) {
+    if (life.home <= rank && life.character == character) out.push_back(life.name);
   }
   return out;
 }
@@ -735,14 +762,9 @@ std::vector<std::string> FallenVersions(const RunState& state, std::string_view 
     if (slash == std::string::npos) continue;
     std::string life = item.substr(slash + 1);
     if (!VersionFell(state, game, life) || std::find(out.begin(), out.end(), life) != out.end()) continue;
-    const SkylanderInfo* sky = nullptr;
-    for (const SkylanderInfo& other : AllSkylanders()) {
-      if (IsRunCharacter(other) && LifeOf(other) == life) {
-        sky = &other;
-        break;
-      }
-    }
-    if (!sky || !ListHas(state.fallen, CharacterName(*sky))) out.push_back(std::move(life));
+    const std::vector<Life>& lives = Lives();
+    const auto known = std::find_if(lives.begin(), lives.end(), [&](const Life& l) { return l.name == life; });
+    if (known == lives.end() || !ListHas(state.fallen, known->character)) out.push_back(std::move(life));
   }
   return out;
 }
@@ -752,9 +774,30 @@ bool FallVersion(RunState& state, std::string_view game, std::string_view charac
   if (!state.nuzlocke || life.empty() || !ListHas(state.open, character) || VersionFell(state, game, life)) return false;
   state.versions = ListAdd(state.versions, std::string(here ? game : std::string_view()) + "/" + std::string(life));
   AddGrave(state, life, place, level);
-  const std::vector<std::string> lives = LivesIn(game, character);
-  if (std::all_of(lives.begin(), lives.end(), [&](const std::string& other) { return VersionFell(state, game, other); })) {
-    Fall(state, character, {}, 0, game);
+  // Every game without a version left has lost the character, also when the last one fell in another game: it would stand in
+  // the run there with nobody to put on, and that run could never be lost.
+  std::vector<std::string_view> gone;
+  bool everywhere = true;
+  for (const std::string_view other : kGameOrder) {
+    const std::vector<std::string> lives = LivesIn(other, character);
+    if (lives.empty()) continue;  // not a Skylander of that game
+    if (std::all_of(lives.begin(), lives.end(), [&](const std::string& l) { return VersionFell(state, other, l); })) {
+      gone.push_back(other);
+    } else {
+      everywhere = false;
+    }
+  }
+  if (everywhere && !gone.empty()) {
+    Fall(state, character);  // none left in any game
+    return true;
+  }
+  for (const std::string_view other : gone) {
+    const std::string item = std::string(other) + "/" + std::string(character);
+    if (other == game) {
+      Fall(state, character, {}, 0, game);
+    } else if (!ListHas(state.away, item)) {
+      state.away = ListAdd(state.away, item);
+    }
   }
   return true;
 }

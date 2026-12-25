@@ -225,7 +225,7 @@ bool VersionFellHere(const RunState& state, std::string_view game, std::string_v
 // The versions that fell on their own, as `game` sees it, without those of a character that is in `fallen`.
 std::vector<std::string> FallenVersions(const RunState& state, std::string_view game);
 // `life`, a version of `character`, fell: only that one is gone, in `game` (`here`) or in all six. The last one `game` can
-// use takes the character with it, in `game` only: a later game has more versions. False when it wasn't in the run.
+// use takes the character with it, in every game without a version left: a later one has more. False when it wasn't in the run.
 bool FallVersion(RunState& state, std::string_view game, std::string_view character, std::string_view life,
                  std::string_view place, uint32_t level, bool here);
 // The run as `game` sees it: who fell only there is fallen, who fell only elsewhere is in the run. And back, for the file.
