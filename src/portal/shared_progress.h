@@ -1,21 +1,25 @@
 #pragma once
 
-// Shared progress: all versions of one Skylander (Series 1 and 2, LightCore, Legendary, ...) have the same level, gold and
-// upgrade path and the upgrades they have in common. The plain part, figure bytes in and figure bytes out: it opens no
+// Shared progress: all versions of one Skylander (Series 1 and 2, LightCore, Legendary, ...) have the same level, gold,
+// basic upgrades and Heroic Challenges; each picks and buys its own upgrade path. The plain part, figure bytes in and figure bytes out: it opens no
 // file, knows no portal and is not wired into the games yet.
 //
 // Shared, and how two figures come together:
 //   - XP: the higher total. It never goes down in play.
 //   - Gold: the first time the higher amount, after that what each figure gained or spent since the last merge. The higher
 //     amount every time would give back what was just spent.
-//   - Path: the one a figure changed to since the last merge, else the one the versions had. The first time the one of the
-//     figure with the most XP: Spyro's Adventure never lets go of a path, so a figure hardly played must not turn the
-//     one the player has raised.
-//   - Upgrades: every one any of them has, both paths' (the figure has bits for the path not chosen).
+//   - Upgrades: every basic one any of them has, and the Soul Gem's.
+//   - Path and the upgrades on it: each version's own, bought with the gold they share (the players' wish, 2026-12-25: the
+//     versions' Wow Pows go with different paths). SharedRules::one_path shares them too: then the path is the one a figure
+//     changed to since the last merge, else the one the versions had, the first time the one of the figure with the most XP
+//     (Spyro's Adventure never lets go of a path, so a figure hardly played must not turn the one the player has raised),
+//     and its upgrades are all that any of them has, both paths'.
+//   - Heroic Challenges: every one of Spyro's Adventure's 32 that any of them has done, a bit each. Giants keeps its own
+//     somewhere else on the figure, not found yet: those stay each figure's own.
 //   - Wow Pow: only between figures of one year, as each year's figure has its own (Spyro's Series 2 "Fireslam", Series 3
 //     "Magical Worm"; read from the games' character files 2026-12-24: twelve characters have two or three).
-// Everything else on a figure stays its own: hat, nickname (SharedRules), owner, play time, dates, Heroic Challenges, hero
-// points, the element collection and the accolade rank.
+// Everything else on a figure stays its own: hat, nickname (SharedRules), owner, play time, dates, hero points, the element
+// collection and the accolade rank.
 
 #include <array>
 #include <cstddef>
@@ -27,7 +31,7 @@
 
 namespace skylanders::portal {
 
-// Two questions the players may still answer otherwise, one switch each: change the value here, and the help text in
+// Questions the players may still answer otherwise, one switch each: change the value here, and the help text in
 // portal_rex/shared_progress_play.cpp says what it says.
 struct SharedRules {
   // SuperChargers' eight remakes with a moveset of their own (Super Shot Stealth Elf, Hurricane Jet-Vac, ...: the table in
@@ -36,6 +40,8 @@ struct SharedRules {
   bool remakes_are_versions = false;
   // Hat and nickname. false: each figure keeps its own. true: the one changed last goes to all versions.
   bool hat_and_nickname = false;
+  // The upgrade path. false: each figure has its own and buys the upgrades on it. true: one for all versions.
+  bool one_path = false;
 };
 inline constexpr SharedRules kSharedRules{};
 
@@ -55,10 +61,11 @@ struct SharedLook {
 struct SharedProgress {
   uint32_t xp = 0;  // all games' parts together
   uint16_t gold = 0;
-  uint8_t path = 0;         // 0 none chosen yet, 1 the first, 2 the second
+  uint8_t path = 0;         // 0 none chosen yet, 1 the first, 2 the second; the group's is 0 without SharedRules::one_path
   uint16_t upgrades = 0;    // the basic ones and the Soul Gem, as the game's upgrade bits
   std::array<uint8_t, 2> path_upgrades{};  // each path's, from bit 0
   uint16_t wow_pows = 0;    // bit n: the Wow Pow of the figures of year n (0 Spyro's Adventure, 1 Giants, ...)
+  uint32_t heroic = 0;      // Spyro's Adventure's Heroic Challenges, a bit each; 0 for a later Skylander
   SharedLook look;
 
   bool operator==(const SharedProgress&) const = default;
@@ -105,6 +112,9 @@ struct SharedMember {
 // shared progress back. So does one with the same XP (all are at a level cap) that has less play time, less gold or fewer
 // upgrades than then, and no new upgrade: an older file, not one that spent something. Less play time alone says nothing:
 // Spyro's Adventure starts it anew on a figure it sees for the first time.
+//
+// Its own path a figure gets back too, from `seen`: no game takes one away but by a reset. Only a Skylander started over
+// (kGivesNothing, and the shared XP is less than it has) begins without one, as the gold for it isn't spent any more.
 //
 // The values go into every whole save area, the older one too, so whichever the game takes holds them, and all of the
 // area's checksums are made new. An area that isn't whole stays as it is. A figure that needs the second pair of areas

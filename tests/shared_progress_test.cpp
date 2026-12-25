@@ -83,6 +83,7 @@ struct Save {
   uint32_t bits = 0;  // the fourteen upgrade bits
   uint32_t giants_xp = 0;
   uint32_t swap_force_xp = 0;
+  uint32_t heroic = 0x20;  // Heroic Challenges
 };
 
 // Marks for everything that is a figure's own, so a merge that touches it shows.
@@ -102,7 +103,8 @@ void PutMain(FigureData& d, uint8_t start, uint8_t sequence, const Save& s, bool
   a[0x18] = 0x55;          // owner
   a[0x20] = 'A';           // nickname
   a[0x40] = 30;            // last placed
-  a[0x46] = 0x20;          // Heroic Challenges
+  Put16(&a[0x46], s.heroic);
+  Put16(&a[0x48], s.heroic >> 16);
   Put16(&a[0x4A], 77);     // hero points
   Put16(&a[0x0A], MainTail(a));
   Put16(&a[0x0C], FigureCrc16(a.data() + 0x10, 0x30));
@@ -170,6 +172,7 @@ SharedProgress Read(const FigureData& d) {
 }
 
 constexpr uint16_t kSpyro = 16, kSeries2 = 0x1801, kSeries3 = 0x2805;
+constexpr SharedRules kOnePath{.one_path = true};
 
 }  // namespace
 
@@ -216,7 +219,7 @@ int main() {
     std::vector<SharedMember> m = {Of(Old(kSpyro, 0, {5000, 9000, 0x004})),
                                    Of(Later(kSpyro, kSeries2, {33000, 200, 0x24B, 30000}))};
     const FigureData old_before = m[0].data;
-    const auto shared = MergeSharedProgress(m);
+    const auto shared = MergeSharedProgress(m, std::nullopt, std::nullopt, kOnePath);
     REQUIRE_OR_RETURN(shared.has_value());
     CHECK(shared->xp == 63000 && shared->gold == 9000 && shared->path == 2);
     CHECK(shared->upgrades == 0x20C && shared->path_upgrades[1] == 1 && shared->path_upgrades[0] == 0);
@@ -258,11 +261,11 @@ int main() {
 
     // Twice changes nothing more, with what the first one returned and without.
     std::vector<SharedMember> again = m;
-    CHECK(MergeSharedProgress(again, shared) == shared);
+    CHECK(MergeSharedProgress(again, shared, std::nullopt, kOnePath) == shared);
     CHECK(!again[0].changed && !again[1].changed);
     CHECK(again[0].data == m[0].data && again[1].data == m[1].data);
     std::vector<SharedMember> anew = {Of(m[0].data), Of(m[1].data)};
-    CHECK(MergeSharedProgress(anew) == shared);
+    CHECK(MergeSharedProgress(anew, std::nullopt, std::nullopt, kOnePath) == shared);
     CHECK(!anew[0].changed && !anew[1].changed);
   }
 
@@ -334,11 +337,92 @@ int main() {
     CHECK(Read(m[0].data) == *shared && Read(m[1].data) == *shared);
   }
 
-  // Two paths: the played figure's first, neither's upgrades are lost, and a path changed later goes to the others.
+  // Each version its own path: neither gets the other's, both have the basic upgrades, and what one spends on its path is
+  // spent for all.
+  {
+    std::vector<SharedMember> m = {Of(Later(kSpyro, kSeries2, {33000, 5000, 0x001 | 0x004 | 0x040})),
+                                   Of(Later(kSpyro, kSeries3, {6000, 0, 0x003 | 0x008}, 9)), Of(Old(kSpyro, 0, {100, 0, 0}, 10))};
+    const auto bits = [&](size_t i) { return ParseFigureStats(m[i].data)->upgrades; };
+    auto shared = MergeSharedProgress(m, std::nullopt, 1);
+    REQUIRE_OR_RETURN(shared.has_value());
+    CHECK(shared->path == 0 && shared->path_upgrades[0] == 0 && shared->path_upgrades[1] == 0 && shared->upgrades == 0x00C);
+    CHECK(bits(0) == (0x001 | 0x00C | 0x040) && bits(1) == (0x003 | 0x00C) && bits(2) == 0x00C);
+    m[1].data = Later(kSpyro, kSeries3, {33000, 1500, 0x003 | 0x00C | 0x0C0}, 9);  // two on its path for 3500
+    shared = MergeSharedProgress(m, shared, 1);
+    REQUIRE_OR_RETURN(shared.has_value());
+    CHECK(shared->gold == 1500 && Read(m[0].data).gold == 1500 && Read(m[2].data).gold == 1500);
+    CHECK(bits(0) == (0x001 | 0x00C | 0x040) && bits(1) == (0x003 | 0x00C | 0x0C0) && bits(2) == 0x00C);
+    CHECK(MergeSharedProgress(m, shared) == shared && !m[0].changed && !m[1].changed && !m[2].changed);
+
+    // Reset in the game: it gets its own path back with the rest. The same when another version is put on in between, while
+    // its own bytes stay (on_portal, as ShareInto does it).
+    const std::vector<SharedMember> before = m;
+    m[1].data = Later(kSpyro, kSeries3, {0, 0, 0, 0, 0, 0}, 9);
+    CHECK(MergeSharedProgress(m, shared) == shared);
+    CHECK(m[1].changed && Read(m[1].data) == Read(before[1].data));
+    m[1] = before[1];
+    m[1].data = Later(kSpyro, kSeries3, {0, 0, 0, 0, 0, 0}, 9);
+    m[1].on_portal = true;
+    CHECK(MergeSharedProgress(m, shared) == shared && !m[1].changed);
+    m[1].on_portal = false;
+    CHECK(MergeSharedProgress(m, shared) == shared);
+    CHECK(m[1].changed && Read(m[1].data) == Read(before[1].data));
+
+    // Changed to the other path in a later game: its own, and what it had bought on the first one stays.
+    m = before;
+    m[0].data = Later(kSpyro, kSeries2, {33000, 1500, 0x003 | 0x00C | (1 << 11)});
+    shared = MergeSharedProgress(m, shared, 0);
+    REQUIRE_OR_RETURN(shared.has_value());
+    CHECK(Read(m[0].data).path == 2 && Read(m[0].data).path_upgrades[0] == 1 && Read(m[1].data).path_upgrades[1] == 3);
+
+    // Started over from a fresh figure: the others give nothing and lose their paths. Taken from one with as much XP: they keep
+    // them.
+    SharedProgress nothing;
+    nothing.xp = kGivesNothing;
+    for (const uint32_t xp : {0u, 33000u}) {
+      m = before;
+      m[2].data = Old(kSpyro, 0, {xp, 0, 0}, 10);
+      m[2].seen = Read(m[2].data);
+      m[0].seen = m[1].seen = nothing;
+      const auto over = MergeSharedProgress(m, Read(m[2].data));
+      REQUIRE_OR_RETURN(over.has_value());
+      CHECK(over->xp == xp && over->upgrades == 0);
+      CHECK(bits(0) == (xp ? 0x041u : 0u) && bits(1) == (xp ? 0x0C3u : 0u) && bits(2) == 0);
+    }
+  }
+
+  // Heroic Challenges: every one any of the versions has done, none is lost by an older file; a later Skylander's bytes there
+  // aren't touched.
+  {
+    std::vector<SharedMember> m = {Of(Old(kSpyro, 0, {500, 0, 0, 0, 0, 0x80000001})),
+                                   Of(Later(416, 0, {900, 0, 0, 0, 0, 0x00000102}, 9)),
+                                   Of(CreateBlankFigure(kSpyro, kSeries2, {5, 6, 7, 8}))};
+    auto shared = MergeSharedProgress(m);
+    REQUIRE_OR_RETURN(shared.has_value());
+    CHECK(shared->heroic == 0x80000103);
+    for (const SharedMember& x : m) {
+      CHECK(Read(x.data).heroic == 0x80000103);
+      CHECK(MainWhole(x.data, 0x24));
+    }
+    CHECK(MainWhole(m[0].data, 0x08) && Get16(&Plain<0x70>(m[0].data, 0x08)[0x46]) == 0x103);
+    CHECK(Get16(&Plain<0x70>(m[0].data, 0x24)[0x4A]) == 77);  // hero points, right behind them
+    m[0].data = Old(kSpyro, 0, {600, 0, 0, 0, 0, 0x80000107});
+    shared = MergeSharedProgress(m, shared, 0);
+    REQUIRE_OR_RETURN(shared.has_value());
+    CHECK(shared->heroic == 0x80000107 && Read(m[1].data).heroic == 0x80000107);
+    std::vector<SharedMember> later = {Of(Later(100, 0x1000, {500, 0, 0, 0, 0, 1})), Of(Later(100, 0x1206, {900, 0, 0, 0, 0, 2}, 9))};
+    const auto jet_vac = MergeSharedProgress(later);
+    REQUIRE_OR_RETURN(jet_vac.has_value());
+    CHECK(jet_vac->xp == 900 && jet_vac->heroic == 0);
+    CHECK(later[0].changed && Plain<0x70>(later[0].data, 0x24)[0x46] == 1 && Plain<0x70>(later[1].data, 0x24)[0x46] == 2);
+  }
+
+  // SharedRules::one_path, two paths: the played figure's first, neither's upgrades are lost, and a path changed later goes
+  // to the others.
   {
     std::vector<SharedMember> m = {Of(Later(kSpyro, kSeries2, {9000, 0, 0x001 | 0x0C0})),
                                    Of(Later(kSpyro, kSeries2, {6000, 0, 0x003 | 0x040}, 9))};
-    auto shared = MergeSharedProgress(m, std::nullopt, 1);
+    auto shared = MergeSharedProgress(m, std::nullopt, 1, kOnePath);
     REQUIRE_OR_RETURN(shared.has_value());
     CHECK(shared->path == 2 && shared->path_upgrades[0] == 3 && shared->path_upgrades[1] == 1);
     for (const SharedMember& x : m) {
@@ -350,12 +434,12 @@ int main() {
     // Without knowing which was played: the one with more XP.
     std::vector<SharedMember> unknown = {Of(Later(kSpyro, kSeries2, {6000, 0, 0x003 | 0x040}, 9)),
                                          Of(Later(kSpyro, kSeries2, {9000, 0, 0x001 | 0x0C0}))};
-    const auto by_xp = MergeSharedProgress(unknown);
+    const auto by_xp = MergeSharedProgress(unknown, std::nullopt, std::nullopt, kOnePath);
     REQUIRE_OR_RETURN(by_xp.has_value());
     CHECK(by_xp->path == 1);
     // Changed in a game on the first one, while the other one is named as played.
     m[0].data = Later(kSpyro, kSeries2, {9000, 0, 0x001 | 0x0C0 | (1 << 11)});
-    shared = MergeSharedProgress(m, shared, 1);
+    shared = MergeSharedProgress(m, shared, 1, kOnePath);
     REQUIRE_OR_RETURN(shared.has_value());
     CHECK(shared->path == 1 && shared->path_upgrades[0] == 3 && shared->path_upgrades[1] == 1);
     CHECK(Read(m[1].data).path == 1);
@@ -389,10 +473,11 @@ int main() {
     CHECK(m[0].changed);
     const auto stats = ParseFigureStats(m[0].data);
     REQUIRE_OR_RETURN(stats.has_value());
-    CHECK(stats->level == 20 && stats->gold == 40 && stats->upgrades == 0x1FD);
+    CHECK(stats->level == 20 && stats->gold == 40 && stats->upgrades == 0x03C);  // the path is its own
     CHECK(MainWhole(m[0].data, 0x24) && ExtraWhole(m[0].data, 0x2D));
 
-    std::vector<SharedMember> nothing = {Of(CreateBlankFigure(kSpyro, kSeries2, {5, 6, 7, 8})), Of(Old(kSpyro, 0, {}))};
+    std::vector<SharedMember> nothing = {Of(CreateBlankFigure(kSpyro, kSeries2, {5, 6, 7, 8})),
+                                         Of(Old(kSpyro, 0, {0, 0, 0, 0, 0, 0}))};
     CHECK(MergeSharedProgress(nothing).has_value());
     CHECK(!nothing[0].changed && !nothing[1].changed);
     std::vector<SharedMember> blank = {Of(CreateBlankFigure(kSpyro, 0, {5, 6, 7, 8}))};
@@ -403,7 +488,7 @@ int main() {
   {
     std::vector<SharedMember> m = {Of(Later(1005, 0x2000, {100, 0, 0x001 | 0x060 | 0x100})),
                                    Of(Later(1005, 0x2402, {200, 0, 0x003 | 0x020 | 0x080}, 9))};
-    const auto shared = MergeSharedProgress(m, std::nullopt, 1);
+    const auto shared = MergeSharedProgress(m, std::nullopt, 1, kOnePath);
     REQUIRE_OR_RETURN(shared.has_value());
     CHECK(shared->path == 2 && shared->path_upgrades[0] == 3 && shared->path_upgrades[1] == 1 && shared->upgrades == 0x80);
     CHECK(ParseFigureStats(m[0].data)->upgrades == (0x003 | 0x020 | 0x080 | 0x100 | (3 << 11)));
@@ -412,7 +497,7 @@ int main() {
 
   // SharedRules::remakes_are_versions: Super Shot Stealth Elf with Stealth Elf, level and gold only.
   {
-    constexpr SharedRules kWithRemakes{.remakes_are_versions = true};
+    constexpr SharedRules kWithRemakes{.remakes_are_versions = true, .one_path = true};
     CHECK(SharedCharacter(3415, kWithRemakes) == std::optional<uint16_t>(26));
     CHECK(SharedCharacter(3417, kWithRemakes) == std::optional<uint16_t>(3012));
     CHECK(SharedCharacter(16, kWithRemakes) == std::optional<uint16_t>(16));

@@ -21,6 +21,8 @@ namespace {
 //   extra (blocks 0x11 or 0x2D on, 4 data blocks): +0x00 its checksum (over all 4 with 06 01 in its place; found over the
 //     test copies of all games' figures 2026-12-24, traps have another layout), +0x02 sequence, +0x03 u16 XP (Giants'
 //     part), +0x06 upgrade bits 10-13 in its bits 0-3, +0x08 u32 XP (Swap Force's part)
+//   Heroic Challenges: main +0x46 u32, a bit for each of Spyro's Adventure's 32 (it loads them at 8275A8C8 and saves them at
+//     8275AC68; the bonuses are added up from the bits each time)
 //   the hats: main +0x14, extra +0x05, +0x0C, +0x0E; the nickname: main, blocks 2 and 3
 constexpr size_t kMainBlocks = 7;
 constexpr size_t kExtraBlocks = 4;
@@ -33,6 +35,7 @@ constexpr size_t kExtraSequence = 0x02;
 constexpr uint32_t kAdventureXp = 33000;
 constexpr uint32_t kGiantsXp = 63500;
 
+constexpr size_t kHeroic = 0x46;
 constexpr size_t kMainHat = 0x14;
 constexpr std::array<size_t, 3> kExtraHats = {0x05, 0x0C, 0x0E};
 constexpr size_t kNickname = 0x20;
@@ -199,6 +202,12 @@ Layout LayoutOf(uint16_t id) {
   return half ? Layout{5, 2} : Layout{6, 3};
 }
 
+// Whether the figure is one of Spyro's Adventure's Skylanders, whose challenges these are.
+bool HasHeroic(const FigureData& data) {
+  const auto character = SharedCharacter(ReadFigureId(data), SharedRules{});
+  return character && *character < 32;
+}
+
 struct Figure {
   Pair<kMainBlocks> main;
   Pair<kExtraBlocks> extra;
@@ -232,6 +241,7 @@ SharedProgress ProgressOf(const FigureData& data, const Figure& figure, const Sh
   const size_t chosen = out.path == 2 ? 1 : 0;
   out.path_upgrades[chosen] = uint8_t((bits >> layout.path_bit) & layout.PathMask());
   out.path_upgrades[1 - chosen] = uint8_t((bits >> kAlternateBit) & layout.PathMask());
+  if (HasHeroic(data)) out.heroic = U32(&main[kHeroic]);
   if ((bits >> kWowPowBit) & 1) out.wow_pows = uint16_t(1 << (ReadFigureVariant(data) >> kYearShift));
   if (rules.hat_and_nickname) {
     out.look.hats[0] = main[kMainHat];
@@ -241,8 +251,10 @@ SharedProgress ProgressOf(const FigureData& data, const Figure& figure, const Sh
   return out;
 }
 
-// What the figure with `has` on it holds of `shared`: only its own year's Wow Pow, and a remake its own upgrades.
-SharedProgress OwnPart(const SharedProgress& shared, const FigureData& data, const SharedProgress& has, bool remake) {
+// What the figure with `has` on it holds of `shared`: only its own year's Wow Pow, its own path (`path`) and the upgrades on
+// it, and a remake its own upgrades.
+SharedProgress OwnPart(const SharedProgress& shared, const FigureData& data, const SharedProgress& has,
+                       const SharedProgress& path, bool remake, const SharedRules& rules) {
   SharedProgress own = shared;
   if (remake) {
     own = has;
@@ -252,6 +264,10 @@ SharedProgress OwnPart(const SharedProgress& shared, const FigureData& data, con
     return own;
   }
   own.wow_pows &= uint16_t(1 << (ReadFigureVariant(data) >> kYearShift));
+  if (!rules.one_path) {
+    own.path = path.path;
+    own.path_upgrades = path.path_upgrades;
+  }
   return own;
 }
 
@@ -281,6 +297,7 @@ bool Write(FigureData& data, const Figure& figure, const SharedProgress& own, co
     area[0x02] = uint8_t(adventure >> 16);
     Put16(&area[0x03], own.gold);
     Put16(&area[0x10], uint16_t((U16(&area[0x10]) & ~mask1) | bits1));
+    if (HasHeroic(data)) Put32(&area[kHeroic], own.heroic);
     if (!figure.extra.blank || make_extra) area[0x16] |= 1;
     if (rules.hat_and_nickname) {
       area[kMainHat] = own.look.hats[0];
@@ -345,6 +362,7 @@ std::optional<uint16_t> SharedCharacter(uint16_t id, const SharedRules& rules) {
 
 bool HasAll(const SharedProgress& p, const SharedProgress& of) {
   return p.xp >= of.xp && (p.upgrades & of.upgrades) == of.upgrades && (p.wow_pows & of.wow_pows) == of.wow_pows &&
+         (p.heroic & of.heroic) == of.heroic &&
          (p.path_upgrades[0] & of.path_upgrades[0]) == of.path_upgrades[0] &&
          (p.path_upgrades[1] & of.path_upgrades[1]) == of.path_upgrades[1];
 }
@@ -386,6 +404,10 @@ std::optional<SharedProgress> MergeSharedProgress(std::span<SharedMember> member
   if (!any || !character) return std::nullopt;
 
   SharedProgress shared = group.value_or(SharedProgress{});
+  if (!rules.one_path) {
+    shared.path = 0;
+    shared.path_upgrades = {};
+  }
   int64_t gold = shared.gold;
   uint32_t most_gold = std::max<uint32_t>(kMaxFigureGold, shared.gold);  // an edited figure may hold more
   // A path changed since the last merge goes before the one they had, the figure just played before the others.
@@ -414,6 +436,8 @@ std::optional<SharedProgress> MergeSharedProgress(std::span<SharedMember> member
     if (level_only(i)) continue;
     shared.upgrades |= p.upgrades;
     shared.wow_pows |= p.wow_pows;
+    shared.heroic |= p.heroic;
+    if (!rules.one_path) continue;
     for (size_t k = 0; k < 2; ++k) shared.path_upgrades[k] |= p.path_upgrades[k];
     if (p.path) {
       std::optional<size_t>& pick = known && p.path != m.seen->path ? changed_path : first_path;
@@ -437,12 +461,25 @@ std::optional<SharedProgress> MergeSharedProgress(std::span<SharedMember> member
     shared.look = has[*first_look].look;
   }
 
+  // Each figure's own path. No game takes one away but by a reset, and then the figure gets it back; one started over has none.
+  std::vector<SharedProgress> path = has;
+  for (size_t i = 0; i < members.size() && !rules.one_path; ++i) {
+    const std::optional<SharedProgress>& seen = members[i].seen;
+    if (!seen || members[i].state != SharedState::kOk) continue;
+    if (seen->xp == kGivesNothing) {
+      if (shared.xp < has[i].xp) path[i] = SharedProgress{};
+      continue;
+    }
+    if (!path[i].path) path[i].path = seen->path;
+    for (size_t k = 0; k < 2; ++k) path[i].path_upgrades[k] |= seen->path_upgrades[k];
+  }
+
   // Everything is made before anything is handed back, so a failure leaves all of them as they were.
   std::vector<std::optional<FigureData>> made(members.size());
   for (size_t i = 0; i < members.size(); ++i) {
     const SharedMember& m = members[i];
     if (m.on_portal || (m.state != SharedState::kOk && m.state != SharedState::kNeverPlayed)) continue;
-    const SharedProgress own = OwnPart(shared, m.data, has[i], level_only(i));
+    const SharedProgress own = OwnPart(shared, m.data, has[i], path[i], level_only(i), rules);
     if (own == has[i]) continue;  // a figure never played has nothing, as has[i] says
     made[i] = WithProgress(m.data, m.state, own, rules);
     if (!made[i]) return std::nullopt;
@@ -453,10 +490,14 @@ std::optional<SharedProgress> MergeSharedProgress(std::span<SharedMember> member
       m.data = *made[i];
       m.changed = true;
       m.state = SharedState::kOk;
-      m.seen = OwnPart(shared, m.data, has[i], level_only(i));
+      m.seen = OwnPart(shared, m.data, has[i], path[i], level_only(i), rules);
       m.seen_seconds = seconds[i];
     } else if (m.state == SharedState::kOk && !(m.on_portal && m.seen && m.seen->xp == kGivesNothing)) {
       m.seen = has[i];
+      if (!rules.one_path) {  // one on a portal that was reset gets its path back when it is off
+        m.seen->path = path[i].path;
+        m.seen->path_upgrades = path[i].path_upgrades;
+      }
       m.seen_seconds = seconds[i];
     }
   }

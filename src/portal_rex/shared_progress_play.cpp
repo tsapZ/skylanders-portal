@@ -178,12 +178,13 @@ bool LeadSharedProgress(const std::filesystem::path& file) {
 }
 
 Setting SharedProgressSetting() {
-  // portal::SharedRules has two switches these texts go by: the remakes, and hat and nickname.
+  // portal::SharedRules has three switches these texts go by: the remakes, hat and nickname, and the path.
   return {"portal_shared_progress", "Shared progress", "Geteilter Fortschritt",
-          "On: all versions of a Skylander (Series 1 and 2, LightCore, Legendary and so on) have the same level, gold, "
-          "upgrades and upgrade path. A figure gets them when you put it on.\n"
-          "The first time, the path of the version with the most XP counts, and the highest gold. Each figure keeps its hat "
-          "and nickname, and each series its own Wow Pow. SuperChargers' remakes such as Super Shot Stealth Elf fight "
+          "On: all versions of a Skylander (Series 1 and 2, LightCore, Legendary and so on) have the same level, gold "
+          "and basic upgrades, and in Spyro's Adventure the same finished Heroic Challenges. A figure gets them when you put "
+          "it on.\n"
+          "Each version picks its own upgrade path and buys the upgrades on it with the shared gold. The first time, the "
+          "highest gold counts. Each figure keeps its hat and nickname, and each series its own Wow Pow. SuperChargers' remakes such as Super Shot Stealth Elf fight "
           "differently and count as Skylanders of their own.\n"
           "If you reset a figure in the game, it gets the progress back. If you restore one from a backup or reset it in the "
           "launcher, it keeps that until you choose Share progress again in its list of backups. To start a Skylander over, "
@@ -195,8 +196,10 @@ Setting SharedProgressSetting() {
           "A copy from before the first change stays in Backups\\Shared progress, the last ten later ones in "
           "Backups\\Shared progress changes.",
           "An: Alle Versionen eines Skylanders (Serie 1 und 2, LightCore, Legendary und so weiter) haben dasselbe Level, "
-          "dasselbe Gold, dieselben Upgrades und denselben Upgrade-Pfad. Eine Figur bekommt sie, wenn du sie aufstellst.\n"
-          "Beim ersten Mal z\xC3\xA4hlen der Pfad der Version mit den meisten XP und das meiste Gold. Jede Figur beh\xC3\xA4lt ihren "
+          "dasselbe Gold und dieselben Grund-Upgrades, in Spyro's Adventure auch dieselben geschafften Heroic Challenges. "
+          "Eine Figur bekommt sie, wenn du sie aufstellst.\n"
+          "Jede Version w\xC3\xA4hlt ihren eigenen Upgrade-Pfad und kauft die Upgrades darauf mit dem gemeinsamen Gold. Beim "
+          "ersten Mal z\xC3\xA4hlt das meiste Gold. Jede Figur beh\xC3\xA4lt ihren "
           "Hut und Spitznamen, jede Serie ihr eigenes Wow Pow. Die Neuauflagen aus SuperChargers wie Super Shot Stealth "
           "Elf k\xC3\xA4mpfen anders und z\xC3\xA4hlen als eigene Skylander.\n"
           "Setzt du eine Figur im Spiel zur\xC3\xBC" "ck, bekommt sie den Fortschritt wieder. Holst du eine aus einer Sicherung "
