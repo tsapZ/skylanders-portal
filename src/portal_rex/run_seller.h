@@ -24,6 +24,7 @@ struct SellerSight {
   bool in_hub = false;       // in the hub, loaded
   bool calm = false;         // no cutscene: he can be made now
   bool there = false;        // the character the game made is in the hub
+  bool gone = false;         // the last one made isn't in the game any more (a hub that still loads cleans up): made again
   bool may_open = false;     // no other talk, menu or cutscene: the shop may open now
   bool cutscene = false;     // one runs: an open shop closes
   uint32_t players = 0;      // bit n: player n + 1 is in the game with a Skylander that stands

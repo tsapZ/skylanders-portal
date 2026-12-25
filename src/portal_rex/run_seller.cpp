@@ -90,7 +90,7 @@ SellerOrders SellerFrame(const SellerSight& sight) {
     case SellerFreed::kClosed:
       break;
   }
-  switch (g_place.Update(REXCVAR_GET(run_seller), sight.in_hub, sight.calm, sight.there, now)) {
+  switch (g_place.Update(REXCVAR_GET(run_seller), sight.in_hub, sight.calm, sight.there, now, sight.gone)) {
     case SellerPlace::Step::kMake:
       orders.make = true;
       if (!Linked()) orders.element = SellerElement();

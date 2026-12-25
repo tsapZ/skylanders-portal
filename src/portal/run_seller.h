@@ -75,6 +75,9 @@ class SellerPlace {
  public:
   static constexpr uint64_t kWaitMs = 2'000;     // in the hub and calm (no cutscene), before he is made
   static constexpr uint64_t kGiveUpMs = 15'000;  // made, but nobody came
+  // Made at most so often in one visit when the game takes him away before he was there: a hub that still loads cleans up
+  // what was made during the load (Giants, 2026-12-25).
+  static constexpr uint32_t kTries = 5;
 
   enum class Step {
     kNone,
@@ -82,8 +85,9 @@ class SellerPlace {
     kArrived,  // he is there
     kGaveUp,   // nobody came; tried again on the next visit to the hub
   };
-  // Every frame. `wanted`: the setting. `there`: the game sees the seller. Each step comes once.
-  Step Update(bool wanted, bool in_hub, bool calm, bool there, uint64_t now_ms);
+  // Every frame. `wanted`: the setting. `there`: the game sees the seller. `gone`: the last one made is no longer in the
+  // game. Each step comes once per character made.
+  Step Update(bool wanted, bool in_hub, bool calm, bool there, uint64_t now_ms, bool gone = false);
   // How long the last wait took, for the log.
   uint64_t waited_ms() const { return waited_ms_; }
 
@@ -92,6 +96,7 @@ class SellerPlace {
   State state_ = State::kAway;
   uint64_t since_ms_ = 0;
   uint64_t waited_ms_ = 0;
+  uint32_t tries_ = 0;  // made in this visit without being there once
 };
 
 }  // namespace skylanders::portal::run

@@ -143,6 +143,26 @@ void TestPlace() {
   place.Update(true, false, true, false, 500'000);
   place.Update(true, true, true, false, 500'001);
   CHECK(place.Update(true, true, true, false, 500'001 + SellerPlace::kWaitMs) == Step::kMake);
+  // Taken away before he was there: made again after a new wait, but not for ever.
+  SellerPlace taken;
+  uint64_t now = 0;
+  taken.Update(true, true, true, false, now);
+  for (uint32_t made_times = 1; made_times <= SellerPlace::kTries; ++made_times) {
+    CHECK(taken.Update(true, true, true, false, now + SellerPlace::kWaitMs - 1) == Step::kNone);
+    now += SellerPlace::kWaitMs;
+    CHECK(taken.Update(true, true, true, false, now) == Step::kMake);
+    now += 16;
+    CHECK(taken.Update(true, true, true, false, now, true) == Step::kNone);
+  }
+  CHECK(taken.Update(true, true, true, false, now + SellerPlace::kWaitMs, true) == Step::kNone);
+  CHECK(taken.Update(true, true, true, false, now + SellerPlace::kGiveUpMs, true) == Step::kGaveUp);
+  // One that came after a try lost: there, and the tries count anew when the next stage takes him.
+  SellerPlace later;
+  later.Update(true, true, true, false, 0);
+  CHECK(later.Update(true, true, true, false, SellerPlace::kWaitMs) == Step::kMake);
+  CHECK(later.Update(true, true, true, false, SellerPlace::kWaitMs + 16, true) == Step::kNone);
+  CHECK(later.Update(true, true, true, false, 2 * SellerPlace::kWaitMs + 16) == Step::kMake);
+  CHECK(later.Update(true, true, true, true, 2 * SellerPlace::kWaitMs + 32) == Step::kArrived);
   // Off: never made, but at once (after the wait) when it is switched on in the hub.
   SellerPlace off;
   off.Update(false, true, true, false, 0);

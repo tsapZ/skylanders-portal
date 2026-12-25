@@ -74,7 +74,7 @@ bool SellerDesk::Hear(std::string_view text, uint64_t now_ms) {
   return false;
 }
 
-SellerPlace::Step SellerPlace::Update(bool wanted, bool in_hub, bool calm, bool there, uint64_t now_ms) {
+SellerPlace::Step SellerPlace::Update(bool wanted, bool in_hub, bool calm, bool there, uint64_t now_ms, bool gone) {
   if (!in_hub) {
     state_ = State::kAway;
     return Step::kNone;
@@ -83,6 +83,7 @@ SellerPlace::Step SellerPlace::Update(bool wanted, bool in_hub, bool calm, bool 
     case State::kAway:
       state_ = State::kWaiting;
       since_ms_ = now_ms;
+      tries_ = 0;
       return Step::kNone;
     case State::kWaiting:
       if (!wanted || !calm) {
@@ -92,12 +93,19 @@ SellerPlace::Step SellerPlace::Update(bool wanted, bool in_hub, bool calm, bool 
       if (now_ms - since_ms_ < kWaitMs) return Step::kNone;
       state_ = State::kMade;
       since_ms_ = now_ms;
+      ++tries_;
       return Step::kMake;
     case State::kMade:
       waited_ms_ = now_ms - since_ms_;
       if (there) {
         state_ = State::kThere;
+        tries_ = 0;
         return Step::kArrived;
+      }
+      if (gone && tries_ < kTries) {  // taken away before he was there: again after a new wait
+        state_ = State::kWaiting;
+        since_ms_ = now_ms;
+        return Step::kNone;
       }
       if (waited_ms_ < kGiveUpMs) return Step::kNone;
       state_ = State::kDone;
