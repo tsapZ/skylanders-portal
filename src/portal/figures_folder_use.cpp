@@ -26,22 +26,28 @@ constexpr long long kFirstByte = 0x40000000;
 
 FiguresFolderUse::FiguresFolderUse(const std::filesystem::path& figures_dir) {
   if (figures_dir.empty()) return;
-  const std::filesystem::path path = figures_dir / "shared_progress.lock";
-#ifdef _WIN32
-  const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE,
-                                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS,
-                                  FILE_ATTRIBUTE_NORMAL, nullptr);
-  if (file == INVALID_HANDLE_VALUE) return;
-  file_ = file;
-#else
-  file_ = open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0644);
-  if (file_ < 0) return;
-#endif
+  path_ = figures_dir / "shared_progress.lock";
   Join(std::chrono::seconds(2));
 }
 
+bool FiguresFolderUse::Open() {
+  if (path_.empty()) return false;
+#ifdef _WIN32
+  if (file_) return true;
+  const HANDLE file = CreateFileW(path_.c_str(), GENERIC_READ | GENERIC_WRITE,
+                                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS,
+                                  FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (file == INVALID_HANDLE_VALUE) return false;
+  file_ = file;
+#else
+  if (file_ < 0) file_ = open(path_.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+  if (file_ < 0) return false;
+#endif
+  return true;
+}
+
 bool FiguresFolderUse::Join(std::chrono::milliseconds wait) {
-  if (!joined_) joined_ = Lock(kPlace, false, wait);
+  if (!joined_) joined_ = Open() && Lock(kPlace, false, wait);
   return joined_;
 }
 

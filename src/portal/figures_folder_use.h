@@ -19,7 +19,8 @@ class FiguresFolderUse {
   FiguresFolderUse& operator=(const FiguresFolderUse&) = delete;
 
   // Tries again to take the place when the last try failed (another program had the folder to itself for longer): without
-  // one the other games take themselves for alone. Joined().
+  // one the other games take themselves for alone. Also when the folder wasn't there yet (made later, or on a drive that
+  // was plugged in later). Joined().
   bool Join(std::chrono::milliseconds wait);
   // False when the folder can't be written or its file system has no locks: nothing is known about other games then.
   bool Joined() const { return joined_; }
@@ -33,9 +34,11 @@ class FiguresFolderUse {
   void AllowOthers();
 
  private:
+  bool Open();
   bool Lock(int which, bool exclusive, std::chrono::milliseconds wait);
   void Unlock(int which);
 
+  std::filesystem::path path_;  // the lock file; empty without a folder
 #ifdef _WIN32
   void* file_ = nullptr;
 #else
