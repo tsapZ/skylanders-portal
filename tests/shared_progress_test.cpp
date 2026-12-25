@@ -84,6 +84,7 @@ struct Save {
   uint32_t giants_xp = 0;
   uint32_t swap_force_xp = 0;
   uint32_t heroic = 0x20;  // Heroic Challenges
+  uint32_t giants_heroic = 0;
 };
 
 // Marks for everything that is a figure's own, so a merge that touches it shows.
@@ -120,6 +121,9 @@ void PutExtra(FigureData& d, uint8_t start, uint8_t sequence, const Save& s) {
   Put16(&a[0x06], (s.bits >> 10) | 0x1230);  // bits 4 and up: collection and rank
   Put16(&a[0x08], s.swap_force_xp);
   Put16(&a[0x0A], s.swap_force_xp >> 16);
+  Put16(&a[0x14], s.giants_heroic);
+  a[0x16] = uint8_t(s.giants_heroic >> 16);
+  a[0x17] = 0x12;  // something right behind them
   a[0x20] = 0x42;  // something further back
   Put16(a.data(), ExtraSum(a));
   Store(d, start, a);
@@ -410,10 +414,24 @@ int main() {
     shared = MergeSharedProgress(m, shared, 0);
     REQUIRE_OR_RETURN(shared.has_value());
     CHECK(shared->heroic == 0x80000107 && Read(m[1].data).heroic == 0x80000107);
-    std::vector<SharedMember> later = {Of(Later(100, 0x1000, {500, 0, 0, 0, 0, 1})), Of(Later(100, 0x1206, {900, 0, 0, 0, 0, 2}, 9))};
-    const auto jet_vac = MergeSharedProgress(later);
-    REQUIRE_OR_RETURN(jet_vac.has_value());
-    CHECK(jet_vac->xp == 900 && jet_vac->heroic == 0);
+    // Giants' own, for its new Skylanders and the older ones; one without the second pair of areas gets it for them.
+    for (const uint16_t id : {uint16_t(100), kSpyro}) {
+      std::vector<SharedMember> both = {Of(Later(id, 0x1000, {500, 0, 0, 0, 0, 1, 0x800001})), Of(Later(id, 0x1206, {900, 0, 0, 0, 0, 2, 0x000204}, 9)),
+                                        Of(Old(id, 0, {100, 0, 0, 0, 0, 0}, 10))};
+      const auto done = MergeSharedProgress(both);
+      REQUIRE_OR_RETURN(done.has_value());
+      CHECK(done->heroic == 3 && done->giants_heroic == 0x800205);
+      for (const SharedMember& x : both) {
+        CHECK(Read(x.data).heroic == 3 && Read(x.data).giants_heroic == 0x800205);
+        CHECK(ExtraWhole(x.data, 0x2D));
+      }
+      CHECK(AllWhole(both[0].data) && Plain<0x40>(both[0].data, 0x11)[0x17] == 0x12 && Plain<0x40>(both[2].data, 0x2D)[0x17] == 0);
+    }
+    std::vector<SharedMember> later = {Of(Later(3012, 0x2000, {500, 0, 0, 0, 0, 1, 1})), Of(Later(3012, 0x2206, {900, 0, 0, 0, 0, 2, 2}, 9))};
+    const auto brawl = MergeSharedProgress(later);
+    REQUIRE_OR_RETURN(brawl.has_value());
+    CHECK(brawl->xp == 900 && brawl->heroic == 0 && brawl->giants_heroic == 0);
+    CHECK(Plain<0x40>(later[0].data, 0x11)[0x14] == 1 && Plain<0x40>(later[1].data, 0x11)[0x14] == 2);
     CHECK(later[0].changed && Plain<0x70>(later[0].data, 0x24)[0x46] == 1 && Plain<0x70>(later[1].data, 0x24)[0x46] == 2);
   }
 

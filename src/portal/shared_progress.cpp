@@ -22,7 +22,9 @@ namespace {
 //     test copies of all games' figures 2026-12-24, traps have another layout), +0x02 sequence, +0x03 u16 XP (Giants'
 //     part), +0x06 upgrade bits 10-13 in its bits 0-3, +0x08 u32 XP (Swap Force's part)
 //   Heroic Challenges: main +0x46 u32, a bit for each of Spyro's Adventure's 32 (it loads them at 8275A8C8 and saves them at
-//     8275AC68; the bonuses are added up from the bits each time)
+//     8275AC68; the bonuses are added up from the bits each time). Giants' own 24: extra +0x14, three bytes, a bit each.
+//     Swap Force adds up the boosts of both (sub_82A76698, CHeroicChallengeBoostComponent): it holds the areas at +168 and
+//     +280 of its figure and reads four bytes at +238 (_spyroChallengeBoosts) and three at +300 (_giantChallengeBoosts).
 //   the hats: main +0x14, extra +0x05, +0x0C, +0x0E; the nickname: main, blocks 2 and 3
 constexpr size_t kMainBlocks = 7;
 constexpr size_t kExtraBlocks = 4;
@@ -36,6 +38,7 @@ constexpr uint32_t kAdventureXp = 33000;
 constexpr uint32_t kGiantsXp = 63500;
 
 constexpr size_t kHeroic = 0x46;
+constexpr size_t kGiantsHeroic = 0x14;
 constexpr size_t kMainHat = 0x14;
 constexpr std::array<size_t, 3> kExtraHats = {0x05, 0x0C, 0x0E};
 constexpr size_t kNickname = 0x20;
@@ -202,11 +205,13 @@ Layout LayoutOf(uint16_t id) {
   return half ? Layout{5, 2} : Layout{6, 3};
 }
 
-// Whether the figure is one of Spyro's Adventure's Skylanders, whose challenges these are.
+// Whether the figure is a Skylander of Spyro's Adventure or Giants, the two games with the challenges. In the areas of later
+// ones nobody has seen anything there, so nothing is touched.
 bool HasHeroic(const FigureData& data) {
   const auto character = SharedCharacter(ReadFigureId(data), SharedRules{});
-  return character && *character < 32;
+  return character && (*character < 32 || (*character >= 100 && *character <= 115));
 }
+uint32_t U24(const uint8_t* p) { return uint32_t(U16(p)) | (uint32_t(p[2]) << 16); }
 
 struct Figure {
   Pair<kMainBlocks> main;
@@ -241,7 +246,10 @@ SharedProgress ProgressOf(const FigureData& data, const Figure& figure, const Sh
   const size_t chosen = out.path == 2 ? 1 : 0;
   out.path_upgrades[chosen] = uint8_t((bits >> layout.path_bit) & layout.PathMask());
   out.path_upgrades[1 - chosen] = uint8_t((bits >> kAlternateBit) & layout.PathMask());
-  if (HasHeroic(data)) out.heroic = U32(&main[kHeroic]);
+  if (HasHeroic(data)) {
+    out.heroic = U32(&main[kHeroic]);
+    if (extra) out.giants_heroic = U24(&(*extra)[kGiantsHeroic]);
+  }
   if ((bits >> kWowPowBit) & 1) out.wow_pows = uint16_t(1 << (ReadFigureVariant(data) >> kYearShift));
   if (rules.hat_and_nickname) {
     out.look.hats[0] = main[kMainHat];
@@ -289,7 +297,7 @@ bool Write(FigureData& data, const Figure& figure, const SharedProgress& own, co
   const uint16_t mask2 = uint16_t(mask >> kWowPowBit), bits2 = uint16_t(bits >> kWowPowBit);
 
   const bool extra_hat = own.look.hats[1] || own.look.hats[2] || own.look.hats[3];
-  const bool make_extra = figure.extra.blank && (giants || swap_force || bits2 || extra_hat);
+  const bool make_extra = figure.extra.blank && (giants || swap_force || bits2 || extra_hat || own.giants_heroic);
   for (size_t i = 0; i < 2; ++i) {
     if (!figure.main.whole[i]) continue;
     MainArea area = figure.main.area[i];
@@ -315,6 +323,10 @@ bool Write(FigureData& data, const Figure& figure, const SharedProgress& own, co
     Put16(&area[0x03], uint16_t(giants));
     Put16(&area[0x06], uint16_t((U16(&area[0x06]) & ~mask2) | bits2));
     Put32(&area[0x08], swap_force);
+    if (HasHeroic(data)) {
+      Put16(&area[kGiantsHeroic], uint16_t(own.giants_heroic));
+      area[kGiantsHeroic + 2] = uint8_t(own.giants_heroic >> 16);  // the byte behind it is something else
+    }
     for (size_t k = 0; rules.hat_and_nickname && k < kExtraHats.size(); ++k) area[kExtraHats[k]] = own.look.hats[k + 1];
     Seal(area);
     if (!WriteBlocks<kExtraBlocks>(data, kExtraStarts[i], area, make ? nullptr : &figure.extra.area[i])) return false;
@@ -362,7 +374,7 @@ std::optional<uint16_t> SharedCharacter(uint16_t id, const SharedRules& rules) {
 
 bool HasAll(const SharedProgress& p, const SharedProgress& of) {
   return p.xp >= of.xp && (p.upgrades & of.upgrades) == of.upgrades && (p.wow_pows & of.wow_pows) == of.wow_pows &&
-         (p.heroic & of.heroic) == of.heroic &&
+         (p.heroic & of.heroic) == of.heroic && (p.giants_heroic & of.giants_heroic) == of.giants_heroic &&
          (p.path_upgrades[0] & of.path_upgrades[0]) == of.path_upgrades[0] &&
          (p.path_upgrades[1] & of.path_upgrades[1]) == of.path_upgrades[1];
 }
@@ -437,6 +449,7 @@ std::optional<SharedProgress> MergeSharedProgress(std::span<SharedMember> member
     shared.upgrades |= p.upgrades;
     shared.wow_pows |= p.wow_pows;
     shared.heroic |= p.heroic;
+    shared.giants_heroic |= p.giants_heroic;
     if (!rules.one_path) continue;
     for (size_t k = 0; k < 2; ++k) shared.path_upgrades[k] |= p.path_upgrades[k];
     if (p.path) {

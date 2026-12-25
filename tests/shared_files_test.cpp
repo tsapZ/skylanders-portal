@@ -111,6 +111,7 @@ int main() {
     p.path_upgrades = {7, 1};
     p.wow_pows = 6;
     p.heroic = 0x80000103;
+    p.giants_heroic = 0x800205;
     SharedProgress look = p;
     look.look.hats = {1, 2, 3, 4};
     look.look.nickname[31] = 0xFE;
@@ -128,7 +129,7 @@ int main() {
     CHECK(back->files.at("b.dump").left_out && back->files.at("Giants/Spyro (Series 2).dump").seconds == 7200);
     bool damaged = true;
     CHECK(!ParseSharedNotes("shared progress 2\n", &damaged) && !damaged);
-    for (const std::string& line : {"figure 16 zz 0 - - c.dump", "figure 16 1 0 1/2 - d.dump", "skylander 9 1/2/9/0/0/0/0/0"}) {
+    for (const std::string& line : {"figure 16 zz 0 - - c.dump", "figure 16 1 0 1/2 - d.dump", "skylander 9 1/2/9/0/0/0/0/0/0"}) {
       CHECK(!ParseSharedNotes(text + line + "\n", &damaged) && damaged);
     }
     CHECK(ParseSharedNotes(text + "something new\n", &damaged) && !damaged);

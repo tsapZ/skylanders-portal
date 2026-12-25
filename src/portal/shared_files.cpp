@@ -104,9 +104,9 @@ std::string ProgressText(const std::optional<SharedProgress>& progress) {
   if (!progress) return "-";
   const SharedProgress& p = *progress;
   char text[96];
-  std::snprintf(text, sizeof(text), "%u/%u/%u/%u/%u/%u/%u/%u", unsigned(p.xp), unsigned(p.gold), unsigned(p.path),
+  std::snprintf(text, sizeof(text), "%u/%u/%u/%u/%u/%u/%u/%u/%u", unsigned(p.xp), unsigned(p.gold), unsigned(p.path),
                 unsigned(p.upgrades), unsigned(p.path_upgrades[0]), unsigned(p.path_upgrades[1]), unsigned(p.wow_pows),
-                unsigned(p.heroic));
+                unsigned(p.heroic), unsigned(p.giants_heroic));
   if (p.look == SharedLook{}) return text;
   return std::string(text) + "/" + HexText(p.look.hats) + "/" + HexText(p.look.nickname);
 }
@@ -118,7 +118,7 @@ bool ReadProgress(std::string_view text, std::optional<SharedProgress>& out) {
   if (!Number(Take(text, '/'), p.xp) || !Number(Take(text, '/'), p.gold) || !Number(Take(text, '/'), p.path) ||
       !Number(Take(text, '/'), p.upgrades) || !Number(Take(text, '/'), p.path_upgrades[0]) ||
       !Number(Take(text, '/'), p.path_upgrades[1]) || !Number(Take(text, '/'), p.wow_pows) ||
-      !Number(Take(text, '/'), p.heroic) || p.path > 2) {
+      !Number(Take(text, '/'), p.heroic) || !Number(Take(text, '/'), p.giants_heroic) || p.path > 2) {
     return false;
   }
   if (!text.empty() && (!FromHex(Take(text, '/'), p.look.hats) || !FromHex(text, p.look.nickname))) return false;

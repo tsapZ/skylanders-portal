@@ -14,8 +14,7 @@
 //     changed to since the last merge, else the one the versions had, the first time the one of the figure with the most XP
 //     (Spyro's Adventure never lets go of a path, so a figure hardly played must not turn the one the player has raised),
 //     and its upgrades are all that any of them has, both paths'.
-//   - Heroic Challenges: every one of Spyro's Adventure's 32 that any of them has done, a bit each. Giants keeps its own
-//     somewhere else on the figure, not found yet: those stay each figure's own.
+//   - Heroic Challenges: every one of Spyro's Adventure's 32 and of Giants' own 24 that any of them has done, a bit each.
 //   - Wow Pow: only between figures of one year, as each year's figure has its own (Spyro's Series 2 "Fireslam", Series 3
 //     "Magical Worm"; read from the games' character files 2026-12-24: twelve characters have two or three).
 // Everything else on a figure stays its own: hat, nickname (SharedRules), owner, play time, dates, hero points, the element
@@ -65,7 +64,8 @@ struct SharedProgress {
   uint16_t upgrades = 0;    // the basic ones and the Soul Gem, as the game's upgrade bits
   std::array<uint8_t, 2> path_upgrades{};  // each path's, from bit 0
   uint16_t wow_pows = 0;    // bit n: the Wow Pow of the figures of year n (0 Spyro's Adventure, 1 Giants, ...)
-  uint32_t heroic = 0;      // Spyro's Adventure's Heroic Challenges, a bit each; 0 for a later Skylander
+  uint32_t heroic = 0;      // Spyro's Adventure's Heroic Challenges, a bit each; 0 for a Skylander later than Giants
+  uint32_t giants_heroic = 0;  // Giants' own 24
   SharedLook look;
 
   bool operator==(const SharedProgress&) const = default;
