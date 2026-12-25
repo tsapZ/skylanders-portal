@@ -495,6 +495,11 @@ void TestRandomGems() {
   CHECK(GemSkylanders("Giants").size() == 16);
   CHECK(GemSkylanders("Trap Team").size() == 36);
   CHECK(GemSkylanders("SuperChargers").size() == 18);  // its own ten and the eight remade ones
+  for (const bool random : {false, true}) {  // a battle class's gem
+    RunState s;
+    CHECK(OpenGem(s, "Imaginators", "Bowslinger", random, fixed(1)).empty() && s.open.empty() && s.gems_opened.empty());
+    CHECK(!OpenGem(s, "Imaginators", "DrKrankcase", random, fixed(1)).empty());
+  }
   {
     // A remade one's gem brings somebody of the deal, and its own Skylander with the switch off.
     size_t own = 0;

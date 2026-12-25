@@ -440,6 +440,8 @@ std::string OpenGem(RunState& state, std::string_view game, std::string_view gem
   const std::vector<std::string> gems = GemSkylanders(game);
   const auto place = std::find_if(gems.begin(), gems.end(), [&](const std::string& n) { return NameKey(n) == NameKey(gem); });
   std::string joins;
+  // Imaginators' ten gems of a battle class (Bowslinger, ...): no Skylander of that name, so nobody joins.
+  if (place == gems.end() && HomeRank(gem) < 0) return {};
   if (place == gems.end() || (!random && state.seed == 0)) {
     // As it always was: a gem brings its own Skylander.
     if (IsStarter(game, gem) || ListHas(state.open, gem)) return {};
