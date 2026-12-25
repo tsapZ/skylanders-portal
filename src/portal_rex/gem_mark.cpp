@@ -37,6 +37,11 @@ FetchWords Read(uint8_t* base, uint32_t address) {
   for (uint32_t i = 0; i < out.size(); ++i) out[i] = rex::memory::load_and_swap<uint32_t>(base + address + 4 * i);
   return out;
 }
+// Whether the game still has the memory of the six words: a level's end can give the page back, and reading it is a crash then.
+bool There(uint32_t address) {
+  auto* heap = rex::system::kernel_state()->memory()->LookupHeap(address);
+  return heap && heap->QueryRangeAccess(address, address + uint32_t(sizeof(FetchWords)) - 1) == rex::memory::PageAccess::kReadWrite;
+}
 void Put(uint8_t* base, uint32_t address, const FetchWords& words) {
   for (uint32_t i = 0; i < words.size(); ++i) rex::memory::store_and_swap<uint32_t>(base + address + 4 * i, words[i]);
 }
@@ -67,7 +72,7 @@ bool PlacePicture() {
 // Marks or restores one portrait (g_mutex held); false when something else stands there now.
 bool Apply(uint8_t* base, Portrait& p, bool wanted) {
   const FetchWords ours = portal::WithPicture(p.was, g_address, g_width, g_height);
-  if (Read(base, p.fetch) != (p.marked ? ours : p.was)) return false;
+  if (!There(p.fetch) || Read(base, p.fetch) != (p.marked ? ours : p.was)) return false;
   if (wanted == p.marked) return true;
   Put(base, p.fetch, wanted ? ours : p.was);
   p.marked = wanted;
@@ -95,7 +100,14 @@ void GemTextureMade(uint8_t* base, uint32_t fetch_constant, uint32_t width, uint
     REXLOG_WARN("Soul Gem mark: {}'s texture isn't as expected, left alone", gem);
     return;
   }
-  if (g_portraits.size() >= 64) g_portraits.erase(g_portraits.begin());
+  if (g_portraits.size() >= 64) {
+    // First those whose place the game has reused; one that still stands gets its portrait back before it is forgotten.
+    std::erase_if(g_portraits, [&](Portrait& old) { return !Apply(base, old, old.marked); });
+    if (g_portraits.size() >= 64) {
+      Apply(base, g_portraits.front(), false);
+      g_portraits.erase(g_portraits.begin());
+    }
+  }
   g_portraits.push_back(std::move(p));
   if (run::GemsAreRandom() && PlacePicture()) Apply(base, g_portraits.back(), true);
 }
