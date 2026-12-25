@@ -916,7 +916,7 @@ class ScriptInputDriver final : public rex::input::InputDriver {
     // Scripted controllers 2-4 (as <n>) play as players 2-4 from the start; controller 1 keeps the player the menu and
     // `player` give it.
     for (uint32_t i = 1; i < pads_; ++i) {
-      if (used_ >> i & 1) skylanders::menu_input::SetDevicePlayer(DeviceOf(i), i);
+      if ((used_ >> i & 1) && !RealPads()) skylanders::menu_input::SetDevicePlayer(DeviceOf(i), i);
     }
     // Logs, captures and quit fire at their time even while the game polls no input. The thread
     // works on copies and is detached, so it never outlives what it uses.
@@ -947,9 +947,15 @@ class ScriptInputDriver final : public rex::input::InputDriver {
       const std::string kind = PadNameOverride(i + 1);
       info.name = (i == 0 ? std::string("Input script") : "Input script " + std::to_string(i + 1)) + " (" +
                   (kind.empty() ? std::string("Xbox 360 pad") : kind) + ")";
-      info.synthetic = true;
+      info.synthetic = !RealPads();
       out.push_back(info);
     }
+  }
+
+  // INPUT_SCRIPT_REAL_PADS=1 (input_script.h).
+  static bool RealPads() {
+    static const char* const env = std::getenv("INPUT_SCRIPT_REAL_PADS");
+    return env && *env == '1';
   }
 
   // INPUT_SCRIPT_PAD_NAMES' name for scripted controller `pad` (1-4), or empty.
