@@ -17,7 +17,7 @@ static void Check(bool ok, const char* what) {
 int main() {
   for (const char* small : {"960x544", "1024x576"}) {
     // Every preset is recognised from its own settings, also at 30 FPS.
-    for (const char* name : {"fastest", "performance", "quality", "best"}) {
+    for (const char* name : {"fastest", "performance", "fullhd", "quality", "best"}) {
       const Picture p = skylanders::PictureOfPreset(name, small);
       Check(PresetOfPicture(p, "60", small) == name, name);
       Check(PresetOfPicture(p, "30", small) == name, name);
@@ -33,13 +33,15 @@ int main() {
     Check(PresetOfPicture({"1", "fsr", ""}, "60", small) == "performance", "1x at the console's size is Performance");
     // A new setup at 2x (no scene_size in the file: the games start with 1280x720).
     Check(PresetOfPicture({"2", "fsr", "1280x720"}, "60", small) == "quality", "2x is Quality");
+    Check(PresetOfPicture({"2", "fsr", small}, "60", small) == "fullhd", "2x with the small scene is Full HD");
     // One setting changed by hand.
     Check(PresetOfPicture({"2", "fsr", ""}, "60", small).empty(), "2x at the console's size is Custom");
     Check(PresetOfPicture({"2", "cas", "1280x720"}, "60", small).empty(), "Quality with other sharpening is Custom");
     Check(PresetOfPicture({"4", "fsr", "1280x720"}, "60", small).empty(), "4x is Custom");
     Check(PresetOfPicture({"1", "fsr", small}, "60", small).empty(), "the small scene with sharpening is Custom");
   }
-  // Another game's small scene isn't this game's Fastest.
+  // Another game's small scene isn't this game's Fastest or Full HD.
+  Check(PresetOfPicture({"2", "fsr", "960x544"}, "60", "1024x576").empty(), "another small scene at 2x is Custom");
   Check(PresetOfPicture({"1", "bilinear", "960x544"}, "60", "1024x576").empty(), "another small scene is Custom");
   Check(skylanders::SettingsOfPreset("", "960x544").empty() && skylanders::SettingsOfPreset("ultra", "960x544").empty(),
         "no settings for an unknown name");
