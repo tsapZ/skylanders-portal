@@ -9397,6 +9397,8 @@ std::vector<WaitingToast> g_toasts_waiting;  // UI thread only
 // The game's EMagicMomentReason values the check tells apart.
 constexpr uint32_t kReasonTooManyCharacters = 1;
 constexpr uint32_t kReasonTooManyItems = 2;
+// Ours, not the game's: a vehicle where the game takes none (Imaginators' story). It is the one to take off.
+constexpr uint32_t kReasonVehicle = 100;
 
 // What is on the emulated portal: one entry per player's Skylander (both halves of a swapper),
 // then every other figure (the item, the sidekick, figures placed some other way).
@@ -9474,6 +9476,11 @@ class PortalCheckDialog final : public rex::ui::ImGuiDialog {
         break;
       }
     }
+    // One clear answer: the vehicle is marked already, the cursor waits on Continue.
+    if (reason_ == kReasonVehicle) {
+      for (PortalEntry& e : entries_) e.remove = e.kind == PortalEntry::Kind::kSidekick;
+      cursor_ = entries_.size();
+    }
     std::string list;
     for (const PortalEntry& e : entries_) list += (list.empty() ? "" : ", ") + EntryName(e, true);
     REXLOG_INFO("Portal check: the game reports a problem with the figures (reason {}); on the "
@@ -9527,8 +9534,9 @@ class PortalCheckDialog final : public rex::ui::ImGuiDialog {
   bool TooMany(const PortalEntry& e) const {
     switch (e.kind) {
       case PortalEntry::Kind::kItem: return Count(PortalEntry::Kind::kItem) > 1;
-      case PortalEntry::Kind::kSidekick: return Count(PortalEntry::Kind::kSidekick) > 1;
-      default: return !e.player || reason_ == kReasonTooManyCharacters;
+      case PortalEntry::Kind::kSidekick:
+        return reason_ == kReasonVehicle || Count(PortalEntry::Kind::kSidekick) > 1;
+      default: return reason_ != kReasonVehicle && (!e.player || reason_ == kReasonTooManyCharacters);
     }
   }
 
@@ -9540,7 +9548,11 @@ class PortalCheckDialog final : public rex::ui::ImGuiDialog {
         kind = !e.figures.empty() && IsAdventurePack(e.figures.front()) ? AdventurePackName()
                                                                         : T(Text::kCheckItem);
         break;
-      case PortalEntry::Kind::kSidekick: kind = T(Text::kCheckSidekick); break;
+      case PortalEntry::Kind::kSidekick:
+        kind = GameCompanionKind() == CompanionKind::kTrap      ? T(Text::kTrap)
+               : GameCompanionKind() == CompanionKind::kVehicle ? T(Text::kVehicle)
+                                                                : T(Text::kCheckSidekick);
+        break;
       default:
         if (!e.player) {
           kind = T(Text::kCheckStraySkylander);
@@ -9645,7 +9657,7 @@ class PortalCheckDialog final : public rex::ui::ImGuiDialog {
     const float row_h = S(84), gap = S(10);
     std::vector<std::string> notes;
     char text[96];
-    if (Count(PortalEntry::Kind::kSidekick) > 1) {
+    if (GameCompanionKind() == CompanionKind::kSidekick && Count(PortalEntry::Kind::kSidekick) > 1) {
       std::snprintf(text, sizeof(text), T(Text::kCheckSidekicks),
                     unsigned(Count(PortalEntry::Kind::kSidekick)));
       notes.push_back(text);
@@ -9710,7 +9722,7 @@ class PortalCheckDialog final : public rex::ui::ImGuiDialog {
       const char* state = e.remove ? T(Text::kCheckOff) : T(Text::kCheckStays);
       px -= PillWidth(state, 17);
       Pill(dl, {px, r0.y + S(26)}, state, e.remove ? kBackRed : Rgba(255, 255, 255, 40), kWhite, 17);
-      if (TooMany(e)) {
+      if (TooMany(e) && reason_ != kReasonVehicle) {
         const char* warn = T(Text::kCheckTooMany);
         px -= PillWidth(warn, 17) + S(10);
         Pill(dl, {px, r0.y + S(26)}, warn, Rgba(230, 120, 40), kWhite, 17);

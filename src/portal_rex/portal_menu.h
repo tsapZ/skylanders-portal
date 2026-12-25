@@ -303,6 +303,7 @@ void PostPortalToast(const char* en, const char* de, float seconds = 2.4f);
 // (SetPortalCheckPlayers): with one player in, a second figure brings up that screen with the game's own
 // "Press A to join", and the check's window took the second controller's A (it marked player 1's figure
 // to take off) so nobody could join that way (kit run 2026-12-08, Spyro's Adventure).
+// Reason 100 is the library's own: a vehicle lies there and the game takes none now, so the vehicle is marked.
 void ShowPortalCheck(uint32_t reason);
 // How many players the game can have at once, for ShowPortalCheck: 2 (the default), 3 with Spyro's
 // Adventure's experimental third player. Any thread.
