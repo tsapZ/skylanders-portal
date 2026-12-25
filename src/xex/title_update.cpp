@@ -161,7 +161,7 @@ std::string OwnTitleUpdateProblem(const fs::path& update_folder, std::string_vie
   return {};
 }
 
-std::string RomTitleUpdateProblem(const fs::path& rom, std::string_view list) {
+std::string RomTitleUpdateProblem(const fs::path& rom, std::string_view list, bool german) {
   const fs::path patch = rom / "default.xexp";
   std::error_code ec;
   if (!fs::is_regular_file(patch, ec)) return {};
@@ -169,6 +169,11 @@ std::string RomTitleUpdateProblem(const fs::path& rom, std::string_view list) {
   if (!own.empty()) {
     const std::optional<std::string> actual = Sha256File(patch);
     if (actual && Lower(*actual) == own) return {};
+  }
+  if (german) {
+    return "Im Ordner des Spiels liegt ein Titel-Update (default.xexp): " + Utf8(rom) +
+           ". Dort macht es das Spiel kaputt.\nVerschiebe es mit den anderen Dateien des Updates nach " + Utf8(TitleUpdateFolder(rom)) +
+           ": Ein Spiel mit einer Fassung f\xC3\xBCr dieses Update startet es von dort, jedes andere l\xC3\xA4uft ohne.";
   }
   return "There is a title update (default.xexp) in the game's folder, " + Utf8(rom) +
          ". There it breaks the game.\nMove it, with the update's other files, into " + Utf8(TitleUpdateFolder(rom)) +

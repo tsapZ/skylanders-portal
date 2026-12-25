@@ -60,6 +60,6 @@ std::string OwnTitleUpdateProblem(const std::filesystem::path& update_folder, st
 // For every build: a default.xexp in the rom folder, as a message for the player; empty without one, or when it is
 // this build's own update. The SDK applies a patch beside the disc's default.xex to whatever exe runs (user_module.cpp),
 // and recompiled code matches only the exe it was made from: the update there breaks the game without its own exe.
-std::string RomTitleUpdateProblem(const std::filesystem::path& rom, std::string_view list);
+std::string RomTitleUpdateProblem(const std::filesystem::path& rom, std::string_view list, bool german = false);
 
 }  // namespace skylanders::xex
