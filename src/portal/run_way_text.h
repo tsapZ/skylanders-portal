@@ -30,6 +30,8 @@ inline constexpr Line kNuzlockeInfo{"One Skylander at first, more by Soul Gems; 
 // Under the run's switches. The launcher's page has the same ones in longer words (game_modes_ui.cpp).
 inline constexpr Line kRandomInfo{"Every newly finished level frees some",
                                   "Neu geschaffte Level bringen zuf\xC3\xA4" "llige Skylander"};
+inline constexpr Line kGemRandomInfo{"Who is in which gem is decided once per run",
+                                     "Wer in welchem steckt, steht pro Durchlauf fest"};
 inline constexpr Line kPickInfo{"You choose yourself, or take coins instead",
                                 "Du w\xC3\xA4" "hlst selbst oder nimmst stattdessen M\xC3\xBC" "nzen"};
 inline constexpr Line kShopInfo{"New levels bring coins to buy Skylanders with",

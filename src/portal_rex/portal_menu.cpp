@@ -6317,7 +6317,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           continue;
         }
         case OptionRow::Kind::kRunGems:
-          label = T(Text::kRunGems);
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, T(Text::kRunGems));
+          if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, run_way_text::kGemRandomInfo.In(German()));
           on = page.On("run_gem_random");
           break;
         case OptionRow::Kind::kRunRandom:
