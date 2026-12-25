@@ -71,6 +71,12 @@ rex::input::DeviceId ScriptPad(uint32_t pad) {
   return static_cast<rex::input::DeviceId>(uint64_t(kScriptDevice) + pad + 16 * (g_plugs[pad & 3].load() >> 1));
 }
 
+// INPUT_SCRIPT_REAL_PADS=1 (input_script.h).
+bool RealPads() {
+  static const char* const env = std::getenv("INPUT_SCRIPT_REAL_PADS");
+  return env && *env == '1';
+}
+
 struct Event {
   enum class Kind {
     kPress,
@@ -652,9 +658,12 @@ void RunEvent(const Event& e, const std::function<uint64_t()>& guest_frame_count
       plug.store(plug.load() | 1);
       REXLOG_INFO("Input script: controller {} pulled out", e.pad + 1);
     } else if (e.text == "plug" && out && plug.load() < 30) {
-      // The same player as before: a real one gets the free number again.
+      // The same player as before: a real one gets the free number again. One that counts as real finds its player by
+      // itself, as the library does it for every controller that comes back.
       const uint32_t user = skylanders::menu_input::UserOf(ScriptPad(e.pad)), next = plug.load() + 1;
-      skylanders::menu_input::SetDevicePlayer(static_cast<rex::input::DeviceId>(uint64_t(kScriptDevice) + e.pad + 16 * (next >> 1)), user);
+      if (!RealPads()) {
+        skylanders::menu_input::SetDevicePlayer(static_cast<rex::input::DeviceId>(uint64_t(kScriptDevice) + e.pad + 16 * (next >> 1)), user);
+      }
       plug.store(next);
       REXLOG_INFO("Input script: controller {} plugged in again", e.pad + 1);
     }
@@ -950,12 +959,6 @@ class ScriptInputDriver final : public rex::input::InputDriver {
       info.synthetic = !RealPads();
       out.push_back(info);
     }
-  }
-
-  // INPUT_SCRIPT_REAL_PADS=1 (input_script.h).
-  static bool RealPads() {
-    static const char* const env = std::getenv("INPUT_SCRIPT_REAL_PADS");
-    return env && *env == '1';
   }
 
   // INPUT_SCRIPT_PAD_NAMES' name for scripted controller `pad` (1-4), or empty.
