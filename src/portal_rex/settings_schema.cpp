@@ -352,8 +352,9 @@ void WriteSettingsSchemaIfRequested(rex::RuntimeConfig& config,
   }
   ApplyGraphicsDefaults();  // as the game sets them once it runs
   const std::u8string file = config_file.u8string();
+  // plain_picture: this game knows the start with the plain picture, so the launcher offers it.
   std::string out = "{\"version\": 1, \"config_file\": " + Json(std::string(file.begin(), file.end())) +
-                    ", \"pages\": [";
+                    ", \"plain_picture\": true, \"pages\": [";
   bool first_page = true;
   std::vector<SettingsPage> all = pages();
   FitPagesToSystem(all);
