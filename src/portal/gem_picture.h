@@ -20,6 +20,16 @@ inline void FlipRows(std::vector<uint8_t>& rgba, int width) {
   }
 }
 
+// Turns an RGBA picture left to right: Swap Force shows its gems' portraits mirrored, on both faces.
+inline void FlipColumns(std::vector<uint8_t>& rgba, int width) {
+  const size_t row = size_t(width) * 4;
+  for (size_t at = 0; row && at + row <= rgba.size(); at += row) {
+    for (size_t left = 0, right = size_t(width) - 1; left < right; ++left, --right) {
+      std::swap_ranges(rgba.begin() + at + left * 4, rgba.begin() + at + left * 4 + 4, rgba.begin() + at + right * 4);
+    }
+  }
+}
+
 // A shape (its cover, 0 to 255, `width` x `height` of a page `stride` wide, from `x`, `y`) in `ink` on `side` x `side`
 // of `background`, `fill` of the side high (or wide, if that is the longer one) and in the middle; only what is visible
 // of the shape counts (a font's cell has room around the letter). The shape is averaged over what falls into a pixel, so

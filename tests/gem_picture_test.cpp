@@ -15,6 +15,10 @@ int main() {
     CHECK(rgba[0] == 16 && rgba[7] == 23 && rgba[8] == 8 && rgba[16] == 0);
     FlipRows(rgba, 2);
     CHECK(rgba == before);
+    FlipColumns(rgba, 2);
+    CHECK(rgba[0] == 4 && rgba[3] == 7 && rgba[4] == 0 && rgba[8] == 12 && rgba[20] == 16);
+    FlipColumns(rgba, 2);
+    CHECK(rgba == before);
   }
 
   // A shape twice as high as wide on a page with something else beside it: in the middle, its proportions kept.
