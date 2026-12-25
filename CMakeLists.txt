@@ -188,7 +188,7 @@ if(SKYLANDERS_PORTAL_TESTS)
               player_columns_test twin_pads_test gone_pads_test data_folder_test one_copy_test network_figures_test guest_library_test network_pad_test
               settings_lines_test setting_look_test picture_preset_test swap_wheel_test screen_place_test object_toy_test
               health_ledger_test enlarge_picture_test toy_gate_test figure_wish_test toast_text_test figure_edit_test edited_figures_test shared_progress_test
-              shared_files_test shared_files_review_test run_seller_test shop_page_test soul_gem_frame_test)
+              shared_files_test shared_files_review_test run_seller_test shop_page_test soul_gem_frame_test older_hint_test)
         add_executable(skylanders_${t} tests/${t}.cpp)
         target_include_directories(skylanders_${t} PRIVATE tests)
         target_link_libraries(skylanders_${t} PRIVATE skylanders_portal_core)
