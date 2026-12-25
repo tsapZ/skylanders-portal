@@ -11585,6 +11585,17 @@ bool PutBackWantedSkylander() {
 
 uint32_t WantedBackCount() { return g_wanted_back_count.load(); }
 
+// Who the box of the game names (GemBoxNames), and until when that counts.
+static std::mutex g_gem_box_mutex;
+static std::string g_gem_box_name;
+static std::chrono::steady_clock::time_point g_gem_box_until{};
+
+void GemBoxNames(std::string_view skylander) {
+  std::lock_guard lock(g_gem_box_mutex);
+  g_gem_box_name = skylander;
+  g_gem_box_until = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+}
+
 // A Skylander's Soul Gem movie opened (soul_gems.h, the game's file thread): in a Soul Gem run, or a
 // Nuzlocke run by Soul Gems, it joins, and the player sees so.
 static void RunSoulGemFound(const std::string& skylander, bool from_save) {
@@ -11593,6 +11604,10 @@ static void RunSoulGemFound(const std::string& skylander, bool from_save) {
     // Its own Skylander, or a random one (run_gem_random).
     const std::string joins = run::SoulGemFound(skylander, from_save);
     if (joins.empty()) return;
+    {
+      std::lock_guard lock(g_gem_box_mutex);
+      if (joins == std::exchange(g_gem_box_name, {}) && std::chrono::steady_clock::now() < g_gem_box_until) return;
+    }
     char line[256];
     std::snprintf(line, sizeof(line), T(Text::kSoulGemFound), joins.c_str());
     ShowToast(line, 4.5f);
