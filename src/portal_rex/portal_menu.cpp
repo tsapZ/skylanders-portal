@@ -3889,6 +3889,11 @@ class MenuGuard {
       REXLOG_INFO("{}: player {}'s controller is gone; it closes for the others", menu, player + 1);
       return true;
     }
+    // Over the picture of the others, who play on: their B can't close it, so it goes by itself.
+    if (watch_.quiet) {
+      REXLOG_INFO("{}: player {} did nothing for 30 s while the others play on; it closes", menu, player + 1);
+      return true;
+    }
     const bool esc = watch_.may_close && !menu_input::KeyboardSteersMenu() && ImGui::IsKeyPressed(ImGuiKey_Escape, false);
     if (!watch_.pad_closes && !esc) return false;
     REXLOG_INFO("{}: player {} did nothing for a while, another player closes it ({})", menu, player + 1,

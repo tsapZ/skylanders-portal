@@ -96,13 +96,17 @@ void SetMenuSteeredBy(uint32_t user, rex::input::DeviceId opener, bool keyboard)
 // The controllers that steer a menu of this player's (SetMenuSteeredBy).
 std::vector<rex::input::DeviceId> MenuPads(uint32_t user, rex::input::DeviceId opener);
 // None of them is connected any more and the keyboard isn't this player's, while somebody else on this PC plays: for them
-// the game stands still behind a menu nobody can close. The keyboard alone is nobody else: it may be the same person's.
+// the game stands still behind a menu nobody can close. The keyboard alone is nobody else, it may be the same person's,
+// unless it plays on behind the menu (SetMenuOwner).
 bool MenuLeftAlone(uint32_t user, rex::input::DeviceId opener);
 // What the open menu (SetMenuSteeredBy) has to know each frame. UI thread.
 struct MenuWatch {
   bool left = false;        // its player's controller has been gone for 5 s and somebody else waits (MenuLeftAlone)
   bool may_close = false;   // its player has done nothing for 10 s: the others may close it, not steer it
-  bool pad_may = false;     // and one of them has a controller to do it with, holding B
+  bool quiet = false;       // the others play on behind it (SetMenuOwner) and its player has done nothing for 30 s
+  // The game stands still and one of the others has a controller in hand (any input since the game started) to do it
+  // with, holding B. Not with a menu the others play on behind: B is a move there.
+  bool pad_may = false;
   bool pad_closes = false;  // held for 2 s
 };
 // `used`: the keyboard or the mouse did something since the last call. While the game stands still it asks for no
