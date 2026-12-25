@@ -357,6 +357,55 @@ void TestFallHere() {
   CHECK(!TakeSecondChance(c, "Spyro"));
 }
 
+// Every version with a life of its own (run_versions_apart).
+void TestVersionsApart() {
+  const auto life = [](std::string_view name) {
+    for (const SkylanderInfo& sky : AllSkylanders()) {
+      if (sky.name == name) return LifeOf(sky);
+    }
+    return std::string("no such figure");
+  };
+  CHECK(life("Spyro") == "Spyro" && life("Chrome Spyro") == "Spyro");
+  CHECK(life("Spyro (Series 2)") == "Spyro (Series 2)" && life("Legendary Spyro") == "Legendary Spyro");
+  CHECK(life("Freeze Blade Top") == "Freeze Blade" && life("Nitro Freeze Blade Bottom") == "Freeze Blade");
+  for (const SkylanderInfo& sky : AllSkylanders()) {
+    if (IsRunCharacter(sky)) CHECK(LifeOf(sky).find_first_of(";/|") == std::string::npos && !LifeOf(sky).empty());
+  }
+
+  const std::string sa = "Spyro's Adventure", giants = "Giants";
+  const std::vector<std::string> first = LivesIn(sa, "Spyro"), second = LivesIn(giants, "Spyro");
+  CHECK(!first.empty() && LivesIn("no game", "Spyro").empty());
+  CHECK(second.size() > first.size());
+  CHECK(LivesIn(sa, "Tree Rex").empty() && !LivesIn(giants, "Tree Rex").empty());
+
+  RunState s;
+  s.nuzlocke = true;
+  s.open = "Spyro;Bash";
+  CHECK(FormatRunState(s).find("versions=") == std::string::npos);
+  CHECK(FallVersion(s, sa, "Spyro", "Spyro", "Junkyard Isles", 4, false));
+  CHECK(!FallVersion(s, sa, "Spyro", "Spyro", {}, 0, false));     // fell before
+  CHECK(!FallVersion(s, sa, "Tree Rex", "Tree Rex", {}, 0, false));  // not in the run
+  CHECK(ListHas(s.open, "Spyro") && s.fallen.empty() && GraveOf(s, "Spyro").level == 4);
+  CHECK(VersionFell(s, sa, "Spyro") && VersionFell(s, giants, "Spyro") && !VersionFellHere(s, sa, "Spyro"));
+  CHECK(!VersionFell(s, sa, "Legendary Spyro"));
+  CHECK(FallenVersions(s, sa) == std::vector<std::string>{"Spyro"});
+  // Kept in the file.
+  RunState again = ParseRunState(FormatRunState(s));
+  CHECK(again.versions == s.versions && VersionFell(again, giants, "Spyro"));
+
+  // In one game only.
+  CHECK(FallVersion(s, giants, "Bash", "Bash", {}, 0, true));
+  CHECK(VersionFell(s, giants, "Bash") && VersionFellHere(s, giants, "Bash") && !VersionFell(s, sa, "Bash"));
+
+  // The last version the game has takes the character along, there; a later game still has its own versions.
+  for (const std::string& other : first) FallVersion(s, sa, "Spyro", other, {}, 0, false);
+  CHECK(!ListHas(s.open, "Spyro") && ListHas(s.fallen, "Spyro"));
+  const std::vector<std::string> shown = FallenVersions(s, sa);
+  CHECK(shown.empty());  // the character says it
+  RunState there = ViewOf(WholeOf(s, sa), giants);
+  CHECK(ListHas(there.open, "Spyro") && !VersionFell(there, giants, "Spyro (Series 2)") && VersionFell(there, giants, "Spyro"));
+}
+
 // The profile's game mode file.
 void TestModeFile() {
   CHECK(ParseModeFile("").empty());
@@ -654,6 +703,7 @@ int main() {
   TestWaySetting();
   TestWayTexts();
   TestFallHere();
+  TestVersionsApart();
   TestModeFile();
   TestChangeMode();
   TestChallengeRules();

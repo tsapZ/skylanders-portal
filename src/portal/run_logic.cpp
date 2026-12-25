@@ -158,6 +158,7 @@ RunState ParseRunState(std::string_view text) {
     if (line.starts_with("graves=")) state.graves = std::string(line.substr(7));
     if (line.starts_with("away=")) state.away = std::string(line.substr(5));
     if (line.starts_with("chances=")) state.chances = std::min<uint32_t>(Number(line.substr(8)), 99);
+    if (line.starts_with("versions=")) state.versions = std::string(line.substr(9));
     if (line.starts_with("packs=")) state.packs = std::string(line.substr(6));
     if (line.starts_with("starters=")) state.starters = std::min<uint32_t>(Number(line.substr(9)), 99);
     if (line.starts_with("redrawn=")) state.redrawn = std::min<uint32_t>(Number(line.substr(8)), 99);
@@ -178,6 +179,7 @@ std::string FormatRunState(const RunState& state) {
   if (!state.graves.empty()) out += "graves=" + state.graves + "\n";
   if (!state.away.empty()) out += "away=" + state.away + "\n";
   if (state.chances) out += "chances=" + std::to_string(state.chances) + "\n";
+  if (!state.versions.empty()) out += "versions=" + state.versions + "\n";
   if (!state.packs.empty()) out += "packs=" + state.packs + "\n";
   if (state.starters) out += "starters=" + std::to_string(state.starters) + "\n";
   if (state.redrawn) out += "redrawn=" + std::to_string(state.redrawn) + "\n";
@@ -474,6 +476,14 @@ std::string_view AwayName(std::string_view item, std::string_view game) {
   return item.substr(slash + 1);
 }
 
+// Where `name` fell, for its page in the menu; nothing when neither is known.
+void AddGrave(RunState& state, std::string_view name, std::string_view place, uint32_t level) {
+  if (place.empty() && !level) return;
+  std::string grave = std::string(name) + "|";
+  for (const char c : place) grave += c == ';' || c == '|' || c == '\n' || c == '\r' ? ' ' : c;  // the list's own signs
+  state.graves += (state.graves.empty() ? "" : ";") + grave + "|" + std::to_string(level);
+}
+
 }  // namespace
 
 RunState ViewOf(RunState state, std::string_view game) {
@@ -520,12 +530,90 @@ bool Fall(RunState& state, std::string_view name, std::string_view place, uint32
       }
       state.away = std::move(rest);
     }
-    if (place.empty() && !level) continue;
-    std::string grave = item + "|";
-    for (const char c : place) grave += c == ';' || c == '|' || c == '\n' || c == '\r' ? ' ' : c;  // the list's own signs
-    state.graves += (state.graves.empty() ? "" : ";") + grave + "|" + std::to_string(level);
+    AddGrave(state, item, place, level);
   }
   state.open = Without(state.open, name);
+  return true;
+}
+
+std::string LifeOf(const SkylanderInfo& sky) {
+  const std::string_view character = CharacterName(sky);
+  if (character.empty() || GetSwapperHalf(sky) != SwapperHalf::kNone || sky.category == "Sidekicks") return std::string(character);
+  if (sky.category == "Chase Variants") {
+    // The figure it is a recolour of has the same toy id and variant.
+    for (const SkylanderInfo& other : AllSkylanders()) {
+      if (other.id == sky.id && other.variant == sky.variant && other.category != sky.category && IsRunCategory(other.category)) {
+        return LifeOf(other);
+      }
+    }
+    return std::string(character);
+  }
+  return DisplayName(sky.name);
+}
+
+std::vector<std::string> LivesIn(std::string_view game, std::string_view character) {
+  std::vector<std::string> out;
+  const int rank = GameRank(game);
+  for (const SkylanderInfo& sky : AllSkylanders()) {
+    const int home = GameRank(sky.game);
+    if (home < 0 || home > rank || !IsRunCharacter(sky) || CharacterName(sky) != character) continue;
+    std::string life = LifeOf(sky);
+    if (std::find(out.begin(), out.end(), life) == out.end()) out.push_back(std::move(life));
+  }
+  return out;
+}
+
+namespace {
+
+// Whether `life` fell on its own in `game` (""  : in all six).
+bool VersionIn(const RunState& state, std::string_view game, std::string_view life) {
+  for (const std::string& item : SplitList(state.versions)) {
+    const size_t slash = item.find('/');
+    if (slash == std::string::npos || NameKey(std::string_view(item).substr(0, slash)) != NameKey(game)) continue;
+    if (NameKey(std::string_view(item).substr(slash + 1)) == NameKey(life)) return true;
+  }
+  return false;
+}
+
+}  // namespace
+
+bool VersionFell(const RunState& state, std::string_view game, std::string_view life) {
+  if (state.versions.empty() || life.empty()) return false;
+  return VersionIn(state, {}, life) || (!game.empty() && VersionIn(state, game, life));
+}
+
+bool VersionFellHere(const RunState& state, std::string_view game, std::string_view life) {
+  return !game.empty() && !life.empty() && VersionIn(state, game, life) && !VersionIn(state, {}, life);
+}
+
+std::vector<std::string> FallenVersions(const RunState& state, std::string_view game) {
+  std::vector<std::string> out;
+  for (const std::string& item : SplitList(state.versions)) {
+    const size_t slash = item.find('/');
+    if (slash == std::string::npos) continue;
+    std::string life = item.substr(slash + 1);
+    if (!VersionFell(state, game, life) || std::find(out.begin(), out.end(), life) != out.end()) continue;
+    const SkylanderInfo* sky = nullptr;
+    for (const SkylanderInfo& other : AllSkylanders()) {
+      if (IsRunCharacter(other) && LifeOf(other) == life) {
+        sky = &other;
+        break;
+      }
+    }
+    if (!sky || !ListHas(state.fallen, CharacterName(*sky))) out.push_back(std::move(life));
+  }
+  return out;
+}
+
+bool FallVersion(RunState& state, std::string_view game, std::string_view character, std::string_view life,
+                 std::string_view place, uint32_t level, bool here) {
+  if (!state.nuzlocke || life.empty() || !ListHas(state.open, character) || VersionFell(state, game, life)) return false;
+  state.versions = ListAdd(state.versions, std::string(here ? game : std::string_view()) + "/" + std::string(life));
+  AddGrave(state, life, place, level);
+  const std::vector<std::string> lives = LivesIn(game, character);
+  if (std::all_of(lives.begin(), lives.end(), [&](const std::string& other) { return VersionFell(state, game, other); })) {
+    Fall(state, character, {}, 0, game);
+  }
   return true;
 }
 

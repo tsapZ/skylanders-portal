@@ -5662,7 +5662,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   struct OptionRow {
     enum class Kind {
       kLeave, kGame, kOwnedOnly, kOwnedFirst, kAskVersion, kWishes, kClassic, kGameMode,  // the first page
-      kRunMode, kRunWay, kRunRandom, kRunPick, kRunShop, kShop, kRedraw, kFallHere, kSecondChance, kTeamSize, kNoHealing,
+      kRunMode, kRunWay, kRunRandom, kRunPick, kRunShop, kShop, kRedraw, kFallHere, kSecondChance, kVersionsApart,
+      kTeamSize, kNoHealing,
       kNewRun  // the page "Game mode", from kRunMode on
     } kind;
     std::string game;
@@ -5688,6 +5689,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         rows.push_back({OptionRow::Kind::kRedraw, {}});
         rows.push_back({OptionRow::Kind::kFallHere, {}});
         rows.push_back({OptionRow::Kind::kSecondChance, {}});
+        rows.push_back({OptionRow::Kind::kVersionsApart, {}});
       }
       // The normal game has no rules (the owner, 2026-12-24).
       if (mode != kNormal) {
@@ -5877,6 +5879,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       case OptionRow::Kind::kSecondChance: {
         const bool on = EditMode([](auto& page) { page.Switch("run_second_chance"); }).On("run_second_chance");
         REXLOG_INFO("Portal menu: run: a second chance {}", on ? "on" : "off");
+        return;
+      }
+      case OptionRow::Kind::kVersionsApart: {
+        const bool on = EditMode([](auto& page) { page.Switch("run_versions_apart"); }).On("run_versions_apart");
+        REXLOG_INFO("Portal menu: run: versions on their own {}", on ? "on" : "off");
         return;
       }
       case OptionRow::Kind::kRedraw: {
@@ -6353,6 +6360,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, run_way_text::kSecondChance.In(German()));
           if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, run_way_text::kSecondChanceInfo.In(German()));
           on = page.On("run_second_chance");
+          break;
+        case OptionRow::Kind::kVersionsApart:
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, run_way_text::kVersionsApart.In(German()));
+          if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, run_way_text::kVersionsApartInfo.In(German()));
+          on = page.On("run_versions_apart");
           break;
         case OptionRow::Kind::kRedraw: {
           Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, T(Text::kRedraw));
@@ -11217,7 +11229,7 @@ void PlayerSkylanderTired(uint32_t user, std::chrono::milliseconds on_for) {
           if (const auto stats = portal::ParseFigureStats(*data)) level = stats->level;
         }
       }
-      const std::string name(portal::CharacterName(*sky));
+      const std::string name = run::FallName(*sky);
       if (g_saved_here.contains(name)) continue;  // the game says it again while the same one lies there
       const run::FellHow how = run::Fell(*sky, CurrentLevelName(), level);
       if (how == run::FellHow::kNot) continue;

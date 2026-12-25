@@ -55,6 +55,9 @@ REXCVAR_DEFINE_BOOL(run_fall_here, false, "Portal",
                     "in all six games. Counts from the next one that falls");
 REXCVAR_DEFINE_BOOL(run_second_chance, false, "Portal",
                     "Nuzlocke run: the first Skylander that falls stays in the run, once per run");
+REXCVAR_DEFINE_BOOL(run_versions_apart, false, "Portal",
+                    "Nuzlocke run: the versions of a Skylander (Series 2, LightCore, Legendary, ...) fall on their own. Off, "
+                    "all of them are gone with the one that fell. Counts from the next one that falls");
 REXCVAR_DEFINE_INT32(run_redraw, 1, "Portal", "Nuzlocke run: how often the three packs can be drawn again")
     .range(0, 3);
 REXCVAR_DEFINE_INT32(run_team_size, 0, "Portal",
@@ -232,6 +235,19 @@ const std::string& KeyOf(const portal::SkylanderInfo& sky) {
     it = g_cache.key_of.emplace(&sky, run ? logic::NameKey(character) : std::string()).first;
   }
   return it->second;
+}
+
+// The life of a run's figure (logic::LifeOf goes through the catalog for a recolour). g_mutex held.
+const std::string& LifeOf(const portal::SkylanderInfo& sky) {
+  static std::unordered_map<const portal::SkylanderInfo*, std::string> lives;
+  auto it = lives.find(&sky);
+  if (it == lives.end()) it = lives.emplace(&sky, logic::LifeOf(sky)).first;
+  return it->second;
+}
+
+// Whether this version fell on its own (run_versions_apart, also when it was switched off since). g_mutex held.
+bool LifeFell(const logic::RunState& state, const portal::SkylanderInfo& sky) {
+  return !state.versions.empty() && logic::VersionFell(state, ThisGame(), LifeOf(sky));
 }
 
 // g_mutex held.
@@ -441,8 +457,15 @@ bool Fallen(const portal::SkylanderInfo& figure) {
   if (!Nuzlocke()) return false;
   const portal::SkylanderInfo& sky = RunFigure(figure);
   std::lock_guard lock(g_mutex);
-  const std::string& fallen = State().fallen;
-  return !fallen.empty() && logic::ListHas(fallen, portal::CharacterName(sky));
+  const logic::RunState& state = State();
+  return (!state.fallen.empty() && logic::ListHas(state.fallen, portal::CharacterName(sky))) || LifeFell(state, sky);
+}
+
+std::string FallName(const portal::SkylanderInfo& figure) {
+  const portal::SkylanderInfo& sky = RunFigure(figure);
+  if (!REXCVAR_GET(run_versions_apart)) return std::string(portal::CharacterName(sky));
+  std::lock_guard lock(g_mutex);
+  return LifeOf(sky);
 }
 
 bool FallenHere(const portal::SkylanderInfo& figure) {
@@ -451,6 +474,8 @@ bool FallenHere(const portal::SkylanderInfo& figure) {
   std::lock_guard lock(g_mutex);
   const logic::RunState& state = State();
   const std::string_view name = portal::CharacterName(sky);
+  // The version first: with the last of them the character is gone in this game only, whatever the version is.
+  if (LifeFell(state, sky)) return logic::VersionFellHere(state, ThisGame(), LifeOf(sky));
   return !state.away.empty() && logic::ListHas(state.fallen, name) &&
          logic::ListHas(logic::WholeOf(state, ThisGame()).open, name);
 }
@@ -459,7 +484,8 @@ logic::Grave GraveOf(const portal::SkylanderInfo& figure) {
   if (!Nuzlocke()) return {};
   const portal::SkylanderInfo& sky = RunFigure(figure);
   std::lock_guard lock(g_mutex);
-  return logic::GraveOf(State(), portal::CharacterName(sky));
+  const logic::RunState& state = State();
+  return logic::GraveOf(state, LifeFell(state, sky) ? std::string_view(LifeOf(sky)) : portal::CharacterName(sky));
 }
 
 bool Hidden(const portal::SkylanderInfo& sky) { return Nuzlocke() && Locked(sky) && !Fallen(sky); }
@@ -504,13 +530,22 @@ FellHow Fell(const portal::SkylanderInfo& figure, std::string_view place, uint32
   const portal::SkylanderInfo& sky = RunFigure(figure);
   if (KeyOf(sky).empty()) return FellHow::kNot;
   const std::string_view name = portal::CharacterName(sky);
+  const std::string game = ThisGame();
+  std::string life;
+  {
+    std::lock_guard lock(g_mutex);
+    if (LifeFell(State(), sky)) return FellHow::kNot;  // one that fell before costs no second chance
+    if (REXCVAR_GET(run_versions_apart) && !game.empty()) life = LifeOf(sky);
+  }
   if (REXCVAR_GET(run_second_chance) &&
       Change([&](logic::RunState& state) { return logic::TakeSecondChance(state, name); }, "fell and stays, the second chance", name)) {
     return FellHow::kSaved;
   }
-  const std::string here = REXCVAR_GET(run_fall_here) ? ThisGame() : std::string();
-  if (!Change([&](logic::RunState& state) { return logic::Fall(state, name, place, level, here); },
-              here.empty() ? "fell and is out of the run" : "fell and is out in this game", name)) {
+  const std::string here = REXCVAR_GET(run_fall_here) ? game : std::string();
+  if (!Change([&](logic::RunState& state) {
+        return life.empty() ? logic::Fall(state, name, place, level, here)
+                            : logic::FallVersion(state, game, name, life, place, level, !here.empty());
+      }, here.empty() ? "fell and is out of the run" : "fell and is out in this game", life.empty() ? name : std::string_view(life))) {
     return FellHow::kNot;
   }
   return here.empty() ? FellHow::kGone : FellHow::kGoneHere;
@@ -523,6 +558,9 @@ Standing CurrentStanding() {
   const logic::RunState& state = State();
   out.alive = logic::SplitList(state.open);
   out.fallen = logic::SplitList(state.fallen);
+  if (!state.versions.empty()) {
+    for (std::string& life : logic::FallenVersions(state, ThisGame())) out.fallen.push_back(std::move(life));
+  }
   out.levels = logic::SplitList(state.done).size();
   out.lost = logic::RunLost(state);
   out.lost_here = out.lost && !logic::WholeOf(state, ThisGame()).open.empty();
@@ -545,17 +583,23 @@ bool Locked(const portal::SkylanderInfo& figure) {
     if (mini == g_cache.mini_of.end()) mini = g_cache.mini_of.emplace(&sky, logic::IsMiniToy(sky)).first;
     if (mini->second) return false;
   }
-  return !g_cache.open_keys.contains(key);
+  return !g_cache.open_keys.contains(key) || (Nuzlocke() && LifeFell(State(), sky));
 }
 
 bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& why) {
   if (!Locked(sky)) return false;
-  const std::string name(portal::CharacterName(RunFigure(sky)));
+  std::string name(portal::CharacterName(RunFigure(sky)));
   if (Nuzlocke()) {
     bool fell = false;
     {
       std::lock_guard lock(g_mutex);
-      fell = logic::ListHas(State().fallen, name);
+      const portal::SkylanderInfo& figure = RunFigure(sky);
+      if (LifeFell(State(), figure)) {
+        fell = true;
+        name = LifeOf(figure);
+      } else {
+        fell = logic::ListHas(State().fallen, name);
+      }
     }
     if (fell) {
       why = german ? fmt::format("{} ist in diesem Durchlauf gefallen.", name)

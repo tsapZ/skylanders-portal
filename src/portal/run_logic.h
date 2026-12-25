@@ -86,6 +86,9 @@ struct RunState {
   // works with is ViewOf, where it is in `fallen`.
   std::string away;
   uint32_t chances = 0;   // second chances used (run_second_chance: one in a run)
+  // The versions that fell on their own (run_versions_apart): "<game>/<life>", or "/<life>" for all six games (LifeOf). Their
+  // character stays in `open` while another version of it is left.
+  std::string versions;
   std::string packs;      // the packs to choose a first Skylander from, one in each
   uint32_t starters = 0;  // who has taken a first Skylander from the packs: bit 0 the first player, bit 1 the second, ...
   uint32_t redrawn = 0;   // how often the packs were drawn again
@@ -207,6 +210,21 @@ std::string OpenPack(RunState& state, uint32_t player, size_t index);
 bool Fall(RunState& state, std::string_view name, std::string_view place = {}, uint32_t level = 0, std::string_view here = {});
 // The run's one second chance for `name`, who is about to fall: false when it is used up or `name` isn't in the run.
 bool TakeSecondChance(RunState& state, std::string_view name);
+// The name `sky` falls by when every version has a life of its own (run_versions_apart): "Spyro" for the plain figure and its
+// recolours (the same toy in another colour), "Spyro (Series 2)", "Legendary Spyro", ... for the others. Swap Force's halves
+// go by their character. Empty for what is no run's Skylander.
+std::string LifeOf(const SkylanderInfo& sky);
+// Every life of `character` among the figures `game` can use, each once.
+std::vector<std::string> LivesIn(std::string_view game, std::string_view character);
+// Whether the version `life` fell on its own, in `game` or everywhere; and whether it is still there in the other games.
+bool VersionFell(const RunState& state, std::string_view game, std::string_view life);
+bool VersionFellHere(const RunState& state, std::string_view game, std::string_view life);
+// The versions that fell on their own, as `game` sees it, without those of a character that is in `fallen`.
+std::vector<std::string> FallenVersions(const RunState& state, std::string_view game);
+// `life`, a version of `character`, fell: only that one is gone, in `game` (`here`) or in all six. The last one `game` can
+// use takes the character with it, in `game` only: a later game has more versions. False when it wasn't in the run.
+bool FallVersion(RunState& state, std::string_view game, std::string_view character, std::string_view life,
+                 std::string_view place, uint32_t level, bool here);
 // The run as `game` sees it: who fell only there is fallen, who fell only elsewhere is in the run. And back, for the file.
 // Doing either twice changes nothing.
 RunState ViewOf(RunState state, std::string_view game);
@@ -226,7 +244,7 @@ bool RunLost(const RunState& state);
 inline constexpr std::string_view kModeSettings[] = {"run_soul_gems", "run_nuzlocke", "run_level_random", "run_level_pick",
                                                      "run_shop",      "run_redraw",   "run_team_size",
                                                      "run_no_healing", "run_nuzlocke_gems", "run_fall_here",
-                                                     "run_second_chance"};
+                                                     "run_second_chance", "run_versions_apart"};
 // The lines of `text` with a name of kModeSettings and a value, in the file's order, each name once (its last line).
 std::vector<std::pair<std::string, std::string>> ParseModeFile(std::string_view text);
 // `text` with `name` set to `value`: its line replaced, or added at the end. Every other line stays.

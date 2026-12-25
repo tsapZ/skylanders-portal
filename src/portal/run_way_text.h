@@ -43,6 +43,9 @@ inline constexpr Line kFallHereInfo{"Still there in the other five games", "In d
 inline constexpr Line kSecondChance{"One second chance", "Eine zweite Chance"};
 inline constexpr Line kSecondChanceInfo{"The first one to fall stays, once per run",
                                         "Wer als Erster f\xC3\xA4" "llt, bleibt, einmal pro Durchlauf"};
+inline constexpr Line kVersionsApart{"Versions on their own", "Versionen einzeln"};
+inline constexpr Line kVersionsApartInfo{"Spyro falls, Legendary Spyro is still there",
+                                         "F\xC3\xA4" "llt Spyro, ist der Legend\xC3\xA4" "re noch da"};
 // What the game says then; %s: the Skylander.
 inline constexpr Line kSaved{"%s fell and stays: that was the second chance.",
                              "%s ist gefallen und bleibt: Das war die zweite Chance."};

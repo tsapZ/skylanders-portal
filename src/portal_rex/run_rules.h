@@ -47,6 +47,7 @@ REXCVAR_DECLARE(bool, run_nuzlocke_offered);
 REXCVAR_DECLARE(bool, run_nuzlocke_gems);
 REXCVAR_DECLARE(bool, run_fall_here);
 REXCVAR_DECLARE(bool, run_second_chance);
+REXCVAR_DECLARE(bool, run_versions_apart);
 REXCVAR_DECLARE(int32_t, run_redraw);
 REXCVAR_DECLARE(int32_t, run_team_size);
 
@@ -106,6 +107,8 @@ bool RedrawPacks(uint32_t user);
 enum class FellHow { kNot, kGone, kGoneHere, kSaved };
 // `place`: the level's name, `level`: the Skylander's own (0: not known).
 FellHow Fell(const portal::SkylanderInfo& sky, std::string_view place, uint32_t level);
+// The name it falls by: its character's, or the version's own with run_versions_apart ("Legendary Spyro").
+std::string FallName(const portal::SkylanderInfo& sky);
 // Fallen in this game only: in the others it is still in the run.
 bool FallenHere(const portal::SkylanderInfo& sky);
 
