@@ -275,7 +275,7 @@ int main() {
     CHECK(MissingRomFile(rom, " default.xex ,text/eng/global.lxb").empty());
     const std::string de = skylanders::xex::DescribeMissingRomFile(rom, "text/*/global.lxb", "Skylanders: Test", true);
     CHECK(de.starts_with("Die Disc von Skylanders: Test") && de.find("global.lxb fehlt") != std::string::npos);
-    XexCheckResult gone;
+    skylanders::xex::XexCheckResult gone{};
     gone.status = XexCheck::Unreadable;
     CHECK(skylanders::xex::DescribeXexProblem(rom / "default.xex", gone, kAbc, "Skylanders: Test", true).starts_with("Kann "));
     const std::string msg = skylanders::xex::DescribeMissingRomFile(rom, "text/*/global.lxb", "Skylanders: Test");
