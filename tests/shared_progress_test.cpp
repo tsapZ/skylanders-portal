@@ -410,7 +410,7 @@ int main() {
     }
     CHECK(MainWhole(m[0].data, 0x08) && Get16(&Plain<0x70>(m[0].data, 0x08)[0x46]) == 0x103);
     CHECK(Get16(&Plain<0x70>(m[0].data, 0x24)[0x4A]) == 77);  // hero points, right behind them
-    m[0].data = Old(kSpyro, 0, {600, 0, 0, 0, 0, 0x80000107});
+    m[0].data = Old(kSpyro, 0, {950, 0, 0, 0, 0, 0x80000107});
     shared = MergeSharedProgress(m, shared, 0);
     REQUIRE_OR_RETURN(shared.has_value());
     CHECK(shared->heroic == 0x80000107 && Read(m[1].data).heroic == 0x80000107);
@@ -600,7 +600,7 @@ int main() {
     const auto after = MergeSharedProgress(m, shared, 0);
     REQUIRE_OR_RETURN(after.has_value());
     CHECK(after == shared && !m[1].changed);
-    CHECK(m[0].changed && Read(m[0].data) == *shared);
+    CHECK(m[0].changed && Read(m[0].data) == Read(m[1].data) && Read(m[0].data).path == 1);  // its own path too
   }
 
   // Gold stays within what the games allow.
