@@ -82,6 +82,18 @@ void PauseGameWhileMenuOpen(bool pause);
 // last for this session only.
 void SetPortalMenuConfigPath(std::filesystem::path config_path);
 
+// For a game in which the Skylanders from the earlier games are weaker (Imaginators: 0.65 times the damage dealt, 1.5 times
+// the damage taken) and that has a switch against it: the first time a player picks one in the menu, the menu says so and
+// offers the switch, before the Skylander goes on (portal/older_hint.h: when). Once per start of the game, and never again
+// after "don't show this again" or once the switch was turned on there. Without this call there is no hint. Set once, before
+// the game runs; both settings are the game's own, on or off.
+struct OlderSkylanderHint {
+  std::string game;           // the game's name in the catalog
+  std::string full_strength;  // the setting that takes the weakness off
+  std::string wanted;         // the setting that keeps the hint, turned off by the menu
+};
+void SetOlderSkylanderHint(OlderSkylanderHint hint);
+
 // Frees the menu's textures; call before the immediate drawer goes away (ReXApp::OnShutdown).
 // A window that is closed never comes here: closing.h.
 void ShutdownPortalMenu();
