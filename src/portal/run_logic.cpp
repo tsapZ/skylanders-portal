@@ -348,13 +348,23 @@ std::vector<std::string> RewardCandidates(std::string_view game) {
   return out;
 }
 
+// SuperChargers sells eight Soul Gems of Skylanders an older game brought (its new versions of them): 18 gems in its save,
+// 10 of its own characters (where_hook.cpp there, kGemMovies). HasSoulGem says no to them, as levels free them too.
+bool HasRemadeGem(std::string_view game, std::string_view character) {
+  static constexpr std::string_view kRemade[] = {"Trigger Happy", "Eruptor",      "Gill Grunt",  "Jet-Vac",
+                                                 "Pop Fizz",      "Roller Brawl", "Stealth Elf", "Terrafin"};
+  if (GameRank(game) != GameRank("SuperChargers")) return false;
+  return std::any_of(std::begin(kRemade), std::end(kRemade),
+                     [&](std::string_view name) { return NameKey(name) == NameKey(character); });
+}
+
 std::vector<std::string> GemSkylanders(std::string_view game) {
   std::vector<std::string> out;
   const int rank = GameRank(game);
   if (rank < 0) return out;
   for (const std::string& name : RunCharacters()) {
     // Every character Spyro's Adventure brought has one, HasSoulGem's four exceptions too.
-    if (!HasSoulGem(game, name) && (rank != 0 || HomeRank(name) != 0 || IsMini(name))) continue;
+    if (!HasSoulGem(game, name) && !HasRemadeGem(game, name) && (rank != 0 || HomeRank(name) != 0 || IsMini(name))) continue;
     out.push_back(name);
   }
   return out;

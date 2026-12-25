@@ -494,6 +494,21 @@ void TestRandomGems() {
   CHECK(GemSkylanders("Spyro's Adventure").size() == 32);  // all but Dark Spyro
   CHECK(GemSkylanders("Giants").size() == 16);
   CHECK(GemSkylanders("Trap Team").size() == 36);
+  CHECK(GemSkylanders("SuperChargers").size() == 18);  // its own ten and the eight remade ones
+  {
+    // A remade one's gem brings somebody of the deal, and its own Skylander with the switch off.
+    size_t own = 0;
+    for (uint32_t seed = 1; seed < 60; ++seed) {
+      RunState s;
+      const std::string joins = OpenGem(s, "SuperChargers", "Stealth Elf", true, fixed(seed));
+      CHECK(!joins.empty());
+      CHECK(OpenGem(s, "SuperChargers", "Stealth Elf", true, fixed(seed)).empty());  // told twice
+      own += joins == "Stealth Elf" ? 1 : 0;
+    }
+    CHECK(own < 15);
+    RunState s;
+    CHECK(OpenGem(s, "SuperChargers", "Stealth Elf", false, fixed(1)) == "Stealth Elf");
+  }
   CHECK(GemSkylanders("Unknown game").empty());
   for (const std::string_view game : kGames) {
     const std::vector<std::string> gems = GemSkylanders(game);
