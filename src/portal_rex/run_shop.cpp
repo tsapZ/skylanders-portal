@@ -140,7 +140,7 @@ class ShopDialog final : public rex::ui::ImGuiDialog {
     menu_draw::ShopLook look;
     look.page = &page_;
     look.german = menu_draw::GermanText();
-    look.before_first = SellerElement() == portal::Element::kNone;
+    look.before_first = !AnyLevelFinished();
     look.player = SeveralPlay() ? int(player_) : -1;
     if (told_ != Clock::time_point{} && Seconds(told_) < 3.5f) {
       look.joined = joined_;

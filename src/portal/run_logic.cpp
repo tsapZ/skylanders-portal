@@ -864,12 +864,15 @@ void RefreshWares(RunState& state, std::string_view game, const Random& random) 
   std::vector<Ware> gems, others;
   WaresOf(state, game, gems, others);
   std::vector<std::string> stock;
+  size_t without = 0;
   for (const std::string& name : before) {
     const auto same = [&](const Ware& ware) { return NameKey(ware.name) == NameKey(name); };
-    // One without a Soul Gem here may stay only while there aren't enough with one.
-    if (std::any_of(gems.begin(), gems.end(), same) ||
-        (gems.size() < before.size() && std::any_of(others.begin(), others.end(), same))) {
+    // One without a Soul Gem here may stay only on a place there is no Soul Gem for.
+    if (std::any_of(gems.begin(), gems.end(), same)) {
       stock.push_back(name);
+    } else if (gems.size() + without < before.size() && std::any_of(others.begin(), others.end(), same)) {
+      stock.push_back(name);
+      ++without;
     }
   }
   const auto any = [](Element) { return true; };

@@ -719,6 +719,12 @@ portal::Element SellerElement() {
   return theme ? theme->element : portal::Element::kNone;
 }
 
+bool AnyLevelFinished() {
+  if (!Active()) return false;
+  std::lock_guard lock(g_mutex);
+  return !State().done.empty();
+}
+
 void NewRun() {
   HealthStartOver();
   std::lock_guard lock(g_mutex);

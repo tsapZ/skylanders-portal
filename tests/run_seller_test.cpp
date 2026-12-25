@@ -253,6 +253,20 @@ void TestWares() {
   RefreshWares(s, "Spyro's Adventure", Counting());
   for (const std::string& name : SplitList(s.shop)) CHECK(HasSoulGem("Spyro's Adventure", name));
 
+  // One Soul Gem is left and all three wares have none here: it gets one of the places.
+  RunState one;
+  std::string left;
+  for (const SkylanderInfo& sky : AllSkylanders()) {
+    const std::string name(CharacterName(sky));
+    if (!IsRunCharacter(sky) || !HasSoulGem(game, name) || IsStarter(game, name)) continue;
+    if (left.empty()) left = name;
+    if (name != left) one.open = ListAdd(one.open, name);
+  }
+  const std::vector<std::string> without = RewardCandidates(game);
+  for (size_t i = 0; i < 3; ++i) one.shop = ListAdd(one.shop, without[i]);
+  RefreshWares(one, game, Counting());
+  CHECK(SplitList(one.shop).size() == 3 && ListHas(one.shop, left));
+
   // Every Soul Gem's Skylander is free: the run's other Skylanders come, and at the very end nobody.
   RunState late;
   for (const SkylanderInfo& sky : AllSkylanders()) {

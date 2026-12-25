@@ -277,6 +277,7 @@ if(TARGET rex::runtime)
         src/portal_rex/speaker_overlay.cpp
         src/portal_rex/extra_player_hud.cpp
         src/portal_rex/player_places.cpp
+        src/portal_rex/portal_driver_clock.cpp
         src/portal_rex/dev_overlay.cpp
         src/portal/system_locale.cpp
         # Test tools: scripted input, memory watches, the crash report, GPU crash diagnostics,

@@ -199,6 +199,8 @@ struct SellerWare {
 };
 std::vector<SellerWare> SellerWares();
 portal::Element SellerElement();
+// Whether a level has counted in this run: before the first one the shop is closed, after that an empty one is sold out.
+bool AnyLevelFinished();
 
 // Starts the run over, for all six games: only the starters. Writes the run file.
 void NewRun();
