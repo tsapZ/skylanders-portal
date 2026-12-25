@@ -1284,6 +1284,10 @@ struct OwnedFigure {
 };
 
 bool EverPlayed(const OwnedFigure& figure) { return figure.played; }
+// OwnedFigure::played, by what the file itself holds.
+bool HoldsProgress(const std::optional<portal::FigureStats>& s) {
+  return s && (s->play_seconds || s->xp || s->gold || s->last_played);
+}
 
 // Who a trap holds, as its card and the portal overview show it (TrapTeamRecomp #17: two players
 // lost track of which trap held which villain): the villain's name, or "Empty".
@@ -2602,8 +2606,7 @@ class Library {
     figure.sky = figure.catalog;
     figure.uid = portal::RealPortalBridge::UidOf(data);
     figure.stats = portal::ParseFigureStats(data);
-    const auto& s = figure.stats;
-    figure.played = s && (s->play_seconds || s->xp || s->gold || s->last_played);
+    figure.played = HoldsProgress(figure.stats);
     figure.trap = portal::ReadTrapVillain(data);
     figure.mtime = std::filesystem::last_write_time(figure.path, ec);
   }
@@ -2612,6 +2615,7 @@ class Library {
   static void ReadHeld(OwnedFigure& figure, const portal::FigureData& data) {
     figure.uid = portal::RealPortalBridge::UidOf(data);
     figure.stats = portal::ParseFigureStats(data);
+    figure.played = HoldsProgress(figure.stats);
     figure.trap = portal::ReadTrapVillain(data);
     figure.mtime = std::filesystem::file_time_type(std::filesystem::file_time_type::duration(portal::PlayedOrder(figure.stats)));
     figure.held = true;
