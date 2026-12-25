@@ -177,6 +177,8 @@ ShopHit DrawShopPage(ImDrawList* dl, ImVec2 display, const ShopLook& look) {
   } else if (!look.joined.empty()) {
     says = With(Tr("%s joins your run.", "%s ist jetzt dabei."), look.joined);
     says_col = kGold;
+  } else if (page.empty() && look.before_first) {
+    says = Tr("The shop opens after your first finished level.", "Der Shop \xC3\xB6" "ffnet nach deinem ersten geschafften Level.");
   } else if (page.empty()) {
     says = Tr("Sold out until the next new level.", "Ausverkauft bis zum n\xC3\xA4" "chsten neuen Level.");
   } else if (!page.enough()) {

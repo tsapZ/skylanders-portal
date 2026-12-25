@@ -19,6 +19,7 @@ struct ShopLook {
   bool failed = false;   // it couldn't be bought, for a moment
   float refused = 0;     // 1 .. 0 after A without enough coins: the price stands out
   bool german = false;
+  bool before_first = false;  // no level finished in this run yet, so there was never anything to buy
 };
 
 struct ShopHit {
