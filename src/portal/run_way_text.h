@@ -37,4 +37,19 @@ inline constexpr Line kShopInfo{"New levels bring coins to buy Skylanders with",
 inline constexpr Line kRedrawInfo{"At the start, three others to choose from",
                                   "Am Anfang drei andere zur Auswahl"};
 
+// A Nuzlocke run: what falling means.
+inline constexpr Line kFallHere{"Fallen only in this game", "Gefallen nur in diesem Spiel"};
+inline constexpr Line kFallHereInfo{"Still there in the other five games", "In den anderen f\xC3\xBC" "nf Spielen noch da"};
+inline constexpr Line kSecondChance{"One second chance", "Eine zweite Chance"};
+inline constexpr Line kSecondChanceInfo{"The first one to fall stays, once per run",
+                                        "Wer als Erster f\xC3\xA4" "llt, bleibt, einmal pro Durchlauf"};
+// What the game says then; %s: the Skylander.
+inline constexpr Line kSaved{"%s fell and stays: that was the second chance.",
+                             "%s ist gefallen und bleibt: Das war die zweite Chance."};
+inline constexpr Line kFellHere{"%s fell and is out in this game.", "%s ist gefallen und in diesem Spiel weg."};
+inline constexpr Line kLostHere{"Everyone fell in this game. The others are still there.\nStart again: Options > Game mode > New run.",
+                                "In diesem Spiel sind alle gefallen, in den anderen nicht.\nNeu anfangen: Optionen > Spielmodus > "
+                                "Neuer Durchlauf."};
+inline constexpr Line kOutHere{"Only in this game, still there in the others.", "Nur in diesem Spiel, in den anderen noch da."};
+
 }  // namespace skylanders::run_way_text

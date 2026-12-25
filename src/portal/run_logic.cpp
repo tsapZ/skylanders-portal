@@ -156,6 +156,8 @@ RunState ParseRunState(std::string_view text) {
     if (line.starts_with("theme=")) state.theme = std::string(line.substr(6));
     if (line.starts_with("fallen=")) state.fallen = std::string(line.substr(7));
     if (line.starts_with("graves=")) state.graves = std::string(line.substr(7));
+    if (line.starts_with("away=")) state.away = std::string(line.substr(5));
+    if (line.starts_with("chances=")) state.chances = std::min<uint32_t>(Number(line.substr(8)), 99);
     if (line.starts_with("packs=")) state.packs = std::string(line.substr(6));
     if (line.starts_with("starters=")) state.starters = std::min<uint32_t>(Number(line.substr(9)), 99);
     if (line.starts_with("redrawn=")) state.redrawn = std::min<uint32_t>(Number(line.substr(8)), 99);
@@ -174,6 +176,8 @@ std::string FormatRunState(const RunState& state) {
   if (!state.theme.empty()) out += "theme=" + state.theme + "\n";
   if (!state.fallen.empty()) out += "fallen=" + state.fallen + "\n";
   if (!state.graves.empty()) out += "graves=" + state.graves + "\n";
+  if (!state.away.empty()) out += "away=" + state.away + "\n";
+  if (state.chances) out += "chances=" + std::to_string(state.chances) + "\n";
   if (!state.packs.empty()) out += "packs=" + state.packs + "\n";
   if (state.starters) out += "starters=" + std::to_string(state.starters) + "\n";
   if (state.redrawn) out += "redrawn=" + std::to_string(state.redrawn) + "\n";
@@ -461,12 +465,61 @@ bool FindGem(RunState& state, std::string_view game, std::string_view name) {
   return false;
 }
 
-bool Fall(RunState& state, std::string_view name, std::string_view place, uint32_t level) {
+namespace {
+
+// The name in "<game>/<name>" when it is one of `game`'s ("": any game's); no game or character has a '/'.
+std::string_view AwayName(std::string_view item, std::string_view game) {
+  const size_t slash = item.find('/');
+  if (slash == std::string_view::npos || (!game.empty() && NameKey(item.substr(0, slash)) != NameKey(game))) return {};
+  return item.substr(slash + 1);
+}
+
+}  // namespace
+
+RunState ViewOf(RunState state, std::string_view game) {
+  if (game.empty()) return state;
+  for (const std::string& item : SplitList(state.away)) {
+    const std::string_view name = AwayName(item, game);
+    if (name.empty() || !ListHas(state.open, name)) continue;
+    state.open = Without(state.open, name);
+    state.fallen = ListAdd(state.fallen, name);
+  }
+  return state;
+}
+
+RunState WholeOf(RunState state, std::string_view game) {
+  if (game.empty()) return state;
+  for (const std::string& item : SplitList(state.away)) {
+    const std::string_view name = AwayName(item, game);
+    if (name.empty() || !ListHas(state.fallen, name)) continue;
+    state.fallen = Without(state.fallen, name);
+    state.open = ListAdd(state.open, name);
+  }
+  return state;
+}
+
+bool TakeSecondChance(RunState& state, std::string_view name) {
+  if (!state.nuzlocke || state.chances > 0 || !ListHas(state.open, name)) return false;
+  ++state.chances;
+  return true;
+}
+
+bool Fall(RunState& state, std::string_view name, std::string_view place, uint32_t level, std::string_view here) {
   if (!state.nuzlocke || !ListHas(state.open, name)) return false;
   for (const std::string& item : SplitList(state.open)) {
     // The list's own spelling, whatever the caller's.
     if (NameKey(item) != NameKey(name)) continue;
     state.fallen = ListAdd(state.fallen, item);
+    if (!here.empty()) {
+      state.away = ListAdd(state.away, std::string(here) + "/" + item);
+    } else {
+      // Gone everywhere now: not back in the file for a game it fell in before.
+      std::string rest;
+      for (const std::string& other : SplitList(state.away)) {
+        if (NameKey(AwayName(other, {})) != NameKey(name)) rest = ListAdd(rest, other);
+      }
+      state.away = std::move(rest);
+    }
     if (place.empty() && !level) continue;
     std::string grave = item + "|";
     for (const char c : place) grave += c == ';' || c == '|' || c == '\n' || c == '\r' ? ' ' : c;  // the list's own signs

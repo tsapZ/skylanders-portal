@@ -3780,6 +3780,7 @@ constexpr auto kTiredCheckTime = std::chrono::seconds(10);
 // With a team size per level (run_rules.h, Core of Light #52) a Skylander out of health stays out
 // until the level ends, so the marks go when dev/where.h names another level.
 std::string g_tired_level;
+std::set<std::string> g_saved_here;  // the Nuzlocke run's second chance in this level: it doesn't fall twice in it
 
 // The marks belong to the level they were made in: another level, and they go. Run before a mark is
 // made too, so a mark made in a new level is that level's (a check only in IsTired would come later
@@ -3790,6 +3791,7 @@ void FollowTiredLevel() {
     if (!g_tired.empty()) REXLOG_INFO("Portal menu: a new level, the Skylanders out of health are back");
     g_tired.clear();
     g_tired_checks.clear();
+    g_saved_here.clear();
   }
 }
 
@@ -5660,7 +5662,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   struct OptionRow {
     enum class Kind {
       kLeave, kGame, kOwnedOnly, kOwnedFirst, kAskVersion, kWishes, kClassic, kGameMode,  // the first page
-      kRunMode, kRunWay, kRunRandom, kRunPick, kRunShop, kShop, kRedraw, kTeamSize, kNoHealing, kNewRun  // the page "Game mode"
+      kRunMode, kRunWay, kRunRandom, kRunPick, kRunShop, kShop, kRedraw, kFallHere, kSecondChance, kTeamSize, kNoHealing,
+      kNewRun  // the page "Game mode", from kRunMode on
     } kind;
     std::string game;
   };
@@ -5681,7 +5684,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         rows.push_back({OptionRow::Kind::kRunShop, {}});
         if (page->On("run_shop")) rows.push_back({OptionRow::Kind::kShop, {}});
       }
-      if (mode == kNuzlocke) rows.push_back({OptionRow::Kind::kRedraw, {}});
+      if (mode == kNuzlocke) {
+        rows.push_back({OptionRow::Kind::kRedraw, {}});
+        rows.push_back({OptionRow::Kind::kFallHere, {}});
+        rows.push_back({OptionRow::Kind::kSecondChance, {}});
+      }
       // The normal game has no rules (the owner, 2026-12-24).
       if (mode != kNormal) {
         rows.push_back({OptionRow::Kind::kTeamSize, {}});
@@ -5860,6 +5867,16 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         // Normal game, Challenge, Soul Gem run, Nuzlocke (run_nuzlocke_offered), and again; each run stays as it is meanwhile.
         const portal::run::Mode mode = EditMode([](auto& page) { page.StepMode(REXCVAR_GET(run_nuzlocke_offered)); }).mode();
         REXLOG_INFO("Portal menu: game mode: {}", ModeName(mode));
+        return;
+      }
+      case OptionRow::Kind::kFallHere: {
+        const bool on = EditMode([](auto& page) { page.Switch("run_fall_here"); }).On("run_fall_here");
+        REXLOG_INFO("Portal menu: run: fallen in this game only {}", on ? "on" : "off");
+        return;
+      }
+      case OptionRow::Kind::kSecondChance: {
+        const bool on = EditMode([](auto& page) { page.Switch("run_second_chance"); }).On("run_second_chance");
+        REXLOG_INFO("Portal menu: run: a second chance {}", on ? "on" : "off");
         return;
       }
       case OptionRow::Kind::kRedraw: {
@@ -6327,6 +6344,16 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           }
           continue;
         }
+        case OptionRow::Kind::kFallHere:
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, run_way_text::kFallHere.In(German()));
+          if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, run_way_text::kFallHereInfo.In(German()));
+          on = page.On("run_fall_here");
+          break;
+        case OptionRow::Kind::kSecondChance:
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, run_way_text::kSecondChance.In(German()));
+          if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, run_way_text::kSecondChanceInfo.In(German()));
+          on = page.On("run_second_chance");
+          break;
         case OptionRow::Kind::kRedraw: {
           Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, T(Text::kRedraw));
           if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, run_way_text::kRedrawInfo.In(German()));
@@ -7584,7 +7611,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       const auto grave = run::GraveOf(*figures[0]);
       char where[256];
       std::snprintf(where, sizeof(where), "%s", T(Text::kFallenInfo));
-      if (!grave.place.empty()) {
+      if (run::FallenHere(*figures[0])) {
+        std::snprintf(where, sizeof(where), "%s", run_way_text::kOutHere.In(German()));
+      } else if (!grave.place.empty()) {
         std::snprintf(where, sizeof(where), T(grave.level ? Text::kFallenInAt : Text::kFallenIn), grave.place.c_str(), grave.level);
       }
       Label(dl, BoldFont(), S(22), {x, y + S(42)}, kDim, where, width);
@@ -11188,12 +11217,24 @@ void PlayerSkylanderTired(uint32_t user, std::chrono::milliseconds on_for) {
           if (const auto stats = portal::ParseFigureStats(*data)) level = stats->level;
         }
       }
-      if (run::Fell(*sky, CurrentLevelName(), level)) {
-        char line[256];
-        std::snprintf(line, sizeof(line), T(Text::kFell), std::string(portal::CharacterName(*sky)).c_str());
-        const bool lost = run::CurrentStanding().lost;
-        ShowToast(lost ? std::string(line) + "\n" + T(Text::kRunLost) : std::string(line), lost ? 9.0f : 5.0f, lost);
+      const std::string name(portal::CharacterName(*sky));
+      if (g_saved_here.contains(name)) continue;  // the game says it again while the same one lies there
+      const run::FellHow how = run::Fell(*sky, CurrentLevelName(), level);
+      if (how == run::FellHow::kNot) continue;
+      char line[256];
+      std::snprintf(line, sizeof(line),
+                    how == run::FellHow::kSaved      ? run_way_text::kSaved.In(German())
+                    : how == run::FellHow::kGoneHere ? run_way_text::kFellHere.In(German())
+                                                     : T(Text::kFell),
+                    name.c_str());
+      if (how == run::FellHow::kSaved) {
+        g_saved_here.insert(name);
+        ShowToast(line, 6.0f);
+        continue;
       }
+      const run::Standing now = run::CurrentStanding();
+      const char* over = now.lost_here ? run_way_text::kLostHere.In(German()) : T(Text::kRunLost);
+      ShowToast(now.lost ? std::string(line) + "\n" + over : std::string(line), now.lost ? 9.0f : 5.0f, now.lost);
     }
   });
 }

@@ -50,6 +50,11 @@ REXCVAR_DEFINE_BOOL(run_nuzlocke_offered, true, "Portal",
 REXCVAR_DEFINE_BOOL(run_nuzlocke_gems, false, "Portal",
                     "Nuzlocke run: a Soul Gem found brings its Skylander, and finished levels only bring those without a "
                     "Soul Gem in the game. Off, new ones come with finished levels alone. A run keeps what it began with");
+REXCVAR_DEFINE_BOOL(run_fall_here, false, "Portal",
+                    "Nuzlocke run: a Skylander that falls is gone in this game only and still there in the other five. Off, "
+                    "in all six games. Counts from the next one that falls");
+REXCVAR_DEFINE_BOOL(run_second_chance, false, "Portal",
+                    "Nuzlocke run: the first Skylander that falls stays in the run, once per run");
 REXCVAR_DEFINE_INT32(run_redraw, 1, "Portal", "Nuzlocke run: how often the three packs can be drawn again")
     .range(0, 3);
 REXCVAR_DEFINE_INT32(run_team_size, 0, "Portal",
@@ -134,7 +139,7 @@ const logic::RunState& State() {
       REXLOG_WARN("Run: the run file is damaged, {}", use ? "its copy is used" : "and there is no whole copy of it");
       if (use) text = std::move(*copy);
     }
-    state = logic::ParseRunState(text);
+    state = logic::ViewOf(logic::ParseRunState(text), ThisGame());
   }
   g_file.path = path;
   g_file.time = ec ? std::filesystem::file_time_type{} : time;
@@ -161,7 +166,7 @@ void Write(const logic::RunState& state) {
     std::error_code ec;
     std::filesystem::copy_file(g_file.path, CopyOf(g_file.path), std::filesystem::copy_options::overwrite_existing, ec);
   }
-  if (g_file.path.empty() || !Replace(g_file.path, logic::FormatRunState(state))) return;
+  if (g_file.path.empty() || !Replace(g_file.path, logic::FormatRunState(logic::WholeOf(state, ThisGame())))) return;
   std::error_code ec;
   g_file.time = std::filesystem::last_write_time(g_file.path, ec);
   g_file.checked = Clock::now();
@@ -440,6 +445,16 @@ bool Fallen(const portal::SkylanderInfo& figure) {
   return !fallen.empty() && logic::ListHas(fallen, portal::CharacterName(sky));
 }
 
+bool FallenHere(const portal::SkylanderInfo& figure) {
+  if (!Nuzlocke()) return false;
+  const portal::SkylanderInfo& sky = RunFigure(figure);
+  std::lock_guard lock(g_mutex);
+  const logic::RunState& state = State();
+  const std::string_view name = portal::CharacterName(sky);
+  return !state.away.empty() && logic::ListHas(state.fallen, name) &&
+         logic::ListHas(logic::WholeOf(state, ThisGame()).open, name);
+}
+
 logic::Grave GraveOf(const portal::SkylanderInfo& figure) {
   if (!Nuzlocke()) return {};
   const portal::SkylanderInfo& sky = RunFigure(figure);
@@ -484,12 +499,21 @@ bool RedrawPacks(uint32_t user) {
   }, "three new packs", {});
 }
 
-bool Fell(const portal::SkylanderInfo& figure, std::string_view place, uint32_t level) {
-  if (!Nuzlocke() || !InPlay() || logic::IsVersusLevel(dev::CurrentLevel())) return false;
+FellHow Fell(const portal::SkylanderInfo& figure, std::string_view place, uint32_t level) {
+  if (!Nuzlocke() || !InPlay() || logic::IsVersusLevel(dev::CurrentLevel())) return FellHow::kNot;
   const portal::SkylanderInfo& sky = RunFigure(figure);
-  if (KeyOf(sky).empty()) return false;
+  if (KeyOf(sky).empty()) return FellHow::kNot;
   const std::string_view name = portal::CharacterName(sky);
-  return Change([&](logic::RunState& state) { return logic::Fall(state, name, place, level); }, "fell and is out of the run", name);
+  if (REXCVAR_GET(run_second_chance) &&
+      Change([&](logic::RunState& state) { return logic::TakeSecondChance(state, name); }, "fell and stays, the second chance", name)) {
+    return FellHow::kSaved;
+  }
+  const std::string here = REXCVAR_GET(run_fall_here) ? ThisGame() : std::string();
+  if (!Change([&](logic::RunState& state) { return logic::Fall(state, name, place, level, here); },
+              here.empty() ? "fell and is out of the run" : "fell and is out in this game", name)) {
+    return FellHow::kNot;
+  }
+  return here.empty() ? FellHow::kGone : FellHow::kGoneHere;
 }
 
 Standing CurrentStanding() {
@@ -501,6 +525,7 @@ Standing CurrentStanding() {
   out.fallen = logic::SplitList(state.fallen);
   out.levels = logic::SplitList(state.done).size();
   out.lost = logic::RunLost(state);
+  out.lost_here = out.lost && !logic::WholeOf(state, ThisGame()).open.empty();
   out.begun = logic::RunBegun(state);
   out.gems = state.gems;
   return out;
