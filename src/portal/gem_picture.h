@@ -81,6 +81,27 @@ inline void CutOut(std::vector<uint8_t>& rgba, std::array<uint8_t, 3> ink) {
   }
 }
 
+// A cut-out picture (`side` x `side`) with an edge of `edge` around it, `wide` pixels: seen on a light ground as on a dark one.
+inline void Edged(std::vector<uint8_t>& rgba, int side, int wide, std::array<uint8_t, 3> edge) {
+  if (side <= 0 || rgba.size() != size_t(side) * side * 4) return;
+  const std::vector<uint8_t> was = rgba;
+  for (int y = 0; y < side; ++y) {
+    for (int x = 0; x < side; ++x) {
+      int cover = 0;
+      for (int dy = -wide; dy <= wide; ++dy) {
+        for (int dx = -wide; dx <= wide; ++dx) {
+          if (dx * dx + dy * dy > wide * wide || x + dx < 0 || y + dy < 0 || x + dx >= side || y + dy >= side) continue;
+          cover = std::max<int>(cover, was[(size_t(y + dy) * side + size_t(x + dx)) * 4 + 3]);
+        }
+      }
+      uint8_t* at = &rgba[(size_t(y) * side + size_t(x)) * 4];
+      const int ink = at[3];
+      for (int c = 0; c < 3; ++c) at[c] = uint8_t((at[c] * ink + edge[c] * (255 - ink)) / 255);
+      at[3] = uint8_t(cover);
+    }
+  }
+}
+
 // A picture (RGBA, `width` x `height`, see-through around what it shows) in the middle of a round plate of the colour
 // `plate` that fills `side` x `side`, what is visible of it `fill` of the side high (or wide, if that is the longer one).
 // The corners are see-through, as SuperChargers' and Imaginators' round portraits. RGBA, top row first.

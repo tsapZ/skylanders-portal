@@ -55,6 +55,18 @@ int main() {
     CHECK(at(0, 0)[0] == 200 && at(0, 0)[3] == 0);
   }
 
+  // An edge around a cut-out picture: the picture keeps its colour, two pixels beside it are the edge's, the rest stays clear.
+  {
+    std::vector<uint8_t> out(16 * 16 * 4, 0);
+    for (size_t p = 0; p < out.size(); p += 4) out[p] = 255;
+    out[(8 * 16 + 8) * 4 + 3] = 255;
+    Edged(out, 16, 2, {10, 20, 30});
+    const auto at = [&](int x, int y) { return &out[(size_t(y) * 16 + size_t(x)) * 4]; };
+    CHECK(at(8, 8)[0] == 255 && at(8, 8)[1] == 0 && at(8, 8)[3] == 255);
+    CHECK(at(10, 8)[0] == 10 && at(10, 8)[2] == 30 && at(10, 8)[3] == 255);
+    CHECK(at(10, 10)[3] == 0 && at(11, 8)[3] == 0);
+  }
+
   // A picture on a round plate: a 20 x 40 bar in a see-through 100 x 60 picture, half the side high.
   {
     std::vector<uint8_t> mark(100 * 60 * 4, 0);
