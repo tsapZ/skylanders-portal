@@ -63,6 +63,9 @@ Setting AchievementsSetting();
 // (AchievementManager::SetUnlocksHeld), so an unlocked one still means it was earned (the owner's
 // wish, 2026-10-31). Its help text gets a line saying so.
 Setting CheatSetting(Setting setting);
+// Whether a figure from Core of Light's figure editor (portal/edited_figures.h) stands on the software portal: it counts as a
+// cheat that is on, whatever show_cheats says.
+void SetEditedFigureOnPortal(bool there);
 
 // The same row in every game's Extras page: cheat_full_gold (portal_rex.cpp FillGold), a Skylander
 // put on from a figure file comes with full gold.

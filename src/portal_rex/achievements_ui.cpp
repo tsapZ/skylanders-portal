@@ -761,6 +761,7 @@ struct CheatCvar {
 };
 std::mutex g_cheat_mutex;
 std::vector<CheatCvar> g_cheat_cvars;  // CheatSetting's, each once
+bool g_edited_figure = false;          // SetEditedFigureOnPortal; under g_cheat_mutex
 
 bool CheatOn(const CheatCvar& cheat) {
   const std::string value = rex::cvar::GetFlagByName(cheat.cvar);
@@ -791,6 +792,7 @@ void UpdateCheatHold() {
     for (const CheatCvar& cheat : g_cheat_cvars) {
       if (CheatOn(cheat)) on += (on.empty() ? "" : ", ") + cheat.cvar;
     }
+    if (g_edited_figure) on += (on.empty() ? "" : ", ") + std::string("an edited figure on the portal");
   }
   // "No achievements with cheats" off: they unlock with cheats on too (CheatsPauseAchievementsSetting).
   const bool hold = !on.empty() && REXCVAR_GET(cheats_pause_achievements);
@@ -800,6 +802,15 @@ void UpdateCheatHold() {
 }
 
 }  // namespace
+
+void SetEditedFigureOnPortal(bool there) {
+  {
+    std::lock_guard lock(g_cheat_mutex);
+    if (g_edited_figure == there) return;
+    g_edited_figure = there;
+  }
+  UpdateCheatHold();
+}
 
 Setting CheatSetting(Setting setting) {
   setting.help_en += "\n"
@@ -851,10 +862,12 @@ Setting CheatsPauseAchievementsSetting() {
   Setting setting{"cheats_pause_achievements", "No achievements with cheats", "Keine Erfolge mit Cheats",
                   "On: while a cheat is on, achievements don't unlock.\n"
                   "Off: they unlock with cheats too.\n"
+                  "A figure on the portal that was changed in the figure editor counts as a cheat.\n"
                   "\n"
                   "Your achievements are only on this PC either way.",
                   "An: Solange ein Cheat an ist, werden keine Erfolge freigeschaltet.\n"
                   "Aus: Sie werden auch mit Cheats freigeschaltet.\n"
+                  "Eine Figur auf dem Portal, die im Figuren-Editor ge\xC3\xA4ndert wurde, z\xC3\xA4hlt als Cheat.\n"
                   "\n"
                   "Deine Erfolge bleiben so oder so nur auf diesem PC."};
   setting.shown_by = "show_cheats";
