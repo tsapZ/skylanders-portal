@@ -73,6 +73,7 @@
 #include "portal_rex/network_figures.h"
 #include "portal_rex/network_pad.h"
 #include "portal_rex/portal_menu_input.h"
+#include "portal_rex/quiet_mouse.h"
 #include "portal_rex/portal_rex.h"
 #include "portal_rex/png_file.h"
 #include "portal_rex/closing.h"
@@ -3906,32 +3907,6 @@ class MenuGuard {
 
  private:
   menu_input::MenuWatch watch_;
-};
-
-// For one frame of a menu: somebody else's mouse does nothing in it.
-class QuietMouse {
- public:
-  QuietMouse(ImGuiIO& io, bool quiet)
-      : io_(io), quiet_(quiet), clicked_(io.MouseClicked[0]), wheel_(io.MouseWheel), delta_(io.MouseDelta) {
-    if (!quiet_) return;
-    io_.MouseClicked[0] = false;
-    io_.MouseWheel = 0;
-    io_.MouseDelta = {0, 0};
-  }
-  ~QuietMouse() {
-    if (!quiet_) return;
-    io_.MouseClicked[0] = clicked_;
-    io_.MouseWheel = wheel_;
-    io_.MouseDelta = delta_;
-  }
-  QuietMouse(const QuietMouse&) = delete;
-  QuietMouse& operator=(const QuietMouse&) = delete;
-
- private:
-  ImGuiIO& io_;
-  const bool quiet_, clicked_;
-  const float wheel_;
-  const ImVec2 delta_;
 };
 
 // --- The dialog ---------------------------------------------------------------------------------
