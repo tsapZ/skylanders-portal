@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <string>
+#include <vector>
 
 namespace skylanders::portal {
 namespace {
@@ -194,14 +195,20 @@ const CharacterElement* FindCharacter(const SkylanderInfo& sky) {
   if (!IsCharacterCategory(sky.category)) {
     return nullptr;
   }
+  // The characters' names as Normalize gives them, once: a pass over the catalog asks for all of its figures.
+  static const std::vector<std::string> bases = [] {
+    std::vector<std::string> out;
+    for (const CharacterElement& character : kCharacters) out.push_back(Normalize(character.name));
+    return out;
+  }();
   const std::string name = Normalize(sky.name);
   size_t best_length = 0;
   const CharacterElement* best = nullptr;
-  for (const CharacterElement& character : kCharacters) {
-    const std::string base = Normalize(character.name);
+  for (size_t i = 0; i < bases.size(); ++i) {
+    const std::string& base = bases[i];
     if (base.size() > best_length && name.find(base) != std::string::npos) {
       best_length = base.size();
-      best = &character;
+      best = &kCharacters[i];
     }
   }
   return best;

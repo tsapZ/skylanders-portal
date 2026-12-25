@@ -41,6 +41,7 @@ REXCVAR_DECLARE(bool, run_soul_gems);
 REXCVAR_DECLARE(bool, run_level_random);
 REXCVAR_DECLARE(bool, run_level_pick);
 REXCVAR_DECLARE(bool, run_shop);
+REXCVAR_DECLARE(bool, run_seller);
 REXCVAR_DECLARE(bool, run_nuzlocke);
 REXCVAR_DECLARE(bool, run_nuzlocke_offered);
 REXCVAR_DECLARE(bool, run_nuzlocke_gems);
@@ -189,6 +190,15 @@ Choices CurrentChoices();
 bool TakeOffer(std::string_view skylander);
 bool DeclineOffer();
 bool Buy(std::string_view skylander);
+
+// The shop as a character in the hub (portal_rex/run_seller.h): what he has now, fit for this game, and his theme (kNone: none
+// yet, before the run's first finished level). `soul_gem`: this game has a Soul Gem of that Skylander to show.
+struct SellerWare {
+  std::string skylander;
+  bool soul_gem = false;
+};
+std::vector<SellerWare> SellerWares();
+portal::Element SellerElement();
 
 // Starts the run over, for all six games: only the starters. Writes the run file.
 void NewRun();

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "portal/figure_catalog.h"
+#include "portal/figure_info.h"
 
 namespace skylanders::portal::run {
 
@@ -77,6 +78,7 @@ struct RunState {
   uint32_t picks = 0;  // choices the player still has to make, the one of `offer` counted
   std::string offer;   // the Skylanders to choose from now; kept, so leaving the game doesn't deal new ones
   std::string shop;    // what the shop has until the next level is finished for the first time
+  std::string theme;   // the seller's theme for that stock, an element's name (ThemeNamed); empty: no seller
   // A Nuzlocke run only (Core of Light #263), kept in a file of its own, so a Soul Gem run going on stays as it is:
   std::string fallen;     // the Skylanders that fell: gone until a new run
   std::string graves;     // where they fell: a ';' list of "<name>|<level's name>|<the Skylander's level>"
@@ -106,6 +108,7 @@ struct RunRules {
   bool pick = false;   // the player chooses one of three; with `random` too, one is chosen and the rest come at random,
                        // without it every one of the level's Skylanders is a choice
   bool shop = false;   // coins for a level finished for the first time, and something to buy with them
+  bool seller = false;  // the shop is a character in the hub: its stock is DealWares'
 };
 // The coins. Turning a choice down twice is one buy in the shop ("nicht zu viel", the owner).
 inline constexpr uint32_t kCoinsDeclined = 50;
@@ -141,6 +144,29 @@ bool DeclineOffer(RunState& state, std::string_view game, const Random& random);
 // Buys `name` from the shop. False when it isn't in the stock or the coins don't reach. Its place stays empty until the
 // next level, so a full purse can't empty the list in one go.
 bool Buy(RunState& state, std::string_view name);
+
+// The seller in the hub (portal/run_seller.h). Each stock has its own theme, so another seller each time: `least` to `most`
+// of the wares have his element, the others have another one ("Spooky" and Undead: themuffin_god's idea).
+struct SellerTheme {
+  std::string_view seller;  // who that is; empty: not decided yet
+  Element element;
+  uint8_t least, most;
+};
+inline constexpr SellerTheme kSellerThemes[] = {
+    {"Spooky", Element::kUndead, 1, 2}, {"", Element::kMagic, 1, 2}, {"", Element::kEarth, 1, 2},
+    {"", Element::kWater, 1, 2},        {"", Element::kFire, 1, 2},  {"", Element::kTech, 1, 2},
+    {"", Element::kLife, 1, 2},         {"", Element::kAir, 1, 2},   {"", Element::kLight, 1, 1},
+    {"", Element::kDark, 1, 1},
+};
+// The theme of an element, or by the element's English name (RunState::theme); null when there is none.
+const SellerTheme* ThemeOf(Element element);
+const SellerTheme* ThemeNamed(std::string_view element);
+// A new stock for the seller, and his theme with it. He sells `game`'s real Soul Gems (HasSoulGem), of the Skylanders this
+// run doesn't have yet; the run's other Skylanders only when fewer of those are left than he has places.
+void DealWares(RunState& state, std::string_view game, const Random& random);
+// The stock fit for `game`: a ware from another game, or one that is free by now, is replaced. A place that was bought
+// empty stays empty.
+void RefreshWares(RunState& state, std::string_view game, const Random& random);
 
 // A Nuzlocke run, as with Pokemon (the owner, 2026-12-22): nobody is there at the start, not even the game's starters; the
 // first Skylander comes from one of three packs; a level finished for the first time brings one new Skylander (at random,

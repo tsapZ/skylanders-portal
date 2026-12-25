@@ -65,6 +65,7 @@
 #include "portal_rex/discord_presence.h"
 #include "portal_rex/achievements_ui.h"
 #include "portal_rex/menu_draw.h"
+#include "portal_rex/menu_parts.h"
 #include "portal_rex/player_menu.h"
 #include "portal_rex/element_shape.h"
 #include "portal_rex/figure_wish_look.h"
@@ -83,6 +84,7 @@
 #include "portal_rex/closing.h"
 #include "portal_rex/no_healing.h"
 #include "portal_rex/run_rules.h"
+#include "portal_rex/run_shop.h"
 #include "portal_rex/settings_file.h"
 #include "portal_rex/shared_progress_play.h"
 #include "portal_rex/soul_gems.h"
@@ -6017,15 +6019,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   }
 
   // The plainest figure of a run's character, for its picture (the names are CharacterName's).
-  static const SkylanderInfo* RunFigureOf(const std::string& name) {
-    static std::unordered_map<std::string, const SkylanderInfo*> known;  // asked every frame; UI thread
-    const auto [it, is_new] = known.try_emplace(name, nullptr);
-    if (!is_new) return it->second;
-    for (const SkylanderInfo& sky : portal::AllSkylanders()) {
-      if (portal::CharacterName(sky) == name && portal::run::IsRunCharacter(sky)) return it->second = &sky;
-    }
-    return nullptr;
-  }
+  static const SkylanderInfo* RunFigureOf(const std::string& name) { return menu_draw::FigureOfCharacter(name); }
 
   void DrawRun(ImDrawList* dl, ImVec2 area0, ImVec2 area1) {
     if (OnPackPage()) {
@@ -10799,6 +10793,46 @@ bool TellSharedNotesDamaged() {
 
 ImTextureID menu_draw::GameArtTexture(const std::string& key) { return ArtTexture(key); }
 
+std::shared_ptr<const FigureImage> menu_draw::GameArtImage(const std::string& key) {
+  ArtImageProvider provider;
+  {
+    std::lock_guard lock(g_provider_mutex);
+    provider = g_art_provider;
+  }
+  return provider ? provider(key) : nullptr;
+}
+
+// menu_parts.h
+std::string_view menu_draw::ElementWord(portal::Element element) { return ElementLabel(element); }
+
+void menu_draw::DrawElementMark(ImDrawList* dl, ImVec2 c, float r, portal::Element element) {
+  DrawElementBadge(dl, c, r, element);
+}
+
+void menu_draw::DrawCoin(ImDrawList* dl, ImVec2 c, float r) { DrawGoldCoin(dl, c, r); }
+
+void menu_draw::DrawRoundPicture(ImDrawList* dl, ImVec2 c, float r, const portal::SkylanderInfo* sky) {
+  DrawFigurePicture(dl, {c.x - r, c.y - r}, {c.x + r, c.y + r}, sky, r);
+}
+
+const portal::SkylanderInfo* menu_draw::FigureOfCharacter(const std::string& name) {
+  static std::unordered_map<std::string, const SkylanderInfo*> known;  // asked every frame; UI thread
+  const auto [it, is_new] = known.try_emplace(name, nullptr);
+  if (!is_new) return it->second;
+  for (const SkylanderInfo& sky : portal::AllSkylanders()) {
+    if (portal::CharacterName(sky) == name && portal::run::IsRunCharacter(sky)) return it->second = &sky;
+  }
+  return nullptr;
+}
+
+bool menu_draw::HoldGameStill() {
+  if (!GameMayStop()) return false;
+  HoldGame();
+  return true;
+}
+
+void menu_draw::ReleaseGameStill() { LetGameGo(); }
+
 ImTextureID menu_draw::FigurePictureTexture(uint16_t id, uint16_t variant) {
   return FigureTexture(portal::FindSkylander(id, variant));
 }
@@ -11463,6 +11497,7 @@ void ShutdownPortalMenu() {
   g_portrait_thread.Wait();
   StopItemThread();
   // The windows go before the drawer they take themselves off.
+  run::ShutdownShopPage();
   g_overview.reset();
   for (auto& wheel : g_wheels) wheel.reset();
   g_menu.reset();
@@ -11997,6 +12032,7 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
   run::FollowMode();  // the profile's game mode, before the first Skylander goes on
   g_swap_row = std::make_unique<SwapRowOverlay>(drawer);
   RegisterDevOverlay(drawer);  // the dev_overlay line (off by default)
+  run::RegisterShopPage(drawer, app_context);
   menu_input::SetOpenHandler([](DeviceId device, uint32_t user) {
     if (!g_app_context) return;
     g_app_context->CallInUIThread([device, user] { OpenMenu(device, user, false); });

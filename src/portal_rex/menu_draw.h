@@ -6,11 +6,16 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include <imgui.h>
+
+namespace skylanders {
+struct FigureImage;  // portal_menu.h
+}  // namespace skylanders
 
 namespace skylanders::menu_draw {
 
@@ -59,8 +64,9 @@ float CapCentredY(float centre_y, float size);
 void GradientRect(ImDrawList* dl, ImVec2 a, ImVec2 b, ImU32 top, ImU32 bottom, float rounding,
                   ImDrawFlags flags = 0);
 
-// The menus' panel: slightly see-through dark blue, a magic glow from the top, a gold frame.
-void DrawPanel(ImDrawList* dl, ImVec2 p0, ImVec2 p1);
+// The menus' panel: slightly see-through dark blue, a magic glow from the top, a gold frame. `glow` false: without the glow,
+// for something as small as a card (it would shine out at the top).
+void DrawPanel(ImDrawList* dl, ImVec2 p0, ImVec2 p1, bool glow = true);
 
 // Which input the hints show (SwapForceRecomp #63): the keyboard's keys after a key, the
 // controller's buttons after a pad button, cross-fading in a quarter second. The menus say what
@@ -85,6 +91,8 @@ int DrawTabRow(ImDrawList* dl, ImVec2 a, float right, const std::vector<std::str
 // The game's picture for an art key (portal_menu.h SetArtImageProvider) as a texture, kept once
 // made; a null id while there is none (yet). Lives in portal_menu.cpp, which owns the textures.
 ImTextureID GameArtTexture(const std::string& key);
+// The picture itself, to measure it; null while there is none (yet).
+std::shared_ptr<const FigureImage> GameArtImage(const std::string& key);
 
 // A figure's picture (portal_menu.h SetFigureImageProvider) by its id and variant as a texture, the same one the
 // menus show; a null id while there is none (yet). Lives in portal_menu.cpp too.
