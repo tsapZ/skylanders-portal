@@ -398,7 +398,7 @@ constexpr const char* kEnglish[] = {
     "New figure, created when placed",
     "The real USB portal is active. Put your figures on it.",
     "No real portal found. Plug it in; the game keeps looking for it.",
-    "No portal is active (portal_mode = none).",
+    "No portal is active (Portal on \"None\").",
     "Nothing placed yet. Choose a game with LT / RT.",
     "Which version?",
     "versions",
@@ -525,7 +525,7 @@ constexpr const char* kEnglish[] = {
     "No other Skylander played yet",
     "Senseis, creation crystals and Imaginators' other toys are signed, so the menu can't make them "
     "itself. They show up here once there's a file of the real toy in the figures folder, for "
-    "example read from a real portal (portal mode \"hybrid\").",
+    "example read from a real portal (Portal on \"Automatic\").",
     "Pin",
     "Unpin",
     "Remove",
@@ -593,10 +593,10 @@ constexpr const char* kEnglish[] = {
     "Don't ask any more",
     "Player %u would like %s",
     "Another player already asks for %s",
-    "No Skylander has been on the real portal yet. Put each one on once, then it stands here.",
+    "No Skylander has been on the real portal yet. Put each one on once, then it shows here.",
     "%s has never been on the real portal",
     "The game mode couldn't be saved.",
-    "The game mode was changed meanwhile. Nothing was deleted.",
+    "The game mode has since changed. Nothing was deleted.",
 };
 constexpr const char* kGerman[] = {
     "MAGISCHES PORTAL",
@@ -617,10 +617,10 @@ constexpr const char* kGerman[] = {
     "Neue Figur, wird beim Auflegen angelegt",
     "Das echte USB-Portal ist aktiv. Stell deine Figuren direkt aufs Portal.",
     "Kein echtes Portal gefunden. Steck es an; das Spiel sucht weiter danach.",
-    "Kein Portal aktiv (portal_mode = none).",
+    "Kein Portal aktiv (Portal auf \xE2\x80\x9EKeins\xE2\x80\x9C).",
     "Noch nichts aufgelegt. W\xC3\xA4hle mit LT / RT ein Spiel.",
-    "Welche Variante?",
-    "Varianten",
+    "Welche Version?",
+    "Versionen",
     "Spitzname",
     "Datei",
     "Magische Objekte",
@@ -649,8 +649,8 @@ constexpr const char* kGerman[] = {
     "Hier gibt es keine eigenen Figuren. Start: Optionen",
     "Magisches Objekt vom Portal genommen",
     "Es kommt mit deinem Skylander aufs Portal. W\xC3\xA4hl jetzt den Skylander.",
-    "Level %u \xC2\xB7 %u EP \xC2\xB7 noch %u bis Level %u",
-    "Level %u \xC2\xB7 %u EP \xC2\xB7 h\xC3\xB6" "chstes Level",
+    "Stufe %u \xC2\xB7 %u EP \xC2\xB7 noch %u bis Stufe %u",
+    "Stufe %u \xC2\xB7 %u EP \xC2\xB7 h\xC3\xB6" "chste Stufe",
     "Spielzeit",
     "%u Std. %02u Min.",
     "%u Min.",
@@ -709,7 +709,7 @@ constexpr const char* kGerman[] = {
     "Zu viele Spielzeuge auf dem Portal",
     "%u Spielzeuge: Das Spiel nimmt nur eins.",
     "Oben / Unten tauschen",
-    "Variante",
+    "Version",
     "Fallen",
     "Fahrzeuge",
     "Skylander",
@@ -724,11 +724,10 @@ constexpr const char* kGerman[] = {
     "Braucht eine Pause",
     "Leer",
     "H\xC3\xA4lt %s gefangen",
-    "Das Spiel will %s zuerst zur\xC3\xBC"
-    "ck auf dem Portal: Es ist mitten in etwas mit diesem Skylander (ein Laden, ein Gespr\xC3\xA4"
+    "Das Spiel will %s erst wieder auf dem Portal haben: Es ist mitten in etwas mit ihm (ein Laden, ein Gespr\xC3\xA4"
     "ch). Tausch danach.",
-    "Das Spiel will den Skylander, den du gerade runtergenommen hast, zuerst zur\xC3\xBC"
-    "ck auf dem Portal: Es ist mitten in etwas mit ihm (ein Laden, ein Gespr\xC3\xA4"
+    "Das Spiel will den Skylander, den du gerade runtergenommen hast, erst wieder auf dem Portal haben: Es ist mitten "
+    "in etwas mit ihm (Laden, Gespr\xC3\xA4"
     "ch). Tausch danach.",
     "Zur\xC3\xBC"
     "cklegen",
@@ -752,8 +751,8 @@ constexpr const char* kGerman[] = {
     "Noch kein anderer Skylander gespielt",
     "Senseis, Kreationskristalle und die anderen Spielzeuge von Imaginators sind signiert: Das "
     "Men\xC3\xBC kann sie nicht selbst erzeugen. Sie erscheinen hier, sobald eine Datei des echten "
-    "Spielzeugs im Figurenordner liegt, etwa von einem echten Portal gelesen (Portal-Modus "
-    "\"hybrid\").",
+    "Spielzeugs im Figurenordner liegt, etwa von einem echten Portal gelesen (Portal auf "
+    "\xE2\x80\x9E" "Automatisch\xE2\x80\x9C).",
     "Anpinnen",
     "L\xC3\xB6sen",
     "Entfernen",
@@ -810,7 +809,7 @@ constexpr const char* kGerman[] = {
     "Gefallen",
     "Weg, bis du einen neuen Durchlauf startest.",
     "In %s. F\xC3\xBCr diesen Durchlauf weg.",
-    "In %s, auf Level %u. F\xC3\xBCr diesen Durchlauf weg.",
+    "In %s, auf Stufe %u. F\xC3\xBCr diesen Durchlauf weg.",
     "Alle sind gefallen, der Durchlauf ist vorbei.\nNeu anfangen: Optionen > Spielmodus > Neuer Durchlauf.",
     "Drei neue Elemente: Alle im Durchlauf sind weg, in allen sechs Spielen",
     "Dein Durchlauf wird gel\xC3\xB6scht, und alle sechs Spiele fangen wieder mit drei Elementen an. Das l\xC3\xA4sst "
@@ -6953,7 +6952,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (item || !owned || !owned->stats || IsCompanion(shown)) return;  // no level on a trap or vehicle
     const portal::FigureStats& stats = *owned->stats;
     char text[64];
-    std::snprintf(text, sizeof(text), "Level %u", unsigned(stats.level));
+    std::snprintf(text, sizeof(text), German() ? "Stufe %u" : "Level %u", unsigned(stats.level));
     Label(dl, BoldFont(), S(27), {x, y}, kGold, text);
     const std::string gold = std::to_string(stats.gold);
     const float gw = TextSize(BoldFont(), S(27), gold).x;
@@ -7498,7 +7497,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   float DrawLevelBar(ImDrawList* dl, ImVec2 a, float width, const portal::FigureStats& s,
                      float scale = 1.0f) {
     char text[96];
-    std::snprintf(text, sizeof(text), "Level %u", unsigned(s.level));
+    std::snprintf(text, sizeof(text), German() ? "Stufe %u" : "Level %u", unsigned(s.level));
     OutlinedLabel(dl, TitleFont(), S(30) * scale, a, kGold, text, S(1.5f));
     // Gold: the game's coin and the amount at the right.
     const std::string gold = std::to_string(s.gold);
@@ -8518,7 +8517,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     DrawGoldCoin(dl, {x - S(6) - coin, cy}, coin);
     x -= S(6) + 2 * coin + S(22);
     char level[32];
-    std::snprintf(level, sizeof(level), "Level %u", unsigned(entry.stats->level));
+    std::snprintf(level, sizeof(level), German() ? "Stufe %u" : "Level %u", unsigned(entry.stats->level));
     x -= TextSize(BoldFont(), S(20), level).x;
     Label(dl, BoldFont(), S(20), {x, CapCentredY(cy, S(20))}, kGold, level);
   }

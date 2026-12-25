@@ -561,8 +561,8 @@ bool CrystalLockedMessage(const portal::SkylanderInfo& sky, const portal::Figure
   const KnownClass* c = LockedCrystalClass(sky, stats);
   if (!c) return false;
   // A Sensei comes free by its Soul Gem or, without one in this game, with a first level finish.
-  why = german ? fmt::format("Dieser Imaginator ist noch gesperrt: Er braucht einen freien {}-Sensei.", c->name_de)
-               : fmt::format("This Imaginator is still locked: it needs a free {} Sensei.", c->name_en);
+  why = german ? fmt::format("Dieser Imaginator ist noch gesperrt: Schalte zuerst einen {}-Sensei frei.", c->name_de)
+               : fmt::format("This Imaginator is still locked: unlock a {} Sensei first.", c->name_en);
   return true;
 }
 
