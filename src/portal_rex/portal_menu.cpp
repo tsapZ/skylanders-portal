@@ -3784,7 +3784,7 @@ constexpr auto kTiredCheckTime = std::chrono::seconds(10);
 // until the level ends, so the marks go when dev/where.h names another level.
 std::string g_tired_level;
 uint32_t g_tired_visit = 0;  // dev::LevelVisits then: left and come back is a new level too
-std::set<std::string> g_saved_here;  // the Nuzlocke run's second chance in this level: it doesn't fall twice in it
+std::set<uint32_t> g_saved_here;  // Key: the Nuzlocke run's second chance in this level, that figure doesn't fall twice in it
 
 // The marks belong to the level they were made in: another level, and they go. Run before a mark is
 // made too, so a mark made in a new level is that level's (a check only in IsTired would come later
@@ -6168,6 +6168,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       return;
     }
     run::NewRun();
+    g_saved_here.clear();  // the old run's second chance
     ShowToast(T(run::Nuzlocke() ? Text::kNewNuzlockeDone : Text::kNewRunDone), 3.5f);
     run_offer_shown_ = false;  // a Nuzlocke run: its packs come up when the options close
     RebuildLibrary();
@@ -11225,6 +11226,7 @@ void PlayerSkylanderTired(uint32_t user, std::chrono::milliseconds on_for) {
   if (!g_app_context || user >= rex::input::kMaxGuestUsers) return;
   g_app_context->CallInUIThread([user, on_for] {
     FollowTiredLevel();  // the mark is this level's
+    bool saved_half = false;  // this fall was a Swapper's second chance: its other half fell with it, not after it
     // Also one that was on from the start: no menu put it there, so it is in no player's list.
     for (int slot : PlayerSkylanderSlots(user)) {
       const SkylanderInfo* sky = FigureIn(slot);
@@ -11249,7 +11251,12 @@ void PlayerSkylanderTired(uint32_t user, std::chrono::milliseconds on_for) {
       const std::string name = run::FallName(*sky);
       // The game says it again while the same one lies there; a game that tells the fall itself (on_for) doesn't, so there
       // the next one counts, also after the level was started again.
-      if (on_for.count() == 0 && g_saved_here.contains(name)) continue;
+      if (on_for.count() == 0 && g_saved_here.contains(key)) continue;
+      const bool half = portal::GetSwapperHalf(*sky) != SwapperHalf::kNone;
+      if (saved_half && half) {
+        g_saved_here.insert(key);
+        continue;
+      }
       const run::FellHow how = run::Fell(*sky, CurrentLevelName(), level);
       if (how == run::FellHow::kNot) continue;
       char line[256];
@@ -11259,7 +11266,8 @@ void PlayerSkylanderTired(uint32_t user, std::chrono::milliseconds on_for) {
                                                      : T(Text::kFell),
                     name.c_str());
       if (how == run::FellHow::kSaved) {
-        g_saved_here.insert(name);
+        g_saved_here.insert(key);
+        saved_half = half;
         ShowToast(line, 6.0f);
         continue;
       }
