@@ -7216,6 +7216,26 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     return {real || mine_on_.count(character.name) != 0, real};
   }
 
+  // Fallen or locked in a run, over a round picture. True: nothing else goes on it.
+  bool DrawFaceState(ImDrawList* dl, ImVec2 c, float r, bool fallen, bool locked) {
+    if (fallen) {
+      dl->AddCircleFilled(c, r + S(1), Rgba(20, 14, 26, 105), 64);
+      DrawFallenCross(dl, c, r * 0.8f);
+    } else if (locked) {
+      dl->AddCircleFilled(c, r + S(1), Rgba(8, 10, 24, 185), 64);
+      DrawPadlock(dl, {c.x, c.y + r * 0.12f}, r * 0.62f);
+    }
+    return fallen || locked;
+  }
+
+  // Out of health for this level.
+  void DrawFaceTired(ImDrawList* dl, ImVec2 c, float r) {
+    dl->AddCircleFilled(c, r + S(1), Rgba(30, 6, 10, 140), 64);
+    const float q = r * 0.48f;
+    dl->AddLine({c.x - q, c.y - q}, {c.x + q, c.y + q}, Rgba(230, 50, 50, 235), S(6));
+    dl->AddLine({c.x + q, c.y - q}, {c.x - q, c.y + q}, Rgba(230, 50, 50, 235), S(6));
+  }
+
   void DrawFaceMarks(ImDrawList* dl, ImVec2 c, float r, const Character& character, bool favourite) {
     const SkylanderInfo* shown = ShownVersion(character).sky;
     bool on = false, real = false;
@@ -7241,22 +7261,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       DrawToyKindMark(dl, {c.x - r * 0.72f, c.y + r * 0.72f}, std::max(S(13), r * 0.31f), kind, 255, ToyKindTexture(kind));
     };
     toy_mark();
-    if (!character.item && !character.sidekick && run::Fallen(*shown)) {
-      dl->AddCircleFilled(c, r + S(1), Rgba(20, 14, 26, 105), 64);
-      DrawFallenCross(dl, c, r * 0.8f);
+    if (!character.item && !character.sidekick &&
+        DrawFaceState(dl, c, r, run::Fallen(*shown), run::Locked(*shown) || CrystalCardLocked(character))) {
       return;
     }
-    if (!character.item && !character.sidekick && (run::Locked(*shown) || CrystalCardLocked(character))) {
-      dl->AddCircleFilled(c, r + S(1), Rgba(8, 10, 24, 185), 64);
-      DrawPadlock(dl, {c.x, c.y + r * 0.12f}, r * 0.62f);
-      return;
-    }
-    if (!character.item && IsTired(shown)) {
-      dl->AddCircleFilled(c, r + S(1), Rgba(30, 6, 10, 140), 64);
-      const float q = r * 0.48f;
-      dl->AddLine({c.x - q, c.y - q}, {c.x + q, c.y + q}, Rgba(230, 50, 50, 235), S(6));
-      dl->AddLine({c.x + q, c.y - q}, {c.x - q, c.y + q}, Rgba(230, 50, 50, 235), S(6));
-    }
+    if (!character.item && IsTired(shown)) DrawFaceTired(dl, c, r);
     // How many versions there are to choose from, as on the Swappers' pictures (the cards before 2026-12-22 said "3 versions").
     // None when the menu doesn't ask: the card stands for one version, and the figure information says which.
     if (!character.item && REXCVAR_GET(portal_menu_ask_version)) {
@@ -7506,6 +7515,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           const float q = S(11);
           dl->AddQuadFilled({p.x, p.y - q}, {p.x + q, p.y}, {p.x, p.y + q}, {p.x - q, p.y}, kGold);
           dl->AddQuad({p.x, p.y - q}, {p.x + q, p.y}, {p.x, p.y + q}, {p.x - q, p.y}, kInk, S(2));
+        }
+        const auto any = [&](auto&& is) { return std::any_of(entry.figures.begin(), entry.figures.end(), is); };
+        if (!DrawFaceState(dl, c, r, any([](const SkylanderInfo* s) { return run::Fallen(*s); }),
+                           any([](const SkylanderInfo* s) { return run::Locked(*s); })) &&
+            any([](const SkylanderInfo* s) { return IsTired(s); })) {
+          DrawFaceTired(dl, c, r);
         }
         if (auto owner = TakenBy(entry)) DrawHolder(dl, c, r, *owner);
         name = ShownComboName(entry.figures);
