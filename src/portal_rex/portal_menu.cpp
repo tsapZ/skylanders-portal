@@ -12937,7 +12937,10 @@ int PlaceNetworkFigure(uint32_t user, const std::array<uint8_t, 1024>& data, con
   // the start, again after a rejoin) met none of them (code review 2026-12-14).
   if (const SkylanderInfo* sky = SkyOfFile(data, std::nullopt)) {
     std::string why;
-    if (run::LockedMessage(*sky, German(), why) || run::TeamRefuses(user, *sky, German(), why) ||
+    const bool crystal = run::Active() && sky->category == "Creation Crystals";  // by its Imaginator's class, as there
+    const auto stats = crystal ? portal::ParseFigureStats(data) : std::nullopt;
+    if ((crystal && run::CrystalLockedMessage(*sky, stats ? &*stats : nullptr, German(), why)) ||
+        run::LockedMessage(*sky, German(), why) || run::TeamRefuses(user, *sky, German(), why) ||
         (run::KeepsTiredOut() && run::InPlay() && IsTired(sky))) {
       REXLOG_INFO("Portal menu: player {}: the co-op guest's {} not placed (the run's rules)", user + 1, sky->name);
       return -3;

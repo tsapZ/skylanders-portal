@@ -861,10 +861,9 @@ std::vector<std::string> LevelFinished(std::string_view level, bool german) {
   REXLOG_INFO("Run: {} finished for the first time: {} freed, {} to choose, {} coins", level, freed.size(), state.picks,
               state.coins);
   if (!extras.empty()) REXLOG_INFO("Run: free now too: {} ({} items, traps or crystals)", extras[0], extras.size());
-  if (extras.size() > 2) {  // their names wouldn't fit beside the Skylanders'
-    freed.push_back(fmt::format("{} {}", extras.size(), german ? "magische Objekte" : "magic items"));
-  } else {
-    for (const std::string& extra : extras) freed.push_back(ExtraName(extra, german));
+  // More than two names wouldn't fit beside the Skylanders'.
+  for (std::string& told : logic::ExtrasTold(extras, [&](const std::string& extra) { return ExtraName(extra, german); }, german)) {
+    freed.push_back(std::move(told));
   }
   return freed;
 }

@@ -169,6 +169,10 @@ bool Buy(RunState& state, std::string_view name);
 std::string_view ExtraOf(const SkylanderInfo& sky);
 // It as the player reads it; the items keep their names, as in the games' figure lists.
 std::string ExtraName(std::string_view extra, bool german);
+// The ones a level just freed as the message names them: up to two by name; of more, the traps and crystals still by name (a
+// crystal brings an Imaginator), the items as a number. `name`: how the player reads one.
+std::vector<std::string> ExtrasTold(const std::vector<std::string>& extras,
+                                    const std::function<std::string(const std::string&)>& name, bool german);
 // What `game` locks, in the order it comes free. Trap Team's Water and Life Trap aren't in it: they came with the game, so
 // its story can be played with them, and its tutorial asks for the water one.
 std::span<const std::string_view> ExtraOrder(std::string_view game);

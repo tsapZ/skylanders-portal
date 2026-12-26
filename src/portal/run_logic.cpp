@@ -1169,6 +1169,26 @@ std::string ExtraName(std::string_view extra, bool german) {
   return std::string(extra);
 }
 
+std::vector<std::string> ExtrasTold(const std::vector<std::string>& extras,
+                                    const std::function<std::string(const std::string&)>& name, bool german) {
+  std::vector<std::string> told, traps, crystals, items;
+  for (const std::string& extra : extras) {
+    (IsCrystal(extra) ? crystals : extra.ends_with(" Trap") ? traps : items).push_back(extra);
+  }
+  const auto tell = [&](const std::vector<std::string>& some, size_t by_name, const char* en, const char* de) {
+    if (some.size() > by_name) {
+      told.push_back(std::to_string(some.size()) + " " + (german ? de : en));
+      return;
+    }
+    for (const std::string& extra : some) told.push_back(name(extra));
+  };
+  const size_t few = extras.size() <= 2 ? 2 : 1;
+  tell(crystals, 2, "creation crystals", "Kreationskristalle");
+  tell(traps, 2, "traps", "Fallen");
+  tell(items, few, "magic items", "magische Objekte");
+  return told;
+}
+
 std::span<const std::string_view> ExtraOrder(std::string_view game) {
   switch (GameRank(game)) {
     case 0: return kSpyroExtras;

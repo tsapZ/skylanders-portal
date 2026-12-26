@@ -880,6 +880,18 @@ void TestItemsLocked() {
   CHECK(ExtraName("Fire Creation Crystal", true) == "Feuerkreationskristall");
   CHECK(ExtraName("Fire Creation Crystal", false) == "Fire Creation Crystal");
   CHECK(ExtraName("Anvil Rain", true) == "Anvil Rain");
+  // The message after a level: a crystal or trap keeps its name also among many (review 2026-12-26).
+  const auto told = [](const std::vector<std::string>& extras, bool german) {
+    std::string line;
+    const auto name = [german](const std::string& extra) { return ExtraName(extra, german); };
+    for (const std::string& one : ExtrasTold(extras, name, german)) line += (line.empty() ? "" : "|") + one;
+    return line;
+  };
+  CHECK(told({}, false).empty());
+  CHECK(told({"Anvil Rain", "Winged Boots"}, false) == "Anvil Rain|Winged Boots");
+  CHECK(told({"Anvil Rain", "Water Creation Crystal", "Winged Boots"}, false) == "Water Creation Crystal|2 magic items");
+  CHECK(told({"Anvil Rain", "Air Trap", "Fire Trap"}, true) == "Luft-Falle|Feuer-Falle|Anvil Rain");
+  CHECK(told({"Air Trap", "Fire Trap", "Dark Trap", "Anvil Rain", "Winged Boots"}, true) == "3 Fallen|2 magische Objekte");
 
   const std::vector<std::string> games{"Spyro's Adventure", "Giants",        "Swap Force",
                                        "Trap Team",         "SuperChargers", "Imaginators"};
