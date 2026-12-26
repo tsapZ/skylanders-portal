@@ -148,7 +148,8 @@ RestoredFigure KeepRestoredFigure(const std::filesystem::path& file) {
     REXLOG_WARN("Shared progress: the restored figure could not be left out, it gets the shared progress again");
     return RestoredFigure::kNotKept;
   }
-  return on && portal::IsLeftOutOfSharedProgress(file, f.dir) ? RestoredFigure::kKeepsItsOwn : RestoredFigure::kNotShared;
+  if (!portal::IsLeftOutOfSharedProgress(file, f.dir)) return RestoredFigure::kNotShared;
+  return on ? RestoredFigure::kKeepsItsOwn : RestoredFigure::kWouldKeepItsOwn;
 }
 
 bool FigureLeftOut(const std::filesystem::path& file) {

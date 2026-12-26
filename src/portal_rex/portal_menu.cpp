@@ -396,6 +396,7 @@ enum class Text {
   kModeChanged,
   kHoldToClose,
   kRestoredOwn,
+  kRestoredOwnLater,
   kShareAgain,
   kSharesAgain,
   kBeforeSharing,
@@ -641,6 +642,7 @@ constexpr const char* kEnglish[] = {
     "The game mode has since changed. Nothing was deleted.",
     "Hold to close",
     "Restored the backup from %s. The figure keeps it for itself (see Backups).",
+    "Restored the backup from %s. If you turn Shared progress on again, the figure keeps it for itself (see Backups).",
     "Share progress again",
     "This figure shares its progress again, from the next time you put it on.",
     "(before sharing)",
@@ -898,6 +900,8 @@ constexpr const char* kGerman[] = {
     "Der Spielmodus wurde inzwischen ge\xC3\xA4ndert. Es wurde nichts gel\xC3\xB6scht.",
     "Halten zum Schlie\xC3\x9F" "en",
     "Sicherung vom %s wiederhergestellt. Die Figur teilt vorerst nichts (siehe Sicherungen).",
+    "Sicherung vom %s wiederhergestellt. Schaltest du den geteilten Fortschritt wieder ein, teilt die Figur vorerst "
+    "nichts (siehe Sicherungen).",
     "Fortschritt wieder teilen",
     "Diese Figur teilt ihren Fortschritt wieder, ab dem n\xC3\xA4" "chsten Aufstellen.",
     "(vor dem Teilen)",
@@ -9301,9 +9305,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     backups_open_ = false;
     char text[256];
     std::snprintf(text, sizeof(text),
-                  T(restored == RestoredFigure::kKeepsItsOwn ? Text::kRestoredOwn
-                    : restored == RestoredFigure::kNotKept   ? Text::kRestoredNotKept
-                                                             : Text::kRestored),
+                  T(restored == RestoredFigure::kKeepsItsOwn       ? Text::kRestoredOwn
+                    : restored == RestoredFigure::kWouldKeepItsOwn ? Text::kRestoredOwnLater
+                    : restored == RestoredFigure::kNotKept         ? Text::kRestoredNotKept
+                                                                   : Text::kRestored),
                   entry.when.c_str());
     ShowToast(text, restored == RestoredFigure::kNotShared ? 2.4f : 6.0f);
   }

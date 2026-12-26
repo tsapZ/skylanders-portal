@@ -36,8 +36,9 @@ bool TellSharedNotesDamaged();
 
 // A figure was restored from a backup: it keeps what the backup had until the player takes it back in, in its list of backups.
 enum class RestoredFigure {
-  kNotShared,    // nothing to tell: the setting is off or it isn't a figure that shares
+  kNotShared,    // nothing to tell: it isn't a figure that shares, or the setting is off and nothing was shared here yet
   kKeepsItsOwn,
+  kWouldKeepItsOwn,  // the setting is off now: it keeps its own once that is on again
   kNotKept,      // that couldn't be noted: it gets the shared progress again
 };
 RestoredFigure KeepRestoredFigure(const std::filesystem::path& file);
