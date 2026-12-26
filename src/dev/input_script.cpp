@@ -100,6 +100,7 @@ struct Event {
     kDump,
     kSave,
     kStacks,
+    kCrash,
     kWaitFor,
     kSet,
     kCustom,
@@ -401,6 +402,8 @@ bool ParseScript(std::istream& in, std::vector<Event>& events, uint8_t* as_pad =
       e.kind = Event::Kind::kStacks;
       e.frames = 3;
       if (words >> e.frames) ok = e.frames > 0 && e.frames <= 50;
+    } else if (cmd == "crash") {
+      e.kind = Event::Kind::kCrash;
     } else if (cmd == "dump") {
       std::string address;
       ok = bool(words >> address >> e.frames) && e.frames > 0 && e.frames <= 4096;
@@ -696,6 +699,12 @@ void RunEvent(const Event& e, const std::function<uint64_t()>& guest_frame_count
     StopWriteWatch();
   } else if (e.kind == Event::Kind::kStacks) {
     LogThreadStacks(int(e.frames));
+  } else if (e.kind == Event::Kind::kCrash) {
+    REXLOG_WARN("Input script: crash");
+    rex::FlushLogging();
+    // Nothing is ever mapped at the first page. Volatile: the compiler must not leave it out.
+    volatile uintptr_t nowhere = 16;
+    *reinterpret_cast<volatile uint32_t*>(nowhere) = 0;
   } else if (e.kind == Event::Kind::kSave) {
     // Pages that aren't committed (or readable) are written as zeros, so any range works.
     std::ofstream file(std::filesystem::u8path(e.text), std::ios::binary);

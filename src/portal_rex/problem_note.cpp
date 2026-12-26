@@ -25,6 +25,7 @@
 #endif
 #include <rex/input/input.h>
 #include <rex/logging.h>
+#include <rex/system/gpu_start_guard.h>
 #include <rex/ui/imgui_dialog.h>
 #include <rex/ui/imgui_drawer.h>
 #include <rex/ui/keybinds.h>
@@ -42,6 +43,7 @@
 #include "portal_rex/portal_menu.h"
 #include "portal_rex/portal_menu_input.h"
 #include "portal_rex/problem_report.h"
+#include "portal_rex/settings_schema.h"
 #include "portal_rex/utf8_path.h"
 
 namespace skylanders {
@@ -125,6 +127,14 @@ std::string SettingsText() {
   for (const char* name : kNames) {
     if (!rex::cvar::GetFlagInfo(name)) continue;  // not in this game
     text += (text.empty() ? "" : ", ") + std::string(name) + "=" + rex::cvar::GetFlagByName(name);
+    // The setting doesn't say what really runs when Automatic chose, or when native had to be left out.
+    if (std::string_view(name) == "gpu_backend") {
+      if (const auto fallback = rex::system::GetGpuFallback()) {
+        text += " (native left out, the standard renderer runs: " + fallback->reason + ")";
+      } else if (NativeRenderer() && rex::cvar::GetFlagByName(name) != "native") {
+        text += " (native runs)";
+      }
+    }
   }
   return text;
 }

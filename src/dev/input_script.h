@@ -48,6 +48,8 @@
 //   to run.
 //   stacks [<samples>]       logs where every thread is (call chains named by guest function),
 //                            3 samples 250 ms apart by default: finds where the game hangs
+//   crash                    crashes in the program's own code: what the crash log and the start guard
+//                            of the native renderer make of a crash that isn't the renderer's
 //   renderdoc [n]            captures the next n guest frames with an attached RenderDoc
 //   player <n>               the scripted controller `as` points at (controller 1 without one) plays as
 //                            player n (1-4) from now on; 0: "Not playing", as on the players page

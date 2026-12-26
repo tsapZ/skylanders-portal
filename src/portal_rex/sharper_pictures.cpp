@@ -15,7 +15,7 @@
 
 REXCVAR_DEFINE_BOOL(sharper_pictures, true, "GPU",
                     "The game's small 2D pictures (faces in the dialogue box, element signs, icons) are made larger with "
-                    "smooth edges when they load; Direct3D 12 only; read at start");
+                    "smooth edges when they load; not with the standard Vulkan renderer; read at start");
 
 namespace skylanders {
 namespace {
@@ -52,8 +52,8 @@ void UseSharperPictures(std::string_view game) {
     REXLOG_INFO("Sharper pictures: off (sharper_pictures = false)");
     return;
   }
-  if (VulkanRenderer()) {
-    REXLOG_INFO("Sharper pictures: the Vulkan renderer can't replace textures, the game's own stay");
+  if (!TexturePatchesWork()) {
+    REXLOG_INFO("Sharper pictures: the standard Vulkan renderer can't replace textures, the game's own stay");
     return;
   }
   g_on.store(true);
