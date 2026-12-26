@@ -52,9 +52,9 @@ void TestThereAndBack() {
 // Every setting on its own, each value it can have.
 void TestEverySetting() {
   for (const std::string_view name : kModeSettings) {
-    const bool number = name == "run_redraw" || name == "run_team_size" || name == "run_shop_every";
+    const bool number = name == "run_redraw" || name == "run_team_size" || name == "run_shop_every" || name == "run_packs";
     const int least = name == "run_shop_every" ? 1 : 0;
-    const int most = name == "run_redraw" || name == "run_shop_every" ? 3 : name == "run_team_size" ? 6 : 1;
+    const int most = name == "run_redraw" || name == "run_shop_every" || name == "run_packs" ? 3 : name == "run_team_size" ? 6 : 1;
     for (int value = least; value <= most; ++value) {
       const std::string text = number ? std::to_string(value) : value ? "true" : "false";
       const auto read = ReadRunCode(MakeRunCode({{std::string(name), text}}));

@@ -43,7 +43,7 @@ PageState State(ModeValues values, std::string_view game = "Spyro's Adventure") 
 const ModeValues kGemRun = Values({"run_soul_gems"}), kNuz = Values({"run_nuzlocke"});
 
 using enum PageRow;
-constexpr PageRow kRules[] = {kWay, kGemRandom, kGemFinish, kLevelRandom, kPick, kStarsMore, kRedraw, kShop, kShopEvery, kStarShards, kShopMissed, kSeller, kItemsLocked, kFallHere, kSecondChance,
+constexpr PageRow kRules[] = {kWay, kGemRandom, kGemFinish, kLevelRandom, kPick, kStarsMore, kRedraw, kShop, kShopEvery, kStarShards, kShopMissed, kSeller, kItemsLocked, kPacks, kFallHere, kSecondChance,
                               kVersionsApart, kTeamSize, kNoHealing};
 constexpr PageRow kGroups[] = {kNewSkylanders, kShardsAndShop, kLockedAtFirst, kWhenOneFalls, kExtraRules};
 
@@ -56,8 +56,8 @@ void TestFirstPage() {
   CHECK((FirstPage(challenge, now) == Rows{kMode, kTeamSize, kRunCode}));
   CHECK((FirstPage(challenge, {.no_healing = true}) == Rows{kMode, kExtraRules, kRunCode}));
   // A group with one row left is that row.
-  CHECK((FirstPage(kGemRun, now) == Rows{kMode, kNewSkylanders, kShardsAndShop, kItemsLocked, kTeamSize, kRunCode, kNewRun}));
-  CHECK((FirstPage(kNuz, now) == Rows{kMode, kNewSkylanders, kShardsAndShop, kItemsLocked, kWhenOneFalls, kTeamSize, kRunCode, kNewRun}));
+  CHECK((FirstPage(kGemRun, now) == Rows{kMode, kNewSkylanders, kShardsAndShop, kLockedAtFirst, kTeamSize, kRunCode, kNewRun}));
+  CHECK((FirstPage(kNuz, now) == Rows{kMode, kNewSkylanders, kShardsAndShop, kLockedAtFirst, kWhenOneFalls, kTeamSize, kRunCode, kNewRun}));
   // Nine rows at most, whatever is on and offered.
   ModeValues all = kNuz;
   for (auto& [name, value] : all) {

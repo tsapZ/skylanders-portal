@@ -98,6 +98,7 @@ struct RunState {
   // The magic items, traps and creation crystals free so far (run_items_locked), as ExtraOf names them. An older version of
   // the games leaves the line out when it writes; CatchUpExtras gives them back by the levels finished then.
   std::string extras;
+  std::string bought;     // the adventure packs bought in the shop (run_packs), as PackOf names them
   std::string stars;      // the stars counted so far: a ';' list of "<LevelKey>:<bits>" (TakeStars)
   std::string packs;      // the packs to choose a first Skylander from, one in each
   uint32_t starters = 0;  // who has taken a first Skylander from the packs: bit 0 the first player, bit 1 the second, ...
@@ -128,6 +129,7 @@ struct RunRules {
   bool seller = false;  // the shop is a character in the hub: its stock is DealWares'
   bool missed = false;  // the shop has the Soul Gems of finished levels first (MissedGems)
   bool gem_random = false;  // a gem brings a Skylander of the run's seed (OpenGem), so a missed one stands for that one
+  bool packs = false;   // one place in the shop is for an adventure pack (PackWay::kShop), until all are bought
 };
 // The coins. Turning a choice down twice is one buy in the shop ("nicht zu viel", the owner).
 inline constexpr uint32_t kCoinsDeclined = 50;
@@ -233,6 +235,35 @@ bool CatchUpExtras(RunState& state, std::string_view game, const std::vector<std
 // A creation crystal goes on: the run's first one is free from now on. False when there is one already.
 bool FirstCrystal(RunState& state, std::string_view game, std::string_view extra);
 
+// Adventure packs in a run (run_packs, 0 by default; a poll of 2026-12-26 wanted every way, the owner: all as a choice).
+// They open levels beside the story, so they aren't among the items above. The numbers are the setting's.
+enum class PackWay {
+  kOpen = 0,    // from the start, as in the normal game
+  kShop = 1,    // each is bought once, the shop has one until all are
+  kLevels = 2,  // one opens after every third new level (kPackEvery) of the game, in PacksOf's order
+  kStory = 3,   // all open once every story level is finished
+};
+inline constexpr uint32_t kPackEvery = 3;
+// The way `setting` means. Without a shop nobody could buy one: they come by levels then.
+PackWay PackWayOf(int setting, bool shop);
+// The setting `step` (1 or -1) further on and round, without the shop's way when there is no `shop`.
+int NextPackWay(int setting, int step, bool shop);
+// The adventure pack `sky` is, the same for all its versions ("Dragon's Peak"); empty for every other figure. The battle
+// mode's arena (Volcanic Vault) isn't one.
+std::string_view PackOf(const SkylanderInfo& sky);
+bool IsPack(std::string_view name);
+// The packs `game` can play; none in SuperChargers.
+std::span<const std::string_view> PacksOf(std::string_view game);
+bool PackLocked(const RunState& state, std::string_view game, std::string_view pack, PackWay way,
+                const std::vector<std::string>& story);
+std::vector<std::string> LockedPacks(const RunState& state, std::string_view game, PackWay way,
+                                     const std::vector<std::string>& story);
+// How many new levels of `game` are left until `pack` opens (PackWay::kLevels); 0: it is open, or not one of the game's.
+uint32_t PackOpensIn(const RunState& state, std::string_view game, std::string_view pack);
+// The stock's packs fit for `game`: one of another game, or one that is open by now, goes and another takes its place.
+// `way` other than the shop's: none stays.
+void RefreshPacks(RunState& state, std::string_view game, PackWay way, const Random& random);
+
 // The seller in the hub (portal/run_seller.h). Each stock has its own theme, so another seller each time: `least` to `most`
 // of the wares have his element, the others have another one ("Spooky" and Undead: themuffin_god's idea).
 struct SellerTheme {
@@ -332,7 +363,7 @@ inline constexpr std::string_view kModeSettings[] = {"run_soul_gems", "run_nuzlo
                                                      "run_no_healing", "run_nuzlocke_gems", "run_gem_random",
                                                      "run_fall_here", "run_second_chance", "run_versions_apart",
                                                      "run_items_locked", "run_seller", "run_shop_missed", "run_gem_finish",
-                                                     "run_shop_every", "run_star_shards", "run_stars_more"};
+                                                     "run_shop_every", "run_star_shards", "run_stars_more", "run_packs"};
 // The lines of `text` with a name of kModeSettings and a value, in the file's order, each name once (its last line).
 std::vector<std::pair<std::string, std::string>> ParseModeFile(std::string_view text);
 // `text` with `name` set to `value`: its line replaced, or added at the end. Every other line stays.
@@ -395,6 +426,7 @@ class ModePage {
   void StepTeamSize() { Set("run_team_size", std::to_string(NextTeamSize(now_, 1))); }
   void StepRedraw() { Set("run_redraw", std::to_string((Number("run_redraw") + 1) % 4)); }
   void StepShopEvery() { Set("run_shop_every", std::to_string(NextShopEvery(Number("run_shop_every"), 1))); }
+  void StepPacks() { Set("run_packs", std::to_string(NextPackWay(Number("run_packs"), 1, On("run_shop")))); }
   void SwitchNoHealing() { now_ = SetNoHealing(now_, !On("run_no_healing")); }
   void Switch(std::string_view name) { Set(name, On(name) ? "false" : "true"); }
   // Every setting of `values` (a friend's code).

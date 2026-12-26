@@ -77,6 +77,10 @@ REXCVAR_DEFINE_INT32(run_shop_every, 1, "Portal",
                      "The shop of a run is there: 1 always, 2 or 3 only after every second or third level finished for the first "
                      "time, until the next one")
     .range(1, 3);
+REXCVAR_DEFINE_INT32(run_packs, 0, "Portal",
+                     "Soul Gem run and Nuzlocke run: the adventure packs are 0 open from the start, 1 in the shop (with run_shop), "
+                     "2 opened one by one by every third new level, 3 open once the story is finished")
+    .range(0, 3);
 REXCVAR_DEFINE_BOOL(run_gem_finish, false, "Portal",
                     "A Soul Gem found in a level this run has finished before counts when that level is finished again");
 REXCVAR_DEFINE_BOOL(run_items_locked, false, "Portal",
@@ -622,8 +626,24 @@ logic::Grave GraveOf(const portal::SkylanderInfo& figure) {
 // A trap or a crystal that is locked is shown so: it isn't somebody who could be in the run.
 bool Hidden(const portal::SkylanderInfo& sky) { return Nuzlocke() && CharacterLocked(sky) && !Fallen(sky); }
 
+namespace {
+
+logic::PackWay PackRule() { return logic::PackWayOf(REXCVAR_GET(run_packs), REXCVAR_GET(run_shop)); }
+
+bool PackIsLocked(const portal::SkylanderInfo& sky) {
+  if (PackRule() == logic::PackWay::kOpen) return false;
+  const std::string_view pack = logic::PackOf(sky);
+  if (pack.empty()) return false;
+  std::lock_guard lock(g_mutex);
+  return logic::PackLocked(State(), ThisGame(), pack, PackRule(), g_story);
+}
+
+}  // namespace
+
 bool ExtraLocked(const portal::SkylanderInfo& sky) {
-  if (!Active() || !REXCVAR_GET(run_items_locked)) return false;
+  if (!Active()) return false;
+  if (PackIsLocked(sky)) return true;
+  if (!REXCVAR_GET(run_items_locked)) return false;
   const std::string_view extra = logic::ExtraOf(sky);
   if (extra.empty()) return false;
   std::lock_guard lock(g_mutex);
@@ -757,6 +777,10 @@ bool Locked(const portal::SkylanderInfo& sky) { return ExtraLocked(sky) || Chara
 bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& why) {
   if (ExtraLocked(sky)) {
     std::lock_guard lock(g_mutex);
+    if (const std::string pack(logic::PackOf(sky)); !pack.empty()) {
+      why = run_way_text::PackLockedText(pack, PackRule(), logic::PackOpensIn(State(), ThisGame(), pack), german);
+      return true;
+    }
     const std::string extra = ExtraName(std::string(logic::ExtraOf(sky)), german);
     why = german ? fmt::format("{} ist noch gesperrt: Schaff neue Level.", extra)
                  : fmt::format("{} is still locked: finish new levels.", extra);
@@ -1040,14 +1064,17 @@ std::vector<std::string> LevelFinished(std::string_view level, uint32_t stars, u
                               .shop = REXCVAR_GET(run_shop),
                               .seller = REXCVAR_GET(run_seller),
                               .missed = REXCVAR_GET(run_shop_missed),
-                              .gem_random = GemsAreRandom()};
+                              .gem_random = GemsAreRandom(),
+                              .packs = PackRule() == logic::PackWay::kShop};
   std::vector<std::string> extras;
   if (REXCVAR_GET(run_items_locked)) {
     logic::CatchUpExtras(state, game, g_story, g_extras);
     extras = logic::FinishExtras(state, game, level, g_story, g_extras);
   }
   const uint32_t coins = state.coins;
+  std::vector<std::string> packs = logic::LockedPacks(state, game, PackRule(), g_story);
   freed = logic::FinishLevel(state, game, level, g_story, rules, Draw());
+  std::erase_if(packs, [&](const std::string& pack) { return logic::PackLocked(state, game, pack, PackRule(), g_story); });
   g_level_coins = state.coins - coins;
   g_only_gems = freed.empty() && rules.random && !rules.pick && !rules.shop && logic::OnlyGemsLeft(state, game);
   Write(state);
@@ -1055,6 +1082,10 @@ std::vector<std::string> LevelFinished(std::string_view level, uint32_t stars, u
   REXLOG_INFO("Run: {} finished for the first time: {} freed, {} to choose, {} coins", level, freed.size(), state.picks,
               state.coins);
   if (!extras.empty()) REXLOG_INFO("Run: free now too: {} ({} items, traps or crystals)", extras[0], extras.size());
+  for (std::string& pack : packs) {
+    REXLOG_INFO("Run: the adventure pack {} is open now", pack);
+    freed.push_back(std::move(pack));
+  }
   // More than two names wouldn't fit beside the Skylanders'.
   for (std::string& told : logic::ExtrasTold(extras, [&](const std::string& extra) { return ExtraName(extra, german); }, german)) {
     freed.push_back(std::move(told));
@@ -1074,6 +1105,12 @@ Choices CurrentChoices() {
     const std::string before = state.offer;
     logic::RefreshOffer(state, game, Draw());
     if (state.offer != before) Write(state);
+  }
+  // The shop's pack too.
+  if (!game.empty() && g_file.readable) {
+    const std::string before = state.shop;
+    logic::RefreshPacks(state, game, PackRule(), Draw());
+    if (state.shop != before) Write(state);
   }
   out.offer = logic::SplitList(state.offer);
   out.waiting = state.picks;
@@ -1118,6 +1155,7 @@ std::vector<SellerWare> SellerWares() {
   // Dealt in another game, or a ware came free some other way: made to fit and kept, as the offer in CurrentChoices.
   if (!game.empty() && g_file.readable) {
     const std::string before = state.shop;
+    logic::RefreshPacks(state, game, PackRule(), Draw());
     logic::RefreshWares(state, game, Draw(),
                         REXCVAR_GET(run_shop_missed) ? logic::MissedGems(state, game, GemsAreRandom()) : std::vector<std::string>());
     if (state.shop != before) Write(state);

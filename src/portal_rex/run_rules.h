@@ -59,6 +59,7 @@ REXCVAR_DECLARE(bool, run_versions_apart);
 REXCVAR_DECLARE(bool, run_items_locked);
 REXCVAR_DECLARE(bool, run_shop_missed);
 REXCVAR_DECLARE(int32_t, run_shop_every);
+REXCVAR_DECLARE(int32_t, run_packs);
 REXCVAR_DECLARE(bool, run_star_shards);
 REXCVAR_DECLARE(bool, run_stars_more);
 REXCVAR_DECLARE(bool, run_stars_offered);
@@ -156,7 +157,8 @@ void SetStoryLevels(std::vector<std::string> levels);
 // finished level frees one of these first.
 void SetExtras(const std::vector<std::pair<std::string, std::string>>& names);
 
-// Whether an item, a trap or a crystal is locked in this run (run_items_locked). Other figures: false.
+// Whether an item, a trap or a crystal (run_items_locked) or an adventure pack (run_packs) is locked in this run. Other
+// figures: false.
 bool ExtraLocked(const portal::SkylanderInfo& sky);
 
 // Whether a figure is locked in this Soul Gem run (a Skylander that is neither a starter nor freed

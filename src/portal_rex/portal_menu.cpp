@@ -5946,6 +5946,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       switch (row) {
         case PageRow::kRedraw: edit.StepRedraw(); break;
         case PageRow::kShopEvery: edit.StepShopEvery(); break;
+        case PageRow::kPacks: edit.StepPacks(); break;
         case PageRow::kTeamSize: edit.StepTeamSize(); break;  // 1, 2, ... 6, no limit where there is another rule, 1 again
         case PageRow::kNoHealing: edit.SwitchNoHealing(); break;
         default: edit.Switch(setting); break;
@@ -5968,6 +5969,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       case PageRow::kShop: REXLOG_INFO("Portal menu: run: shop {}", on); break;
       case PageRow::kSeller: REXLOG_INFO("Portal menu: run: seller in the hub {}", on); break;
       case PageRow::kItemsLocked: REXLOG_INFO("Portal menu: run: items locked at first {}", on); break;
+      case PageRow::kPacks: REXLOG_INFO("Portal menu: run: adventure packs by way {}", page.Number(setting)); break;
       case PageRow::kFallHere: REXLOG_INFO("Portal menu: run: fallen in this game only {}", on); break;
       case PageRow::kSecondChance: REXLOG_INFO("Portal menu: run: a second chance {}", on); break;
       case PageRow::kVersionsApart: REXLOG_INFO("Portal menu: run: versions on their own {}", on); break;
@@ -6459,7 +6461,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (!name.empty()) {
       char line[256];
       std::snprintf(line, sizeof(line), T(Text::kRunJoined), name.c_str());
-      ShowToast(line, 3.5f);
+      ShowToast(portal::run::IsPack(name) ? run_way_text::With(run_way_text::kPackOpen, German(), {name}) : std::string(line), 3.5f);
     } else {
       ShowToast(REXCVAR_GET(run_shop) ? run_way_text::ShardsText(run_choices_.coins, German())
                                       : std::string(run_way_text::kNobodyChosen.In(German())), 3.5f);
@@ -11440,6 +11442,7 @@ const portal::SkylanderInfo* menu_draw::FigureOfCharacter(const std::string& nam
   if (!is_new) return it->second;
   for (const SkylanderInfo& sky : portal::AllSkylanders()) {
     if (portal::CharacterName(sky) == name && portal::run::IsRunCharacter(sky)) return it->second = &sky;
+    if (portal::run::PackOf(sky) == name) return it->second = &sky;  // the run's shop has adventure packs too
   }
   return nullptr;
 }

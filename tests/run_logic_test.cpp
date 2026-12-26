@@ -1101,6 +1101,80 @@ void TestShopEvery() {
   CHECK(page.Number("run_shop_every") == 2);
 }
 
+// The adventure packs' four ways (run_packs).
+void TestPacks() {
+  const Random random = Counting();
+  const std::string game = "Trap Team";
+  const std::vector<std::string> story = {"a", "b", "c", "d", "e", "f", "g"};
+  CHECK(PackWayOf(1, true) == PackWay::kShop && PackWayOf(1, false) == PackWay::kLevels && PackWayOf(9, true) == PackWay::kOpen);
+  CHECK(NextPackWay(0, 1, true) == 1 && NextPackWay(0, 1, false) == 2 && NextPackWay(2, -1, false) == 0 && NextPackWay(3, 1, true) == 0);
+  CHECK(NextPackWay(1, 1, false) == 3);  // shown as by levels without a shop
+  size_t figures = 0;
+  for (const SkylanderInfo& sky : AllSkylanders()) figures += PackOf(sky).empty() ? 0 : 1;
+  CHECK(figures >= 12);
+  for (const std::string_view name : {"Spyro's Adventure", "Giants", "Swap Force", "Trap Team", "Imaginators"}) {
+    CHECK(!PacksOf(name).empty());
+    for (const std::string_view pack : PacksOf(name)) CHECK(IsPack(pack));
+  }
+  CHECK(PacksOf("SuperChargers").empty() && !IsPack("Volcanic Vault") && !IsPack("Spyro"));
+
+  RunState s;
+  CHECK(LockedPacks(s, game, PackWay::kOpen, story).empty() && LockedPacks(s, game, PackWay::kShop, story).size() == 4);
+  CHECK(LockedPacks(s, game, PackWay::kStory, story).size() == 4 && LockedPacks(s, game, PackWay::kStory, {}).empty());
+  CHECK(PackOpensIn(s, game, "Mirror of Mystery") == 3 && PackOpensIn(s, game, "Pirate Seas") == 0);
+  for (size_t i = 0; i < story.size(); ++i) {
+    s.done = ListAdd(s.done, LevelKey(game, story[i]));
+    s.done = ListAdd(s.done, LevelKey("Giants", story[i]));  // another game's levels don't count here
+    // The story's end opens the ones its levels weren't enough for.
+    const size_t open = i + 1 == story.size() ? 4 : (i + 1) / 3;
+    CHECK(LockedPacks(s, game, PackWay::kLevels, story).size() == 4 - open);
+    CHECK(LockedPacks(s, game, PackWay::kStory, story).size() == (i + 1 == story.size() ? 0u : 4u));
+  }
+
+  // The shop: one place of three is a pack's, until all are bought.
+  for (const bool seller : {false, true}) {
+    RunState run;
+    RunRules rules{.shop = true, .seller = seller, .packs = true};
+    for (size_t i = 0; i < 6; ++i) {
+      FinishLevel(run, game, "level" + std::to_string(i), {}, rules, random);
+      const std::vector<std::string> stock = SplitList(run.shop);
+      CHECK(stock.size() == kShopSize && std::count_if(stock.begin(), stock.end(), IsPack) == (i < 4 ? 1 : 0));
+      if (seller && i < 4) {
+        CHECK(std::any_of(stock.begin(), stock.end(), [&](const std::string& name) { return !IsPack(name); }));
+      }
+      const std::string before = run.shop;
+      RefreshPacks(run, game, PackWay::kShop, random);
+      if (seller) RefreshWares(run, game, random);
+      CHECK(SplitList(run.shop).size() == kShopSize);
+      if (i >= 4) break;
+      const auto pack = std::find_if(stock.begin(), stock.end(), IsPack);
+      run.coins = kShopPrice;
+      CHECK(ListHas(run.shop, *pack) && Buy(run, *pack) && ListHas(run.bought, *pack) && !ListHas(run.open, *pack));
+      CHECK(!PackLocked(run, game, *pack, PackWay::kStory, story) && !Buy(run, *pack));
+      // Its place stays empty until the next level.
+      RefreshPacks(run, game, PackWay::kShop, random);
+      CHECK(SplitList(run.shop).size() == kShopSize - 1);
+    }
+    CHECK(SplitList(run.bought).size() == 4 && ParseRunState(FormatRunState(run)).bought == run.bought);
+  }
+
+  // Dealt in another game, or the way was changed.
+  RunState away;
+  away.shop = "Pirate Seas;Snap Shot";
+  RefreshPacks(away, game, PackWay::kShop, random);
+  const std::vector<std::string> stock = SplitList(away.shop);
+  CHECK(stock.size() == 2 && !ListHas(away.shop, "Pirate Seas") && std::count_if(stock.begin(), stock.end(), IsPack) == 1);
+  RefreshPacks(away, game, PackWay::kLevels, random);
+  CHECK(away.shop == "Snap Shot");
+  // A pack in the shop doesn't keep a lost Nuzlocke run going.
+  RunState lost;
+  lost.nuzlocke = true;
+  lost.fallen = "Spyro";
+  lost.coins = kShopPrice;
+  lost.shop = "Pirate Seas";
+  CHECK(RunLost(lost));
+}
+
 // The stars of a level: each once in a run, all of them one more Skylander or a fallen one back.
 void TestStars() {
   const std::string game = "Giants";
@@ -1193,6 +1267,7 @@ int main() {
   TestSavedStars();
   TestStars();
   TestShopEvery();
+  TestPacks();
   TestMissedGems();
   TestItemsLocked();
   TestChoices();

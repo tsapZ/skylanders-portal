@@ -59,6 +59,27 @@ std::string Parts(const std::vector<std::string>& parts, const Line& none, bool 
   return out;
 }
 
+// run_packs with the shop as it is set: without one nobody can buy a pack.
+logic::PackWay PacksBy(const ModeValues& values) {
+  const std::string_view value = ValueIn(values, "run_packs");
+  return logic::PackWayOf(value.size() == 1 ? value[0] - '0' : 0, On(values, "run_shop"));
+}
+
+std::string PacksInfo(const PageState& state, bool german) {
+  if (!state.game.empty() && logic::PacksOf(state.game).empty()) {
+    return german ? "Hier gibt es keine, in den anderen Spielen schon" : "This game has none, the other five do";
+  }
+  switch (PacksBy(state.values)) {
+    case logic::PackWay::kShop: return german ? "Eins ist im Shop, bis du alle hast" : "The shop has one until you have them all";
+    case logic::PackWay::kLevels:
+      return german ? "Jedes dritte neue Level \xC3\xB6" "ffnet das n\xC3\xA4" "chste" : "Every third new level opens the next one";
+    case logic::PackWay::kStory:
+      return german ? "Alle offen, wenn die Story geschafft ist" : "All open once the story is finished";
+    case logic::PackWay::kOpen: break;
+  }
+  return german ? "Du kannst sie von Anfang an spielen" : "You can play them from the start";
+}
+
 std::string TeamSizeText(const ModeValues& values, bool german) {
   if (!HasNumber(values, "run_team_size")) return german ? "Kein Limit" : "No limit";
   return (german ? "h\xC3\xB6" "chstens " : "at most ") + std::string(ValueIn(values, "run_team_size"));
@@ -132,7 +153,8 @@ std::string GroupValue(PageRow group, const ModeValues& values, bool german) {
       }
       return (On(values, "run_shop") ? kOn : kOff).In(german);
     case PageRow::kLockedAtFirst:
-      add(On(values, "run_items_locked"), {"Magic items", "Magische Objekte"});
+      add(On(values, "run_items_locked"), {"magic items", "Magische Objekte"});
+      add(PacksBy(values) != logic::PackWay::kOpen, {"adventure packs", "Abenteuer-Pakete"});
       return Parts(on, {"Nothing", "Nichts"}, german);
     case PageRow::kWhenOneFalls:
       add(On(values, "run_fall_here"), {"only this game", "nur dieses Spiel"});
@@ -243,6 +265,7 @@ RowKind KindOf(PageRow row) {
     case PageRow::kWay:
     case PageRow::kRedraw:
     case PageRow::kShopEvery:
+    case PageRow::kPacks:
     case PageRow::kTeamSize: return RowKind::kSteps;
     default: return RowKind::kSwitch;
   }
@@ -263,6 +286,7 @@ std::string_view SettingOf(PageRow row) {
     case PageRow::kShopMissed: return "run_shop_missed";
     case PageRow::kSeller: return "run_seller";
     case PageRow::kItemsLocked: return "run_items_locked";
+    case PageRow::kPacks: return "run_packs";
     case PageRow::kFallHere: return "run_fall_here";
     case PageRow::kSecondChance: return "run_second_chance";
     case PageRow::kVersionsApart: return "run_versions_apart";
@@ -300,6 +324,7 @@ std::vector<PageRow> GroupRows(PageRow group, const ModeValues& values, const Of
       break;
     case PageRow::kLockedAtFirst:
       add(PageRow::kItemsLocked, IsRun(mode));
+      add(PageRow::kPacks, IsRun(mode));
       break;
     case PageRow::kWhenOneFalls:
       if (!nuzlocke) break;
@@ -357,6 +382,7 @@ std::string RowLabel(PageRow row, const ModeValues& values, bool german) {
     case PageRow::kShopMissed: return tr("Missed Soul Gems first", "Verpasste Seelensteine zuerst");
     case PageRow::kSeller: return tr("Seller in the hub", "H\xC3\xA4ndler im Hub");
     case PageRow::kItemsLocked: return tr("Magic items locked at first", "Magische Objekte anfangs gesperrt");
+    case PageRow::kPacks: return tr("Adventure packs", "Abenteuer-Pakete");
     case PageRow::kFallHere: return tr("Gone only in this game", "Nur in diesem Spiel weg");
     case PageRow::kSecondChance: return tr("One second chance", "Eine zweite Chance");
     case PageRow::kVersionsApart: return tr("Versions fall one by one", "Versionen fallen einzeln");
@@ -376,6 +402,15 @@ std::string RowValue(PageRow row, const ModeValues& values, bool german) {
   if (row == PageRow::kWay) return (On(values, "run_nuzlocke_gems") ? kGems : kLevels).In(german);
   if (row == PageRow::kTeamSize) return TeamSizeText(values, german);
   if (row == PageRow::kShopEvery) return EveryText(ShopEvery(values), german);
+  if (row == PageRow::kPacks) {
+    switch (PacksBy(values)) {
+      case logic::PackWay::kShop: return german ? "Im Shop" : "In the shop";
+      case logic::PackWay::kLevels: return EveryText(int(logic::kPackEvery), german);
+      case logic::PackWay::kStory: return german ? "Nach der Story" : "After the story";
+      case logic::PackWay::kOpen: break;
+    }
+    return german ? "Offen" : "Open";
+  }
   if (!HasNumber(values, "run_redraw")) return german ? "Nie" : "Never";
   return std::string(ValueIn(values, "run_redraw")) + "x";
 }
@@ -442,6 +477,7 @@ std::string RowInfo(PageRow row, const PageState& state, bool german) {
       return tr("The shop has gems of finished levels first", "Der Shop hat zuerst Steine aus geschafften Leveln");
     case PageRow::kSeller: return tr("Talk to them there; the shop here stays open too", "Sprich dort mit ihm; der Shop hier bleibt offen");
     case PageRow::kItemsLocked: return ItemsInfo(state.game, german);
+    case PageRow::kPacks: return PacksInfo(state, german);
     case PageRow::kFallHere:
       return tr("Who falls from now on stays in the other five", "Wer ab jetzt f\xC3\xA4llt, bleibt in den anderen f\xC3\xBCnf");
     case PageRow::kSecondChance:
@@ -549,6 +585,21 @@ std::string NewStarsText(uint32_t stars, uint32_t brought, uint32_t now, const s
                 german, {NameList(back, german)});
   }
   return out;
+}
+
+std::string PackLockedText(const std::string& name, logic::PackWay way, uint32_t levels, bool german) {
+  if (way == logic::PackWay::kShop) {
+    return With({"%s is still locked: buy it in the shop.", "%s ist noch gesperrt: Kauf es im Shop."}, german, {name});
+  }
+  if (way == logic::PackWay::kStory) {
+    return With({"%s opens once the story is finished.", "%s \xC3\xB6" "ffnet, wenn die Story geschafft ist."}, german, {name});
+  }
+  if (levels == 1) {
+    return With({"%s opens after your next new level.", "%s \xC3\xB6" "ffnet nach deinem n\xC3\xA4" "chsten neuen Level."},
+                german, {name});
+  }
+  return With({"%s opens after %s more new levels.", "%s \xC3\xB6" "ffnet nach %s weiteren neuen Leveln."}, german,
+              {name, std::to_string(levels)});
 }
 
 std::string LockedText(std::string_view name, const LockedWays& ways, bool german) {

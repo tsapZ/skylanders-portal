@@ -83,7 +83,7 @@ enum class PageRow {
   kMode, kOpenShop, kNewSkylanders, kShardsAndShop, kLockedAtFirst, kWhenOneFalls, kExtraRules, kRunCode, kNewRun,
   kWay, kGemRandom, kGemFinish, kLevelRandom, kPick, kStarsMore, kRedraw,  // New Skylanders
   kShop, kShopEvery, kStarShards, kShopMissed, kSeller,                     // Light Shards and shop
-  kItemsLocked,                                    // Locked at first
+  kItemsLocked, kPacks,                            // Locked at first
   kFallHere, kSecondChance, kVersionsApart,        // When one falls
   kTeamSize, kNoHealing,                           // Extra rules
 };
@@ -196,6 +196,10 @@ struct LockedWays {
   bool shop = false;
 };
 std::string LockedText(std::string_view name, const LockedWays& ways, bool german);
+// Why an adventure pack is locked and what opens it; `levels`: how many new ones (PackOpensIn).
+std::string PackLockedText(const std::string& name, portal::run::PackWay way, uint32_t levels, bool german);
+// Said once a pack was bought.
+inline constexpr Line kPackOpen{"%s is open now.", "%s ist jetzt offen."};
 inline constexpr Line kNotInRun{"%s isn't in your run yet.", "%s ist in deinem Durchlauf noch nicht dabei."};
 // The same before anybody has a first Skylander: with a real portal the menu doesn't open by itself.
 inline constexpr Line kChooseFirst{"Choose your first Skylander in the portal menu, then put it on the portal.",

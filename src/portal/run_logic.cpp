@@ -164,6 +164,7 @@ RunState ParseRunState(std::string_view text) {
     if (line.starts_with("chances=")) state.chances = std::min<uint32_t>(Number(line.substr(8)), 99);
     if (line.starts_with("versions=")) state.versions = std::string(line.substr(9));
     if (line.starts_with("extras=")) state.extras = std::string(line.substr(7));
+    if (line.starts_with("bought=")) state.bought = std::string(line.substr(7));
     if (line.starts_with("stars=")) state.stars = std::string(line.substr(6));
     if (line.starts_with("packs=")) state.packs = std::string(line.substr(6));
     if (line.starts_with("starters=")) state.starters = std::min<uint32_t>(Number(line.substr(9)), 99);
@@ -190,6 +191,7 @@ std::string FormatRunState(const RunState& state) {
   if (state.chances) out += "chances=" + std::to_string(state.chances) + "\n";
   if (!state.versions.empty()) out += "versions=" + state.versions + "\n";
   if (!state.extras.empty()) out += "extras=" + state.extras + "\n";
+  if (!state.bought.empty()) out += "bought=" + state.bought + "\n";
   if (!state.stars.empty()) out += "stars=" + state.stars + "\n";
   if (!state.packs.empty()) out += "packs=" + state.packs + "\n";
   if (state.starters) out += "starters=" + std::to_string(state.starters) + "\n";
@@ -966,7 +968,7 @@ bool RunLost(const RunState& state, bool shop) {
   const bool can_buy = shop && state.coins >= kShopPrice;
   const std::vector<std::string> stock = SplitList(can_buy ? std::string_view(state.shop) : std::string_view());
   return state.nuzlocke && state.open.empty() && !state.fallen.empty() && state.picks == 0 &&
-         std::all_of(stock.begin(), stock.end(), [&](const std::string& n) { return ListHas(state.fallen, n); });
+         std::all_of(stock.begin(), stock.end(), [&](const std::string& n) { return IsPack(n) || ListHas(state.fallen, n); });
 }
 
 uint32_t ShopOpensIn(const RunState& state, int every) {
@@ -1465,6 +1467,139 @@ bool FirstCrystal(RunState& state, std::string_view game, std::string_view extra
   return true;
 }
 
+namespace {
+
+constexpr std::pair<uint16_t, std::string_view> kAdventurePacks[] = {
+    {300, "Dragon's Peak"},     {301, "Empire of Ice"},      {302, "Pirate Seas"},
+    {303, "Darklight Crypt"},   {305, "Mirror of Mystery"},  {306, "Nightmare Express"},
+    {307, "Sunscraper Spire"},  {308, "Midnight Museum"},    {310, "Gryphon Park Observatory"},
+    {311, "Enchanted Elven Forest"},                         {3300, "Sheep Wreck Island"},
+    {3301, "Tower of Time"},
+};
+// In the order they open by levels.
+constexpr std::string_view kFirstPacks[] = {"Pirate Seas", "Darklight Crypt", "Empire of Ice", "Dragon's Peak"};
+constexpr std::string_view kSwapForcePacks[] = {"Sheep Wreck Island", "Tower of Time"};
+constexpr std::string_view kTrapTeamPacks[] = {"Mirror of Mystery", "Nightmare Express", "Midnight Museum",
+                                               "Sunscraper Spire"};
+constexpr std::string_view kImaginatorsPacks[] = {"Gryphon Park Observatory", "Enchanted Elven Forest"};
+
+// One of `game`'s packs that isn't in the stock and not bought yet; empty: none left.
+std::string DrawPack(const RunState& state, std::string_view game, const Random& random) {
+  std::vector<std::string_view> left;
+  for (const std::string_view pack : PacksOf(game)) {
+    if (!ListHas(state.bought, pack) && !ListHas(state.shop, pack)) left.push_back(pack);
+  }
+  return left.empty() ? std::string() : std::string(left[random() % left.size()]);
+}
+
+// A new stock gives one place to a pack: the last one that isn't the seller's own element, or he would have none of it.
+void PutPack(RunState& state, std::string_view game, const Random& random) {
+  std::string pack = DrawPack(state, game, random);
+  if (pack.empty()) return;
+  std::vector<std::string> stock = SplitList(state.shop);
+  if (stock.size() < kShopSize) {
+    stock.push_back(std::move(pack));
+  } else {
+    size_t place = stock.size() - 1;
+    for (size_t i = stock.size(); !state.theme.empty() && i-- > 0;) {
+      if (ElementName(ElementOfCharacter(stock[i])) == state.theme) continue;
+      place = i;
+      break;
+    }
+    stock[place] = std::move(pack);
+  }
+  state.shop.clear();
+  for (const std::string& name : stock) state.shop = ListAdd(state.shop, name);
+}
+
+}  // namespace
+
+PackWay PackWayOf(int setting, bool shop) {
+  if (setting == int(PackWay::kShop)) return shop ? PackWay::kShop : PackWay::kLevels;
+  return setting == int(PackWay::kLevels) || setting == int(PackWay::kStory) ? PackWay(setting) : PackWay::kOpen;
+}
+
+int NextPackWay(int setting, int step, bool shop) {
+  constexpr int kWays = 4;
+  int next = int(PackWayOf(setting, shop));
+  do {
+    next = ((next + step) % kWays + kWays) % kWays;
+  } while (!shop && next == int(PackWay::kShop));
+  return next;
+}
+
+std::string_view PackOf(const SkylanderInfo& sky) {
+  if (sky.category != "Items") return {};
+  for (const auto& [id, name] : kAdventurePacks) {
+    if (id == sky.id) return name;
+  }
+  return {};
+}
+
+bool IsPack(std::string_view name) {
+  return std::any_of(std::begin(kAdventurePacks), std::end(kAdventurePacks), [&](const auto& pack) { return pack.second == name; });
+}
+
+std::span<const std::string_view> PacksOf(std::string_view game) {
+  if (game == "Spyro's Adventure" || game == "Giants") return kFirstPacks;
+  if (game == "Swap Force") return kSwapForcePacks;
+  if (game == "Trap Team") return kTrapTeamPacks;
+  if (game == "Imaginators") return kImaginatorsPacks;
+  return {};
+}
+
+uint32_t PackOpensIn(const RunState& state, std::string_view game, std::string_view pack) {
+  const auto packs = PacksOf(game);
+  const auto it = std::find(packs.begin(), packs.end(), pack);
+  if (it == packs.end()) return 0;
+  const std::string prefix = LevelKey(game, {});
+  uint32_t levels = 0;
+  for (const std::string& level : SplitList(state.done)) levels += level.starts_with(prefix) ? 1 : 0;
+  const uint32_t needs = uint32_t(it - packs.begin() + 1) * kPackEvery;
+  return levels >= needs ? 0 : needs - levels;
+}
+
+bool PackLocked(const RunState& state, std::string_view game, std::string_view pack, PackWay way,
+                const std::vector<std::string>& story) {
+  const auto packs = PacksOf(game);
+  // A bought one stays the player's, whatever the way becomes.
+  if (std::find(packs.begin(), packs.end(), pack) == packs.end() || ListHas(state.bought, pack)) return false;
+  switch (way) {
+    case PackWay::kOpen: return false;
+    case PackWay::kShop: return true;
+    // A short story brings the last ones with its end.
+    case PackWay::kLevels: return PackOpensIn(state, game, pack) > 0 && (story.empty() || LevelsLeft(state, game, story) > 0);
+    // A game that doesn't tell its levels: nobody would know when.
+    case PackWay::kStory: return LevelsLeft(state, game, story) > 0;
+  }
+  return false;
+}
+
+std::vector<std::string> LockedPacks(const RunState& state, std::string_view game, PackWay way,
+                                     const std::vector<std::string>& story) {
+  std::vector<std::string> out;
+  for (const std::string_view pack : PacksOf(game)) {
+    if (PackLocked(state, game, pack, way, story)) out.emplace_back(pack);
+  }
+  return out;
+}
+
+void RefreshPacks(RunState& state, std::string_view game, PackWay way, const Random& random) {
+  if (game.empty()) return;
+  const auto packs = PacksOf(game);
+  std::vector<std::string> stock = SplitList(state.shop);
+  state.shop.clear();
+  size_t gone = 0;
+  for (const std::string& name : stock) {
+    const bool stays = !IsPack(name) || (way == PackWay::kShop && !ListHas(state.bought, name) &&
+                                         std::find(packs.begin(), packs.end(), name) != packs.end());
+    if (stays) state.shop = ListAdd(state.shop, name);
+    else ++gone;
+  }
+  if (gone == 0 || way != PackWay::kShop) return;
+  if (const std::string pack = DrawPack(state, game, random); !pack.empty()) state.shop = ListAdd(state.shop, pack);
+}
+
 std::vector<std::string> FinishLevel(RunState& state, std::string_view game, std::string_view level,
                                      const std::vector<std::string>& story, const RunRules& rules, const Random& random) {
   std::vector<std::string> freed;
@@ -1514,6 +1649,7 @@ std::vector<std::string> FinishLevel(RunState& state, std::string_view game, std
       }
       state.theme.clear();
     }
+    if (rules.packs) PutPack(state, game, random);
   }
   return freed;
 }
@@ -1628,8 +1764,9 @@ bool Buy(RunState& state, std::string_view name) {
   if (!ListHas(state.shop, name) || state.coins < kShopPrice || ListHas(Taken(state), name)) return false;
   std::string stock;
   for (const std::string& item : SplitList(state.shop)) {
-    if (NameKey(item) == NameKey(name)) state.open = ListAdd(state.open, item);
-    else stock = ListAdd(stock, item);
+    if (NameKey(item) != NameKey(name)) stock = ListAdd(stock, item);
+    else if (IsPack(item)) state.bought = ListAdd(state.bought, item);
+    else state.open = ListAdd(state.open, item);
   }
   state.shop = std::move(stock);
   state.coins -= kShopPrice;
@@ -1731,7 +1868,11 @@ void DealWares(RunState& state, std::string_view game, const Random& random, con
 }
 
 void RefreshWares(RunState& state, std::string_view game, const Random& random, const std::vector<std::string>& missed) {
-  const std::vector<std::string> before = SplitList(state.shop);
+  std::vector<std::string> before = SplitList(state.shop);
+  // The adventure packs keep their places (RefreshPacks looks after them).
+  std::vector<std::string> packs;
+  std::copy_if(before.begin(), before.end(), std::back_inserter(packs), IsPack);
+  std::erase_if(before, IsPack);
   if (before.empty() || game.empty()) return;
   std::vector<Ware> gems, others;
   WaresOf(state, game, missed, gems, others);
@@ -1750,6 +1891,7 @@ void RefreshWares(RunState& state, std::string_view game, const Random& random, 
   const auto any = [](Element) { return true; };
   AddWares(stock, gems, before.size() - stock.size(), random, any);
   AddWares(stock, others, before.size() - stock.size(), random, any);
+  stock.insert(stock.end(), packs.begin(), packs.end());
   state.shop.clear();
   for (const std::string& name : stock) state.shop = ListAdd(state.shop, name);
 }

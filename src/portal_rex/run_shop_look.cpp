@@ -176,7 +176,8 @@ ShopHit DrawShopPage(ImDrawList* dl, ImVec2 display, const ShopLook& look) {
     says = Tr("That didn't work, please try again.", "Das hat nicht geklappt, versuch es noch einmal.");
     says_col = kBackRed;
   } else if (!look.joined.empty()) {
-    says = With(Tr("%s joins your run.", "%s ist jetzt dabei."), look.joined);
+    says = portal::run::IsPack(look.joined) ? run_way_text::With(run_way_text::kPackOpen, look.german, {look.joined})
+                                            : With(Tr("%s joins your run.", "%s ist jetzt dabei."), look.joined);
     says_col = kGold;
   } else if (page.empty() && look.opens_in > 0) {
     says = run_way_text::ShopClosedText(look.opens_in, look.german);
