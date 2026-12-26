@@ -57,7 +57,7 @@ const char* NotedText() {
   return Tr("Problem noted.\n"
             "\"Report a problem\" in Core of Light includes it.",
             "Problem notiert.\n"
-            "\xE2\x80\x9EProblem melden\xE2\x80\x9C in Core of Light schickt es mit.");
+            "\xE2\x80\x9EProblem melden\xE2\x80\x9C in Core of Light nimmt es mit.");
 }
 
 // The message after F12: the picture waits for the next report.
@@ -611,7 +611,7 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
 #endif
       ShowPortalToast(std::string(where) + "\n" +
                       Tr("Drop it into your Discord post or GitHub issue.",
-                         "H\xC3\xA4ng ihn auf Discord oder an dein GitHub-Issue an."));
+                         "H\xC3\xA4ng ihn an deinen Discord- oder GitHub-Beitrag."));
     }
     Close();
   }

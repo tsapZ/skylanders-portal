@@ -559,8 +559,8 @@ constexpr const char* kEnglish[] = {
     "No progress saved",
     "Quick swap: %s",
     "No other Skylander played yet",
-    "Senseis, creation crystals and Imaginators' other toys are signed, so the menu can't make them "
-    "itself. They show up here once there's a file of the real toy in the figures folder, for "
+    "Senseis, creation crystals and Imaginators' other toys are protected, so the menu can't make them. They show up here "
+    "once there's a file of the real toy in the figures folder, for "
     "example read from a real portal (Portal on \"Automatic\").",
     "Pin",
     "Unpin",
@@ -648,15 +648,15 @@ constexpr const char* kEnglish[] = {
     "That didn't work: shared_progress.txt in the figures folder could not be written.",
     "Use this progress for all versions",
     "Use this progress for all?",
-    "Every version of this Skylander gets exactly this level, gold and upgrades the next time you put it on, also one that "
-    "has more now. Each is copied first. Versions restored from a backup keep theirs.",
+    "Every version of this Skylander gets exactly this level, gold and upgrades the next time you put it on, even if it "
+    "has more now. Each is backed up first. Versions restored from a backup keep theirs.",
     "All versions get this figure's progress, from the next time you put them on.",
     "Next version",
     "P / right click",
     "Version %u of %u",
     "Off: the card shows one version, \"Next version\" changes it",
     "Older Skylanders are weaker here",
-    "In Imaginators, Skylanders from the earlier games deal 0.65 times the damage and take 1.5 times the damage, as on the "
+    "In Imaginators, Skylanders from the earlier games deal 0.65 times the damage and take 1.5 times as much, as on the "
     "console.\n\nA switch takes that off: \"Older Skylanders at full strength\", also in the settings (F4) under Extras.",
     "Turn the switch on",
     "Leave it as it is",
@@ -813,8 +813,8 @@ constexpr const char* kGerman[] = {
     "Kein Spielstand",
     "Schnelltausch: %s",
     "Noch kein anderer Skylander gespielt",
-    "Sensei, Kreationskristalle und die anderen Spielzeuge von Imaginators sind signiert: Das "
-    "Men\xC3\xBC kann sie nicht selbst erzeugen. Sie erscheinen hier, sobald eine Datei des echten "
+    "Sensei, Kreationskristalle und die anderen Spielzeuge von Imaginators sind gesch\xC3\xBCtzt: Das Men\xC3\xBC kann sie "
+    "nicht selbst machen. Sie erscheinen hier, sobald eine Datei des echten "
     "Spielzeugs im Figurenordner liegt, etwa von einem echten Portal gelesen (Portal auf "
     "\xE2\x80\x9E" "Automatisch\xE2\x80\x9C).",
     "Anpinnen",
@@ -896,7 +896,7 @@ constexpr const char* kGerman[] = {
     "Der Spielmodus konnte nicht gespeichert werden.",
     "Der Spielmodus wurde inzwischen ge\xC3\xA4ndert. Es wurde nichts gel\xC3\xB6scht.",
     "Halten zum Schlie\xC3\x9F" "en",
-    "Sicherung vom %s wiederhergestellt. Die Figur teilt vorerst nicht mehr (siehe Sicherungen).",
+    "Sicherung vom %s wiederhergestellt. Die Figur teilt vorerst nichts (siehe Sicherungen).",
     "Fortschritt wieder teilen",
     "Diese Figur teilt ihren Fortschritt wieder, ab dem n\xC3\xA4" "chsten Aufstellen.",
     "(vor dem Teilen)",
@@ -906,16 +906,17 @@ constexpr const char* kGerman[] = {
     "Diesen Stand f\xC3\xBCr alle Versionen nehmen",
     "Diesen Stand f\xC3\xBCr alle nehmen?",
     "Jede Version dieses Skylanders bekommt beim n\xC3\xA4" "chsten Aufstellen genau diese Stufe, dieses Gold und diese "
-    "Upgrades, auch eine, die jetzt mehr hat. Vorher wird jede gesichert. Aus einer Sicherung geholte Versionen "
+    "Verbesserungen, auch wenn sie jetzt mehr hat. Vorher wird jede gesichert. Versionen aus einer Sicherung "
     "behalten ihren Stand.",
     "Alle Versionen bekommen den Stand dieser Figur, ab dem n\xC3\xA4" "chsten Aufstellen.",
     "N\xC3\xA4" "chste Version",
     "P / Rechtsklick",
     "Version %u von %u",
-    "Aus: Die Karte zeigt eine Version, \"N\xC3\xA4" "chste Version\" wechselt sie",
+    "Aus: Die Karte zeigt eine Version, \xE2\x80\x9EN\xC3\xA4" "chste Version\xE2\x80\x9C wechselt sie",
     "\xC3\x84ltere Skylander sind hier schw\xC3\xA4" "cher",
     "In Imaginators machen Skylander aus den fr\xC3\xBCheren Spielen nur 0,65-mal so viel Schaden und bekommen 1,5-mal so "
-    "viel ab, wie auf der Konsole.\n\nEin Schalter nimmt das weg: \"\xC3\x84ltere Skylander in voller St\xC3\xA4rke\", auch in "
+    "viel ab, wie auf der Konsole.\n\nEin Schalter nimmt das weg: \xE2\x80\x9E\xC3\x84ltere Skylander in voller "
+    "St\xC3\xA4rke\xE2\x80\x9C, auch in "
     "den Einstellungen (F4) unter Extras.",
     "Schalter einschalten",
     "So lassen",
