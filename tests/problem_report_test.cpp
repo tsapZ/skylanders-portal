@@ -222,6 +222,10 @@ int main() {
     CHECK(SessionSummary("testgame", {first, at + "Session: closed\n"}, "").find("The session before: closed normally\n") !=
           std::string::npos);
     CHECK(SessionSummary("testgame", {first, at + "x\n"}, "").find("The session before: stopped without") != std::string::npos);
+    CHECK(SessionSummary("testgame", {first, at + "Title terminated; hard-exiting process.\n"}, "")
+              .find("The session before: closed normally\n") != std::string::npos);
+    CHECK(SessionSummary("testgame", {first, at + "Window closing, shutting down...\n"}, "")
+              .find("The session before: stopped without") != std::string::npos);
     CHECK(SessionSummary("testgame", {}, "").empty());
     CHECK(SessionSummary("testgame", {at + "Input: controllers: none\n" + at +
                                       "Input: controllers: 1. Some Pad (054C:0CE6, USB); 2. Some Pad (054C:0CE6, "

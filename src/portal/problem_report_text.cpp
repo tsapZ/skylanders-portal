@@ -379,7 +379,11 @@ std::string CrashSignature(std::string_view log) {
 
 std::string HowItEnded(std::string_view log) {
   if (const std::string crash = CrashSignature(log); !crash.empty()) return crash;
-  if (log.find("Session: closed") != std::string_view::npos) return "closed normally";
+  // Closing the window ends the process in the SDK (ReXApp::OnClosing), before "Session: closed" is written: its last line
+  // counts too. Until 2026-12-26 every report said "stopped without closing".
+  for (const std::string_view closed : {"Session: closed", "Title terminated; hard-exiting process"}) {
+    if (log.find(closed) != std::string_view::npos) return "closed normally";
+  }
   return "stopped without closing (a hang, a crash without a trace, or ended from outside)";
 }
 
