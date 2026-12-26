@@ -87,6 +87,7 @@
 #include "portal_rex/no_healing.h"
 #include "portal_rex/run_rules.h"
 #include "portal_rex/run_shop.h"
+#include "portal_rex/save_net.h"
 #include "portal_rex/settings_file.h"
 #include "portal_rex/shared_progress_play.h"
 #include "portal_rex/soul_gems.h"
@@ -10907,10 +10908,10 @@ std::string PortalFiguresText() {
 
 void ShowPortalToast(std::string text) { ShowToast(std::move(text)); }
 
-void PostPortalToast(const char* en, const char* de, float seconds) {
+void PostPortalToast(const char* en, const char* de, float seconds, bool whole) {
   if (!g_app_context || !en || !de) return;
   std::string text = menu_draw::GermanText() ? de : en;
-  g_app_context->CallInUIThreadDeferred([text, seconds] { ShowToast(text, seconds); });
+  g_app_context->CallInUIThreadDeferred([text, seconds, whole] { ShowToast(text, seconds, whole); });
 }
 
 bool NotePortalDriverUnusable(const char* driver) {
@@ -12333,6 +12334,7 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
   g_swap_row = std::make_unique<SwapRowOverlay>(drawer);
   RegisterDevOverlay(drawer);  // the dev_overlay line (off by default)
   run::RegisterShopPage(drawer, app_context);
+  RegisterSaveNet();
   menu_input::SetOpenHandler([](DeviceId device, uint32_t user) {
     if (!g_app_context) return;
     g_app_context->CallInUIThread([device, user] { OpenMenu(device, user, false); });

@@ -40,6 +40,7 @@
 
 #include "portal_rex/png_file.h"
 #include "portal_rex/portal_menu.h"
+#include "portal_rex/save_net.h"
 #include "portal_rex/portal_menu_input.h"
 #include "portal/trap_villain.h"
 #include "portal_rex/portal_rex.h"
@@ -820,6 +821,8 @@ void RunEvent(const Event& e, const std::function<uint64_t()>& guest_frame_count
                 seconds);
   } else if (e.kind == Event::Kind::kCustom) {
     const auto run = FindCommand(e.text);
+    // The dev kit's jumps: past the title no save is chosen, so none is missing.
+    if (e.text == "level" || e.text == "goto") SaveNetOff("the dev kit loads a level");
     const auto begin = Clock::now();
     run(e.args);
     if (timeline) {

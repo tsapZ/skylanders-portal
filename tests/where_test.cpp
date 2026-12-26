@@ -38,6 +38,13 @@ int main() {
   dev::ReportPlace("ww1", true, 1, 2, 3);
   CHECK(dev::LevelVisits() == 3);
 
+  // The play watcher hears of a player, not of a level without one.
+  static int heard = 0;
+  dev::SetPlayWatcher([](float x, float, float) { heard += int(x); });
+  dev::ReportPlace("ww1", false, 5, 2, 3);
+  dev::ReportPlace("ww1", true, 1, 2, 3);
+  CHECK(heard == 1);
+
   // Another level and back: by name, as before.
   dev::ReportPlace("town_state1", true, 1, 2, 3);
   dev::ReportPlace("ww1", true, 1, 2, 3);

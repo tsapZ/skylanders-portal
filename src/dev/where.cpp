@@ -30,6 +30,7 @@ constexpr auto kSettle = std::chrono::seconds(1);
 char g_text[2][160];
 std::atomic<int> g_current{-1};
 std::atomic<bool> g_has_player{false};  // HasPlayer
+void (*g_play_watcher)(float x, float y, float z) = nullptr;
 
 // The reporter's own (one thread).
 std::string g_level;
@@ -85,6 +86,7 @@ void ReportPlace(const std::string& level, bool has_player, float x, float y, fl
   }
   g_current.store(next, std::memory_order_release);
   g_has_player.store(has_player, std::memory_order_relaxed);
+  if (has_player && g_play_watcher) g_play_watcher(x, y, z);
   bool line = false;
   if (!g_level_logged) {
     line = has_player || now - g_level_since >= kNoPlayer;
@@ -186,6 +188,8 @@ void ReportPlayerFrame(uint32_t who, float x, float y, float z, bool relative) {
   if (relative) level += " (on something; the position is relative to it)";
   ReportPlace(level, true, x, y, z);
 }
+
+void SetPlayWatcher(void (*watcher)(float x, float y, float z)) { g_play_watcher = watcher; }
 
 void LogPlace(const char* why) {
   const std::string text = PlaceText();

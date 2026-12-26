@@ -37,6 +37,10 @@ void LevelStartedAgain(const char* why);
 // co-op guest's pad stays mute without it: portal_menu_input.cpp).
 bool HasPlayer();
 
+// Called with player 1's position at every report that has one, on the thread that calls ReportPlace: every frame of play,
+// so keep it short (portal_rex/save_net.cpp). One, set before the game runs.
+void SetPlayWatcher(void (*watcher)(float x, float y, float z));
+
 // Logs the "Where:" line now, with the reason ("crash", "problem note"); nothing before the first
 // report.
 void LogPlace(const char* why);
