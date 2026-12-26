@@ -93,6 +93,7 @@ void SoftwarePortal::Write(const Report& in) {
         Slot& s = slots_[slot];
         if (s.present && block < kBlockCount) {
           out[1] |= 0x10;
+          s.written_at = std::chrono::steady_clock::now();
           std::copy_n(in.begin() + 3, kBlockSize, s.data.begin() + block * kBlockSize);
           if (research_log_) {
             research_log_("write", slot, block, &s.data[block * kBlockSize], kBlockSize);
@@ -212,6 +213,7 @@ void SoftwarePortal::ApplySwapLocked(Slot& s) {
   EndLoadingLocked(static_cast<int>(&s - slots_.data()));
   s.swap_pending = false;
   s.present = true;
+  s.written_at.reset();
   s.data = s.next_data;
   s.source = std::move(s.next_source);
   s.next_data = FigureData{};
@@ -325,6 +327,7 @@ bool SoftwarePortal::PlaceLocked(int slot, const FigureData& data, std::optional
   s.swap_pending = false;
   s.next_source.reset();
   s.present = true;
+  s.written_at.reset();
   s.data = data;
   s.source = std::move(source);
   if (active_) {
@@ -395,6 +398,13 @@ std::optional<FigureData> SoftwarePortal::Figure(int slot) const {
   std::lock_guard<std::mutex> lock(mu_);
   if (!slots_[slot].present) return std::nullopt;
   return slots_[slot].data;
+}
+
+std::optional<std::chrono::steady_clock::time_point> SoftwarePortal::LastWrite(int slot) const {
+  if (slot < 0 || slot >= kMaxFigures) return std::nullopt;
+  std::lock_guard<std::mutex> lock(mu_);
+  if (!slots_[slot].present) return std::nullopt;
+  return slots_[slot].written_at;
 }
 
 std::optional<std::filesystem::path> SoftwarePortal::Source(int slot) const {

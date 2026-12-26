@@ -51,6 +51,8 @@ class SoftwarePortal : public PortalDevice {
   bool FigureOnFor(int slot, std::chrono::milliseconds time,
                    std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now()) const;
   std::optional<FigureData> Figure(int slot) const;
+  // When the game last wrote a block of the figure on this slot; nullopt before the first one. Thread-safe.
+  std::optional<std::chrono::steady_clock::time_point> LastWrite(int slot) const;
   std::optional<std::filesystem::path> Source(int slot) const;  // nullopt if empty, out of range, or no source
   // Every file a write of the game can still go into: the figures' on the slots, both of a pending swap, and one whose write
   // is on its way through the write callback. Nobody else may change those. Thread-safe.
@@ -120,6 +122,7 @@ class SoftwarePortal : public PortalDevice {
     // When the game was told of the figure, and when it first read it since (FiguresSettled).
     std::chrono::steady_clock::time_point added_at{};
     std::optional<std::chrono::steady_clock::time_point> read_at;
+    std::optional<std::chrono::steady_clock::time_point> written_at;  // LastWrite
     FigureData data{};
     std::optional<std::filesystem::path> source;
     // A swap onto this slot while the game watches (Core of Light #60): the old figure is reported

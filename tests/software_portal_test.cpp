@@ -620,6 +620,30 @@ int main() {
     CHECK(settled_in(3s));
   }
 
+  // LastWrite: of the figure that stands there, not of the one before it.
+  {
+    SoftwarePortal portal;
+    CHECK(!portal.LastWrite(0) && !portal.LastWrite(-1));
+    portal.PlaceFigure(0, FigureData{});
+    portal.Write(Cmd({'A', 0x01}));
+    portal.Write(Cmd({'Q', 0x20, 8}));
+    CHECK(!portal.LastWrite(0));
+    const auto before = std::chrono::steady_clock::now();
+    portal.Write(Cmd({'W', 0x20, 8}));
+    CHECK(portal.LastWrite(0) && *portal.LastWrite(0) >= before);
+    CHECK(!portal.LastWrite(1));
+    portal.PlaceFigure(0, FigureData{});
+    CHECK(portal.LastWrite(0));  // the old one is still there for a report
+    while (portal.Read()[0] != 0x53) {
+    }
+    CHECK(!portal.LastWrite(0));
+    portal.Write(Cmd({'W', 0x20, 8}));
+    portal.RemoveFigure(0);
+    CHECK(!portal.LastWrite(0));
+    portal.PlaceFigure(0, FigureData{});
+    CHECK(!portal.LastWrite(0));
+  }
+
   // FilesInUse: every file the game can still write to, also in the middle of a swap and of a write.
   {
     using Files = std::vector<std::filesystem::path>;
