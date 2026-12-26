@@ -3710,7 +3710,8 @@ std::atomic<int> g_menu_pauses{0};  // menus whose pause stands: the first one p
 constexpr uint16_t kStartButton = 0x0010;   // X_INPUT_GAMEPAD_START: opens Giants' pause menu
 constexpr uint16_t kBackButton = 0x2000;    // X_INPUT_GAMEPAD_B: closes it (Start doesn't, 2026-11-18 test)
 
-std::vector<LiftedFigure> LiftPlayer(uint32_t user) {
+// `beside`: a swapper half that comes instead; the player's other half stays on for it.
+std::vector<LiftedFigure> LiftPlayer(uint32_t user, SwapperHalf beside = SwapperHalf::kNone) {
   std::vector<LiftedFigure> lifted;
   portal::SoftwarePortal* software = GetSoftwarePortal();
   if (!software) return lifted;
@@ -3724,6 +3725,14 @@ std::vector<LiftedFigure> LiftPlayer(uint32_t user) {
     if (IsRealPortalCopy(slot)) {
       stays.push_back(slot);
       continue;
+    }
+    if (beside != SwapperHalf::kNone) {
+      const SkylanderInfo* sky = FigureIn(slot);
+      const SwapperHalf half = sky ? portal::GetSwapperHalf(*sky) : SwapperHalf::kNone;
+      if (half != SwapperHalf::kNone && half != beside) {
+        stays.push_back(slot);
+        continue;
+      }
     }
     LiftedFigure figure;
     figure.slot = slot;
@@ -4401,11 +4410,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   bool wants_back() const { return wants_back_; }
 
   // hybrid: the player put a figure on the real portal while the menu was open, so that one is
-  // theirs now; the menu closes without putting the lifted figure back.
-  void RealFigurePlaced() {
+  // theirs now; the menu closes without putting the lifted figure back. False when the player had chosen already.
+  bool RealFigurePlaced() {
     // The toy this player just asked for is on before their own figure went back: it stays off.
     if (asks_ && state_ == State::kWaiting) restore_ = false;
-    if (state_ == State::kWaiting || state_ == State::kDone) return;
+    if (state_ == State::kWaiting || state_ == State::kDone) return false;
     LeaveModePage(false);
     pending_paths_.clear();
     restore_ = false;
@@ -4413,6 +4422,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     ResumeGame();
     state_ = State::kWaiting;
     REXLOG_INFO("Portal menu: player {} put a figure on the real portal", player_ + 1);
+    return true;
   }
 
   // The game started zooming out to the portal: come up shortly before its portal screen.
@@ -11445,7 +11455,9 @@ void RealFigureArrived(int slot) {
   }
   if (g_menu && (!owner || *owner == g_menu->user())) {
     owner = g_menu->user();
-    g_menu->RealFigurePlaced();
+    // The menu's own Skylander stays on while the menu is open (KeepSkylanderOnWhileMenuOpen), so it goes here: until
+    // 2026-12-26 both stood there and the toy never came into play (Core of Light #323).
+    if (g_menu->RealFigurePlaced()) GuestFiguresStayOff(LiftPlayer(*owner, portal::GetSwapperHalf(*sky)));
   }
   if (!owner) {
     const SwapperHalf half = portal::GetSwapperHalf(*sky);
