@@ -7119,6 +7119,15 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       ShowToast(T(Text::kRealStays), 3.5f);
       return;
     }
+    // As for the players here (OtherPlayerWith): a Skylander somebody else has on is theirs.
+    if (const auto holder = OtherPlayerWith(user_, {}, {&sky})) {
+      char line[160];
+      std::snprintf(line, sizeof(line), T(Text::kTaken), PlayerIndexOfUser(*holder) + 1);
+      ShowToast(line);
+      REXLOG_INFO("Portal menu: player {}: the guest's {} not placed, player {} has that figure on", player_ + 1, sky.name,
+                  PlayerIndexOfUser(*holder) + 1);
+      return;
+    }
     guest_pick_ = figure;
     pending_paths_.clear();
     restore_ = false;
@@ -12950,6 +12959,18 @@ int PlaceNetworkFigure(uint32_t user, const std::array<uint8_t, 1024>& data, con
       REXLOG_INFO("Portal menu: player {}: the co-op guest's {} not placed (the run's rules)", user + 1, sky->name);
       return -3;
     }
+  }
+  // The same toy as one that is on already, a copy of the same dump: the games know a toy by its number, link the Skylander
+  // that plays to the record that came last and save its gold and experience there, so the player here would lose them.
+  for (int other = 0; other < portal::kMaxFigures; ++other) {
+    const std::optional<portal::FigureData> on = software->Figure(other);
+    if (!on || OwnerOf(other) == user || !std::equal(data.begin(), data.begin() + 4, on->begin()) ||
+        portal::ReadFigureId(*on) != portal::ReadFigureId(data)) {
+      continue;
+    }
+    REXLOG_WARN("Portal menu: player {}: the co-op guest's figure {} is the same toy as the one in slot {}, not placed", user + 1,
+                portal::ReadFigureId(data), other);
+    return -3;
   }
   auto& slots = g_player_slots[user];
   const int slot = FreeSlot(user, preferred, slots);
