@@ -11428,6 +11428,20 @@ void menu_draw::DrawShards(ImDrawList* dl, ImVec2 c, float r) {
   dl->AddImage(reinterpret_cast<ImTextureID>(texture.get()), {c.x - wide, c.y - half}, {c.x + wide, c.y + half});
 }
 
+void menu_draw::DrawRoundPicture(ImDrawList* dl, ImVec2 c, float r, const portal::SkylanderInfo* sky) {
+  DrawFigurePicture(dl, {c.x - r, c.y - r}, {c.x + r, c.y + r}, sky, r);
+}
+
+const portal::SkylanderInfo* menu_draw::FigureOfCharacter(const std::string& name) {
+  static std::unordered_map<std::string, const SkylanderInfo*> known;  // asked every frame; UI thread
+  const auto [it, is_new] = known.try_emplace(name, nullptr);
+  if (!is_new) return it->second;
+  for (const SkylanderInfo& sky : portal::AllSkylanders()) {
+    if (portal::CharacterName(sky) == name && portal::run::IsRunCharacter(sky)) return it->second = &sky;
+  }
+  return nullptr;
+}
+
 bool menu_draw::HoldGameStill() {
   if (!GameMayStop()) return false;
   HoldGame();
