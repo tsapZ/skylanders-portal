@@ -103,7 +103,9 @@ std::string ItemsInfo(std::string_view game, bool german) {
 
 // How many rows `group` has when everything in it is on.
 size_t MostRows(PageRow group, const ModeValues& values, const Offers& offers) {
-  if (group == PageRow::kShardsAndShop) return logic::ModeOf(values) != Mode::kSoulGems ? 2 : offers.seller ? 4 : 3;
+  if (group == PageRow::kShardsAndShop) {
+    return (logic::ModeOf(values) != Mode::kSoulGems ? 2 : offers.seller ? 4 : 3) + (offers.stars ? 1 : 0);
+  }
   return GroupRows(group, values, offers).size();
 }
 
@@ -253,6 +255,8 @@ std::string_view SettingOf(PageRow row) {
     case PageRow::kGemFinish: return "run_gem_finish";
     case PageRow::kLevelRandom: return "run_level_random";
     case PageRow::kPick: return "run_level_pick";
+    case PageRow::kStarsMore: return "run_stars_more";
+    case PageRow::kStarShards: return "run_star_shards";
     case PageRow::kRedraw: return "run_redraw";
     case PageRow::kShop: return "run_shop";
     case PageRow::kShopEvery: return "run_shop_every";
@@ -283,12 +287,14 @@ std::vector<PageRow> GroupRows(PageRow group, const ModeValues& values, const Of
       add(PageRow::kGemFinish, !nuzlocke || On(values, "run_nuzlocke_gems"));
       add(PageRow::kLevelRandom);
       add(PageRow::kPick);
+      add(PageRow::kStarsMore, offers.stars);
       add(PageRow::kRedraw, nuzlocke);
       break;
     case PageRow::kShardsAndShop:
       if (!IsRun(mode)) break;
       add(PageRow::kShop);
       add(PageRow::kShopEvery, On(values, "run_shop"));
+      add(PageRow::kStarShards, offers.stars && On(values, "run_shop"));
       add(PageRow::kShopMissed, !nuzlocke && On(values, "run_shop"));  // a Nuzlocke run's shop has no gem Skylanders
       add(PageRow::kSeller, !nuzlocke && offers.seller && On(values, "run_shop"));  // he only knows a Soul Gem run so far
       break;
@@ -342,6 +348,8 @@ std::string RowLabel(PageRow row, const ModeValues& values, bool german) {
     case PageRow::kGemRandom: return tr("Random Skylander in a Soul Gem", "Zuf\xC3\xA4lliger Skylander im Seelenstein");
     case PageRow::kGemFinish: return tr("Replays: gem counts at the end", "Wiederholt: Stein erst am Ende");
     case PageRow::kLevelRandom: return tr("Random Skylander after a level", "Zuf\xC3\xA4lliger Skylander nach einem Level");
+    case PageRow::kStarsMore: return tr("All stars bring one more", "Alle Sterne bringen noch einen");
+    case PageRow::kStarShards: return tr("Light Shards for new stars", "Lichtsplitter f\xC3\xBCr neue Sterne");
     case PageRow::kPick: return tr("Pick one of three after a level", "Nach einem Level einen aus drei w\xC3\xA4hlen");
     case PageRow::kRedraw: return tr("Draw the elements again", "Elemente neu ziehen");
     case PageRow::kShop: return tr("Light Shards and a shop", "Lichtsplitter und ein Shop");
@@ -412,6 +420,12 @@ std::string RowInfo(PageRow row, const PageState& state, bool german) {
     case PageRow::kGemFinish:
       return tr("In a finished level: finish it again for its gem", "In geschafften Leveln z\xC3\xA4hlt ein Stein erst am Ende");
     case PageRow::kLevelRandom: return RandomInfo(state, german);
+    case PageRow::kStarsMore:
+      return logic::ModeOf(state.values) == Mode::kNuzlocke
+                 ? tr("All stars of a level: the last fallen one is back", "Alle Sterne holen den zuletzt Gefallenen zur\xC3\xBC" "ck")
+                 : tr("All stars of a level: you choose one more", "Alle Sterne eines Levels: Du w\xC3\xA4hlst noch einen");
+    case PageRow::kStarShards:
+      return tr("10 for each new star, 20 more for all of a level", "10 je neuem Stern, 20 mehr f\xC3\xBCr alle im Level");
     case PageRow::kPick:
       // Without the shop nothing takes Light Shards, so there are none for turning a choice down either.
       return On(state.values, "run_shop") ? tr("You choose who joins, or take Light Shards", "Du w\xC3\xA4hlst, wer dazukommt, oder Lichtsplitter")
@@ -448,7 +462,8 @@ bool RowIdle(PageRow row, const PageState& state) {
 }
 
 std::string RulesText(const ModeValues& values, bool german) {
-  const Offers offers{On(values, "run_gem_random"), On(values, "run_seller"), On(values, "run_no_healing")};
+  const Offers offers{On(values, "run_gem_random"), On(values, "run_seller"), On(values, "run_no_healing"),
+                      false};  // the stars' rules: not told before every game has them
   std::string out;
   for (const PageRow group : {PageRow::kNewSkylanders, PageRow::kShardsAndShop, PageRow::kLockedAtFirst, PageRow::kWhenOneFalls,
                               PageRow::kExtraRules}) {

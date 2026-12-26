@@ -43,7 +43,7 @@ PageState State(ModeValues values, std::string_view game = "Spyro's Adventure") 
 const ModeValues kGemRun = Values({"run_soul_gems"}), kNuz = Values({"run_nuzlocke"});
 
 using enum PageRow;
-constexpr PageRow kRules[] = {kWay, kGemRandom, kGemFinish, kLevelRandom, kPick, kRedraw, kShop, kShopEvery, kShopMissed, kSeller, kItemsLocked, kFallHere, kSecondChance,
+constexpr PageRow kRules[] = {kWay, kGemRandom, kGemFinish, kLevelRandom, kPick, kStarsMore, kRedraw, kShop, kShopEvery, kStarShards, kShopMissed, kSeller, kItemsLocked, kFallHere, kSecondChance,
                               kVersionsApart, kTeamSize, kNoHealing};
 constexpr PageRow kGroups[] = {kNewSkylanders, kShardsAndShop, kLockedAtFirst, kWhenOneFalls, kExtraRules};
 
@@ -75,6 +75,8 @@ void TestFirstPage() {
   CHECK((GroupRows(kNewSkylanders, kGemRun, {.gem_random = false}) == Rows{kGemFinish, kLevelRandom, kPick}));
   CHECK((GroupRows(kNewSkylanders, kNuz, now) == Rows{kWay, kLevelRandom, kPick, kRedraw}));
   CHECK(GroupRows(kShop, shop, now).empty());
+  CHECK((GroupRows(kShardsAndShop, shop, {.stars = true}) == Rows{kShop, kShopEvery, kStarShards, kShopMissed}));
+  CHECK((GroupRows(kNewSkylanders, kNuz, {.stars = true}) == Rows{kWay, kLevelRandom, kPick, kStarsMore, kRedraw}));
 }
 
 // Every row has a name, a setting that exists where it needs one, and a text that fits, in both languages and every mode.

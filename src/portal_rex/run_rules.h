@@ -59,6 +59,9 @@ REXCVAR_DECLARE(bool, run_versions_apart);
 REXCVAR_DECLARE(bool, run_items_locked);
 REXCVAR_DECLARE(bool, run_shop_missed);
 REXCVAR_DECLARE(int32_t, run_shop_every);
+REXCVAR_DECLARE(bool, run_star_shards);
+REXCVAR_DECLARE(bool, run_stars_more);
+REXCVAR_DECLARE(bool, run_stars_offered);
 REXCVAR_DECLARE(bool, run_gem_finish);
 REXCVAR_DECLARE(int32_t, run_redraw);
 REXCVAR_DECLARE(int32_t, run_team_size);
@@ -232,7 +235,9 @@ bool GemWaits();
 // A level was finished (the game's own signal): the Skylanders its first finish in this run frees,
 // picked at random; empty for a hub, a level finished before, or when none is left. With run_items_locked the items, traps
 // and crystals it frees are among the names, more than two as their number. Writes the run file.
-std::vector<std::string> LevelFinished(std::string_view level, bool german);
+// `stars` and `all_stars`: the stars the level has now and all it can have, one bit each (logic::TakeStars); also for a level
+// finished before. One who came back for them is among the names.
+std::vector<std::string> LevelFinished(std::string_view level, uint32_t stars, uint32_t all_stars, bool german);
 // The level LevelFinished counted last brought nobody, and only Soul Gems will from now on (no choice, no shop). UI thread.
 bool OnlyGemsBring();
 // The coins the last call of LevelFinished brought. UI thread.

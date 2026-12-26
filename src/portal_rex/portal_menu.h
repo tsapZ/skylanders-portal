@@ -306,7 +306,9 @@ uint32_t WantedBackCount();
 
 // The game says a level was finished (its own signal, the level as dev/where.h names it): in a
 // Soul Gem run its first finish frees Skylanders (run_rules.h), and the player sees who. Any thread.
-void LevelFinished(std::string_view level);
+// `stars`: the stars the level has in the save now, one bit each, of `all_stars`; both 0: the game doesn't tell. A level
+// played again is told too, it may have a new one.
+void LevelFinished(std::string_view level, uint32_t stars = 0, uint32_t all_stars = 0);
 
 // For the settings menu's Problem melden (problem_note.h), UI thread: the game's picture as it is
 // now (the guest output, without the menus over it) as RGBA, false without one; the figures on the

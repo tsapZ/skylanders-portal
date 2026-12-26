@@ -1100,8 +1100,59 @@ void TestShopEvery() {
   CHECK(page.Number("run_shop_every") == 2);
 }
 
+// The stars of a level: each once in a run, all of them one more Skylander or a fallen one back.
+void TestStars() {
+  const std::string game = "Giants";
+  const Random random = Counting();
+  RunState s;
+  s.done = LevelKey(game, "Level_201");
+  const StarRules shards{.shards = true}, more{.more = true};
+  StarGain got = TakeStars(s, game, "Level_201", 1, 7, shards, random);
+  CHECK(got.fresh == 1 && !got.all && got.coins == 10 && s.coins == 10 && s.stars == "Giants/Level_201:1");
+  got = TakeStars(s, game, "Level_201", 1, 7, shards, random);
+  CHECK(got.fresh == 0 && got.coins == 0 && s.coins == 10);
+  // The save says fewer than before (another profile's): nothing is lost, nothing comes twice.
+  got = TakeStars(s, game, "level_201", 2, 7, shards, random);
+  CHECK(got.fresh == 1 && !got.all && s.coins == 20 && SplitList(s.stars).size() == 1);
+  got = TakeStars(s, game, "Level_201", 7, 7, shards, random);
+  CHECK(got.fresh == 1 && got.all && got.coins == 30 && s.coins == 50);
+  got = TakeStars(s, game, "Level_206", 7, 7, more, random);
+  CHECK(got.fresh == 3 && got.all && got.coins == 0 && s.picks == 1 && !s.offer.empty());
+  got = TakeStars(s, game, "Level_200", 0, 0, {true, true}, random);
+  CHECK(got.fresh == 0 && s.picks == 1);
+  CHECK(ParseRunState(FormatRunState(s)).stars == s.stars);
+  // Without a switch they are counted all the same.
+  got = TakeStars(s, game, "Level_200", 3, 7, {}, random);
+  CHECK(got.fresh == 2 && s.coins == 50);
+
+  RunState nuz;
+  nuz.nuzlocke = true;
+  nuz.open = "Spyro;Eruptor;Zook";
+  Fall(nuz, "Eruptor", "Level_201", 3);
+  Fall(nuz, "Spyro", "Level_201", 4, game);
+  CHECK(nuz.open == "Zook" && nuz.away == "Giants/Spyro");
+  got = TakeStars(nuz, game, "Level_206", 7, 7, more, random);
+  CHECK(got.back == "Spyro" && nuz.away.empty() && ListHas(nuz.open, "Spyro") && nuz.fallen == "Eruptor" && nuz.picks == 0);
+  CHECK(GraveOf(nuz, "Spyro").level == 0 && GraveOf(nuz, "Eruptor").level == 3);
+  got = TakeStars(nuz, game, "Level_200", 7, 7, more, random);
+  CHECK(got.back == "Eruptor" && nuz.fallen.empty() && nuz.graves.empty());
+  got = TakeStars(nuz, game, "Level_202", 7, 7, more, random);
+  CHECK(got.back.empty() && nuz.picks == 1);  // nobody fell: one more to choose
+  CHECK(!ComeBack(nuz, "Spyro"));
+  // Versions on their own: the character's come back with it.
+  RunState apart;
+  apart.nuzlocke = true;
+  apart.open = "Spyro";
+  for (const std::string_view other : {"Spyro's Adventure", "Giants", "Swap Force", "Trap Team", "SuperChargers", "Imaginators"}) {
+    for (const std::string& life : LivesIn(other, "Spyro")) FallVersion(apart, other, "Spyro", life, "", 0, false);
+  }
+  CHECK(apart.open.empty() && ListHas(apart.fallen, "Spyro") && !apart.versions.empty());
+  CHECK(ComeBack(apart, "Spyro") && apart.versions.empty() && apart.away.empty() && apart.open == "Spyro");
+}
+
 int main() {
   TestVersionsToList();
+  TestStars();
   TestShopEvery();
   TestMissedGems();
   TestItemsLocked();

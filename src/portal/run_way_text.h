@@ -81,8 +81,8 @@ const Line* ModeHint(const PageState& state);
 // The first page, then each group, in the page's order.
 enum class PageRow {
   kMode, kOpenShop, kNewSkylanders, kShardsAndShop, kLockedAtFirst, kWhenOneFalls, kExtraRules, kRunCode, kNewRun,
-  kWay, kGemRandom, kGemFinish, kLevelRandom, kPick, kRedraw,  // New Skylanders
-  kShop, kShopEvery, kShopMissed, kSeller,                     // Light Shards and shop
+  kWay, kGemRandom, kGemFinish, kLevelRandom, kPick, kStarsMore, kRedraw,  // New Skylanders
+  kShop, kShopEvery, kStarShards, kShopMissed, kSeller,                     // Light Shards and shop
   kItemsLocked,                                    // Locked at first
   kFallHere, kSecondChance, kVersionsApart,        // When one falls
   kTeamSize, kNoHealing,                           // Extra rules
@@ -98,6 +98,7 @@ struct Offers {
   bool gem_random = true;
   bool seller = false;
   bool no_healing = false;
+  bool stars = false;  // the game tells the stars of a level
 };
 // The rows of the first page. A group that has only one row here is no group: that row stands in its place.
 std::vector<PageRow> FirstPage(const portal::run::ModeValues& values, const Offers& offers);

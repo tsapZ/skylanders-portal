@@ -98,6 +98,7 @@ struct RunState {
   // The magic items, traps and creation crystals free so far (run_items_locked), as ExtraOf names them. An older version of
   // the games leaves the line out when it writes; CatchUpExtras gives them back by the levels finished then.
   std::string extras;
+  std::string stars;      // the stars counted so far: a ';' list of "<LevelKey>:<bits>" (TakeStars)
   std::string packs;      // the packs to choose a first Skylander from, one in each
   uint32_t starters = 0;  // who has taken a first Skylander from the packs: bit 0 the first player, bit 1 the second, ...
   uint32_t redrawn = 0;   // how often the packs were drawn again
@@ -131,6 +132,8 @@ struct RunRules {
 // The coins. Turning a choice down twice is one buy in the shop ("nicht zu viel", the owner).
 inline constexpr uint32_t kCoinsDeclined = 50;
 inline constexpr uint32_t kCoinsLevel = 25;  // only with the shop: without it nothing would take them
+inline constexpr uint32_t kCoinsStar = 10;
+inline constexpr uint32_t kCoinsAllStars = 20;
 inline constexpr uint32_t kShopPrice = 100;
 inline constexpr size_t kOfferSize = 3;
 inline constexpr size_t kShopSize = 3;
@@ -154,6 +157,24 @@ std::vector<std::string> FinishLevel(RunState& state, std::string_view game, std
 void RefreshOffer(RunState& state, std::string_view game, const Random& random);
 // Everyone still missing in this Soul Gem run has a Soul Gem in `game`: a level frees nobody by itself any more.
 bool OnlyGemsLeft(const RunState& state, std::string_view game);
+
+// The stars of a level (or what a game has in their place), one bit each.
+struct StarRules {
+  bool shards = false;  // kCoinsStar for each new one, kCoinsAllStars more for the last (run_star_shards, with the shop)
+  bool more = false;    // all of a level: one more to choose, in a Nuzlocke run the last fallen one back (run_stars_more)
+};
+struct StarGain {
+  uint32_t fresh = 0;  // new ones in this run
+  bool all = false;    // with these the level has all
+  uint32_t coins = 0;
+  std::string back;    // who came back
+};
+// `stars` is what the level has now, `all` every star it can have. Each counts once in a run, whatever the switches say: one
+// turned on later doesn't pay for the past. What the level itself brings (FinishLevel) comes first.
+StarGain TakeStars(RunState& state, std::string_view game, std::string_view level, uint32_t stars, uint32_t all,
+                   const StarRules& rules, const Random& random);
+// A fallen Skylander is back in the run, with every version and in every game; false when `name` didn't fall.
+bool ComeBack(RunState& state, std::string_view name);
 
 // The player takes `name` of the offer: it is free, and the next choice is dealt if there is one. False when the offer
 // doesn't have it.
@@ -295,7 +316,7 @@ inline constexpr std::string_view kModeSettings[] = {"run_soul_gems", "run_nuzlo
                                                      "run_no_healing", "run_nuzlocke_gems", "run_gem_random",
                                                      "run_fall_here", "run_second_chance", "run_versions_apart",
                                                      "run_items_locked", "run_seller", "run_shop_missed", "run_gem_finish",
-                                                     "run_shop_every"};
+                                                     "run_shop_every", "run_star_shards", "run_stars_more"};
 // The lines of `text` with a name of kModeSettings and a value, in the file's order, each name once (its last line).
 std::vector<std::pair<std::string, std::string>> ParseModeFile(std::string_view text);
 // `text` with `name` set to `value`: its line replaced, or added at the end. Every other line stays.

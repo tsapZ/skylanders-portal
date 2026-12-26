@@ -1,6 +1,7 @@
 #include "portal/run_logic.h"
 
 #include <algorithm>
+#include <bit>
 #include <array>
 #include <cctype>
 #include <charconv>
@@ -163,6 +164,7 @@ RunState ParseRunState(std::string_view text) {
     if (line.starts_with("chances=")) state.chances = std::min<uint32_t>(Number(line.substr(8)), 99);
     if (line.starts_with("versions=")) state.versions = std::string(line.substr(9));
     if (line.starts_with("extras=")) state.extras = std::string(line.substr(7));
+    if (line.starts_with("stars=")) state.stars = std::string(line.substr(6));
     if (line.starts_with("packs=")) state.packs = std::string(line.substr(6));
     if (line.starts_with("starters=")) state.starters = std::min<uint32_t>(Number(line.substr(9)), 99);
     if (line.starts_with("redrawn=")) state.redrawn = std::min<uint32_t>(Number(line.substr(8)), 99);
@@ -188,6 +190,7 @@ std::string FormatRunState(const RunState& state) {
   if (state.chances) out += "chances=" + std::to_string(state.chances) + "\n";
   if (!state.versions.empty()) out += "versions=" + state.versions + "\n";
   if (!state.extras.empty()) out += "extras=" + state.extras + "\n";
+  if (!state.stars.empty()) out += "stars=" + state.stars + "\n";
   if (!state.packs.empty()) out += "packs=" + state.packs + "\n";
   if (state.starters) out += "starters=" + std::to_string(state.starters) + "\n";
   if (state.redrawn) out += "redrawn=" + std::to_string(state.redrawn) + "\n";
@@ -1511,6 +1514,68 @@ std::vector<std::string> FinishLevel(RunState& state, std::string_view game, std
     }
   }
   return freed;
+}
+
+bool ComeBack(RunState& state, std::string_view name) {
+  if (!state.nuzlocke || !ListHas(state.fallen, name)) return false;
+  std::string character;
+  for (const std::string& item : SplitList(state.fallen)) {
+    if (NameKey(item) == NameKey(name)) character = item;  // the list's own spelling
+  }
+  state.fallen = Without(state.fallen, name);
+  state.open = ListAdd(state.open, character);
+  const auto drop = [](std::string& list, const auto& gone) {
+    std::string rest;
+    for (const std::string& item : SplitList(list)) {
+      if (!gone(item)) rest = ListAdd(rest, item);
+    }
+    list = std::move(rest);
+  };
+  drop(state.away, [&](const std::string& item) { return NameKey(AwayName(item, {})) == NameKey(name); });
+  const auto its = [&](std::string_view life) {
+    return NameKey(life) == NameKey(name) || std::any_of(Lives().begin(), Lives().end(), [&](const Life& l) {
+             return NameKey(l.name) == NameKey(life) && NameKey(l.character) == NameKey(name);
+           });
+  };
+  drop(state.versions, [&](const std::string& item) { return its(AwayName(item, {})); });
+  drop(state.graves, [&](const std::string& item) { return its(std::string_view(item).substr(0, item.find('|'))); });
+  return true;
+}
+
+StarGain TakeStars(RunState& state, std::string_view game, std::string_view level, uint32_t stars, uint32_t all,
+                   const StarRules& rules, const Random& random) {
+  StarGain out;
+  stars &= all;
+  if (game.empty() || level.empty() || stars == 0) return out;
+  const std::string key = LevelKey(game, level);
+  std::string rest;
+  uint32_t before = 0;
+  for (const std::string& item : SplitList(state.stars)) {
+    const size_t colon = item.rfind(':');
+    if (colon != std::string::npos && NameKey(item.substr(0, colon)) == NameKey(key)) {
+      before |= Number(std::string_view(item).substr(colon + 1)) & all;
+    } else {
+      rest += (rest.empty() ? "" : ";") + item;
+    }
+  }
+  const uint32_t fresh = stars & ~before, now = stars | before;
+  if (fresh == 0) return out;
+  state.stars = rest + (rest.empty() ? "" : ";") + key + ":" + std::to_string(now);
+  out.fresh = uint32_t(std::popcount(fresh));
+  out.all = now == all;
+  if (rules.shards) {
+    const uint32_t had = state.coins;
+    state.coins = std::min(state.coins + out.fresh * kCoinsStar + (out.all ? kCoinsAllStars : 0), kMaxCoins);
+    out.coins = state.coins - had;
+  }
+  if (!rules.more || !out.all) return out;
+  if (const std::vector<std::string> fallen = SplitList(state.fallen); state.nuzlocke && !fallen.empty()) {
+    if (ComeBack(state, fallen.back())) out.back = fallen.back();
+  } else {
+    state.picks = std::min<uint32_t>(state.picks + 1, 99);
+    RefreshOffer(state, game, random);  // nobody left: no choice either
+  }
+  return out;
 }
 
 bool TakeOffer(RunState& state, std::string_view game, std::string_view name, const Random& random) {

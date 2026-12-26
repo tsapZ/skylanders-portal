@@ -5878,7 +5878,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // The first page, or the group that is open.
   std::vector<PageRow> ModeRows(const portal::run::ModeValues& values) const {
     const run_way_text::Offers offers{.gem_random = true, .seller = REXCVAR_GET(run_seller_offered),
-                                      .no_healing = run::NoHealingOffered()};
+                                      .no_healing = run::NoHealingOffered(), .stars = REXCVAR_GET(run_stars_offered)};
     return mode_group_ ? run_way_text::GroupRows(*mode_group_, values, offers) : run_way_text::FirstPage(values, offers);
   }
 
@@ -5961,6 +5961,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       case PageRow::kShopEvery: REXLOG_INFO("Portal menu: run: the shop after every {}. new level", page.Number(setting)); break;
       case PageRow::kShopMissed: REXLOG_INFO("Portal menu: run: missed Soul Gems first {}", on); break;
       case PageRow::kLevelRandom: REXLOG_INFO("Portal menu: run: random Skylander after a level {}", on); break;
+      case PageRow::kStarsMore: REXLOG_INFO("Portal menu: run: all stars of a level bring one more {}", on); break;
+      case PageRow::kStarShards: REXLOG_INFO("Portal menu: run: Light Shards for stars {}", on); break;
       case PageRow::kPick: REXLOG_INFO("Portal menu: run: one of three after a level {}", on); break;
       case PageRow::kRedraw: REXLOG_INFO("Portal menu: run: the packs can be drawn again {} times", page.Number(setting)); break;
       case PageRow::kShop: REXLOG_INFO("Portal menu: run: shop {}", on); break;
@@ -11768,12 +11770,15 @@ static struct TiredCommand {
   }
 } g_tired_command;
 
-// For tests: `finished <level>` tells a run that the level was finished, as the games do at its end.
+// For tests: `finished <level> [<stars> <all stars>]` tells a run that the level was finished, as the games do at its end.
 static struct FinishedCommand {
   FinishedCommand() {
     dev::RegisterScriptCommand("finished", [](const std::string& args) {
-      const size_t from = args.find_first_not_of(' '), to = args.find_last_not_of(' ');
-      if (from != std::string::npos) LevelFinished(std::string_view(args).substr(from, to - from + 1));
+      std::istringstream words(args);
+      std::string level;
+      uint32_t stars = 0, all = 0;
+      words >> level >> stars >> all;
+      if (!level.empty()) LevelFinished(level, stars, all);
     });
   }
 } g_finished_command;
@@ -12413,10 +12418,10 @@ void PauseGameWhileMenuOpen(bool pause) { g_pause_with_menu.store(pause); }
 
 void SetOlderSkylanderHint(OlderSkylanderHint hint) { g_older_hint = std::move(hint); }
 
-void LevelFinished(std::string_view level) {
+void LevelFinished(std::string_view level, uint32_t stars, uint32_t all_stars) {
   if (!g_app_context || !run::Active()) return;
-  g_app_context->CallInUIThread([level = std::string(level)] {
-    const std::vector<std::string> freed = run::LevelFinished(level, German());
+  g_app_context->CallInUIThread([level = std::string(level), stars, all_stars] {
+    const std::vector<std::string> freed = run::LevelFinished(level, stars, all_stars, German());
     // A choice waits (this level's, or one put off): said again after every level.
     const bool choose = !run::CurrentChoices().offer.empty();
     if (freed.empty()) {

@@ -65,6 +65,14 @@ REXCVAR_DEFINE_BOOL(run_versions_apart, false, "Portal",
                     "all of them are gone with the one that fell. Counts from the next one that falls");
 REXCVAR_DEFINE_BOOL(run_shop_missed, true, "Portal",
                     "Soul Gem run: the shop offers the Soul Gems of finished levels that weren't found before anything else");
+REXCVAR_DEFINE_BOOL(run_stars_offered, false, "Portal", "The rules with a level's stars are on the page Game mode")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+REXCVAR_DEFINE_BOOL(run_star_shards, true, "Portal",
+                    "Soul Gem run and Nuzlocke run with the shop: each new star of a level brings 10 Light Shards, all of a "
+                    "level 20 more");
+REXCVAR_DEFINE_BOOL(run_stars_more, false, "Portal",
+                    "Soul Gem run: all stars of a level let you choose one more Skylander. Nuzlocke run: they bring back the last "
+                    "one that fell");
 REXCVAR_DEFINE_INT32(run_shop_every, 1, "Portal",
                      "The shop of a run is there: 1 always, 2 or 3 only after every second or third level finished for the first "
                      "time, until the next one")
@@ -960,7 +968,7 @@ uint32_t g_level_coins = 0;  // LevelCoins
 bool OnlyGemsBring() { return g_only_gems; }
 uint32_t LevelCoins() { return g_level_coins; }
 
-std::vector<std::string> LevelFinished(std::string_view level, bool german) {
+std::vector<std::string> LevelFinished(std::string_view level, uint32_t stars, uint32_t all_stars, bool german) {
   std::vector<std::string> freed;
   g_only_gems = false;
   g_level_coins = 0;
@@ -983,7 +991,22 @@ std::vector<std::string> LevelFinished(std::string_view level, bool german) {
     }
     Write(state);
   }
-  if (!logic::FirstFinish(game, level, state.done)) return freed;
+  const auto take_stars = [&] {
+    if (!REXCVAR_GET(run_stars_offered)) return;
+    const logic::StarGain got = logic::TakeStars(
+        state, game, level, stars, all_stars,
+        {.shards = REXCVAR_GET(run_star_shards) && REXCVAR_GET(run_shop), .more = REXCVAR_GET(run_stars_more)}, Draw());
+    if (got.fresh == 0) return;
+    Write(state);
+    g_level_coins += got.coins;
+    REXLOG_INFO("Run: {}: {} new stars{}, {} Light Shards{}{}", level, got.fresh, got.all ? ", all of them" : "", got.coins,
+                got.back.empty() ? "" : ", back: ", got.back);
+    if (!got.back.empty()) freed.push_back(got.back);
+  };
+  if (!logic::FirstFinish(game, level, state.done)) {
+    take_stars();
+    return freed;
+  }
   ChooseWay(state);
   const logic::RunRules rules{.random = REXCVAR_GET(run_level_random),
                               .pick = REXCVAR_GET(run_level_pick),
@@ -1001,6 +1024,7 @@ std::vector<std::string> LevelFinished(std::string_view level, bool german) {
   g_level_coins = state.coins - coins;
   g_only_gems = freed.empty() && rules.random && !rules.pick && !rules.shop && logic::OnlyGemsLeft(state, game);
   Write(state);
+  take_stars();
   REXLOG_INFO("Run: {} finished for the first time: {} freed, {} to choose, {} coins", level, freed.size(), state.picks,
               state.coins);
   if (!extras.empty()) REXLOG_INFO("Run: free now too: {} ({} items, traps or crystals)", extras[0], extras.size());
