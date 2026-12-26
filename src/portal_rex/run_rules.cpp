@@ -162,6 +162,18 @@ const logic::RunState& State() {
   return g_file.state;
 }
 
+// State() for something told only once (a gem, a finish, a fall): a run file another program holds just now is asked for again for
+// up to half a second, else it would be lost for this run (g_mutex held, UI thread).
+const logic::RunState& StateForNews() {
+  const logic::RunState* state = &State();
+  for (int i = 0; i < 10 && !g_file.readable; ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    g_file.checked = {};
+    state = &State();
+  }
+  return *state;
+}
+
 // Writes `state` as the run file, through a temporary file (g_mutex held). Kept for the session
 // even when there's no folder or the write fails.
 void Write(const logic::RunState& state) {
@@ -198,7 +210,7 @@ template <typename F>
 bool Change(F&& change, std::string_view what, std::string_view skylander) {
   if (!Active()) return false;
   std::lock_guard lock(g_mutex);
-  logic::RunState state = State();
+  logic::RunState state = StateForNews();
   if (!g_file.readable) {
     REXLOG_WARN("Run: not saved, the run file can't be read right now");
     return false;
@@ -804,7 +816,7 @@ std::string SoulGemFound(std::string_view skylander, bool from_save) {
     return {};
   }
   std::lock_guard lock(g_mutex);
-  logic::RunState state = State();
+  logic::RunState state = StateForNews();
   if (!g_file.readable) {
     REXLOG_WARN("Run: {}'s Soul Gem not saved, the run file can't be read right now", skylander);
     return {};
@@ -842,7 +854,7 @@ std::vector<std::string> LevelFinished(std::string_view level, bool german) {
   if (!Active()) return freed;
   const std::string game = ThisGame();
   std::lock_guard lock(g_mutex);
-  logic::RunState state = State();
+  logic::RunState state = StateForNews();
   if (!g_file.readable) {
     REXLOG_WARN("Run: {} finished, but the run file can't be read right now", level);
     return freed;
