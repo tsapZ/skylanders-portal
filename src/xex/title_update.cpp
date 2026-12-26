@@ -177,7 +177,7 @@ std::string RomTitleUpdateProblem(const fs::path& rom, std::string_view list, bo
   }
   return "There is a title update (default.xexp) in the game's folder, " + Utf8(rom) +
          ". There it breaks the game.\nMove it, with the update's other files, into " + Utf8(TitleUpdateFolder(rom)) +
-         ": a game that has a build for that update starts it from there, any other plays without it.";
+         ": a game with a version for that update starts it from there, any other plays without it.";
 }
 
 }  // namespace skylanders::xex
