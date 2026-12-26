@@ -487,6 +487,8 @@ std::string SessionSummary(const std::string& program, const std::vector<std::st
   add("Where", After(where, ": "));
   add("Speed", LastWith(log, " FPS over "));
   add("Slow frames", LastWith(log, ": 1 % low "));
+  // A drop of a few seconds (the SDK, frame_pacing.h SlowDips) hides in both averages above.
+  add("Last drop", LastWith(log, ": a drop of "));
   const std::string kChanged = "Settings that differ from the defaults: ";
   const std::string changed = After(FirstWith(log, kChanged), kChanged);
   add("Settings that differ (default)", changed);
