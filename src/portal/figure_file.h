@@ -67,7 +67,10 @@ std::filesystem::path FigureBackupDir(const std::filesystem::path& file, const s
 // exist or the copy failed. Never throws.
 std::filesystem::path BackUpFigureFile(const std::filesystem::path& file, const std::filesystem::path& backup_dir,
                                        int keep = kFigureBackups, std::string_view name = {});
-// The copies in `backup_dir`, newest first (their names sort by time): only *.dump files of exactly
+// Whether the copy `a` was made before `b`, by their file names: the time, then the number of one made in the same second
+// ("<time>.dump", "<time> (2).dump", ...). Compared as plain text the second would come before the first.
+bool OlderFigureBackup(const std::filesystem::path& a, const std::filesystem::path& b);
+// The copies in `backup_dir`, newest first (OlderFigureBackup): only *.dump files of exactly
 // kFigureSize bytes. Empty when the folder doesn't exist. Never throws.
 std::vector<std::filesystem::path> ListFigureBackups(const std::filesystem::path& backup_dir);
 // Puts the copy `backup` back as `file`: reads it first (false, nothing changed, if it isn't a

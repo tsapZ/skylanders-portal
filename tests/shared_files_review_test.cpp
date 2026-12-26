@@ -66,6 +66,28 @@ int main() {
   const fs::path base = fs::temp_directory_path() /
                         ("shared_review_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
 
+  // A rename that changes only upper and lower case (next75's review, 5): the same figure, so gold spent on another version
+  // stays spent, and one that was left out stays out.
+  {
+    const Profile p(base, "spelling");
+    Put(p.s1, Made(0, 1, kTop, 1000));
+    Put(p.s2, Made(kSeries2, 2, kTop, 1000));
+    FiguresFolderUse use(p.figures);
+    ShareInto(p.s1, use, p.Options());
+    Put(p.s2, Made(kSeries2, 2, kTop, 100));
+    const fs::path renamed = p.figures / "SSA" / "SPYRO.dump";
+    fs::rename(p.s1, renamed);
+    CHECK(ShareInto(renamed, use, p.Options()).result == ShareResult::kChanged && Gold(renamed) == 100);
+    const auto notes = ParseSharedNotes(Text(SharedNotesFile(p.figures)));
+    REQUIRE_OR_RETURN(notes);
+    CHECK(notes->files.size() == 2 && notes->files.contains("SSA/SPYRO.dump"));
+    CHECK(LeaveOutOfSharedProgress(renamed, use, p.figures));
+    fs::rename(renamed, p.s1);
+    CHECK(IsLeftOutOfSharedProgress(p.s1, p.figures));
+    CHECK(ShareInto(p.s1, use, p.Options()).result == ShareResult::kLeftOut);
+    CHECK(TakeBackIntoSharedProgress(p.s1, use, p.figures) && !IsLeftOutOfSharedProgress(p.s1, p.figures));
+  }
+
   // Finding 1: the figure couldn't be replaced (or the PC went off after the note), it was played on as it was, and its XP is
   // at the cap. Its 500 found should count; as read, the open note's target is taken for "had" and all versions drop to 1500.
   {

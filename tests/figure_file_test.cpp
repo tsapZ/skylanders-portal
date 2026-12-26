@@ -100,6 +100,28 @@ int main() {
     fs::remove_all(dir, ec);
   }
 
+  // Several copies within one second: in the order they were made, and the oldest goes first.
+  {
+    const fs::path dir = fs::temp_directory_path() / L"gr_backup_same_second";
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    const fs::path figure = WriteTemp(L"gr_same_second.dump", kFigureSize, 4);
+    const auto back_up = [&](int keep) { return BackUpFigureFile(figure, dir, keep, "2020-01-01 00-00-01.dump"); };
+    CHECK(back_up(2) == dir / L"2020-01-01 00-00-01.dump");
+    CHECK(back_up(2) == dir / L"2020-01-01 00-00-01 (2).dump");
+    CHECK(back_up(2) == dir / L"2020-01-01 00-00-01 (3).dump");
+    const std::vector<fs::path> newest = {dir / L"2020-01-01 00-00-01 (3).dump", dir / L"2020-01-01 00-00-01 (2).dump"};
+    CHECK(ListFigureBackups(dir) == newest);
+    CHECK(OlderFigureBackup("2020-01-01 00-00-01 (2).dump", "2020-01-01 00-00-01 (10).dump"));
+    CHECK(OlderFigureBackup("2020-01-01 00-00-01 (10).dump", "2020-01-01 00-00-02.dump"));
+    CHECK(!OlderFigureBackup("2020-01-01 00-00-01 (2).dump", "2020-01-01 00-00-01.dump"));
+    // The folder doesn't count, and brackets without a number are part of the name.
+    CHECK(!OlderFigureBackup("a/2020-01-01 00-00-01.dump", "b/2020-01-01 00-00-01.dump"));
+    CHECK(OlderFigureBackup("old ().dump", "old (x).dump") && !OlderFigureBackup("old (x).dump", "old ().dump"));
+    fs::remove_all(dir, ec);
+    fs::remove(figure, ec);
+  }
+
   // Restoring a backup: the file gets the copy's bytes, and what it held becomes the newest copy.
   {
     const fs::path data = fs::temp_directory_path() / L"gr_restore_data";

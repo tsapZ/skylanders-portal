@@ -229,7 +229,7 @@ std::filesystem::path FindFirstCopy(const std::filesystem::path& file, const Fig
   for (const std::filesystem::path& other : others) theirs.insert(SharedFirstCopyDir(other, figures_dir));
   std::filesystem::path found;
   for (const FigureCatalogEntry& entry : ScanFigureCatalog(figures_dir.parent_path() / "Backups" / "Shared progress")) {
-    if (theirs.contains(entry.path.parent_path()) || (!found.empty() && found.filename() < entry.path.filename())) continue;
+    if (theirs.contains(entry.path.parent_path()) || (!found.empty() && OlderFigureBackup(found, entry.path))) continue;
     if (const auto old = LoadFigureFileKept(entry.path, entry.mtime, entry.size); old && SameFigure(*old, data)) found = entry.path;
   }
   return found;
@@ -265,7 +265,8 @@ struct Member {
 };
 
 // Each file's note, nullptr for one that has none. A file that was moved or renamed takes over the one of its old name: the
-// same toy, where no file is any more. Only one file does: when it was moved to one place and copied to another, both would
+// same toy, where no file is any more, or this very one (Windows still finds "Spyro.dump" under "spyro.dump"; taken for a
+// new figure, it would bring back gold that was spent). Only one file does: when it was moved to one place and copied to another, both would
 // else count what was spent. That a figure is left out goes for all its copies.
 std::vector<const SharedNotes::File*> NotesOf(const SharedNotes& notes, std::span<const Member> members, uint16_t character,
                                               const std::filesystem::path& figures_dir) {
@@ -281,7 +282,9 @@ std::vector<const SharedNotes::File*> NotesOf(const SharedNotes& notes, std::spa
   for (size_t i = 0; i < members.size(); ++i) {
     if (out[i]) continue;
     for (const auto& [key, file] : notes.files) {
-      if (!fits(file, members[i]) || (!file.left_out && taken.contains(&file)) || !IsGone(FileOf(key, figures_dir))) continue;
+      if (!fits(file, members[i]) || (!file.left_out && taken.contains(&file))) continue;
+      const std::filesystem::path old = FileOf(key, figures_dir);
+      if (!IsGone(old) && !SameFile(old, members[i].path)) continue;
       out[i] = &file;
       taken.insert(&file);
       break;

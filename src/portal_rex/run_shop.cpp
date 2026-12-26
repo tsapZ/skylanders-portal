@@ -22,6 +22,7 @@
 #include "portal_rex/menu_parts.h"
 #include "portal_rex/player_menu.h"
 #include "portal_rex/portal_menu_input.h"
+#include "portal_rex/quiet_mouse.h"
 #include "portal_rex/run_rules.h"
 #include "portal_rex/run_seller.h"
 #include "portal_rex/run_shop_look.h"
@@ -79,6 +80,9 @@ class ShopDialog final : public rex::ui::ImGuiDialog {
     menu_input::SetMenuCloser([this] { Close("another menu"); });
     held_ = menu_draw::HoldGameStill();
     if (!held_) menu_input::SetMenuOwner(user_);  // the others play on
+    // The purse is the whole run's: only the player who talked to the seller spends from it, with the mouse too. The
+    // controllers are found by the player, so there is no opener to name.
+    menu_input::SetMenuSteeredBy(user_, {}, menu_input::KeyboardUser() == user_);
     Look();
     REXLOG_INFO("Shop: opened for player {}, {} offer(s), {} coins, game {}", player_ + 1, page_.cards().size(), page_.coins(),
                 held_ ? "paused" : "plays on");
@@ -111,6 +115,7 @@ class ShopDialog final : public rex::ui::ImGuiDialog {
       return;
     }
     if (Seconds(looked_) >= 0.5f) Look();  // another player's purchase, in another copy of the game too
+    const QuietMouse quiet_mouse(io, !menu_input::KeyboardSteersMenu());
     const Pressed pressed = ReadInput(io);
     if (pressed.any()) {
       used_ = Clock::now();

@@ -15,6 +15,7 @@
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include <imgui.h>
@@ -201,9 +202,17 @@ std::filesystem::path NoteName(const std::tm& when) {
 // .txt, which would make it a note of its own.
 constexpr const char* kDrawList = ".drawlist";
 
+// The list of a cancelled note that the game was just writing (DropDrawList). UI thread.
+std::filesystem::path g_unwanted_list;
+void RemoveUnwantedList() {
+  std::error_code ec;
+  if (!g_unwanted_list.empty()) std::filesystem::remove(std::exchange(g_unwanted_list, {}), ec);
+}
+
 // A note of this moment: the picture first, as close to the key press as can be, then the place,
 // the portal and the settings. UI thread.
 Note TakeNote(std::string kind) {
+  RemoveUnwantedList();
   Note note;
   note.has_picture = CaptureGamePicture(note.picture_w, note.picture_h, note.picture);
   note.kind = std::move(kind);
@@ -224,6 +233,20 @@ Note TakeNote(std::string kind) {
   rex::graphics::RequestDrawList(WithExtension(note.base, kDrawList));
 #endif
   return note;
+}
+
+// The draw list of a note that isn't made after all: called off while the game hasn't drawn since, else deleted. One in the
+// middle of being written goes with the next note, or when the game closes. UI thread.
+void DropDrawList([[maybe_unused]] const std::filesystem::path& note) {
+#if defined(SKYLANDERS_DRAW_LIST)
+  std::filesystem::path list = WithExtension(note, kDrawList), asked;
+  if (rex::graphics::TakeDrawListRequest(asked)) {
+    if (asked == list) return;
+    rex::graphics::RequestDrawList(std::move(asked));  // another one's
+  }
+  std::error_code ec;
+  if (!std::filesystem::remove(list, ec)) g_unwanted_list = std::move(list);
+#endif
 }
 
 // Puts the draw lists of these notes at the end of a report, a part each, as the report's other parts. UI thread; each was
@@ -423,16 +446,15 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
     REXLOG_INFO("Problem note: opened ({})", note_.has_picture ? "picture kept" : "no picture");
   }
   ~ProblemNoteDialog() override {
-    if (!done_) menu_input::SetMenuOpen(false);
+    if (done_) return;
+    if (!saved_) DropDrawList(base_);
+    menu_input::SetMenuOpen(false);
   }
 
   void Close() {
     if (done_) return;
     done_ = true;
-    if (!saved_) {  // cancelled: no note, so no list either
-      std::error_code ec;
-      std::filesystem::remove(WithExtension(base_, kDrawList), ec);
-    }
+    if (!saved_) DropDrawList(base_);  // cancelled: no note, so no list either
     menu_input::SetMenuOpen(false);
     if (on_done_) on_done_();
   }
@@ -701,6 +723,7 @@ bool FinishProblemPictures(std::chrono::milliseconds limit) {
 
 void ShutdownProblemNote() {
   g_dialog.reset();
+  RemoveUnwantedList();
   // A log without this line is a session that crashed, hung or was ended from outside.
   if (g_drawer) REXLOG_INFO("Session: closed");
   g_drawer = nullptr;
