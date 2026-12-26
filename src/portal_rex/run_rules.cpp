@@ -63,7 +63,7 @@ REXCVAR_DEFINE_BOOL(run_versions_apart, false, "Portal",
                     "all of them are gone with the one that fell. Counts from the next one that falls");
 REXCVAR_DEFINE_BOOL(run_items_locked, false, "Portal",
                     "Soul Gem run and Nuzlocke run: magic items, traps and creation crystals are locked at first, and every "
-                    "story level finished for the first time frees one. Adventure packs, trophies, vehicles, Trap Team's "
+                    "story level finished for the first time frees some. Adventure packs, trophies, vehicles, Trap Team's "
                     "Water and Life Traps and the first crystal are always free");
 REXCVAR_DEFINE_INT32(run_redraw, 1, "Portal", "Nuzlocke run: how often the three packs can be drawn again")
     .range(0, 3);
@@ -861,8 +861,10 @@ std::vector<std::string> LevelFinished(std::string_view level, bool german) {
   REXLOG_INFO("Run: {} finished for the first time: {} freed, {} to choose, {} coins", level, freed.size(), state.picks,
               state.coins);
   if (!extras.empty()) REXLOG_INFO("Run: free now too: {} ({} items, traps or crystals)", extras[0], extras.size());
-  for (size_t i = 0; i < extras.size() && i < 3; ++i) {
-    freed.push_back(ExtraName(extras[i], german) + (i == 2 && extras.size() > 3 ? " ..." : ""));
+  if (extras.size() > 2) {  // their names wouldn't fit beside the Skylanders'
+    freed.push_back(fmt::format("{} {}", extras.size(), german ? "magische Objekte" : "magic items"));
+  } else {
+    for (const std::string& extra : extras) freed.push_back(ExtraName(extra, german));
   }
   return freed;
 }

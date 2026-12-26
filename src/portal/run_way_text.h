@@ -38,7 +38,7 @@ inline constexpr Line kShopInfo{"New levels bring coins to buy Skylanders with",
                                 "Neue Level bringen M\xC3\xBC" "nzen zum Kauf von Skylandern"};
 // The switch run_items_locked, in both kinds of run. The menu calls them "Magic items" / "Magische Objekte".
 inline constexpr Line kItemsLocked{"Magic items locked at first", "Magische Objekte anfangs gesperrt"};
-inline constexpr Line kItemsLockedInfo{"Traps and crystals too; each new level frees one",
+inline constexpr Line kItemsLockedInfo{"Traps and crystals too; each new level frees some",
                                        "Auch Fallen und Kristalle; neue Level bringen sie"};
 inline constexpr Line kRedrawInfo{"At the start, three others to choose from",
                                   "Am Anfang drei andere zur Auswahl"};

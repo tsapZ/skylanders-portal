@@ -1029,8 +1029,6 @@ size_t LevelsLeft(const RunState& state, std::string_view game, const std::vecto
   return left;
 }
 
-constexpr size_t kAllExtras = size_t(-1);
-
 // The items by toy id; their variants (the platinum chest, the golden cannon, the legendary hand) are the same item.
 constexpr std::pair<uint16_t, std::string_view> kItemExtras[] = {
     {200, "Anvil Rain"},        {201, "Hidden Treasure"}, {202, "Healing Elixir"},
@@ -1118,12 +1116,16 @@ bool InOrder(std::string_view game, std::string_view extra) {
   return !extra.empty() && std::find(order.begin(), order.end(), extra) != order.end();
 }
 
-// The next ones locked in `game`, at most `count`, and free from now on. `can` as in FinishExtras.
-std::vector<std::string> FreeExtras(RunState& state, std::string_view game, size_t count,
+// The next ones locked in `game` are free from now on: this level's share of what is left, with `levels_left` levels to go
+// (this one counted). `can` as in FinishExtras.
+std::vector<std::string> FreeExtras(RunState& state, std::string_view game, size_t levels_left,
                                     const std::unordered_set<std::string>& can) {
   std::vector<std::string> freed;
-  // Which crystal comes first is the player's choice, not the list's: none before that.
-  const bool crystals = HasCrystal(state) || count == kAllExtras;
+  size_t left = 0;
+  for (const std::string_view extra : ExtraOrder(game)) left += ListHas(state.extras, extra) ? 0 : 1;
+  const size_t count = RewardCount(left, std::max<size_t>(levels_left, 1));
+  // Which crystal comes first is the player's choice, not the list's: none before that, but with the last level.
+  const bool crystals = HasCrystal(state) || count == left;
   for (const bool only_can : {true, false}) {
     for (const std::string_view extra : ExtraOrder(game)) {
       if (freed.size() >= count) return freed;
@@ -1187,19 +1189,32 @@ bool ExtraLocked(const RunState& state, std::string_view game, std::string_view 
 std::vector<std::string> FinishExtras(RunState& state, std::string_view game, std::string_view level,
                                       const std::vector<std::string>& story, const std::unordered_set<std::string>& can) {
   if (game.empty() || !FirstFinish(game, level, state.done)) return {};
-  RunState after = state;
-  after.done = ListAdd(after.done, LevelKey(game, level));
-  const bool last = !story.empty() && LevelsLeft(after, game, story) == 0;
-  return FreeExtras(state, game, last ? kAllExtras : 1, can);
+  // A game that doesn't tell its levels: one each.
+  return FreeExtras(state, game, story.empty() ? ExtraOrder(game).size() : LevelsLeft(state, game, story), can);
 }
 
 bool CatchUpExtras(RunState& state, std::string_view game, const std::vector<std::string>& story,
                    const std::unordered_set<std::string>& can) {
-  size_t count = 0;
-  for (const std::string& level : SplitList(state.done)) count += level.starts_with(LevelKey(game, {})) ? 1 : 0;
-  if (game.empty() || count == 0) return false;
-  if (!story.empty() && LevelsLeft(state, game, story) == 0) return !FreeExtras(state, game, kAllExtras, can).empty();
-  return state.extras.empty() && !FreeExtras(state, game, count, can).empty();
+  const std::string prefix = LevelKey(game, {});
+  std::vector<std::string> levels;
+  RunState then = state;  // the run before them
+  then.done.clear();
+  for (const std::string& level : SplitList(state.done)) {
+    if (level.starts_with(prefix)) {
+      levels.push_back(level.substr(prefix.size()));
+    } else {
+      then.done = ListAdd(then.done, level);
+    }
+  }
+  if (game.empty() || levels.empty()) return false;
+  if (!story.empty() && LevelsLeft(state, game, story) == 0) return !FreeExtras(state, game, 1, can).empty();
+  if (!state.extras.empty()) return false;
+  for (const std::string& level : levels) {
+    FinishExtras(then, game, level, story, can);
+    then.done = ListAdd(then.done, LevelKey(game, level));
+  }
+  state.extras = then.extras;
+  return !state.extras.empty();
 }
 
 bool FirstCrystal(RunState& state, std::string_view game, std::string_view extra) {

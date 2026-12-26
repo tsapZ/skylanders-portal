@@ -18,7 +18,7 @@
 //   run_nuzlocke_gems, by Soul Gems, and levels only bring those without one in the game. A run keeps the way it began with.
 // - run_gem_random, off: in a Soul Gem run a gem brings a random Skylander instead of its own (the owner, 2026-12-24).
 // - Items locked at first (run_items_locked, off, in both kinds of run): magic items, traps and creation crystals come with
-//   finished levels, one each; which ones never are locked, so nobody gets stuck: run_logic.h ExtraOrder.
+//   finished levels, spread over the story; which ones never are locked, so nobody gets stuck: run_logic.h ExtraOrder.
 // - Team size (run_team_size, 0 = off, 1 to 6): in a level, each player puts on at most that many
 //   different Skylanders (a placement is one member, a swapper's two halves too); the teams start
 //   empty when the level changes (dev/where.h), and the hubs don't count. Without a run the game mode is Challenge then.
@@ -213,8 +213,8 @@ std::vector<GemContent> GemContents(uint64_t& generation, uint32_t& seed);
 std::string SoulGemFound(std::string_view skylander, bool from_save = false);
 
 // A level was finished (the game's own signal): the Skylanders its first finish in this run frees,
-// picked at random; empty for a hub, a level finished before, or when none is left. With run_items_locked the item, trap or
-// crystal it frees is among the names (of more than three only three, the last one with "..."). Writes the run file.
+// picked at random; empty for a hub, a level finished before, or when none is left. With run_items_locked the items, traps
+// and crystals it frees are among the names, more than two as their number. Writes the run file.
 std::vector<std::string> LevelFinished(std::string_view level, bool german);
 
 // What the run holds for the player now, for the menu: the choice after a level, the coins, the shop.

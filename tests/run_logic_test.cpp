@@ -908,7 +908,38 @@ void TestItemsLocked() {
   }
   CHECK(ExtraOrder("").empty() && !ExtraLocked({}, "", "Hidden Treasure"));
 
-  // One for each new level, none for a replay or a hub; the last story level frees the rest.
+  // Spread over the story: never more than one apart, everything free with the last level, in the list's order.
+  const size_t levels[] = {22, 14, 17, 19, 14, 12};
+  const size_t most[] = {1, 1, 1, 2, 2, 3};
+  for (size_t g = 0; g < games.size(); ++g) {
+    std::vector<std::string> names;
+    for (size_t i = 0; i < levels[g]; ++i) names.push_back("level_" + std::to_string(i));
+    RunState run;
+    if (g == 5) FirstCrystal(run, games[g], "Air Creation Crystal");
+    size_t all = SplitList(run.extras).size(), before = most[g];
+    for (size_t i = 0; i < names.size(); ++i) {
+      const size_t now = FinishExtras(run, games[g], names[i], names).size();
+      run.done = ListAdd(run.done, LevelKey(games[g], names[i]));
+      CHECK(now <= before);
+      before = now;
+      all += now;
+      if (i == 0) CHECK(now == most[g]);
+      if (g == 3 && i == 1) CHECK(!ExtraLocked(run, games[g], "Tech Trap"));  // long before Time Town
+    }
+    CHECK(all == ExtraOrder(games[g]).size());
+    for (const std::string_view extra : ExtraOrder(games[g])) CHECK(!ExtraLocked(run, games[g], extra));
+  }
+  // Without a first crystal the crystals wait, and come with the last level all the same.
+  {
+    RunState run;
+    const std::vector<std::string> two{"level_a", "level_b"};
+    for (const std::string& extra : FinishExtras(run, games[5], "level_a", two)) CHECK(!extra.ends_with("Crystal"));
+    run.done = LevelKey(games[5], "level_a");
+    FinishExtras(run, games[5], "level_b", two);
+    CHECK(SplitList(run.extras).size() == ExtraOrder(games[5]).size());
+  }
+
+  // Eight over three levels: 3, 3, 2. None for a replay.
   const std::string game = games[0];
   const std::vector<std::string> story{"level_a", "level_b", "level_c"};
   RunState s;
@@ -917,24 +948,25 @@ void TestItemsLocked() {
     s.done = ListAdd(s.done, LevelKey(game, level));  // FinishLevel's part
     return freed;
   };
-  CHECK(finish("level_a") == std::vector<std::string>{"Hidden Treasure"});
-  CHECK(!ExtraLocked(s, game, "Hidden Treasure") && ExtraLocked(s, game, "Winged Boots"));
+  CHECK((finish("level_a") == std::vector<std::string>{"Hidden Treasure", "Winged Boots", "Anvil Rain"}));
+  CHECK(!ExtraLocked(s, game, "Anvil Rain") && ExtraLocked(s, game, "Sparx Dragonfly"));
   CHECK(finish("level_a").empty());
   // What the menu can put on comes first.
-  CHECK(FinishExtras(s, game, "level_b", story, {NameKey("Ghost Swords")}) == std::vector<std::string>{"Ghost Swords"});
+  CHECK((FinishExtras(s, game, "level_b", story, {NameKey("Time Twister")}) ==
+         std::vector<std::string>{"Time Twister", "Sparx Dragonfly", "Ghost Swords"}));
   s.done = ListAdd(s.done, LevelKey(game, "level_b"));
-  CHECK(finish("level_c").size() == ExtraOrder(game).size() - 2);
+  CHECK(finish("level_c").size() == 2);
   for (const std::string_view extra : ExtraOrder(game)) CHECK(!ExtraLocked(s, game, extra));
   // Kept in the run file, and free in a later game too; a file without the line reads as before.
   CHECK(ParseRunState(FormatRunState(s)).extras == s.extras);
   CHECK(FormatRunState(RunState{}).find("extras=") == std::string::npos);
   CHECK(!ExtraLocked(s, games[1], "Hidden Treasure") && ExtraLocked(s, games[1], "Dragonfire Cannon"));
 
-  // The switch came on after two levels: two are free, once; after the whole story all.
+  // The switch came on after two levels: what they would have brought, once; after the whole story all.
   RunState late;
   late.done = ListAdd(LevelKey(game, "level_a"), LevelKey(game, "level_b"));
   CHECK(!CatchUpExtras(late, games[1], story));  // another game's levels don't count
-  CHECK(CatchUpExtras(late, game, story) && SplitList(late.extras).size() == 2);
+  CHECK(CatchUpExtras(late, game, story) && SplitList(late.extras).size() == 6);
   CHECK(!CatchUpExtras(late, game, story));
   late.done = ListAdd(late.done, LevelKey(game, "level_c"));
   CHECK(CatchUpExtras(late, game, story) && !ExtraLocked(late, game, "Healing Elixir"));
@@ -945,13 +977,13 @@ void TestItemsLocked() {
   // Imaginators' crystals: all open until the first one goes on, from then on only that one, and levels bring the others.
   const std::string im = games[5];
   RunState c;
-  CHECK(FinishExtras(c, im, "level_a", story) == std::vector<std::string>{"Hidden Treasure"});
+  CHECK(FinishExtras(c, im, "level_a", {}) == std::vector<std::string>{"Hidden Treasure"});  // a game without a list: one each
   c.done = LevelKey(im, "level_a");
-  CHECK(FinishExtras(c, im, "level_b", story) == std::vector<std::string>{"Bronze Mystery Chest"});  // no crystal before the first
+  CHECK(FinishExtras(c, im, "level_b", {}) == std::vector<std::string>{"Bronze Mystery Chest"});  // no crystal before the first
   CHECK(!FirstCrystal(c, im, "Hidden Treasure") && !FirstCrystal(c, game, "Air Creation Crystal"));
   CHECK(FirstCrystal(c, im, "Air Creation Crystal") && !FirstCrystal(c, im, "Magic Creation Crystal"));
   CHECK(!ExtraLocked(c, im, "Air Creation Crystal") && ExtraLocked(c, im, "Magic Creation Crystal"));
-  CHECK(FinishExtras(c, im, "level_b", story) == std::vector<std::string>{"Magic Creation Crystal"});
+  CHECK(FinishExtras(c, im, "level_b", {}) == std::vector<std::string>{"Magic Creation Crystal"});
 }
 
 }  // namespace

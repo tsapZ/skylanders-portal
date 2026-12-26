@@ -94,7 +94,7 @@ struct RunState {
   // character stays in `open` while another version of it is left.
   std::string versions;
   // The magic items, traps and creation crystals free so far (run_items_locked), as ExtraOf names them. An older version of
-  // the games leaves the line out when it writes; CatchUpExtras gives one for each level of the game back then.
+  // the games leaves the line out when it writes; CatchUpExtras gives them back by the levels finished then.
   std::string extras;
   std::string packs;      // the packs to choose a first Skylander from, one in each
   uint32_t starters = 0;  // who has taken a first Skylander from the packs: bit 0 the first player, bit 1 the second, ...
@@ -160,8 +160,8 @@ bool DeclineOffer(RunState& state, std::string_view game, const Random& random);
 bool Buy(RunState& state, std::string_view name);
 
 // Items, traps and crystals locked at first (run_items_locked, off by default; players asked for it in a poll,
-// 2026-12-25). Each story level finished for the first time frees one, in the game's own order (ExtraOrder), and the last
-// one whatever is left, so nothing stays locked for good. What isn't in the order is never locked: the adventure packs and
+// 2026-12-25). Each story level finished for the first time frees some, in the game's own order (ExtraOrder), spread over
+// the story as the Skylanders are (RewardCount), so all are free with the last level. What isn't in the order is never locked: the adventure packs and
 // SuperChargers' trophies (they open levels and races), vehicles, sidekicks, and what the story can ask for (below).
 //
 // The name of what locks `sky`, the same for all its versions: an item's ("Hidden Treasure" for the platinum chest too),
@@ -175,12 +175,12 @@ std::span<const std::string_view> ExtraOrder(std::string_view game);
 // Whether `extra` is locked in `game`. Imaginators' crystals stay open until the first one goes on (FirstCrystal): the
 // player's first Imaginator is on whichever crystal they have.
 bool ExtraLocked(const RunState& state, std::string_view game, std::string_view extra);
-// What finishing `level` frees, before FinishLevel counts it: one, with the last story level all that is left. `can`: the
+// What finishing `level` frees, before FinishLevel counts it: as many as RewardCount says. `can`: the
 // ones the menu can put on, as NameKey (Imaginators' own toys need a file); they come first. Empty: all.
 std::vector<std::string> FinishExtras(RunState& state, std::string_view game, std::string_view level,
                                       const std::vector<std::string>& story, const std::unordered_set<std::string>& can = {});
-// The switch came on in the middle of a run: one for each level finished in `game` before, everything when its story is
-// done. True when that changed something.
+// The switch came on in the middle of a run: what the levels finished in `game` before would have brought, everything when
+// its story is done. True when that changed something.
 bool CatchUpExtras(RunState& state, std::string_view game, const std::vector<std::string>& story,
                    const std::unordered_set<std::string>& can = {});
 // A creation crystal goes on: the run's first one is free from now on. False when there is one already.
