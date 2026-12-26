@@ -1540,6 +1540,18 @@ bool GameTakes(const SkylanderInfo& figure) {
   return false;
 }
 
+// A figure on the real portal that is nobody's Skylander in this game. Beyond the menu's items and companions: a trap where
+// traps do nothing (SuperChargers, Imaginators), a vehicle, and a later version of a sidekick, which the catalog has under
+// "Variants" (Gnarly Barkley Mini). Such a toy goes on beside the player's Skylander and never in its place.
+bool StandsBeside(const SkylanderInfo& figure) {
+  if (IsItem(&figure) || IsCompanion(&figure)) return true;
+  if (figure.category == "Traps" || figure.category == "Vehicles" || figure.category == "Vehicle Variants") return true;
+  if (figure.category != "Variants" || GameCompanionKind() != CompanionKind::kSidekick) return false;
+  return std::ranges::any_of(portal::AllSkylanders(), [&](const SkylanderInfo& sky) {
+    return sky.id == figure.id && sky.category != "Variants" && IsCompanion(&sky);
+  });
+}
+
 // Whether an unreleased figure is offered (Core of Light #194): only in its own game, where a test
 // run saw it play (portal::IsPlayableUnreleased; no other game was tried with them). Imaginators'
 // unreleased toys are offered as the player's own files only, and untested: the menu can't make an
@@ -11555,14 +11567,16 @@ portal::FiguresOn FiguresOfPlayers(int slot = -1) {
   return on;
 }
 
-// Nobody but player 1 plays here: no other player has a controller or a figure, no friend is connected. With a second
-// controller plugged in a toy can be the second player's, who joins with it.
+// Nobody but player 1 plays here: no other player has a controller or a Skylander, no friend is connected. With a second
+// controller plugged in a toy can be the second player's, who joins with it (unless it is set to "Not playing").
 bool PlaysAlone() {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   for (uint32_t user = 1; user < g_player_slots.size(); ++user) {
-    if (menu_input::LocalDeviceOfUser(user)) return false;
+    if (menu_input::LocalDevicePlaysAs(user)) return false;
     for (const int slot : g_player_slots[user]) {
-      if (software && software->HasFigure(slot)) return false;
+      // A slot that was this player's can hold an item from the real portal by now.
+      const SkylanderInfo* sky = software && software->HasFigure(slot) ? FigureIn(slot) : nullptr;
+      if (sky && !StandsBeside(*sky)) return false;
     }
   }
   return std::ranges::none_of(menu_input::ConnectedDevices(), &menu_input::ConnectedDevice::guest);
@@ -11578,7 +11592,7 @@ std::vector<int> LoneFiguresInTheWay(SwapperHalf half) {
   std::vector<SwapperHalf> on;
   for (const int slot : OwnSlots(0)) {
     const SkylanderInfo* sky = software->HasFigure(slot) && !IsRealPortalCopy(slot) ? FigureIn(slot) : nullptr;
-    if (!sky || IsItem(sky) || IsCompanion(sky)) continue;
+    if (!sky || StandsBeside(*sky)) continue;
     slots.push_back(slot);
     on.push_back(portal::GetSwapperHalf(*sky));
   }
@@ -11591,7 +11605,7 @@ std::vector<int> LoneFiguresInTheWay(SwapperHalf half) {
 portal::ToyGate& RealToyGate() {
   using Lock = portal::ToyGate::Lock;
   static portal::ToyGate gate({
-      .extra = [](const SkylanderInfo& sky) { return IsItem(&sky) || IsCompanion(&sky); },
+      .extra = [](const SkylanderInfo& sky) { return StandsBeside(sky); },
       .locked =
           [](const portal::RealToy& toy, const SkylanderInfo& sky, std::string& why) {
             if (!run::Active()) return Lock::kFree;
@@ -11616,7 +11630,9 @@ portal::ToyGate& RealToyGate() {
           [](const SkylanderInfo& sky, const std::vector<portal::ToyTaken>& taken) {
             std::optional<portal::ToyMenu> menu;
             if (g_menu) menu = portal::ToyMenu{g_menu->user(), g_menu->opened_at()};
-            if (!LoneFiguresInTheWay(portal::GetSwapperHalf(sky)).empty()) return 0u;
+            // The first toy takes the lone player's Skylander's place, a second one beside it doesn't.
+            const bool second = std::ranges::any_of(taken, [](const portal::ToyTaken& t) { return t.player == 0; });
+            if (!second && !LoneFiguresInTheWay(portal::GetSwapperHalf(sky)).empty()) return 0u;
             return portal::PlayerOfToy(portal::GetSwapperHalf(sky), FiguresOfPlayers(), taken, menu).value_or(0);
           },
       .busy =
@@ -11648,6 +11664,8 @@ struct ToyRoom {
   bool menu = false;                     // the open menu takes the Skylander off
   std::optional<Clock::time_point> made;  // else: since when it is off
   Clock::time_point since{};             // as the game has the time: a menu that holds it holds the wait too
+  SwapperHalf half = SwapperHalf::kNone;  // the toy
+  int round = 0;                         // how often another one was put on meanwhile and had to go too
 };
 std::map<uint64_t, ToyRoom> g_toy_rooms;  // by placing, while the toy waits
 // Whose a toy is that may come in, until it is there: the menu can be closed by then, and its other half can still be on its
@@ -11669,17 +11687,21 @@ bool RoomFor(const portal::RealToy& toy) {
     return true;
   }
   const uint32_t uid = portal::RealPortalBridge::UidOf(toy.data);
+  int round = 0;
   if (const auto it = g_toy_rooms.find(placing); it != g_toy_rooms.end()) {
     const ToyRoom& room = it->second;
     const bool over = room.menu ? !g_menu || g_menu->RoomMade() : room.made && Clock::now() - *room.made >= kRoomPause;
     const auto waited = g_game_time.At(Clock::now()) - room.since;
     if (const auto owner = g_toy_owners.find(uid); owner != g_toy_owners.end()) owner->second.at = Clock::now();
     if (!over && waited < portal::SaveWait::kLongest + std::chrono::seconds(2)) return false;
+    // While the toy waited the player may have put on another one, with the menu or the quick swap: that one goes too.
+    const bool again = over && !room.menu && room.user == 0 && room.round < 3 && !LoneFiguresInTheWay(room.half).empty();
+    round = room.round + 1;
     g_toy_rooms.erase(it);
-    return true;
+    if (!again) return true;
   }
   const SkylanderInfo* sky = portal::FindSkylander(portal::ReadFigureId(toy.data), portal::ReadFigureVariant(toy.data));
-  if (!sky || IsItem(sky) || IsCompanion(sky) || !GameTakes(*sky)) return true;
+  if (!sky || StandsBeside(*sky) || !GameTakes(*sky)) return true;
   // Its own backup file is on through the menu: the bridge leaves the toy out (Place), so nobody goes off for it.
   if (portal::SoftwarePortal* software = GetSoftwarePortal()) {
     for (int slot = 0; slot < portal::kMaxFigures; ++slot) {
@@ -11690,7 +11712,7 @@ bool RoomFor(const portal::RealToy& toy) {
   }
   const SwapperHalf half = portal::GetSwapperHalf(*sky);
   auto wait = [&](uint32_t user, bool menu) {
-    g_toy_rooms[placing] = ToyRoom{user, menu, std::nullopt, g_game_time.At(Clock::now())};
+    g_toy_rooms[placing] = ToyRoom{user, menu, std::nullopt, g_game_time.At(Clock::now()), half, round};
     g_toy_owners[uid] = ToyOwner{user, half, Clock::now()};
   };
   auto tell = [&](uint32_t user) {
@@ -11726,7 +11748,13 @@ bool RoomFor(const portal::RealToy& toy) {
       return tell(*owner);
     }
   }
-  if (!owner || *owner == 0) {
+  // One toy takes the Skylander's place (or two halves do). A second one that comes meanwhile is somebody else's.
+  const bool second = std::ranges::any_of(g_toy_rooms, [&](const auto& other) {
+    const SwapperHalf there = other.second.half;
+    return other.first != placing && other.second.user == 0 &&
+           (half == SwapperHalf::kNone || there == SwapperHalf::kNone || there == half);
+  });
+  if (!second) {
     if (std::vector<int> gone = LoneFiguresInTheWay(half); !gone.empty()) {
       wait(0, false);
       MenuFiguresGo(0, std::move(gone), "the one before the real one", made);
@@ -11873,7 +11901,7 @@ void MenuFiguresGo(uint32_t user, std::vector<int> gone, std::string what, std::
 void RealFigureArrived(int slot) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   const SkylanderInfo* sky = FigureIn(slot);
-  if (!software || !sky || IsItem(sky) || IsCompanion(sky)) return;
+  if (!software || !sky || StandsBeside(*sky)) return;
   const std::optional<uint32_t> wished = TakeWish(slot, *sky);
   std::optional<uint32_t> owner = wished;
   if (const auto data = software->Figure(slot); data) {
