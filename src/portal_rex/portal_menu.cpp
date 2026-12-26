@@ -2839,6 +2839,13 @@ bool g_menu_symbols_tried = false;
 const uint8_t kMenuSymbolsPng[] = {
 #include "menu_symbols_png.inc"
 };
+// And for assets/light_shards.png (DrawShards), with a small version of it.
+std::unique_ptr<rex::ui::ImmediateTexture> g_light_shards, g_light_shards_small;
+bool g_light_shards_tried = false;
+float g_light_shards_aspect = 1;  // width by height
+const uint8_t kLightShardsPng[] = {
+#include "light_shards_png.inc"
+};
 // And for assets/setting_resolution.png (ResolutionStepsTexture).
 std::unique_ptr<rex::ui::ImmediateTexture> g_resolution_steps;
 bool g_resolution_steps_tried = false;
@@ -11375,39 +11382,45 @@ void menu_draw::DrawElementMark(ImDrawList* dl, ImVec2 c, float r, portal::Eleme
 
 void menu_draw::DrawCoin(ImDrawList* dl, ImVec2 c, float r) { DrawGoldCoin(dl, c, r); }
 
-// Three crystals, a tall one in the middle and a shorter one leaning out on each side: the shape is decided, the picture
-// isn't done (2026-12-26). It goes in here.
 void menu_draw::DrawShards(ImDrawList* dl, ImVec2 c, float r) {
-  const ImU32 navy = Rgba(16, 26, 74), light = Rgba(236, 248, 255), dark = Rgba(150, 208, 250);
-  const auto crystal = [&](float x, float height, float width, float lean) {
-    const ImVec2 up{std::sin(lean), -std::cos(lean)}, side{-up.y, up.x};  // `side` points right
-    const auto at = [&](float along, float across) {
-      return ImVec2{c.x + r * (x + up.x * height * along + side.x * width * across),
-                    c.y + r * (0.9f + up.y * height * along + side.y * width * across)};
-    };
-    const ImVec2 outline[] = {at(0, -0.3f), at(0.68f, -0.5f), at(1, 0), at(0.68f, 0.5f), at(0, 0.3f)};
-    const ImVec2 shade[] = {at(0, 0.05f), at(1, 0), at(0.68f, 0.5f), at(0, 0.3f)};
-    dl->AddConvexPolyFilled(outline, 5, light);
-    dl->AddConvexPolyFilled(shade, 4, dark);
-    dl->AddPolyline(outline, 5, navy, ImDrawFlags_Closed, std::max(1.0f, r * 0.13f));
-  };
-  crystal(-0.3f, 1.2f, 0.56f, -0.5f);
-  crystal(0.3f, 1.2f, 0.56f, 0.5f);
-  crystal(0, 1.85f, 0.7f, 0);
-}
-
-void menu_draw::DrawRoundPicture(ImDrawList* dl, ImVec2 c, float r, const portal::SkylanderInfo* sky) {
-  DrawFigurePicture(dl, {c.x - r, c.y - r}, {c.x + r, c.y + r}, sky, r);
-}
-
-const portal::SkylanderInfo* menu_draw::FigureOfCharacter(const std::string& name) {
-  static std::unordered_map<std::string, const SkylanderInfo*> known;  // asked every frame; UI thread
-  const auto [it, is_new] = known.try_emplace(name, nullptr);
-  if (!is_new) return it->second;
-  for (const SkylanderInfo& sky : portal::AllSkylanders()) {
-    if (portal::CharacterName(sky) == name && portal::run::IsRunCharacter(sky)) return it->second = &sky;
+  constexpr int kShrink = 4;
+  if (!g_immediate_drawer) return;
+  if (!g_light_shards_tried) {
+    g_light_shards_tried = true;
+    int w = 0, h = 0;
+    std::vector<uint8_t> rgba;
+    if (DecodePng(kLightShardsPng, sizeof(kLightShardsPng), w, h, rgba)) {
+      // Next to a number it is drawn at a fifth of its size, where a linear filter leaves most of it out: averaged for that.
+      const int sw = w / kShrink, sh = h / kShrink;
+      std::vector<uint8_t> shrunk(size_t(sw) * size_t(sh) * 4);
+      for (int y = 0; y < sh; ++y) {
+        for (int x = 0; x < sw; ++x) {
+          uint32_t sum[4] = {};  // the colours weighted by their alpha
+          for (int i = 0; i < kShrink * kShrink; ++i) {
+            const uint8_t* p = &rgba[(size_t(y * kShrink + i / kShrink) * size_t(w) + size_t(x * kShrink + i % kShrink)) * 4];
+            for (int k = 0; k < 3; ++k) sum[k] += uint32_t(p[k]) * p[3];
+            sum[3] += p[3];
+          }
+          uint8_t* to = &shrunk[(size_t(y) * size_t(sw) + size_t(x)) * 4];
+          for (int k = 0; k < 3; ++k) to[k] = sum[3] ? uint8_t(sum[k] / sum[3]) : 0;
+          to[3] = uint8_t(sum[3] / (kShrink * kShrink));
+        }
+      }
+      const auto make = [](int width, int height, const uint8_t* data) {
+        return g_immediate_drawer->CreateTexture(uint32_t(width), uint32_t(height), rex::ui::ImmediateTextureFilter::kLinear, false,
+                                                 data);
+      };
+      g_light_shards = make(w, h, rgba.data());
+      g_light_shards_small = make(sw, sh, shrunk.data());
+      g_light_shards_aspect = float(w) / float(h);
+    }
+    if (!g_light_shards) REXLOG_WARN("Menus: the Light Shards' picture couldn't be made");
   }
-  return nullptr;
+  // A little larger than the coin: the crystals fill less of their square than a circle.
+  const float half = r * 1.15f, wide = half * g_light_shards_aspect;
+  const auto& texture = g_light_shards_small && half <= 24 ? g_light_shards_small : g_light_shards;
+  if (!texture) return;
+  dl->AddImage(reinterpret_cast<ImTextureID>(texture.get()), {c.x - wide, c.y - half}, {c.x + wide, c.y + half});
 }
 
 bool menu_draw::HoldGameStill() {
@@ -12442,6 +12455,9 @@ void ShutdownPortalMenu() {
   g_menu_bar.reset();
   g_menu_symbols.reset();
   g_menu_symbols_tried = false;
+  g_light_shards.reset();
+  g_light_shards_small.reset();
+  g_light_shards_tried = false;
   g_resolution_steps.reset();
   g_resolution_steps_tried = false;
   g_swap_row.reset();

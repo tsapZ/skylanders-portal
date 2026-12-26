@@ -20,6 +20,12 @@ holds the buttons (`portal_look.cpp`, DrawMenuBar).
 hand: a magic item, a level, a trap, a vehicle, a sidekick, a random Soul Gem. White with an alpha channel, 128 pixels
 each in the upper row and 48 in the lower one (`portal_menu.cpp`, DrawSymbol). Nothing in them comes from a game.
 
+## The Light Shards
+
+`light_shards.png` is the symbol of a run's Light Shards, the currency of the run's shop: three crystals, 128x128 with an
+alpha channel. Made for these menus with an image generator (ChatGPT, 2026-12-26) (`portal_menu.cpp`, DrawShards). Nothing
+in it comes from a game.
+
 ## The settings' example picture
 
 `setting_resolution.png` shows what the steps of *Resolution* do (F4 > Graphics): a corner of morpheus284's
