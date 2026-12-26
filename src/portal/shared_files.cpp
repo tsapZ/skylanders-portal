@@ -229,7 +229,7 @@ std::filesystem::path FindFirstCopy(const std::filesystem::path& file, const Fig
   for (const std::filesystem::path& other : others) theirs.insert(SharedFirstCopyDir(other, figures_dir));
   std::filesystem::path found;
   for (const FigureCatalogEntry& entry : ScanFigureCatalog(figures_dir.parent_path() / "Backups" / "Shared progress")) {
-    if (theirs.contains(entry.path.parent_path()) || (!found.empty() && found.filename() < entry.path.filename())) continue;
+    if (theirs.contains(entry.path.parent_path()) || (!found.empty() && OlderFigureBackup(found, entry.path))) continue;
     if (const auto old = LoadFigureFileKept(entry.path, entry.mtime, entry.size); old && SameFigure(*old, data)) found = entry.path;
   }
   return found;

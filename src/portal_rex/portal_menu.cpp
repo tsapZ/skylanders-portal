@@ -9197,7 +9197,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const portal::SharedCopies shared = portal::ListSharedCopies(backups_file_, FiguresDir());
     files.insert(files.end(), shared.changes.begin(), shared.changes.end());
     if (!shared.first.empty()) files.push_back(shared.first);
-    std::ranges::stable_sort(files, std::greater{}, [](const std::filesystem::path& p) { return p.filename(); });
+    std::ranges::stable_sort(files, [](const auto& a, const auto& b) { return portal::OlderFigureBackup(b, a); });
     if (FigureLeftOut(backups_file_)) backups_.push_back({BackupEntry::Kind::kShareAgain, {}, T(Text::kShareAgain), {}});
     if (FigureCanLead(backups_file_)) {
       BackupEntry entry{BackupEntry::Kind::kForAll, {}, T(Text::kForAll), {}};

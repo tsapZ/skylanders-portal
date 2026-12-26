@@ -178,6 +178,25 @@ std::filesystem::path FigureBackupDir(const std::filesystem::path& file, const s
   return figures_dir.parent_path() / "Backups" / "Figures" / rel;
 }
 
+bool OlderFigureBackup(const std::filesystem::path& a, const std::filesystem::path& b) {
+  // The name without " (2)", and the 2; 1 for a name without a number.
+  const auto parts = [](const std::filesystem::path& path) {
+    std::u8string name = path.stem().u8string();
+    unsigned number = 1;
+    const size_t open = name.rfind(u8" (");
+    if (open != std::u8string::npos && name.back() == u8')') {
+      const std::u8string digits = name.substr(open + 2, name.size() - open - 3);
+      if (!digits.empty() && digits.size() < 9 && digits.find_first_not_of(u8"0123456789") == std::u8string::npos) {
+        number = 0;
+        for (const char8_t digit : digits) number = number * 10 + unsigned(digit - u8'0');
+        name.resize(open);
+      }
+    }
+    return std::pair(std::move(name), number);
+  };
+  return parts(a) < parts(b);
+}
+
 std::filesystem::path BackUpFigureFile(const std::filesystem::path& file, const std::filesystem::path& backup_dir,
                                        int keep, std::string_view name) {
   std::error_code ec;
@@ -213,12 +232,12 @@ std::filesystem::path BackUpFigureFile(const std::filesystem::path& file, const 
     FlushToDisk(written);
     std::fclose(written);
   }
-  // The names sort by time; the oldest go first.
+  // The oldest go first.
   std::vector<std::filesystem::path> copies;
   for (std::filesystem::directory_iterator it(backup_dir, ec), end; !ec && it != end; it.increment(ec)) {
     if (it->path().extension() == ".dump" && it->path().filename() != copy.filename()) copies.push_back(it->path());
   }
-  std::sort(copies.begin(), copies.end());
+  std::sort(copies.begin(), copies.end(), OlderFigureBackup);
   for (size_t i = 0; keep >= 0 && i < copies.size() && copies.size() - i + 1 > static_cast<size_t>(keep); ++i) {
     std::error_code ignore;
     std::filesystem::remove(copies[i], ignore);
@@ -236,8 +255,7 @@ std::vector<std::filesystem::path> ListFigureBackups(const std::filesystem::path
     if (std::filesystem::file_size(path, size_ec) != kFigureSize || size_ec) continue;
     copies.push_back(path);
   }
-  // The names sort by time; the newest first.
-  std::sort(copies.begin(), copies.end(), [](const auto& a, const auto& b) { return b < a; });
+  std::sort(copies.begin(), copies.end(), [](const auto& a, const auto& b) { return OlderFigureBackup(b, a); });
   return copies;
 }
 
