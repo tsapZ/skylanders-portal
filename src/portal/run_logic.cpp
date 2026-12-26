@@ -885,6 +885,20 @@ int TeamSizeOf(const ModeValues& values) {
 
 }  // namespace
 
+std::vector<bool> VersionsToList(const std::vector<bool>& owned, const std::vector<bool>& fallen) {
+  std::vector<bool> list = owned;
+  bool any = false, alive = false;
+  for (size_t i = 0; i < owned.size(); ++i) {
+    any = any || owned[i];
+    alive = alive || (owned[i] && !fallen[i]);
+  }
+  for (size_t i = 0; i < owned.size() && !alive; ++i) {
+    if (!fallen[i]) list[i] = any = alive = true;
+  }
+  if (!any && !list.empty()) list[0] = true;
+  return list;
+}
+
 Mode ModeOf(const ModeValues& values) {
   if (ValueOf(values, "run_nuzlocke") == "true") return Mode::kNuzlocke;
   if (ValueOf(values, "run_soul_gems") == "true") return Mode::kSoulGems;

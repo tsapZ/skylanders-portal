@@ -323,6 +323,11 @@ inline constexpr std::string_view kChallengeTold = "challenge_told";
 bool ChallengeUntold(const ModeValues& values, std::string_view text);
 std::string ChallengeText(int size, bool german);
 
+// The versions of a Skylander in a Nuzlocke run the menu lists with "only my figures" on, by their place in `owned` and
+// `fallen` (as long as each other): the player's own ones. Without one that is still in the run, the first that is, or a
+// Skylander out of a pack without a file of it would be in the run and nowhere to be found. Never none of them.
+std::vector<bool> VersionsToList(const std::vector<bool>& owned, const std::vector<bool>& fallen);
+
 // The page "Game mode" while it is open: a copy of the settings, so a step through the modes changes nothing yet (each
 // one counted at once until 2026-12-24: with a real toy standing there, going past a run threw it off the game's portal).
 // What it says is stored in one go when the page is left.
