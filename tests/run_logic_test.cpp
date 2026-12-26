@@ -879,6 +879,18 @@ void TestChoices() {
   }
 }
 
+// "Only my figures" in a Nuzlocke run.
+void TestVersionsToList() {
+  using Flags = std::vector<bool>;
+  CHECK(VersionsToList({}, {}).empty());
+  CHECK((VersionsToList({true, false, true}, {false, false, false}) == Flags{true, false, true}));   // his own only
+  CHECK((VersionsToList({false, false, false}, {false, false, false}) == Flags{true, false, false}));  // from a pack
+  CHECK((VersionsToList({false, false, false}, {true, false, false}) == Flags{false, true, false}));   // the first fell
+  CHECK((VersionsToList({true, false, false}, {true, false, false}) == Flags{true, true, false}));     // his own fell
+  CHECK((VersionsToList({true, false}, {true, true}) == Flags{true, false}));
+  CHECK((VersionsToList({false, false}, {true, true}) == Flags{true, false}));  // the card stays, as a fallen one
+}
+
 // Magic items, traps and creation crystals locked at first (run_items_locked).
 void TestItemsLocked() {
   const auto named = [](std::string_view name) -> const SkylanderInfo& {
@@ -1028,6 +1040,7 @@ void TestItemsLocked() {
 }  // namespace
 
 int main() {
+  TestVersionsToList();
   TestItemsLocked();
   TestChoices();
   TestNuzlocke();

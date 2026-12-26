@@ -1967,6 +1967,22 @@ class Library {
       characters_[it->second].versions.push_back(version);
     }
 
+    // Whoever is in a Nuzlocke run came in with every version above. "Only my figures" goes for them too: a player read
+    // "Chrome Spyro" on Spyro's card without having one (2026-12-26).
+    if (owned_only && !guest && !real_toys_only_ && run::Nuzlocke()) {
+      for (Character& character : characters_) {
+        if (character.item) continue;
+        std::vector<bool> mine, fallen;
+        for (const Version& version : character.versions) {
+          mine.push_back(Owned(version.sky) || (version.bottom && Owned(version.bottom)));
+          fallen.push_back(run::Fallen(*version.sky));
+        }
+        const std::vector<bool> list = portal::run::VersionsToList(mine, fallen);
+        size_t at = 0;
+        std::erase_if(character.versions, [&](const Version&) { return !list[at++]; });
+      }
+    }
+
     // Not from the shorter list of the toys at hand or a guest's: the run's draw is the same for every player.
     if (!real_toys_only_ && !guest) {
       run::SetPlayable(playable);
