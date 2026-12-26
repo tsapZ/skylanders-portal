@@ -43,6 +43,8 @@ REXCVAR_DEFINE_BOOL(run_shop, false, "Portal",
 REXCVAR_DEFINE_BOOL(run_seller, false, "Portal",
                     "Experimental: the shop of a run is a character in the hub who sells Soul Gems (so far without a shop "
                     "page)");
+REXCVAR_DEFINE_BOOL(run_seller_offered, false, "Portal",
+                    "The portal menu's page \"Game mode\" has a row for the seller in the hub (run_seller)");
 REXCVAR_DEFINE_BOOL(run_nuzlocke, false, "Portal",
                     "Nuzlocke run: the first Skylander comes from one of three packs, a level finished for the first "
                     "time brings a new one, and one that falls is gone for the whole run, in all six games "

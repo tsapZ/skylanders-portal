@@ -285,7 +285,7 @@ inline constexpr std::string_view kModeSettings[] = {"run_soul_gems", "run_nuzlo
                                                      "run_shop",      "run_redraw",   "run_team_size",
                                                      "run_no_healing", "run_nuzlocke_gems", "run_gem_random",
                                                      "run_fall_here", "run_second_chance", "run_versions_apart",
-                                                     "run_items_locked"};
+                                                     "run_items_locked", "run_seller"};
 // The lines of `text` with a name of kModeSettings and a value, in the file's order, each name once (its last line).
 std::vector<std::pair<std::string, std::string>> ParseModeFile(std::string_view text);
 // `text` with `name` set to `value`: its line replaced, or added at the end. Every other line stays.

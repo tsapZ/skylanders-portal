@@ -298,7 +298,7 @@ void TestWayTexts() {
   for (const Line* line : {&kTitle, &kLevels, &kGems, &kLevelsInfo, &kGemsInfo, &kNextRun, &kNuzlockeInfo, &kRandomInfo, &kPickInfo,
                            &kShopInfo, &kRedrawInfo, &kFallHere, &kFallHereInfo, &kSecondChance, &kSecondChanceInfo,
                            &kGemRandomInfo, &kVersionsApart, &kVersionsApartInfo, &kItemsLocked,
-                           &kItemsLockedInfo}) {
+                           &kItemsLockedInfo, &kSeller, &kSellerInfo}) {
     const std::string_view english = line->In(false), german = line->In(true);
     CHECK(!english.empty() && !german.empty() && english != german);
     for (const char c : english) CHECK(static_cast<unsigned char>(c) < 0x80);

@@ -47,6 +47,7 @@ REXCVAR_DECLARE(bool, run_level_random);
 REXCVAR_DECLARE(bool, run_level_pick);
 REXCVAR_DECLARE(bool, run_shop);
 REXCVAR_DECLARE(bool, run_seller);
+REXCVAR_DECLARE(bool, run_seller_offered);
 REXCVAR_DECLARE(bool, run_nuzlocke);
 REXCVAR_DECLARE(bool, run_nuzlocke_offered);
 REXCVAR_DECLARE(bool, run_nuzlocke_gems);

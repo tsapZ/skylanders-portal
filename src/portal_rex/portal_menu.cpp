@@ -5863,7 +5863,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   struct OptionRow {
     enum class Kind {
       kLeave, kGame, kOwnedOnly, kOwnedFirst, kAskVersion, kWishes, kClassic, kGameMode,  // the first page
-      kRunMode, kRunWay, kRunGems, kRunRandom, kRunPick, kRunShop, kShop, kItemsLocked, kRedraw, kFallHere, kSecondChance,
+      kRunMode, kRunWay, kRunGems, kRunRandom, kRunPick, kRunShop, kShop, kSeller, kItemsLocked, kRedraw, kFallHere, kSecondChance,
       kVersionsApart, kTeamSize, kNoHealing,
       kNewRun  // the page "Game mode", from kRunMode on
     } kind;
@@ -5887,6 +5887,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         rows.push_back({OptionRow::Kind::kRunPick, {}});
         rows.push_back({OptionRow::Kind::kRunShop, {}});
         if (page->On("run_shop")) rows.push_back({OptionRow::Kind::kShop, {}});
+        // The seller only knows a Soul Gem run so far.
+        if (page->On("run_shop") && mode == kSoulGems && REXCVAR_GET(run_seller_offered)) {
+          rows.push_back({OptionRow::Kind::kSeller, {}});
+        }
         rows.push_back({OptionRow::Kind::kItemsLocked, {}});
       }
       if (mode == kNuzlocke) {
@@ -6078,6 +6082,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         // Normal game, Challenge, Soul Gem run, Nuzlocke (run_nuzlocke_offered), and again; each run stays as it is meanwhile.
         const portal::run::Mode mode = EditMode([](auto& page) { page.StepMode(REXCVAR_GET(run_nuzlocke_offered)); }).mode();
         REXLOG_INFO("Portal menu: game mode: {}", ModeName(mode));
+        return;
+      }
+      case OptionRow::Kind::kSeller: {
+        const bool on = EditMode([](auto& page) { page.Switch("run_seller"); }).On("run_seller");
+        REXLOG_INFO("Portal menu: run: seller in the hub {}", on ? "on" : "off");
         return;
       }
       case OptionRow::Kind::kItemsLocked: {
@@ -6532,6 +6541,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, T(Text::kRunShop));
           if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, run_way_text::kShopInfo.In(German()));
           on = page.On("run_shop");
+          break;
+        case OptionRow::Kind::kSeller:
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, run_way_text::kSeller.In(German()));
+          if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, run_way_text::kSellerInfo.In(German()));
+          on = page.On("run_seller");
           break;
         case OptionRow::Kind::kShop:
           Label(dl, BoldFont(), S(23), {r0.x + S(20), mid}, kGold, T(Text::kRunShopOpen));
