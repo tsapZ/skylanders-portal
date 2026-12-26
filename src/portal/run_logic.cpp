@@ -1008,12 +1008,57 @@ std::string Deal(const std::vector<std::string>& candidates, std::string_view op
   return out;
 }
 
+namespace {
+
+// Those with a Soul Gem in `game`, the starters left out.
+std::vector<std::string> GemHolders(std::string_view game) {
+  std::vector<std::string> out;
+  std::unordered_set<std::string> seen;
+  for (const SkylanderInfo& sky : AllSkylanders()) {
+    const std::string_view name = CharacterName(sky);
+    if (IsRunCharacter(sky) && HasSoulGem(game, name) && !IsStarter(game, name) && seen.insert(NameKey(name)).second) {
+      out.emplace_back(name);
+    }
+  }
+  return out;
+}
+
+// Whether a Skylander with a Soul Gem is still missing in a Soul Gem run.
+bool GemHolderLeft(const RunState& state, std::string_view game) {
+  if (state.nuzlocke) return false;
+  const std::string taken = Taken(state);
+  const std::vector<std::string> holders = GemHolders(game);
+  return std::any_of(holders.begin(), holders.end(), [&](const std::string& name) { return !ListHas(taken, name); });
+}
+
+// What a player can choose or buy: first those no Soul Gem brings, the places left go to the ones with a gem. Spyro's
+// Adventure has only four without one, so after four levels there was nobody to choose and nothing to buy (a player, 2026-12-26).
+std::string DealChoice(const RunState& state, std::string_view game, std::string_view keep, size_t count, const Random& random) {
+  const std::string taken = Taken(state);
+  std::vector<std::string> candidates = Candidates(state, game);
+  const std::string first = Deal(candidates, taken, keep, count, random);
+  if (state.nuzlocke || SplitList(first).size() >= count) return first;
+  std::string kept = first;
+  for (const std::string& name : SplitList(keep)) kept = ListAdd(kept, name);
+  for (std::string& name : GemHolders(game)) candidates.push_back(std::move(name));
+  return Deal(candidates, taken, kept, count, random);
+}
+
+}  // namespace
+
+bool OnlyGemsLeft(const RunState& state, std::string_view game) {
+  const std::string taken = Taken(state);
+  const std::vector<std::string> candidates = Candidates(state, game);
+  return GemHolderLeft(state, game) &&
+         std::all_of(candidates.begin(), candidates.end(), [&](const std::string& name) { return ListHas(taken, name); });
+}
+
 void RefreshOffer(RunState& state, std::string_view game, const Random& random) {
   if (state.picks == 0) {
     state.offer.clear();
     return;
   }
-  state.offer = Deal(Candidates(state, game), Taken(state), state.offer, kOfferSize, random);
+  state.offer = DealChoice(state, game, state.offer, kOfferSize, random);
   if (state.offer.empty()) state.picks = 0;
 }
 
@@ -1258,7 +1303,11 @@ std::vector<std::string> FinishLevel(RunState& state, std::string_view game, std
       story.empty() || (state.nuzlocke && !state.gems) ? std::min<size_t>(left, 1)
                                                        : RewardCount(left, std::max<size_t>(levels_left, 1));
   // Choices not made yet stay open and count among the Skylanders still to come.
-  const size_t choices = !rules.pick ? 0 : rules.random ? std::min<size_t>(count, 1) : count;
+  // With nobody left but those with a Soul Gem a level still brings one choice.
+  const size_t choices = !rules.pick   ? 0
+                         : count == 0  ? (GemHolderLeft(state, game) ? 1 : 0)
+                         : rules.random ? std::min<size_t>(count, 1)
+                                        : count;
   for (size_t i = choices; rules.random && i < count; ++i) {
     const std::string name = PickReward(candidates, Taken(state), random());
     if (name.empty()) break;
@@ -1275,7 +1324,7 @@ std::vector<std::string> FinishLevel(RunState& state, std::string_view game, std
     if (rules.seller) {
       DealWares(state, game, random);
     } else {
-      state.shop = Deal(candidates, Taken(state), {}, kShopSize, random);
+      state.shop = DealChoice(state, game, {}, kShopSize, random);
       state.theme.clear();
     }
   }
@@ -1343,13 +1392,7 @@ void WaresOf(const RunState& state, std::string_view game, std::vector<Ware>& ge
   std::vector<std::string> names = Candidates(state, game);
   if (!state.nuzlocke) {
     // RewardCandidates leaves out those with a Soul Gem in the game.
-    std::unordered_set<std::string> seen;
-    for (const SkylanderInfo& sky : AllSkylanders()) {
-      const std::string_view name = CharacterName(sky);
-      if (IsRunCharacter(sky) && HasSoulGem(game, name) && !IsStarter(game, name) && seen.insert(NameKey(name)).second) {
-        names.emplace_back(name);
-      }
-    }
+    for (std::string& name : GemHolders(game)) names.push_back(std::move(name));
   }
   const std::string taken = Taken(state);
   for (const std::string& name : names) {

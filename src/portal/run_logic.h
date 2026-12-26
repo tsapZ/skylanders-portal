@@ -148,6 +148,8 @@ std::vector<std::string> FinishLevel(RunState& state, std::string_view game, std
 // The offer fit for `game` (Deal): after a game was changed or an offered Skylander was bought. No Skylander left to
 // offer: the choices end.
 void RefreshOffer(RunState& state, std::string_view game, const Random& random);
+// Everyone still missing in this Soul Gem run has a Soul Gem in `game`: a level frees nobody by itself any more.
+bool OnlyGemsLeft(const RunState& state, std::string_view game);
 
 // The player takes `name` of the offer: it is free, and the next choice is dealt if there is one. False when the offer
 // doesn't have it.

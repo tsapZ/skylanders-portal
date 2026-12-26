@@ -835,10 +835,37 @@ void TestChoices() {
     s.offer = "Ambush;Bash;Zap";  // Ambush is a Sensei
     RefreshOffer(s, "Spyro's Adventure", Counting());
     CHECK(!ListHas(s.offer, "Ambush") && ListHas(s.offer, "Bash") && ListHas(s.offer, "Zap"));
-    // Everyone free: nothing is left to choose.
+    // Only those with a Soul Gem left: they are offered then, and an offer stays the same when it is looked at again.
     for (const std::string& name : RewardCandidates("Spyro's Adventure")) s.open = ListAdd(s.open, name);
     RefreshOffer(s, "Spyro's Adventure", Counting());
+    CHECK(s.picks == 1 && SplitList(s.offer).size() == kOfferSize);
+    for (const std::string& name : SplitList(s.offer)) CHECK(HasSoulGem("Spyro's Adventure", name) && !ListHas(s.open, name));
+    const std::string offer = s.offer;
+    RefreshOffer(s, "Spyro's Adventure", Counting());
+    CHECK(s.offer == offer);
+    // Everyone free: nothing is left to choose.
+    for (const SkylanderInfo& sky : AllSkylanders()) {
+      if (IsRunCharacter(sky)) s.open = ListAdd(s.open, std::string(CharacterName(sky)));
+    }
+    RefreshOffer(s, "Spyro's Adventure", Counting());
     CHECK(s.picks == 0 && s.offer.empty());
+  }
+  {
+    // Spyro's Adventure through its whole story: every level has a choice and a full shop, long after the four without a
+    // Soul Gem are out; without the choice a level brings nobody then.
+    std::vector<std::string> levels;
+    for (int i = 1; i <= 21; ++i) levels.push_back("Level_" + std::to_string(500 + i));
+    RunState s, plain;
+    const Random random = Counting();
+    for (size_t i = 0; i < levels.size(); ++i) {
+      FinishLevel(s, "Spyro's Adventure", levels[i], levels, {false, true, true}, random);
+      CHECK(s.picks == 1 && SplitList(s.offer).size() == kOfferSize && SplitList(s.shop).size() == kShopSize);
+      CHECK(TakeOffer(s, "Spyro's Adventure", SplitList(s.offer).front(), random));
+      const auto freed = FinishLevel(plain, "Spyro's Adventure", levels[i], levels, {}, random);
+      CHECK(freed.size() == (i < RewardCandidates("Spyro's Adventure").size() ? 1u : 0u));
+      CHECK(plain.picks == 0);
+      CHECK(OnlyGemsLeft(plain, "Spyro's Adventure") == (i + 1 >= RewardCandidates("Spyro's Adventure").size()));
+    }
   }
   {
     // Choosing through the whole story frees everyone, as the random way does.

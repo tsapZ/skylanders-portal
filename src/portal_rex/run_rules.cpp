@@ -849,8 +849,15 @@ std::string SoulGemFound(std::string_view skylander, bool from_save) {
   return joins;
 }
 
+namespace {
+bool g_only_gems = false;  // OnlyGemsBring
+}  // namespace
+
+bool OnlyGemsBring() { return g_only_gems; }
+
 std::vector<std::string> LevelFinished(std::string_view level, bool german) {
   std::vector<std::string> freed;
+  g_only_gems = false;
   if (!Active()) return freed;
   const std::string game = ThisGame();
   std::lock_guard lock(g_mutex);
@@ -869,6 +876,7 @@ std::vector<std::string> LevelFinished(std::string_view level, bool german) {
     extras = logic::FinishExtras(state, game, level, g_story, g_extras);
   }
   freed = logic::FinishLevel(state, game, level, g_story, rules, Draw());
+  g_only_gems = freed.empty() && rules.random && !rules.pick && !rules.shop && logic::OnlyGemsLeft(state, game);
   Write(state);
   REXLOG_INFO("Run: {} finished for the first time: {} freed, {} to choose, {} coins", level, freed.size(), state.picks,
               state.coins);

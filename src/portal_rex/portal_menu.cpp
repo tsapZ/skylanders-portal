@@ -361,6 +361,7 @@ enum class Text {
   kRunTooFew,
   kRunShopEmpty,
   kRunChooseSoon,
+  kRunOnlyGems,
   kSidekicksTab,
   kModeNormal,
   kModeNormalInfo,
@@ -607,6 +608,7 @@ constexpr const char* kEnglish[] = {
     "Not enough coins.",
     "Sold out until the next new level.",
     "Level finished: choose a Skylander in the portal menu.",
+    "Level finished. Now only Soul Gems bring new Skylanders.",
     "Sidekicks",
     "Normal game",
     "Every figure is there from the start",
@@ -864,6 +866,7 @@ constexpr const char* kGerman[] = {
     "Zu wenig M\xC3\xBCnzen.",
     "Ausverkauft bis zum n\xC3\xA4" "chsten neuen Level.",
     "Level geschafft: Such dir im Portal-Men\xC3\xBC einen Skylander aus.",
+    "Level geschafft. Neue Skylander kommen jetzt nur noch durch Seelensteine.",
     "Mini-Skylander",
     "Normales Spiel",
     "Alle Figuren sind von Anfang an da",
@@ -12287,6 +12290,7 @@ void LevelFinished(std::string_view level) {
     const bool choose = !run::CurrentChoices().offer.empty();
     if (freed.empty()) {
       if (choose) ShowToast(T(Text::kRunChooseSoon), 5.0f);
+      else if (run::OnlyGemsBring()) ShowToast(T(Text::kRunOnlyGems), 5.0f);
       return;
     }
     // "Bash", "Bash and Zap", "Bash, Zap and Boomer" (German "und").

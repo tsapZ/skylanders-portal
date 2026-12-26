@@ -216,6 +216,8 @@ std::string SoulGemFound(std::string_view skylander, bool from_save = false);
 // picked at random; empty for a hub, a level finished before, or when none is left. With run_items_locked the items, traps
 // and crystals it frees are among the names, more than two as their number. Writes the run file.
 std::vector<std::string> LevelFinished(std::string_view level, bool german);
+// The level LevelFinished counted last brought nobody, and only Soul Gems will from now on (no choice, no shop). UI thread.
+bool OnlyGemsBring();
 
 // What the run holds for the player now, for the menu: the choice after a level, the coins, the shop.
 struct Choices {
