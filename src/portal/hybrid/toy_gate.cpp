@@ -21,6 +21,14 @@ std::optional<size_t> LeadOf(const std::vector<SwapperHalf>& on) {
   return size_t(top - on.begin());
 }
 
+std::vector<size_t> InTheWay(SwapperHalf half, const std::vector<SwapperHalf>& on) {
+  std::vector<size_t> gone;
+  for (size_t i = 0; i < on.size(); ++i) {
+    if (half == SwapperHalf::kNone || on[i] == SwapperHalf::kNone || on[i] == half) gone.push_back(i);
+  }
+  return gone;
+}
+
 std::optional<uint32_t> PlayerOfToy(SwapperHalf half, const FiguresOn& on) {
   for (uint32_t player = 0; half != SwapperHalf::kNone && player < on.size(); ++player) {
     if (std::any_of(on[player].begin(), on[player].end(),

@@ -76,6 +76,7 @@
 #include "portal/picture_shape.h"
 #include "portal/run_logic.h"
 #include "portal/run_way_text.h"
+#include "portal/save_wait.h"
 #include "portal/shared_files.h"
 #include "portal_rex/network_figures.h"
 #include "portal_rex/network_pad.h"
@@ -1547,6 +1548,18 @@ bool GameTakes(const SkylanderInfo& figure) {
     }
   }
   return false;
+}
+
+// A figure on the real portal that is nobody's Skylander in this game. Beyond the menu's items and companions: a trap where
+// traps do nothing (SuperChargers, Imaginators), a vehicle, and a later version of a sidekick, which the catalog has under
+// "Variants" (Gnarly Barkley Mini). Such a toy goes on beside the player's Skylander and never in its place.
+bool StandsBeside(const SkylanderInfo& figure) {
+  if (IsItem(&figure) || IsCompanion(&figure)) return true;
+  if (figure.category == "Traps" || figure.category == "Vehicles" || figure.category == "Vehicle Variants") return true;
+  if (figure.category != "Variants" || GameCompanionKind() != CompanionKind::kSidekick) return false;
+  return std::ranges::any_of(portal::AllSkylanders(), [&](const SkylanderInfo& sky) {
+    return sky.id == figure.id && sky.category != "Variants" && IsCompanion(&sky);
+  });
 }
 
 // Whether an unreleased figure is offered (Core of Light #194): only in its own game, where a test
@@ -3710,24 +3723,112 @@ std::atomic<bool> g_keep_on_open{false};  // KeepSkylanderOnWhileMenuOpen
 std::atomic<bool> g_pause_with_menu{false};  // PauseGameWhileMenuOpen
 // Not while a friend plays along in their own copy (system link): stopped here, theirs would wait for this one or lose it.
 bool GameMayStop() { return !rex::system::system_link::enabled(); }
+portal::GameTime g_game_time;  // for the waits below: it stands still with the game
 std::atomic<int> g_menu_holds{0};  // menus the game stands still for (SetGuestFramesHeld): the first holds, the last releases
 // Each menu lets go exactly once what it held: opened over one another for a moment (Back + Y and the menu button in the
 // same poll), the one that goes must not start the game behind the other.
 void HoldGame() {
   if (g_menu_holds.fetch_add(1) != 0) return;
   rex::system::SetGuestFramesHeld(true);
+  g_game_time.Hold(Clock::now());
   menu_input::SetGameStopped(true);
 }
 void LetGameGo() {
   if (g_menu_holds.fetch_sub(1) != 1) return;
   menu_input::SetGameStopped(false);
+  g_game_time.Go(Clock::now());
   rex::system::SetGuestFramesHeld(false);
 }
+
+// Before our own hand takes figures off: the game gathers gold and experience and writes them up to 30 s later, and what
+// still waited was lost (portal/save_wait.h). With nothing waiting it is over at once, as it is in a game that doesn't report
+// its figures. A toy on the real portal isn't waited for or asked for: only a hand lifts it. UI thread only.
+std::atomic<int> g_lift_waits{0};  // the ones below: until the last is over no real toy goes in unasked (AsksAboutToys)
+constexpr auto kRoomPause = std::chrono::milliseconds(350);  // between one Skylander off and the next one on, as after a pick
+class LiftWait {
+ public:
+  // `what`: whose, for the log ("player 1's Skylander").
+  LiftWait(const std::vector<int>& slots, std::string what) : what_(std::move(what)), wait_(g_game_time.At(Clock::now())) {
+    g_lift_waits.fetch_add(1);
+    portal::SoftwarePortal* software = GetSoftwarePortal();
+    for (const int slot : slots) {
+      const std::optional<portal::FigureData> data = software && !IsRealPortalCopy(slot) ? software->Figure(slot) : std::nullopt;
+      if (!data) continue;
+      const uint32_t uid = portal::RealPortalBridge::UidOf(*data);
+      if (const auto state = portal::GameFigureSaves().Of(uid); state.known) figures_.push_back({slot, uid, state.reports});
+    }
+  }
+  ~LiftWait() {
+    Ask(false);
+    g_lift_waits.fetch_sub(1);
+  }
+  LiftWait(const LiftWait&) = delete;
+  LiftWait& operator=(const LiftWait&) = delete;
+
+  // Every frame until it says yes; the figures may go then. The game has to run meanwhile.
+  bool Over() {
+    if (over_) return true;
+    portal::SoftwarePortal* software = GetSoftwarePortal();
+    std::vector<portal::SaveWait::Figure> now;
+    for (const Figure& f : figures_) {
+      const std::optional<portal::FigureData> data = software ? software->Figure(f.slot) : std::nullopt;
+      if (!data || portal::RealPortalBridge::UidOf(*data) != f.uid) continue;  // taken off by somebody else
+      const auto state = portal::GameFigureSaves().Of(f.uid);
+      std::optional<Clock::time_point> written = software->LastWrite(f.slot);
+      if (written) written = g_game_time.At(*written);
+      now.push_back({state.unsaved, state.reports != f.reports, written});
+    }
+    const auto time = g_game_time.At(Clock::now());
+    const portal::SaveWait::End end = wait_.Step(now, time);
+    if (end == portal::SaveWait::End::kNotYet) {
+      Ask(true);
+      return false;
+    }
+    over_ = true;
+    Ask(false);
+    if (!figures_.empty()) {
+      REXLOG_INFO("Portal menu: {} goes off after {:.2f} s: {}", what_, double(wait_.Waited(time).count()) / 1000.0,
+                  portal::SaveWaitText(end));
+    }
+    return true;
+  }
+
+ private:
+  struct Figure {
+    int slot;
+    uint32_t uid;
+    uint64_t reports;  // the game's, when the wait began
+  };
+  void Ask(bool now) {
+    if (now || asked_) {
+      for (const Figure& f : figures_) portal::GameFigureSaves().WriteNow(f.uid, now);
+    }
+    asked_ = now;
+  }
+
+  std::string what_;
+  std::vector<Figure> figures_;
+  portal::SaveWait wait_;
+  bool asked_ = false, over_ = false;
+};
+// The figures on these slots, 0 for none: a later look can tell whether they are still the same.
+std::vector<uint32_t> UidsOn(const std::vector<int>& slots) {
+  std::vector<uint32_t> uids;
+  for (const int slot : slots) {
+    const auto data = GetSoftwarePortal() ? GetSoftwarePortal()->Figure(slot) : std::nullopt;
+    uids.push_back(data ? portal::RealPortalBridge::UidOf(*data) : 0);
+  }
+  return uids;
+}
+// Runs `then`, which takes the figures on these slots off, once the game has written them: at once (true) with nothing to
+// write, else later on the UI thread. Below, with the messages.
+bool AfterSave(const std::vector<int>& slots, std::string what, std::function<void()> then);
 std::atomic<int> g_menu_pauses{0};  // menus whose pause stands: the first one pauses, the last one resumes
 constexpr uint16_t kStartButton = 0x0010;   // X_INPUT_GAMEPAD_START: opens Giants' pause menu
 constexpr uint16_t kBackButton = 0x2000;    // X_INPUT_GAMEPAD_B: closes it (Start doesn't, 2026-11-18 test)
 
-std::vector<LiftedFigure> LiftPlayer(uint32_t user) {
+// `beside`: a swapper half that comes instead; the player's other half stays on for it.
+std::vector<LiftedFigure> LiftPlayer(uint32_t user, SwapperHalf beside = SwapperHalf::kNone) {
   std::vector<LiftedFigure> lifted;
   portal::SoftwarePortal* software = GetSoftwarePortal();
   if (!software) return lifted;
@@ -3741,6 +3842,14 @@ std::vector<LiftedFigure> LiftPlayer(uint32_t user) {
     if (IsRealPortalCopy(slot)) {
       stays.push_back(slot);
       continue;
+    }
+    if (beside != SwapperHalf::kNone) {
+      const SkylanderInfo* sky = FigureIn(slot);
+      const SwapperHalf half = sky ? portal::GetSwapperHalf(*sky) : SwapperHalf::kNone;
+      if (half != SwapperHalf::kNone && half != beside) {
+        stays.push_back(slot);
+        continue;
+      }
     }
     LiftedFigure figure;
     figure.slot = slot;
@@ -3933,7 +4042,7 @@ const SkylanderInfo* PortalSidekick(uint32_t user) {
 
 // Puts an item (or the sidekick) on the portal in place of the previous one; no path just
 // takes the previous one off. A different slot each time, so the game sees the old one leave.
-void SetExtraFigure(int& slot, uint32_t user, const std::optional<std::filesystem::path>& path) {
+void PutExtraFigure(int& slot, uint32_t user, const std::optional<std::filesystem::path>& path) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   if (!software) return;
   const int old_slot = slot;
@@ -3944,6 +4053,12 @@ void SetExtraFigure(int& slot, uint32_t user, const std::optional<std::filesyste
   if (free >= 0 && PlaceFigureFromFile(free, *path)) slot = free;
   REXLOG_INFO("Portal menu: {} {} slot {}", PathUtf8(path->filename()),
               slot >= 0 ? "placed in" : "could not be placed in", free);
+}
+
+// `slot` is one of the globals above. The previous one's progress first (a vehicle's, a trap's).
+void SetExtraFigure(int& slot, uint32_t user, const std::optional<std::filesystem::path>& path) {
+  AfterSave(slot >= 0 ? std::vector<int>{slot} : std::vector<int>{}, "the figure before it",
+            [&slot, user, path] { PutExtraFigure(slot, user, path); });
 }
 
 void SetPortalItem(uint32_t user, const std::optional<std::filesystem::path>& path) {
@@ -4336,8 +4451,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       // A quick swap that only asks changes nothing on the portal, so their Skylander plays on.
       if (asks_ && !quick_paths.empty()) stays_on_ = true;
       CountForTeam(user_, OwnSlots(user_));
-      if (!stays_on_) lifted_ = LiftPlayer(user_);
       lift_time_ = Clock::now();
+      if (!stays_on_) TakeOff();
       // What this player has on the portal, for the cards' pills: the Skylander just lifted (back on
       // with B), one left on (asked for a trap or a vehicle), and a real toy's copy, which stays.
       for (const LiftedFigure& figure : lifted_) {
@@ -4395,7 +4510,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // Core of Light #160): the game doesn't show its portal screen for a lone half, so the menu waited for its
     // fallback (portal_menu_open_delay_ms), and a second press in that time cancelled it. Nothing to wait for then.
     const bool real_half_left = software_ && !lifted_.empty() && RealLoneSwapperHalfOf(user_) != nullptr;
-    revealed_ = auto_opened_ || !software_ || lifted_.empty() || real_half_left;
+    revealed_ = auto_opened_ || !software_ || (lifted_.empty() && !save_wait_) || real_half_left;
     if (revealed_) reveal_time_ = Clock::now();
     if (real_half_left) REXLOG_INFO("Portal menu: a real half stays on for player {}, the menu comes up at once", player_ + 1);
     REXLOG_INFO("Portal menu: opened for player {}{}", player_ + 1,
@@ -4422,20 +4537,40 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   bool revealed() const { return revealed_; }
   bool wants_back() const { return wants_back_; }
 
-  // hybrid: the player put a figure on the real portal while the menu was open, so that one is
-  // theirs now; the menu closes without putting the lifted figure back.
-  void RealFigurePlaced() {
-    // The toy this player just asked for is on before their own figure went back: it stays off.
-    if (asks_ && state_ == State::kWaiting) restore_ = false;
-    if (state_ == State::kWaiting || state_ == State::kDone) return;
-    LeaveModePage(false);
-    pending_paths_.clear();
-    restore_ = false;
-    if (!held_extra_) item_change_ = sidekick_change_ = false;  // kept for a Skylander: the real one is it
-    ResumeGame();
-    state_ = State::kWaiting;
+  // hybrid: the player put a figure on the real portal while the menu was open, so that one is theirs now, also when they
+  // had just picked another. The menu closes without putting the lifted figure back, and the Skylander that is still on
+  // (KeepSkylanderOnWhileMenuOpen) goes off once its progress is written; until 2026-12-26 it stayed and the toy never came
+  // into play (Core of Light #323). `half`: the toy's, whose other half stays on. `usable`: the game can play it; a trap in
+  // Giants or a later game's Skylander takes nobody off. False when the menu does nothing more about the figures on.
+  bool RealFigurePlaced(SwapperHalf half, bool usable) {
+    if (state_ == State::kDone) return false;
+    if (state_ == State::kWaiting) {
+      if (leave_ || !usable) return false;
+      restore_ = false;
+      if (asks_) return true;  // the toy this player just asked for: RealFigureArrived takes the rest off
+      pending_paths_.clear();
+      guest_pick_.reset();
+    } else {
+      LeaveModePage(false);
+      pending_paths_.clear();
+      restore_ = false;
+      if (!held_extra_) item_change_ = sidekick_change_ = false;  // kept for a Skylander: the real one is it
+      ResumeGame();
+      state_ = State::kWaiting;
+    }
     REXLOG_INFO("Portal menu: player {} put a figure on the real portal", player_ + 1);
+    if (!usable) return false;
+    // A whole swapper comes as two toys, one right after the other: then both of the menu's halves go.
+    beside_ = toy_came_ && beside_ != half ? SwapperHalf::kNone : half;
+    toy_came_ = true;
+    if (save_wait_) return true;
+    if (!lifted_.empty()) return false;
+    TakeOff();
+    return true;
   }
+
+  // For a toy that waits outside the game (RoomFor): this player's Skylander is still on, or went off only just now.
+  bool RoomMade() const { return !save_wait_ && (lifted_.empty() || Clock::now() - lift_time_ >= kRoomPause); }
 
   // The game started zooming out to the portal: come up shortly before its portal screen.
   void RevealSoon() {
@@ -4514,6 +4649,34 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     SetScale(io.DisplaySize.y / 1080.0f);
     TrackMouse(io);
+    if (save_wait_) {
+      // The Skylander is still on: the game writes what it gained first. That can take seconds, so the player plays on with
+      // it meanwhile, once they have picked.
+      if (!save_wait_->Over()) {
+        if (state_ == State::kWaiting && !leave_ && !plays_on_) {
+          plays_on_ = true;
+          ReleaseInput();
+          own_input_only_ = true;  // from here on only this player's controllers, for the moment without a Skylander
+        }
+        return;
+      }
+      if (state_ == State::kWaiting && !restore_ && PickIsTaken()) {
+        // On the real portal or another player's by now: the Skylander that is on stays.
+        REXLOG_INFO("Portal menu: player {}: the one picked is in use by now, nothing changes", player_ + 1);
+        save_wait_.reset();
+        restore_ = true;
+      } else {
+        if (plays_on_) menu_input::SetUserHidden(user_, true);
+        FinishTakeOff();
+      }
+      if (state_ == State::kWaiting && CoopGuestGone(user_)) {
+        // Nobody is there any more for the one picked: as with B.
+        restore_ = true;
+        item_change_ = sidekick_change_ = false;
+      } else if (state_ != State::kWaiting && (lifted_.empty() || RealLoneSwapperHalfOf(user_))) {
+        Reveal();  // the game's portal screen won't come (the constructor's rules)
+      }
+    }
     if (state_ == State::kWaiting) {
       // Leaving with a Skylander that came off only now: the game first has to show its portal screen for this player
       // (0.9 s in Spyro's Adventure), and its "leave the game" there needs a moment. Without that screen nothing is pressed.
@@ -6251,11 +6414,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     ResumeGame();  // before the leave: the game has to see the figure go and show its screen
     // In a game that keeps the Skylander on while the menu is open it is still there: off now. Until 2026-12-22 it stayed
     // on and nobody left (Spyro's Adventure, reported on Discord).
-    if (stays_on_ && lifted_.empty()) {
-      lifted_ = LiftPlayer(user_);
-      lift_time_ = Clock::now();
-      leave_lifted_ = !lifted_.empty();  // nothing on: the game asks for this player already
-    }
+    if (stays_on_ && lifted_.empty()) TakeOff();
     state_ = State::kWaiting;
     REXLOG_INFO("Portal menu: player {} leaves the game", player_ + 1);
   }
@@ -6805,10 +6964,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     ResumeGame();  // before the swap: the game takes it as usual
     // Opened while the game asked for a companion (or in a game that keeps it on), the Skylander is
     // still on: off now, and the new one follows after the usual wait.
-    if (stays_on_ && lifted_.empty()) {
-      lifted_ = LiftPlayer(user_);
-      lift_time_ = Clock::now();
-    }
+    if (stays_on_ && lifted_.empty()) TakeOff();
     state_ = State::kWaiting;
     REXLOG_INFO("Portal menu: player {} places {}", player_ + 1,
                 figures.empty() ? std::string("?") : ComboName(figures));
@@ -6964,12 +7120,32 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     pending_paths_.clear();
     restore_ = false;
     ResumeGame();
-    if (stays_on_ && lifted_.empty()) {
-      lifted_ = LiftPlayer(user_);
-      lift_time_ = Clock::now();
-    }
+    if (stays_on_ && lifted_.empty()) TakeOff();
     state_ = State::kWaiting;
     REXLOG_INFO("Portal menu: player {} picks the guest's own {}", player_ + 1, sky.name);
+  }
+
+  // This player's Skylander off the portal: at once when the game has nothing to write for it, else as soon as that is
+  // written, in OnDraw. The usual wait before the next one begins when it is off.
+  void TakeOff() {
+    save_wait_.emplace(PlayerSkylanderSlots(user_), "player " + std::to_string(player_ + 1) + "'s Skylander");
+    if (save_wait_->Over()) FinishTakeOff();
+  }
+  // Whether the figures picked can't go on any more: it was asked at the pick, and the wait may have been seconds.
+  bool PickIsTaken() const {
+    std::vector<const SkylanderInfo*> figures;
+    for (const auto& path : pending_paths_) {
+      if (OnRealPortal(path)) return true;
+      const std::optional<portal::FigureData> data = portal::LoadFigureFile(path);
+      figures.push_back(data ? SkyOfFile(*data, path) : nullptr);
+    }
+    return !pending_paths_.empty() && OtherPlayerWith(user_, pending_paths_, figures).has_value();
+  }
+  void FinishTakeOff() {
+    save_wait_.reset();
+    lifted_ = LiftPlayer(user_, beside_);
+    lift_time_ = Clock::now();
+    if (leave_) leave_lifted_ = !lifted_.empty();  // nothing on: the game asks for this player already
   }
 
   // The end of the stop the menu made (PauseGameWhileMenuOpen), once: the next frame may come, or B, the pause menu's back.
@@ -6990,6 +7166,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // B with a magic item or sidekick kept for a Skylander nobody chose: none of it goes on.
     if (held_extra_) item_change_ = sidekick_change_ = false;
     ResumeGame();
+    save_wait_.reset();  // the Skylander was about to go off for this menu: it stays
     restore_ = true;
     state_ = State::kWaiting;
   }
@@ -9479,6 +9656,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   State previous_state_ = State::kBrowsing;
   Library library_;
   std::vector<LiftedFigure> lifted_;
+  std::optional<LiftWait> save_wait_;  // TakeOff: the game writes the Skylander's progress before it goes off
+  bool plays_on_ = false;              // the player has their controller back while that takes
+  SwapperHalf beside_ = SwapperHalf::kNone;  // the real toy's half: the other one of the menu's stays on (RealFigurePlaced)
+  bool toy_came_ = false;
   // By character, what this player has on the portal while the menu is open (the cards' pills).
   std::unordered_set<std::string> mine_on_, mine_real_;
   Library other_library_;              // a co-op guest's menu: the one of the two that isn't on the screen (library_)
@@ -9684,6 +9865,39 @@ class Toast final : public rex::ui::ImGuiDialog {
   float letters_ = 0, width_ = 0;
 };
 
+// AfterSave's wait: nothing to see, only a look in every frame.
+class LaterOff final : public rex::ui::ImGuiDialog {
+ public:
+  LaterOff(rex::ui::ImGuiDrawer* drawer, std::unique_ptr<LiftWait> wait, std::function<void()> then)
+      : ImGuiDialog(drawer), wait_(std::move(wait)), then_(std::move(then)) {}
+  bool done() const { return !then_; }
+
+ protected:
+  void OnDraw(ImGuiIO&) override {
+    if (!then_ || !wait_->Over()) return;
+    std::exchange(then_, nullptr)();
+    // It finishes inside its own OnDraw; destroyed afterwards.
+    g_app_context->CallInUIThreadDeferred(&LaterOff::Clear);
+  }
+
+ private:
+  static void Clear();
+  std::unique_ptr<LiftWait> wait_;
+  std::function<void()> then_;
+};
+std::vector<std::unique_ptr<LaterOff>> g_later_offs;  // UI thread only
+void LaterOff::Clear() { std::erase_if(g_later_offs, [](const auto& later) { return later->done(); }); }
+
+bool AfterSave(const std::vector<int>& slots, std::string what, std::function<void()> then) {
+  auto wait = std::make_unique<LiftWait>(slots, std::move(what));
+  if (wait->Over() || !g_drawer || !g_app_context) {
+    then();
+    return true;
+  }
+  g_later_offs.push_back(std::make_unique<LaterOff>(g_drawer, std::move(wait), std::move(then)));
+  return false;
+}
+
 void CloseOverviewIfOpen();  // below, with the overview
 
 // Bumped by CloseAutoOpenedPortalMenu: a deferred open (AutoOpenPortalMenu) from before it is dropped.
@@ -9815,7 +10029,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     if (waiting_) {  // chosen while another player's swap is on its way: right after it
       if (!g_menu) {
         Swap();
-      } else if (Clock::now() - let_go_ > std::chrono::seconds(5)) {
+      } else if (Clock::now() - let_go_ > std::chrono::seconds(12)) {  // longer than a save takes at most (SaveWait::kLongest)
         Close();
       }
       return;
@@ -10708,6 +10922,24 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
 
   void TakeOff(size_t index) {
     const PortalEntry e = entries_[index];
+    // What the game still has for it is written first. For that the game has to run, so the overview closes then.
+    if (!AfterSave(e.slots, EntryName(e, true), [e, uids = UidsOn(e.slots)] { TakeOffEntry(e, uids); })) {
+      Close();
+      return;
+    }
+    entries_.erase(entries_.begin() + std::ptrdiff_t(index));
+    if (cursor_ >= entries_.size() && cursor_ > 0) --cursor_;
+    // A player's Skylander or vehicle gone: the game asks for one and the portal menu takes over.
+    // The overview holds the game still, so it closes for that (left open, the game couldn't ask,
+    // and the next A took the Skylander off as well; the owner, 2026-10-25).
+    if ((e.kind == PortalEntry::Kind::kSkylander && e.player) ||
+        (e.kind == PortalEntry::Kind::kSidekick && GameCompanionKind() == CompanionKind::kVehicle)) {
+      Close();
+    }
+  }
+
+  static void TakeOffEntry(const PortalEntry& e, const std::vector<uint32_t>& uids) {
+    if (UidsOn(e.slots) != uids) return;  // swapped or taken off meanwhile
     for (int slot : e.slots) {
       RemoveFigureFromSlot(slot);
       if (slot == g_item_slot) g_item_slot = -1;
@@ -10724,15 +10956,6 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
     char text[160];
     std::snprintf(text, sizeof(text), T(Text::kOverviewTook), name.c_str());
     ShowToast(text);
-    entries_.erase(entries_.begin() + std::ptrdiff_t(index));
-    if (cursor_ >= entries_.size() && cursor_ > 0) --cursor_;
-    // A player's Skylander or vehicle gone: the game asks for one and the portal menu takes over.
-    // The overview holds the game still, so it closes for that (left open, the game couldn't ask,
-    // and the next A took the Skylander off as well; the owner, 2026-10-25).
-    if ((e.kind == PortalEntry::Kind::kSkylander && e.player) ||
-        (e.kind == PortalEntry::Kind::kSidekick && GameCompanionKind() == CompanionKind::kVehicle)) {
-      Close();
-    }
   }
 
   // The new look: the figures as round pictures in the light of the stone portal.
@@ -11508,12 +11731,45 @@ portal::FiguresOn FiguresOfPlayers(int slot = -1) {
   return on;
 }
 
+// Nobody but player 1 plays here: no other player has a controller or a Skylander, no friend is connected. With a second
+// controller plugged in a toy can be the second player's, who joins with it (unless it is set to "Not playing").
+bool PlaysAlone() {
+  portal::SoftwarePortal* software = GetSoftwarePortal();
+  for (uint32_t user = 1; user < g_player_slots.size(); ++user) {
+    if (menu_input::LocalDevicePlaysAs(user)) return false;
+    for (const int slot : g_player_slots[user]) {
+      // A slot that was this player's can hold an item from the real portal by now.
+      const SkylanderInfo* sky = software && software->HasFigure(slot) ? FigureIn(slot) : nullptr;
+      if (sky && !StandsBeside(*sky)) return false;
+    }
+  }
+  return std::ranges::none_of(menu_input::ConnectedDevices(), &menu_input::ConnectedDevice::guest);
+}
+
+// The slots of a lone player's figures from the menu that a toy takes the place of, with the menu closed (with it open the
+// menu does this). Until 2026-12-26 the toy counted as player 2's there: "too many Skylanders" (Core of Light #323).
+std::vector<int> LoneFiguresInTheWay(SwapperHalf half) {
+  portal::SoftwarePortal* software = GetSoftwarePortal();
+  std::vector<int> gone;
+  if (!software || g_menu || !PlaysAlone()) return gone;
+  std::vector<int> slots;
+  std::vector<SwapperHalf> on;
+  for (const int slot : OwnSlots(0)) {
+    const SkylanderInfo* sky = software->HasFigure(slot) && !IsRealPortalCopy(slot) ? FigureIn(slot) : nullptr;
+    if (!sky || StandsBeside(*sky)) continue;
+    slots.push_back(slot);
+    on.push_back(portal::GetSwapperHalf(*sky));
+  }
+  for (const size_t i : portal::InTheWay(half, on)) gone.push_back(slots[i]);
+  return gone;
+}
+
 // The run's rules for the toys on the real portal (portal/hybrid/toy_gate.h): the menu's own for its figures, with its
 // messages. UI thread.
 portal::ToyGate& RealToyGate() {
   using Lock = portal::ToyGate::Lock;
   static portal::ToyGate gate({
-      .extra = [](const SkylanderInfo& sky) { return IsItem(&sky) || IsCompanion(&sky); },
+      .extra = [](const SkylanderInfo& sky) { return StandsBeside(sky); },
       .extra_locked = [](const SkylanderInfo& sky,
                          std::string& why) { return run::ExtraLocked(sky) && run::LockedMessage(sky, German(), why); },
       .locked =
@@ -11540,6 +11796,9 @@ portal::ToyGate& RealToyGate() {
           [](const SkylanderInfo& sky, const std::vector<portal::ToyTaken>& taken) {
             std::optional<portal::ToyMenu> menu;
             if (g_menu) menu = portal::ToyMenu{g_menu->user(), g_menu->opened_at()};
+            // The first toy takes the lone player's Skylander's place, a second one beside it doesn't.
+            const bool second = std::ranges::any_of(taken, [](const portal::ToyTaken& t) { return t.player == 0; });
+            if (!second && !LoneFiguresInTheWay(portal::GetSwapperHalf(sky)).empty()) return 0u;
             return portal::PlayerOfToy(portal::GetSwapperHalf(sky), FiguresOfPlayers(), taken, menu).value_or(0);
           },
       .busy =
@@ -11557,6 +11816,149 @@ portal::ToyGate& RealToyGate() {
           },
   });
   return gate;
+}
+
+std::optional<uint32_t> WishFor(const SkylanderInfo& sky, uint32_t uid);
+bool SameHalfGoes(uint32_t user, int toy_slot, SwapperHalf half, std::function<bool()> sure);
+void MenuFiguresGo(uint32_t user, std::vector<int> gone, std::string what, std::function<bool()> sure);
+
+// A real toy comes in place of a Skylander from the menu that still has progress to be written. With both on the portal
+// meanwhile the game shows "too many Skylanders" and stays there also when the first one is gone (Spyro's Adventure,
+// 2026-12-26), so the toy waits outside the game, as one held back by a run's rules does. UI thread only.
+struct ToyRoom {
+  uint32_t user = 0;
+  bool menu = false;                     // the open menu takes the Skylander off
+  std::optional<Clock::time_point> made;  // else: since when it is off
+  Clock::time_point since{};             // as the game has the time: a menu that holds it holds the wait too
+  SwapperHalf half = SwapperHalf::kNone;  // the toy
+  int round = 0;                         // how often another one was put on meanwhile and had to go too
+};
+std::map<uint64_t, ToyRoom> g_toy_rooms;  // by placing, while the toy waits
+// Whose a toy is that may come in, until it is there: the menu can be closed by then, and its other half can still be on its
+// way. By uid; an old one is of a toy that was lifted again.
+struct ToyOwner {
+  uint32_t user = 0;
+  SwapperHalf half = SwapperHalf::kNone;
+  Clock::time_point at{};
+  bool Holds() const { return Clock::now() - at < std::chrono::seconds(15); }
+};
+std::map<uint32_t, ToyOwner> g_toy_owners;
+std::atomic<bool> g_toy_waits{false};  // the bridge keeps asking (gate_on) while one waits
+
+// Whether the game may have this toy now. The first time it also begins to make room for it.
+bool RoomFor(const portal::RealToy& toy) {
+  const uint64_t placing = toy.placing;
+  if (toy.in_game) {
+    g_toy_rooms.erase(placing);
+    return true;
+  }
+  const uint32_t uid = portal::RealPortalBridge::UidOf(toy.data);
+  int round = 0;
+  if (const auto it = g_toy_rooms.find(placing); it != g_toy_rooms.end()) {
+    const ToyRoom& room = it->second;
+    const bool over = room.menu ? !g_menu || g_menu->RoomMade() : room.made && Clock::now() - *room.made >= kRoomPause;
+    const auto waited = g_game_time.At(Clock::now()) - room.since;
+    if (const auto owner = g_toy_owners.find(uid); owner != g_toy_owners.end()) owner->second.at = Clock::now();
+    if (!over && waited < portal::SaveWait::kLongest + std::chrono::seconds(2)) return false;
+    // While the toy waited the player may have put on another one, with the menu or the quick swap: that one goes too.
+    const bool again = over && !room.menu && room.user == 0 && room.round < 3 && !LoneFiguresInTheWay(room.half).empty();
+    round = room.round + 1;
+    g_toy_rooms.erase(it);
+    if (!again) return true;
+  }
+  const SkylanderInfo* sky = portal::FindSkylander(portal::ReadFigureId(toy.data), portal::ReadFigureVariant(toy.data));
+  if (!sky || StandsBeside(*sky) || !GameTakes(*sky)) return true;
+  // Its own backup file is on through the menu: the bridge leaves the toy out (Place), so nobody goes off for it.
+  if (portal::SoftwarePortal* software = GetSoftwarePortal()) {
+    for (int slot = 0; slot < portal::kMaxFigures; ++slot) {
+      const auto source = software->Source(slot);
+      const auto data = source && !IsRealPortalCopy(slot) ? software->Figure(slot) : std::nullopt;
+      if (data && portal::RealPortalBridge::UidOf(*data) == uid && portal::IsRealToyFile(*source, FiguresDir())) return true;
+    }
+  }
+  const SwapperHalf half = portal::GetSwapperHalf(*sky);
+  auto wait = [&](uint32_t user, bool menu) {
+    g_toy_rooms[placing] = ToyRoom{user, menu, std::nullopt, g_game_time.At(Clock::now()), half, round};
+    g_toy_owners[uid] = ToyOwner{user, half, Clock::now()};
+  };
+  auto tell = [&](uint32_t user) {
+    REXLOG_INFO("Portal menu: {} on the real portal waits for player {}'s Skylander to go off", sky->name, user + 1);
+    return false;
+  };
+  // Right before a Skylander goes off for the toy: false when the toy is gone again, then it stays on.
+  auto made = [placing] {
+    const auto it = g_toy_rooms.find(placing);
+    if (it == g_toy_rooms.end()) return false;
+    it->second.made = Clock::now();
+    return true;
+  };
+  // Whose it will be, in the order of RealFigureArrived.
+  if (const std::optional<uint32_t> wished = WishFor(*sky, uid)) {
+    std::vector<int> slots = PlayerSkylanderSlots(*wished);
+    std::erase_if(slots, [](int slot) { return IsRealPortalCopy(slot); });
+    if (slots.empty()) return true;
+    wait(*wished, false);
+    AfterSave(slots, "the one before the toy asked for", [user = *wished, slots, uids = UidsOn(slots), made] {
+      if (made() && UidsOn(slots) == uids) GuestFiguresStayOff(LiftPlayer(user));
+    });
+    return tell(*wished);
+  }
+  std::optional<uint32_t> owner;
+  if (run::AnyRule()) owner = RealToyGate().PlayerOf(uid);
+  if (g_menu && (!owner || *owner == g_menu->user())) {
+    owner = g_menu->user();
+    if (g_menu->RealFigurePlaced(half, true)) {
+      g_toy_owners[uid] = ToyOwner{*owner, half, Clock::now()};
+      if (g_menu->RoomMade()) return true;
+      wait(*owner, true);
+      return tell(*owner);
+    }
+  }
+  // One toy takes the Skylander's place (or two halves do). A second one that comes meanwhile is somebody else's.
+  const bool second = std::ranges::any_of(g_toy_rooms, [&](const auto& other) {
+    const SwapperHalf there = other.second.half;
+    return other.first != placing && other.second.user == 0 &&
+           (half == SwapperHalf::kNone || there == SwapperHalf::kNone || there == half);
+  });
+  if (!second) {
+    if (std::vector<int> gone = LoneFiguresInTheWay(half); !gone.empty()) {
+      wait(0, false);
+      MenuFiguresGo(0, std::move(gone), "the one before the real one", made);
+      return tell(0);
+    }
+  }
+  if (half == SwapperHalf::kNone) {
+    if (owner) g_toy_owners[uid] = ToyOwner{*owner, half, Clock::now()};
+    return true;
+  }
+  // The other half of a real swapper may still be outside, after it took the menu's off: this one is the same player's.
+  for (const auto& [other, o] : g_toy_owners) {
+    if (!owner && other != uid && o.half != SwapperHalf::kNone && o.half != half && o.Holds()) owner = o.user;
+  }
+  if (!owner) owner = portal::PlayerOfToy(half, FiguresOfPlayers());
+  if (!owner) return true;
+  wait(*owner, false);
+  if (SameHalfGoes(*owner, -1, half, made)) return tell(*owner);
+  g_toy_rooms.erase(placing);  // nothing in its place
+  return true;
+}
+
+// The bridge asks about the toys while a rule holds, with a menu open, while a figure's progress still waits or was
+// written just now (LiftWait waits then too), and while a figure from the menu is on, which may have to make room. From the
+// bridge's thread.
+bool AsksAboutToys() {
+  if (run::AnyRule() || g_toy_waits.load() || g_lift_waits.load() > 0 || menu_input::MenuOpen() ||
+      portal::GameFigureSaves().AnyUnsaved()) {
+    return true;
+  }
+  portal::SoftwarePortal* software = GetSoftwarePortal();
+  if (!software) return false;
+  const auto now = Clock::now();
+  for (int slot = 0; slot < portal::kMaxFigures; ++slot) {
+    if (const auto written = software->LastWrite(slot); written && now - *written < std::chrono::seconds(1)) return true;
+    if (software->HasFigure(slot) && !IsRealPortalCopy(slot)) return true;
+  }
+  return false;
 }
 
 // From the bridge's thread, twice a second while toys stand there: only the newest look is judged.
@@ -11577,14 +11979,40 @@ void JudgeRealToys(const std::vector<portal::RealToy>& toys) {
       now.swap(newest);
       posted = false;
     }
-    // Before anyone new is judged: who came along into this level.
-    for (uint32_t user = 0; user < g_player_slots.size(); ++user) CountForTeam(user, g_player_slots[user]);
-    AnswerRealToys(RealToyGate().Judge(now, Clock::now()));
+    std::vector<portal::ToyVerdict> answers;
+    if (run::AnyRule()) {
+      // Before anyone new is judged: who came along into this level.
+      for (uint32_t user = 0; user < g_player_slots.size(); ++user) CountForTeam(user, g_player_slots[user]);
+      answers = RealToyGate().Judge(now, Clock::now());
+    } else {
+      for (const portal::RealToy& toy : now) {
+        if (toy.ready) answers.push_back({toy.real_slot, toy.placing, portal::ToyAnswer::kIn});
+      }
+    }
+    auto toy_of = [&](uint64_t placing) {
+      return std::find_if(now.begin(), now.end(), [&](const portal::RealToy& toy) { return toy.placing == placing; });
+    };
+    std::erase_if(g_toy_rooms, [&](const auto& room) { return toy_of(room.first) == now.end(); });
+    for (portal::ToyVerdict& v : answers) {
+      const auto toy = toy_of(v.placing);
+      // Not now, but read on meanwhile.
+      if (v.answer == portal::ToyAnswer::kIn && toy != now.end() && !RoomFor(*toy)) v.answer = portal::ToyAnswer::kReadAll;
+    }
+    std::erase_if(g_toy_owners, [](const auto& owner) { return !owner.second.Holds(); });
+    g_toy_waits = !g_toy_rooms.empty();
+    AnswerRealToys(answers);
   });
 }
 
 // The player who asked for the toy in `slot`, whose wish that ends. With another player's menu open only for the very toy or
 // version: they may have put on what they just chose.
+std::optional<uint32_t> WishFor(const SkylanderInfo& sky, uint32_t uid) {
+  if (g_wishes.All().empty()) return std::nullopt;
+  const portal::WishedToy toy = portal::WishedToyOf(sky, uid);
+  const auto now = Clock::now();
+  const std::optional<uint32_t> who = g_wishes.WhoAsked(toy, now);
+  return g_wishes.WhoAsked(toy, now, who && g_menu && g_menu->user() != *who);
+}
 std::optional<uint32_t> TakeWish(int slot, const SkylanderInfo& sky) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   const auto data = software && !g_wishes.All().empty() ? software->Figure(slot) : std::nullopt;
@@ -11595,6 +12023,42 @@ std::optional<uint32_t> TakeWish(int slot, const SkylanderInfo& sky) {
   return g_wishes.Arrived(toy, now, who && g_menu && g_menu->user() != *who);
 }
 
+// A real swapper half came for this player: the same half they have on from the menu goes off once its progress is written.
+// Without it a real swapper beside a menu one left three halves on (the menu closes with the first of the two toys).
+// False when there is none. `sure` is asked right before it goes, and it stays when that says no; null: it goes.
+bool SameHalfGoes(uint32_t user, int toy_slot, SwapperHalf half, std::function<bool()> sure) {
+  std::vector<int> gone;
+  for (const int slot : PlayerSkylanderSlots(user)) {
+    const SkylanderInfo* sky = slot != toy_slot && !IsRealPortalCopy(slot) ? FigureIn(slot) : nullptr;
+    if (sky && portal::GetSwapperHalf(*sky) == half) gone.push_back(slot);
+  }
+  if (gone.empty()) return false;
+  MenuFiguresGo(user, std::move(gone), "the half before the real one", std::move(sure));
+  return true;
+}
+
+// These figures of the player from the menu go off for a toy once their progress is written, unless `sure` (null: it is)
+// says no then.
+void MenuFiguresGo(uint32_t user, std::vector<int> gone, std::string what, std::function<bool()> sure) {
+  AfterSave(gone, std::move(what), [user, gone, uids = UidsOn(gone), sure = std::move(sure)] {
+    if (sure && !sure()) return;
+    if (UidsOn(gone) != uids) return;  // swapped or taken off meanwhile
+    portal::SoftwarePortal* software = GetSoftwarePortal();
+    std::vector<LiftedFigure> lifted;
+    for (const int slot : gone) {
+      LiftedFigure figure;
+      figure.slot = slot;
+      figure.path = software->Source(slot);
+      figure.data = software->Figure(slot);
+      RemoveFigureFromSlot(slot);
+      std::erase(g_player_slots[user], slot);
+      lifted.push_back(std::move(figure));
+    }
+    GuestFiguresStayOff(lifted);
+    REXLOG_INFO("Portal menu: player {}'s Skylander from the menu goes off for the real one", user + 1);
+  });
+}
+
 // hybrid: a figure from the real portal arrived in `slot`. A Skylander belongs to the player who asked for it
 // (portal/figure_wish.h), else to the player whose menu is open (the game waits for that player's figure, and the menu
 // closes), else to the player with the other half for a swapper half, else to the first player without a figure; with a run
@@ -11603,18 +12067,25 @@ std::optional<uint32_t> TakeWish(int slot, const SkylanderInfo& sky) {
 void RealFigureArrived(int slot) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   const SkylanderInfo* sky = FigureIn(slot);
-  if (!software || !sky || IsItem(sky) || IsCompanion(sky)) return;
+  if (!software || !sky || StandsBeside(*sky)) return;
   const std::optional<uint32_t> wished = TakeWish(slot, *sky);
   std::optional<uint32_t> owner = wished;
+  if (const auto data = software->Figure(slot); data) {
+    // Whose it is was found before it came in (RoomFor), and the menu may be closed by now.
+    const auto known = g_toy_owners.extract(portal::RealPortalBridge::UidOf(*data));
+    if (!owner && !known.empty() && known.mapped().Holds()) owner = known.mapped().user;
+  }
   if (const auto data = software->Figure(slot); !owner && data && run::AnyRule()) {
     owner = RealToyGate().PlayerOf(portal::RealPortalBridge::UidOf(*data));
   }
+  const SwapperHalf half = portal::GetSwapperHalf(*sky);
+  const bool usable = GameTakes(*sky);
+  bool menu_does_it = false;
   if (g_menu && (!owner || *owner == g_menu->user())) {
     owner = g_menu->user();
-    g_menu->RealFigurePlaced();
+    menu_does_it = g_menu->RealFigurePlaced(half, usable);
   }
   if (!owner) {
-    const SwapperHalf half = portal::GetSwapperHalf(*sky);
     const portal::FiguresOn on = FiguresOfPlayers(slot);
     owner = run::AnyRule() ? portal::PlayerOfToy(half, on, {}, std::nullopt) : portal::PlayerOfToy(half, on);
   }
@@ -11624,6 +12095,7 @@ void RealFigureArrived(int slot) {
   if (wished) GuestFiguresStayOff(LiftPlayer(*wished));
   g_player_slots[*owner].push_back(slot);
   CountForTeam(*owner, g_player_slots[*owner]);
+  if (!wished && !menu_does_it && usable && half != SwapperHalf::kNone) SameHalfGoes(*owner, slot, half, nullptr);
   REXLOG_INFO("Portal menu: {} from the real portal is player {}'s{}", sky->name, *owner + 1, wished ? " (asked for)" : "");
 }
 
@@ -11857,6 +12329,7 @@ void ShutdownPortalMenu() {
   for (auto& wheel : g_wheels) wheel.reset();
   g_menu.reset();
   g_check.reset();
+  g_later_offs.clear();
   g_toasts_waiting.clear();
   g_toast.reset();
   g_textures.clear();
@@ -12401,7 +12874,7 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
   SetRealFigureArrivedHandler([](int slot) {
     if (g_app_context) g_app_context->CallInUIThread([slot] { RealFigureArrived(slot); });
   });
-  SetRealToyRules(&run::AnyRule, &JudgeRealToys);
+  SetRealToyRules(&AsksAboutToys, &JudgeRealToys);
   menu_input::SetButtonHandler(menu_input::ButtonAction::kQuickSwap, [](DeviceId device, uint32_t user) {
     if (g_app_context) g_app_context->CallInUIThread([device, user] { QuickSwap(device, user); });
   });

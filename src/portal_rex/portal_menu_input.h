@@ -157,6 +157,8 @@ std::optional<PlayerDevice> DeviceForUser(uint32_t user);
 std::vector<rex::input::DeviceId> PadsOfUser(uint32_t user);
 // A controller or the keyboard of this PC (not a co-op guest's pad) plays as this user.
 bool LocalDeviceOfUser(uint32_t user);
+// The same without a controller put into "Not playing" and without the second entry of another one.
+bool LocalDevicePlaysAs(uint32_t user);
 
 // Buzzes the player's controllers for a moment at `percent` of full strength (F4 > Controller,
 // when the vibration strength changes; SwapForceRecomp #73).

@@ -1840,6 +1840,16 @@ bool LocalDeviceOfUser(uint32_t user) {
   });
 }
 
+bool LocalDevicePlaysAs(uint32_t user) {
+  std::lock_guard lock(g_mutex);
+  return std::any_of(g_connected.begin(), g_connected.end(), [user](DeviceId id) {
+    const auto it = g_devices.find(uint64_t(id));
+    return it != g_devices.end() && it->second.driver && !it->second.guest && !it->second.copy_of &&
+           (it->second.keyboard || it->second.driver->pollable()) && UserOfLocked(it->second) == user &&
+           !NotPlayingLocked(it->second);
+  });
+}
+
 void SetDeviceGuest(DeviceId device, uint32_t home_user) {
   std::lock_guard lock(g_mutex);
   DeviceRecord& record = g_devices[uint64_t(device)];

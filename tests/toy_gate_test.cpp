@@ -703,6 +703,12 @@ int main() {
     CHECK(PlayerOfToy(kTop, {{kNone}, {kBottom}}, {}, std::nullopt) == 1u);
     // Without a run as it always was: the first player with an opposite half on, else the first with nothing on.
     CHECK(PlayerOfToy(kTop, {{kTop, kBottom}, {}}) == 0u);
+    CHECK(InTheWay(kNone, {}).empty());
+    CHECK(InTheWay(kNone, {kNone}) == std::vector<size_t>{0});
+    CHECK((InTheWay(kNone, {kTop, kBottom}) == std::vector<size_t>{0, 1}));
+    CHECK(InTheWay(kTop, {kNone}) == std::vector<size_t>{0});
+    CHECK(InTheWay(kTop, {kBottom, kTop}) == std::vector<size_t>{1});
+    CHECK(InTheWay(kTop, {kBottom}).empty());
     CHECK(PlayerOfToy(kTop, {{kNone}, {kBottom}}) == 1u);
     CHECK(PlayerOfToy(kTop, {{kTop}, {}}) == 1u);
     CHECK(PlayerOfToy(kNone, {{kTop}, {}}) == 1u);
