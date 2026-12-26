@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
+#include <exception>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -30,8 +31,10 @@
 #include <rex/ui/window_listener.h>
 #include <rex/ui/windowed_app_context.h>
 
+#include "dev/where.h"
 #include "portal/data_folder.h"
 #include "portal/photo_file.h"
+#include "portal/photo_gate.h"
 #include "portal_rex/discord_presence.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/network_pad.h"
@@ -45,11 +48,8 @@
 
 REXCVAR_DECLARE(bool, started_by_launcher);
 REXCVAR_DEFINE_DOUBLE(photo_mode_range, 60.0, "Game",
-                      "Photo mode: how far the camera may fly from your Skylander, in the game's units (a Skylander walks "
-                      "about 7 a second)")
+                      "Photo mode: how far the camera may fly from what it looks at when the mode opens (higher: farther)")
     .range(10.0, 500.0);
-REXCVAR_DEFINE_BOOL(photo_mode_walls, true, "Game",
-                    "Photo mode: the camera stays in front of walls and above the ground (off: it flies through everything)");
 
 namespace skylanders {
 namespace {
@@ -73,6 +73,7 @@ rex::ui::Window* g_window = nullptr;
 
 std::atomic<bool> g_open{false};
 std::atomic<const char*> g_end_why{nullptr};  // EndPhotoMode, taken by the dialog's next frame
+std::atomic<bool> g_end_not_now{false};
 std::atomic<int> g_frames{0};                 // the game's frames with our camera since the mode opened
 
 // Between the display (what the player does) and the game's thread (the camera).
@@ -92,6 +93,7 @@ struct Saving {
   int done = 0;     // finished since the display last looked
   bool ok = false;  // how the last one ended
   bool aside = false;  // it is in the game's data folder instead
+  bool busy = false;   // a press came while kMaxSaving were being written
 };
 const std::shared_ptr<Saving> g_saving = std::make_shared<Saving>();
 constexpr int kMaxSaving = 2;  // a picture at 4x is 60 MB until it is packed
@@ -99,27 +101,34 @@ constexpr int kMaxSaving = 2;  // a picture at 4x is 60 MB until it is packed
 // Friends online: their picture or their game would stand still with ours.
 bool Online() { return rex::system::system_link::enabled() || CoopGuestsHere() > 0; }
 
-bool MakeFolder(const std::filesystem::path& folder) {
-  std::error_code ec;
-  std::filesystem::create_directories(folder, ec);
-  return std::filesystem::is_directory(folder, ec);
+const char* NotNowText() {
+  return Tr("The photo mode works while you play: in a level or the hub, not in a talk or a menu",
+            "Der Fotomodus geht, w\xC3\xA4hrend du spielst: im Level oder in der Oberwelt, nicht in einem "
+            "Gespr\xC3\xA4" "ch oder Men\xC3\xBC");
 }
+const char* NotHereText() { return Tr("The photo mode doesn't work here", "Der Fotomodus geht hier nicht"); }
 
-// Where a picture goes, the folder made. `aside`: not where the player looks for it.
-std::filesystem::path PhotoFolder(bool& aside) {
-  aside = false;
+// How a picture ended, in both languages.
+struct Outcome {
+  const char *en, *de;
+};
+constexpr Outcome kFailed{"The picture couldn't be saved", "Das Bild konnte nicht gespeichert werden"};
+constexpr Outcome kSaved{"Picture saved", "Bild gespeichert"};
+constexpr Outcome kSavedAside{"Picture saved in the game's data folder", "Bild im Datenordner des Spiels gespeichert"};
+Outcome OutcomeText(bool ok, bool aside) { return !ok ? kFailed : aside ? kSavedAside : kSaved; }
+
+// Where a picture goes: the first of these that takes it. The second one isn't where the player looks for it.
+std::vector<std::filesystem::path> PhotoFolders() {
   const std::string root = REXCVAR_GET(user_data_root);
   if (!root.empty() && !REXCVAR_GET(started_by_launcher)) {
     // A run with its own data folder keeps its pictures there: a test never writes into the player's Pictures.
-    return std::filesystem::path(std::u8string(root.begin(), root.end())) / "Photos";
+    return {std::filesystem::path(std::u8string(root.begin(), root.end())) / "Photos"};
   }
-  if (const std::filesystem::path pictures = PicturesFolder(); !pictures.empty()) {
-    const std::filesystem::path folder =
-        pictures / "Skylanders" / std::filesystem::path(std::u8string(g_game.name.begin(), g_game.name.end()));
-    if (MakeFolder(folder)) return folder;
+  std::filesystem::path folder = PicturesFolder();
+  if (!folder.empty()) {
+    folder = folder / "Skylanders" / std::filesystem::path(std::u8string(g_game.name.begin(), g_game.name.end()));
   }
-  aside = true;
-  return SharedUserDataRoot() / "Photos";
+  return {folder, SharedUserDataRoot() / "Photos"};
 }
 
 // Takes the picture on the screen (the game's, without this display) and writes it on a thread of its own. UI thread.
@@ -127,14 +136,15 @@ void TakePhoto() {
   if (!g_open.load() || g_frames.load() < kFramesBeforePicture) return;
   {
     std::lock_guard lock(g_saving->mutex);
-    if (g_saving->running >= kMaxSaving) return;
+    if (g_saving->running >= kMaxSaving) {
+      g_saving->busy = true;
+      return;
+    }
     ++g_saving->running;
   }
   int width = 0, height = 0;
   std::vector<uint8_t> rgba;
   const bool have = CaptureGamePicture(width, height, rgba);
-  bool aside = false;
-  const std::filesystem::path folder = have ? PhotoFolder(aside) : std::filesystem::path();
   std::tm when{};
   const std::time_t now = std::time(nullptr);
 #if defined(_WIN32)
@@ -143,17 +153,28 @@ void TakePhoto() {
   localtime_r(&now, &when);
 #endif
   const std::string name = portal::PhotoFileName(g_game.name, CurrentLevelName(), when);
-  std::thread([saving = g_saving, have, aside, folder, name, width, height, rgba = std::move(rgba)] {
-    bool ok = false;
-    if (have && MakeFolder(folder)) {
-      const std::filesystem::path path = portal::FreePhotoPath(folder, name);
-      ok = !path.empty() && WritePng(path, width, height, rgba.data());
+  std::thread([saving = g_saving, have, folders = PhotoFolders(), name, width, height, rgba = std::move(rgba)] {
+    int where = -1;
+    try {
+      if (have) {
+        where = portal::SavePhoto(folders, name, [&](const std::filesystem::path& path) {
+          return WritePng(path, width, height, rgba.data());
+        });
+      }
+      if (where >= 0) portal::RemoveUnfinishedPhotos(folders[size_t(where)]);
+    } catch (const std::exception&) {
+      // No memory for the second copy of a very large picture, say: the game goes on, and the player reads that it failed.
     }
+    const bool ok = where >= 0, aside = where > 0;
     // No folder and no file name in the log: the folder holds the player's name.
     if (ok) {
       REXLOG_INFO("Photo mode: picture saved ({} x {}){}", width, height, aside ? ", in the game's data folder" : "");
     } else {
       REXLOG_WARN("Photo mode: the picture couldn't be {}", have ? "written" : "taken");
+    }
+    if (!g_open.load()) {  // left meanwhile: the game's message line says how it ended
+      const Outcome text = OutcomeText(ok, aside);
+      PostPortalToast(text.en, text.de);
     }
     std::lock_guard lock(saving->mutex);
     --saving->running;
@@ -238,6 +259,7 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
     {
       std::lock_guard lock(g_saving->mutex);
       g_saving->done = 0;
+      g_saving->busy = false;
     }
     g_frames.store(0);
     g_end_why.store(nullptr);
@@ -262,16 +284,21 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
     if (done_) return;
     if (const char* why = g_end_why.exchange(nullptr)) {
       REXLOG_WARN("Photo mode: ends ({})", why);
-      ShowPortalToast(Tr("The photo mode doesn't work here", "Der Fotomodus geht hier nicht"));
+      ShowPortalToast(g_end_not_now.load() ? NotNowText() : NotHereText());
       return Close();
     }
     if (Online()) {
       REXLOG_INFO("Photo mode: ends, a friend plays along");
       return Close();
     }
-    // The game draws no frame of a level: a load began in the same moment, say.
-    if (g_frames.load() == 0 && Clock::now() - opened_ > std::chrono::seconds(3)) {
-      REXLOG_WARN("Photo mode: ends, the game draws no scene");
+    // The game draws no frame of the level (any more), a load began in the same moment, say, or it is in another level by
+    // now. Its time has to run then, or it would never get on.
+    const auto now = Clock::now();
+    const float since = std::chrono::duration<float>(now - std::exchange(last_look_, now)).count();
+    const bool elsewhere = dev::LevelVisits() != level_visits_;
+    if (stall_.Stopped(g_frames.load(), since) || elsewhere) {
+      REXLOG_WARN("Photo mode: ends, the game draws {}", elsewhere ? "another level" : "no scene");
+      ShowPortalToast(NotHereText());
       return Close();
     }
     SetScale(io.DisplaySize.y / 1080.0f);
@@ -384,9 +411,13 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
       if (g_saving->done > 0) {
         g_saving->done = 0;
         saved_at_ = Clock::now();
-        saved_ = !g_saving->ok     ? Tr("The picture couldn't be saved", "Das Bild konnte nicht gespeichert werden")
-                 : g_saving->aside ? Tr("Picture saved in the game's data folder", "Bild im Datenordner des Spiels gespeichert")
-                                   : Tr("Picture saved", "Bild gespeichert");
+        const Outcome text = OutcomeText(g_saving->ok, g_saving->aside);
+        saved_ = Tr(text.en, text.de);
+      }
+      if (std::exchange(g_saving->busy, false)) {
+        saved_at_ = Clock::now();
+        saved_ = Tr("One moment, the last pictures are still being saved",
+                    "Einen Moment, die letzten Bilder werden noch gespeichert");
       }
     }
     const float age = std::chrono::duration<float>(Clock::now() - saved_at_).count();
@@ -401,6 +432,7 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
   }
 
   void HandleInput(ImGuiIO& io) {
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) return Close();  // always, whatever a controller does
     portal::PhotoInput in;
     bool take = false, hide = false, reset = false, leave = false, pad_used = false, held = false;
     // Every controller here steers: with several players, whoever wants to.
@@ -421,8 +453,8 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
       const uint16_t fresh = uint16_t(buttons & ~before);
       before = buttons;
       const bool busy = buttons != 0 || std::any_of(std::begin(moves), std::end(moves), [](float v) { return v != 0; });
-      held |= busy;
-      if (waiting_for_release_) continue;
+      held |= buttons != 0;
+      if (!release_.done) continue;
       pad_used |= busy;
       in.side += moves[0];
       in.ahead += moves[1];
@@ -437,8 +469,9 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
       leave |= (fresh & rex::input::X_INPUT_GAMEPAD_B) != 0;
     }
     // The press that opened it (A on the settings' row) is let go first.
-    if (waiting_for_release_) {
-      if (!held && !ImGui::IsKeyDown(ImGuiKey_Enter)) waiting_for_release_ = false;
+    if (!release_.done) {
+      release_.Waits(held || ImGui::IsKeyDown(ImGuiKey_Enter),
+                     std::chrono::duration<float>(Clock::now() - opened_).count());
       return;
     }
     auto key = [](ImGuiKey k) { return ImGui::IsKeyDown(k) ? 1.0f : 0.0f; };
@@ -451,7 +484,7 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
     keys.tilt = key(ImGuiKey_E) - key(ImGuiKey_Q);
     keys.rise = key(ImGuiKey_Space) - key(ImGuiKey_C);
     const bool key_take = ImGui::IsKeyPressed(ImGuiKey_Enter, false), key_hide = ImGui::IsKeyPressed(ImGuiKey_H, false),
-               key_reset = ImGui::IsKeyPressed(ImGuiKey_R, false), key_leave = ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+               key_reset = ImGui::IsKeyPressed(ImGuiKey_R, false);
     const bool keys_used = keys.side != 0 || keys.ahead != 0 || keys.turn_x != 0 || keys.turn_y != 0 || keys.zoom != 0 ||
                            keys.tilt != 0 || keys.rise != 0 || io.MouseWheel != 0 || key_take || key_hide || key_reset;
     if (mouse_.TakeMoved() || keys_used) {
@@ -475,18 +508,20 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
     if (hide || key_hide) hidden_ = !hidden_;
     // Not from inside the drawing: reading the picture back waits for the graphics.
     if ((take || key_take) && g_app_context) g_app_context->CallInUIThreadDeferred(TakePhoto);
-    if (leave || key_leave) Close();
+    if (leave) Close();
   }
 
   std::function<void()> on_done_;
   MouseHold mouse_;
   bool done_ = false;
   bool first_frame_ = true;
-  bool waiting_for_release_ = true;
+  portal::PhotoRelease release_;
+  portal::PhotoStall stall_;
   bool hidden_ = false;
   const char* saved_ = nullptr;
   Clock::time_point saved_at_{};
-  Clock::time_point opened_ = Clock::now();
+  Clock::time_point opened_ = Clock::now(), last_look_ = opened_;
+  const uint32_t level_visits_ = dev::LevelVisits();
   std::unordered_map<uint64_t, uint16_t> pads_;  // by device: the buttons as last read
 };
 
@@ -501,9 +536,7 @@ void OpenPhotoMode() {
     return;
   }
   if (!g_game.in_play || !g_game.in_play()) {
-    ShowPortalToast(Tr("The photo mode works while you play: in a level or the hub, not in a talk or a menu",
-                       "Der Fotomodus geht, w\xC3\xA4hrend du spielst: im Level oder in der Oberwelt, nicht in einem "
-                       "Gespr\xC3\xA4" "ch oder Men\xC3\xBC"));
+    ShowPortalToast(NotNowText());
     return;
   }
   g_dialog = std::make_unique<PhotoModeDialog>(g_drawer, [] {
@@ -540,6 +573,18 @@ void ShutdownPhotoMode() {
   g_dialog.reset();
   g_window = nullptr;
   g_drawer = nullptr;
+}
+
+bool FinishPhotos(std::chrono::milliseconds limit) {
+  const auto until = Clock::now() + limit;
+  for (;;) {
+    {
+      std::lock_guard lock(g_saving->mutex);
+      if (g_saving->running == 0) return true;
+    }
+    if (Clock::now() >= until) return false;
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
 }
 
 Setting PhotoModeSetting() {
@@ -584,13 +629,16 @@ portal::PhotoPose PhotoCameraFrame(const portal::PhotoPose& game, portal::PhotoV
     if (reset) g_camera.Reset();
     const float dt = std::chrono::duration<float>(now - g_last_step).count();
     g_last_step = now;
-    g_camera.Step(input, dt, REXCVAR_GET(photo_mode_walls) ? walls : portal::PhotoWalls{});
+    g_camera.Step(input, dt, walls);
     g_zoom = g_camera.Zoom();
     g_frames.fetch_add(1);
     return g_camera.Pose();
   }
 }
 
-void EndPhotoMode(const char* why) { g_end_why.store(why); }
+void EndPhotoMode(const char* why, bool not_now) {
+  g_end_not_now.store(not_now);
+  g_end_why.store(why);
+}
 
 }  // namespace skylanders

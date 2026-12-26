@@ -18,12 +18,14 @@
 //   - where it hands its camera to the renderer, once a frame while PhotoModeOpen(): stop its time, call
 //     PhotoCameraFrame with its own camera and draw with the camera that comes back;
 //   - leave out its display (health bars, prompts) while PhotoModeOpen();
-//   - as soon as PhotoModeOpen() is false again: let its time run, and draw with its own camera.
+//   - as soon as PhotoModeOpen() is false again: let its time run, and draw with its own camera. The time not only from the
+//     camera's hook: that one may never come again (its level goes away). The mode closes by itself then.
 //
 // The pictures are what the game drew, without this display, as PNG files in <Pictures>\Skylanders\<game>. A game started
 // with its own data folder (--user_data_root, a test run) keeps them there in Photos; one started by the launcher with a
 // profile's folder uses the Pictures folder all the same.
 
+#include <chrono>
 #include <functional>
 #include <string>
 
@@ -41,7 +43,8 @@ struct Setting;
 
 struct PhotoGame {
   std::string name;  // "Spyro's Adventure": the pictures' folder and the start of their names
-  // Whether a level or the hub plays now, with a player in it and no talk, cutscene, menu or load. UI thread, cheap.
+  // Whether a level or the hub plays now, with a player in it and no talk, cutscene, menu or load. UI thread, cheap. What a
+  // game can only see on its own thread it says right after, with EndPhotoMode.
   std::function<bool()> in_play;
 };
 
@@ -51,6 +54,8 @@ void RegisterPhotoMode(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContext
                        PhotoGame game);
 // Closes it; call from ReXApp::OnShutdown.
 void ShutdownPhotoMode();
+// Waits for the pictures being written, at most `limit`; false when one isn't done. Before the program ends (closing.cpp).
+bool FinishPhotos(std::chrono::milliseconds limit);
 
 // The settings menu's row that opens it.
 Setting PhotoModeSetting();
@@ -66,7 +71,8 @@ bool PhotoModeOpen();
 portal::PhotoPose PhotoCameraFrame(const portal::PhotoPose& game, portal::PhotoVec middle,
                                    const portal::PhotoWalls& walls);
 
-// The game can't go on with it (`why` for the log): it closes. Any thread.
-void EndPhotoMode(const char* why);
+// The game can't go on with it (`why` for the log, a literal): it closes and says that it doesn't work here, or with
+// `not_now` that it is for playing and not for a talk or a menu. Any thread.
+void EndPhotoMode(const char* why, bool not_now = false);
 
 }  // namespace skylanders
