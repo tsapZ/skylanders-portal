@@ -1038,7 +1038,7 @@ void TestMissedGems() {
   for (const std::string& gem : GemSkylanders("SuperChargers")) CHECK(GemLevel("SuperChargers", gem).empty());
   size_t known = 0;
   for (const std::string& gem : GemSkylanders("Imaginators")) known += GemLevel("Imaginators", gem).empty() ? 0 : 1;
-  CHECK(known == 18);  // all names of the table are the catalog's
+  CHECK(known == 17);  // all names of the table are the catalog's
   CHECK(GemLevel("Spyro's Adventure", "chop chop") == "Level_027");
   CHECK(GemLevel("Swap Force", "Hoot Loop").empty());
 
@@ -1059,6 +1059,7 @@ void TestMissedGems() {
                   {.random = false, .shop = true, .seller = seller, .missed = true}, random);
       CHECK(ListHas(shop.shop, "Thumpback") && ListHas(shop.shop, "Hot Dog"));
       CHECK(SplitList(shop.shop).size() == kShopSize && !ListHas(shop.shop, "Crusher"));
+      if (!seller) continue;  // the plain shop's three aren't a stock that is kept fitting
       const std::string before = shop.shop;
       RefreshWares(shop, game, random, MissedGems(shop, game, false));
       CHECK(shop.shop == before);

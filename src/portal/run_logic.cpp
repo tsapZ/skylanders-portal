@@ -498,7 +498,7 @@ constexpr LevelGems kTrapTeamGems[] = {
     {"Level_301_The_Machine", {"Ka-Boom"}},
     {"Level_302_Chompywurm", {"Tuff Luck"}},
     {"Level_303_DOTA", {"Enigma", "Cobra Cadabra"}},
-    {"Level_304_Water_Wave", {"Lob-Star", "D\xC3\xA9" "j\xC3\xA0 Vu"}},
+    {"Level_304_Water_Wave", {"Lob-Star", "Deja Vu"}},
     {"Level_305_WilikinFactory", {"Fling Kong", "Head Rush"}},
     {"Level_306_Copter", {"Chopper"}},
     {"Level_307_clockworks", {"Thunderbolt", "Rocky Roll"}},
@@ -512,6 +512,7 @@ constexpr LevelGems kTrapTeamGems[] = {
     {"Level_316_PirateFortress", {"Gusto", "Wallop", "Bushwhack"}},
     {"Level_318_DOTAFortress", {"Torch", "Flip Wreck", "Tread Head"}},
     {"Level_319_Pyramid", {"Short Cut"}},
+    {"Level_320_ElementOfLight", {"Knight Light"}},
     {"Level_326_SciFi", {"Trail Blazer", "Gearshift"}},
 };
 constexpr LevelGems kImaginatorsGems[] = {
