@@ -11409,6 +11409,16 @@ static struct TiredCommand {
   }
 } g_tired_command;
 
+// For tests: `finished <level>` tells a run that the level was finished, as the games do at its end.
+static struct FinishedCommand {
+  FinishedCommand() {
+    dev::RegisterScriptCommand("finished", [](const std::string& args) {
+      const size_t from = args.find_first_not_of(' '), to = args.find_last_not_of(' ');
+      if (from != std::string::npos) LevelFinished(std::string_view(args).substr(from, to - from + 1));
+    });
+  }
+} g_finished_command;
+
 // For tests: `mouse <x> <y> [click]` moves the menus' mouse there (0 to 1 across the window) and clicks, without the real
 // one: only the menus see it. From a little beside it, so the menus take it as moved.
 static struct MouseCommand {
