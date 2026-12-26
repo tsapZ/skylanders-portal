@@ -265,7 +265,8 @@ struct Member {
 };
 
 // Each file's note, nullptr for one that has none. A file that was moved or renamed takes over the one of its old name: the
-// same toy, where no file is any more. Only one file does: when it was moved to one place and copied to another, both would
+// same toy, where no file is any more, or this very one (Windows still finds "Spyro.dump" under "spyro.dump"; taken for a
+// new figure, it would bring back gold that was spent). Only one file does: when it was moved to one place and copied to another, both would
 // else count what was spent. That a figure is left out goes for all its copies.
 std::vector<const SharedNotes::File*> NotesOf(const SharedNotes& notes, std::span<const Member> members, uint16_t character,
                                               const std::filesystem::path& figures_dir) {
@@ -281,7 +282,9 @@ std::vector<const SharedNotes::File*> NotesOf(const SharedNotes& notes, std::spa
   for (size_t i = 0; i < members.size(); ++i) {
     if (out[i]) continue;
     for (const auto& [key, file] : notes.files) {
-      if (!fits(file, members[i]) || (!file.left_out && taken.contains(&file)) || !IsGone(FileOf(key, figures_dir))) continue;
+      if (!fits(file, members[i]) || (!file.left_out && taken.contains(&file))) continue;
+      const std::filesystem::path old = FileOf(key, figures_dir);
+      if (!IsGone(old) && !SameFile(old, members[i].path)) continue;
       out[i] = &file;
       taken.insert(&file);
       break;
