@@ -699,7 +699,7 @@ int main() {
     CHECK(PlayerOfToy(kTop, {{kTop, kBottom}, {}}) == 0u);
     CHECK(InTheWay(kNone, {}).empty());
     CHECK(InTheWay(kNone, {kNone}) == std::vector<size_t>{0});
-    CHECK(InTheWay(kNone, {kTop, kBottom}) == std::vector<size_t>{0, 1});
+    CHECK((InTheWay(kNone, {kTop, kBottom}) == std::vector<size_t>{0, 1}));
     CHECK(InTheWay(kTop, {kNone}) == std::vector<size_t>{0});
     CHECK(InTheWay(kTop, {kBottom, kTop}) == std::vector<size_t>{1});
     CHECK(InTheWay(kTop, {kBottom}).empty());
