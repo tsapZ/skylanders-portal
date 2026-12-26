@@ -254,7 +254,7 @@ void AddButtonPromptsSetting(SettingsPage& page, std::string_view game) {
   Setting s{"button_prompts", "Button icons", "Tastensymbole",
             "Which buttons the game shows in its hints.\n"
             "Automatic: those of the controller you used last. PlayStation and Nintendo controllers get their own "
-            "icons, all others, and any through Steam Input, show Xbox.\n"
+            "icons. All others, and any through Steam Input, show Xbox.\n"
             "Nintendo: by position, the bottom button is B.\n"
             "\n"
             "With Vulkan the game keeps its own icons. The PlayStation icons are by Laytonator2.",

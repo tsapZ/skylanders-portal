@@ -745,10 +745,10 @@ Setting AchievementsSetting() {
   s.de = "Erfolge";
   // The Soul Gem page is only in the games that leave the Soul Gem list (CacheSoulGems; not Giants yet, code review
   // 2026-12-08); the help says so instead of promising it everywhere.
-  s.help_en = "Every achievement of the game, the unlocked ones first (also with F7). In the games that list them, Y "
-              "there shows the Soul Gems your saves hold.";
-  s.help_de = "Alle Erfolge des Spiels, die freigeschalteten zuerst (auch mit F7). In den Spielen, die sie auflisten, "
-              "zeigt Y dort die Seelensteine deiner Spielst\xC3\xA4nde.";
+  s.help_en = "Every achievement of the game, the unlocked ones first (also with F7). In most games, Y there also shows "
+              "the Soul Gems in your saves.";
+  s.help_de = "Alle Erfolge des Spiels, die freigeschalteten zuerst (auch mit F7). In den meisten Spielen zeigt Y dort "
+              "auch die Seelensteine deiner Spielst\xC3\xA4nde.";
   s.action = [] { ToggleAchievementsMenu(); };
   return s;
 }
@@ -862,12 +862,12 @@ Setting CheatsPauseAchievementsSetting() {
   Setting setting{"cheats_pause_achievements", "No achievements with cheats", "Keine Erfolge mit Cheats",
                   "On: while a cheat is on, achievements don't unlock.\n"
                   "Off: they unlock with cheats too.\n"
-                  "A figure on the portal that was changed in the figure editor counts as a cheat.\n"
+                  "An edited figure on the portal counts as a cheat too (hat and nickname don't).\n"
                   "\n"
                   "Your achievements are only on this PC either way.",
                   "An: Solange ein Cheat an ist, werden keine Erfolge freigeschaltet.\n"
                   "Aus: Sie werden auch mit Cheats freigeschaltet.\n"
-                  "Eine Figur auf dem Portal, die im Figuren-Editor ge\xC3\xA4ndert wurde, z\xC3\xA4hlt als Cheat.\n"
+                  "Eine bearbeitete Figur auf dem Portal z\xC3\xA4hlt als Cheat (Hut und Spitzname nicht).\n"
                   "\n"
                   "Deine Erfolge bleiben so oder so nur auf diesem PC."};
   setting.shown_by = "show_cheats";

@@ -209,7 +209,7 @@ int main() {
     CHECK(other_build.status == XexCheck::Mismatch);
     CHECK(other_build.other_build);
     const std::string other_msg = skylanders::xex::DescribeXexProblem(fc, other_build, built_from_a, "Skylanders: Test");
-    CHECK(other_msg.find("another build") != std::string::npos);
+    CHECK(other_msg.find("another edition") != std::string::npos);
     CHECK(other_msg.find("title 41560911") != std::string::npos);
     // built from c: a and b (listed, same code as each other) are the other build now
     const std::string built_from_c = hash_a + "," + *pin + "," + pin_c + ", code=" + pin_c;

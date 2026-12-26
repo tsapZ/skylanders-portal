@@ -104,7 +104,7 @@ constexpr int kMaxSaving = 2;  // a picture at 4x is 60 MB until it is packed
 bool Online() { return rex::system::system_link::enabled() || CoopGuestsHere() > 0; }
 
 const char* NotNowText() {
-  return Tr("The photo mode works while you play: in a level or the hub, not in a talk or a menu",
+  return Tr("The photo mode works in a level or the hub, not in dialogues or menus",
             "Der Fotomodus geht, w\xC3\xA4hrend du spielst: im Level oder in der Oberwelt, nicht in einem "
             "Gespr\xC3\xA4" "ch oder Men\xC3\xBC");
 }

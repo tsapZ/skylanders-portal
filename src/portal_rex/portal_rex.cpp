@@ -1146,7 +1146,7 @@ void SettleUpdateFolder(std::filesystem::path& user_data_root, std::filesystem::
     if (!copy.ok) {
       g_data_folder_problem = "Could not copy your saves from " + Utf8Path(from) + " to " + Utf8Path(target) +
                               ", the title update's own folder (" + copy.error +
-                              ").\nFree some space or fix the folder's rights, then start the game again.";
+                              ").\nFree some space or allow writing to that folder, then start again.";
       g_shared_user_data_root = target;
       return;
     }

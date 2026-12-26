@@ -464,12 +464,12 @@ SettingsPage ControllerPage() {
     s.help_en = "Xbox: buttons by position, the bottom one confirms (as on an Xbox controller).\n"
                 "Nintendo: on a Nintendo controller, buttons by their labels: the right one (A) confirms, the "
                 "bottom one (B) goes back, in the game and in these menus. Other controllers stay as they are.\n"
-                "The Nintendo button pictures follow when the game starts again.";
+                "The Nintendo button icons follow when the game starts again.";
     s.help_de = "Xbox: die Tasten nach ihrer Lage, die untere best\xC3\xA4tigt (wie auf einem Xbox-Controller).\n"
                 "Nintendo: auf einem Nintendo-Controller die Tasten nach ihrer Beschriftung: Die rechte (A) "
                 "best\xC3\xA4tigt, die untere (B) geht zur\xC3\xBC" "ck, im Spiel und in diesen Men\xC3\xBCs. Andere "
                 "Controller bleiben, wie sie sind.\n"
-                "Die Nintendo-Tastenbilder folgen beim n\xC3\xA4" "chsten Spielstart.";
+                "Die Nintendo-Symbole folgen beim n\xC3\xA4" "chsten Spielstart.";
     s.options = {{"xbox", "Xbox", "Xbox"}, {"nintendo", "Nintendo", "Nintendo"}};
     page.settings.push_back(std::move(s));
   }
@@ -2154,7 +2154,7 @@ void AddQuitSettings(SettingsPage& page) {
       "die letzten drei mit.\n"
       "\n"
       "Bericht (Einstellungen und Logs dieses Spiels) und Bilder landen auf deinem Desktop. Von allein wird nichts verschickt: "
-      "H\xC3\xA4ng sie auf Discord oder an dein GitHub-Issue an.";
+      "H\xC3\xA4ng sie an deinen Discord- oder GitHub-Beitrag.";
   report.action = [] { OpenProblemNote(); };
   Setting quit;
   quit.en = "Quit the game";
@@ -2199,10 +2199,10 @@ void AddQuitSettings(SettingsPage& page) {
     plain.en = "Try the plain picture";
     plain.de = "Schlichtes Bild testen";
     plain.help_en = "For a picture that looks wrong. Restarts the game once without everything that makes it look better than "
-                    "on the Xbox 360. Go back to the place and look: is it right now?\n"
+                    "on the Xbox 360. Go back to the place: does it look right there?\n"
                     "\n"
                     "Write that into your report, it tells me where to look. Your settings stay as they are, and the next "
-                    "start is as always.";
+                    "start is as usual.";
     plain.help_de = "F\xC3\xBCr ein Bild, das falsch aussieht. Startet das Spiel einmal ohne alles, was es sch\xC3\xB6ner macht "
                     "als auf der Xbox 360. Geh zur selben Stelle und schau: Stimmt das Bild jetzt?\n"
                     "\n"

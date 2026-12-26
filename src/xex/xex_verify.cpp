@@ -231,21 +231,21 @@ std::string DescribeXexProblem(const std::filesystem::path& xex, const XexCheckR
                "Aus dem Quellcode mit dieser Disc gebaut l\xC3\xA4uft sie (docs/development.md).";
       }
       if (result.other_build && !result.sibling_exe.empty()) {
-        return "This " + std::string(game) + " disc is another build of the game (" + result.header +
+        return "This " + std::string(game) + " disc is another edition of the game (" + result.header +
                "). It runs with " + result.sibling_exe + ", which belongs next to this game's exe but isn't "
                "there.\nRun the setup again, or update the game in Core of Light.";
       }
       if (result.other_build) {
-        return "This " + std::string(game) + " disc is another build of the game (" + result.header +
-               "): its code isn't the code this download was made from, so it can't run it.\n"
-               "The port built from source with this disc runs it (docs/development.md).";
+        return "This " + std::string(game) + " disc is another edition of the game (" + result.header +
+               "). This download was made from another one and can't run it.\nBuilt from source with this disc, the game "
+               "runs (docs/development.md).";
       }
       size_t count = 0;
       const std::string hashes = ExpectedHashes(expected_sha256, count);
       std::string text =
           german ? "default.xex ist keine Fassung, die hier l\xC3\xA4uft.\nErwartet, SHA-256" + std::string(count == 1 ? ": " : " (eine davon): ") +
                        hashes + "\nGefunden, SHA-256: " + result.actual_sha256
-                 : "default.xex is not a supported build.\nExpected SHA-256" + std::string(count == 1 ? ": " : " (one of): ") +
+                 : "This default.xex doesn't run here.\nExpected SHA-256" + std::string(count == 1 ? ": " : " (one of): ") +
                        hashes + "\nFound SHA-256:    " + result.actual_sha256;
       if (!result.header.empty() && german) {
         text += "\nGefunden: " + result.header + "\nDas ist nicht der Code der unterst\xC3\xBCtzten Disc, deshalb l\xC3\xA4uft das Spiel damit nicht.";
