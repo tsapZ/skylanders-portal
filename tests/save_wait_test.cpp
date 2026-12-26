@@ -18,6 +18,17 @@ End Once(SaveWait& wait, Figure figure, Ms at) { return wait.Step(std::vector<Fi
 }  // namespace
 
 int main() {
+  // Whether any figure still has something: the bridge keeps a real toy back then.
+  {
+    FigureSaves saves;
+    CHECK(!saves.AnyUnsaved());
+    saves.Report(7, false);
+    CHECK(!saves.AnyUnsaved());
+    saves.Report(8, true);
+    CHECK(saves.AnyUnsaved());
+    saves.Report(8, false);
+    CHECK(!saves.AnyUnsaved());
+  }
   // Nothing waits and no block came just now: at once, at the first look.
   {
     SaveWait wait(kStart);

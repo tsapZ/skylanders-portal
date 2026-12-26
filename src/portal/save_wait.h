@@ -30,6 +30,8 @@ class FigureSaves {
     uint64_t reports = 0;   // grows with every report
   };
   State Of(uint32_t uid) const;
+  // Whether any figure had something unwritten when the game last reported it. Any thread.
+  bool AnyUnsaved() const;
   // Asks the game to write (Report answers true from now on), or no longer. Any thread.
   void WriteNow(uint32_t uid, bool now);
 

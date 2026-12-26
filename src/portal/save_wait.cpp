@@ -45,6 +45,13 @@ FigureSaves::State FigureSaves::Of(uint32_t uid) const {
   return {};
 }
 
+bool FigureSaves::AnyUnsaved() const {
+  for (const Entry& e : entries_) {
+    if (e.unsaved.load(std::memory_order_relaxed)) return true;
+  }
+  return false;
+}
+
 void FigureSaves::WriteNow(uint32_t uid, bool now) {
   if (!uid) return;
   std::lock_guard<std::mutex> lock(taking_);
