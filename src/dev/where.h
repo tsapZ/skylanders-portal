@@ -24,8 +24,14 @@ std::string PlaceText();
 std::string CurrentLevel();
 
 // How often a level began so far: goes up when a report names another level than the last one with a name, so coming back
-// to a level is seen although its name is the same. A level started again without another one in between isn't. Any thread.
+// to a level is seen although its name is the same, and when the game says that the level starts again. Any thread.
 uint32_t LevelVisits();
+
+// The same level begins once more: started again from the pause menu or after everybody fell, also at its checkpoint, or
+// left for a title that reports no level. No report shows that, so the game tells it, once for each start, with a word on
+// how it knows (for the log). A respawn, a swap or a join is no start. The next "Where:" line comes as in a new level.
+// From the thread that calls ReportPlace. Nothing before the first level.
+void LevelStartedAgain(const char* why);
 
 // Whether the last report had player 1 in a level (not the title, its menus or a load). Any thread, cheap (the
 // co-op guest's pad stays mute without it: portal_menu_input.cpp).
