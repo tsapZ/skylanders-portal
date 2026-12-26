@@ -11640,8 +11640,8 @@ bool RoomFor(const portal::RealToy& toy) {
     const ToyRoom& room = it->second;
     const bool over = room.menu ? !g_menu || g_menu->RoomMade() : room.made && Clock::now() - *room.made >= kRoomPause;
     const auto waited = g_game_time.At(Clock::now()) - room.since;
-    if (!over && waited < portal::SaveWait::kLongest + std::chrono::seconds(2)) return false;
     if (const auto owner = g_toy_owners.find(uid); owner != g_toy_owners.end()) owner->second.at = Clock::now();
+    if (!over && waited < portal::SaveWait::kLongest + std::chrono::seconds(2)) return false;
     g_toy_rooms.erase(it);
     return true;
   }
@@ -11659,7 +11659,10 @@ bool RoomFor(const portal::RealToy& toy) {
   auto wait = [&](uint32_t user, bool menu) {
     g_toy_rooms[placing] = ToyRoom{user, menu, std::nullopt, g_game_time.At(Clock::now())};
     g_toy_owners[uid] = ToyOwner{user, half, Clock::now()};
+  };
+  auto tell = [&](uint32_t user) {
     REXLOG_INFO("Portal menu: {} on the real portal waits for player {}'s Skylander to go off", sky->name, user + 1);
+    return false;
   };
   // Right before a Skylander goes off for the toy: false when the toy is gone again, then it stays on.
   auto made = [placing] {
@@ -11677,7 +11680,7 @@ bool RoomFor(const portal::RealToy& toy) {
     AfterSave(slots, "the one before the toy asked for", [user = *wished, slots, uids = UidsOn(slots), made] {
       if (made() && UidsOn(slots) == uids) GuestFiguresStayOff(LiftPlayer(user));
     });
-    return false;
+    return tell(*wished);
   }
   std::optional<uint32_t> owner;
   if (run::AnyRule()) owner = RealToyGate().PlayerOf(uid);
@@ -11687,7 +11690,7 @@ bool RoomFor(const portal::RealToy& toy) {
       g_toy_owners[uid] = ToyOwner{*owner, half, Clock::now()};
       if (g_menu->RoomMade()) return true;
       wait(*owner, true);
-      return false;
+      return tell(*owner);
     }
   }
   if (half == SwapperHalf::kNone) {
@@ -11701,7 +11704,7 @@ bool RoomFor(const portal::RealToy& toy) {
   if (!owner) owner = portal::PlayerOfToy(half, FiguresOfPlayers());
   if (!owner) return true;
   wait(*owner, false);
-  if (SameHalfGoes(*owner, -1, half, made)) return false;
+  if (SameHalfGoes(*owner, -1, half, made)) return tell(*owner);
   g_toy_rooms.erase(placing);  // nothing in its place
   return true;
 }
