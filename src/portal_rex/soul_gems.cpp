@@ -120,7 +120,22 @@ void NoteSlot(const std::filesystem::path& slot, std::span<const uint8_t> data) 
   g_cache.current = true;
 }
 
+StarsInFile g_stars_in = nullptr;  // set before the watcher's thread starts
+std::atomic<void (*)(std::vector<portal::run::LevelStars>)> g_stars_saved{nullptr};
+
+void NoteStars(std::span<const uint8_t> data) {
+  const auto saved = g_stars_saved.load(std::memory_order_acquire);
+  if (!g_stars_in || !saved) return;
+  if (std::vector<portal::run::LevelStars> stars = g_stars_in(data); !stars.empty()) saved(std::move(stars));
+}
+
 }  // namespace
+
+void WatchStarSaves(StarsInFile in_save) { g_stars_in = in_save; }
+
+void OnStarsSaved(void (*saved)(std::vector<portal::run::LevelStars> stars)) {
+  g_stars_saved.store(saved, std::memory_order_release);
+}
 
 void CacheSoulGems(std::filesystem::path file, std::vector<std::string> all, SoulGemsInFile in_save) {
   g_cache.file = std::move(file);
@@ -144,7 +159,7 @@ void WatchSoulGemSaves(std::vector<std::filesystem::path> (*slots)(),
                        std::vector<std::string> (*finds)(std::span<const uint8_t> before,
                                                          std::span<const uint8_t> after),
                        bool (*valid)(std::span<const uint8_t> slot)) {
-  if (!slots || !finds) return;
+  if (!slots || (!finds && !g_stars_in)) return;
   std::thread([slots, finds, valid] {
     struct Slot {
       std::filesystem::file_time_type time{};     // of the bytes in `data`
@@ -199,10 +214,11 @@ void WatchSoulGemSaves(std::vector<std::filesystem::path> (*slots)(),
           s.pending = false;
           continue;
         }
-        if (s.based) {
+        if (s.based && finds) {
           for (const std::string& name : finds(s.data, now)) Found(name, "save", true);
         }
         NoteSlot(path, now);
+        NoteStars(now);
         s.data = std::move(now);
         s.time = time;
         s.pending = false;

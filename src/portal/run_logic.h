@@ -173,6 +173,22 @@ struct StarGain {
 // turned on later doesn't pay for the past. What the level itself brings (FinishLevel) comes first.
 StarGain TakeStars(RunState& state, std::string_view game, std::string_view level, uint32_t stars, uint32_t all,
                    const StarRules& rules, const Random& random);
+// What a slot save says about a level (portal/save_stars.h); the levels without a star aren't listed.
+struct LevelStars {
+  std::string level;
+  uint32_t stars = 0, all = 0;
+};
+// What a save brought: the new stars of the levels finished in this run, all levels together.
+struct SavedStars {
+  uint32_t fresh = 0;
+  uint32_t coins = 0;
+  std::vector<std::string> back;  // who came back
+  bool more = false;              // one more to choose
+};
+// TakeStars for every level of `save` that is finished in this run; the others wait until they are. A run that has finished
+// more than one level of the game and no star yet is older than the stars: what the save has is noted and brings nothing.
+SavedStars TakeSavedStars(RunState& state, std::string_view game, const std::vector<LevelStars>& save, const StarRules& rules,
+                          const Random& random);
 // A fallen Skylander is back in the run, with every version and in every game; false when `name` didn't fall.
 bool ComeBack(RunState& state, std::string_view name);
 

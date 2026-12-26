@@ -238,6 +238,9 @@ bool GemWaits();
 // `stars` and `all_stars`: the stars the level has now and all it can have, one bit each (logic::TakeStars); also for a level
 // finished before. One who came back for them is among the names.
 std::vector<std::string> LevelFinished(std::string_view level, uint32_t stars, uint32_t all_stars, bool german);
+// The stars the slot save just written has (portal/save_stars.h): the new ones of the levels finished in this run. They are kept for a
+// level the run counts only later. Nothing while the star rules aren't offered (run_stars_offered). Writes the run file. UI thread.
+portal::run::SavedStars StarsSaved(std::vector<portal::run::LevelStars> stars);
 // The level LevelFinished counted last brought nobody, and only Soul Gems will from now on (no choice, no shop). UI thread.
 bool OnlyGemsBring();
 // The coins the last call of LevelFinished brought. UI thread.

@@ -169,6 +169,9 @@ std::string StartText(const PageState& state, bool german);
 // A level brought nothing but Light Shards.
 // `shop_open`: the shop isn't always there, and is now.
 std::string LevelShardsText(uint32_t brought, uint32_t now, bool shop_open, bool german);
+// The new stars a save brought: how many, what they gave (`brought` Light Shards, `now` in all) and who came back. "" when they
+// brought nothing.
+std::string NewStarsText(uint32_t stars, uint32_t brought, uint32_t now, const std::vector<std::string>& back, bool german);
 // The shop's page while it isn't there; `levels`: ShopOpensIn, above 0.
 std::string ShopClosedText(uint32_t levels, bool german);
 // "You have 75 Light Shards."

@@ -253,6 +253,11 @@ void TestMessages() {
   CHECK(!Has(NewRunText(State(kGemRun, "SuperChargers"), false), "new save"));  // one file for all its saves
 
   CHECK(LevelShardsText(25, 75, false, false) == "Level finished: 25 Light Shards for you, now you have 75.");
+  CHECK(NewStarsText(1, 10, 85, {}, false) == "One new star: 10 Light Shards for you, now you have 85.");
+  CHECK(NewStarsText(3, 50, 125, {"Eruptor"}, false) ==
+        "3 new stars: 50 Light Shards for you, now you have 125. Eruptor is back.");
+  CHECK(NewStarsText(2, 0, 0, {"Eruptor"}, true) == "2 neue Sterne. Eruptor ist wieder da.");
+  CHECK(NewStarsText(3, 0, 40, {}, true).empty());
   CHECK(ShardsText(1, false) == "You have 1 Light Shard." && ShardsText(50, true) == "Du hast 50 Lichtsplitter.");
 
   LockedWays ways;

@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "portal/save_stars.h"
 #include "portal/vv_save.h"
 #include "test_util.h"
 
@@ -200,6 +201,15 @@ constexpr uint32_t kNone = 0xFFFFFFFF;
 }  // namespace
 
 int main() {
+  // The stars' mask of a zone (portal/save_stars.h), here in the field Build fills: 7 at most, a side quest of SuperChargers 1.
+  for (const bool inline_state : {false, true}) {
+    const auto stars = skylanders::portal::ZoneStars(
+        Build(inline_state, {{"nat1/nat1", 3}, {"quest1/quest1", 7}, {"nat2/nat2", kNone}, {"nat3/nat3", 0}}, !inline_state),
+        inline_state ? 3 : 2);
+    REQUIRE_OR_RETURN(stars.size() == 2);
+    CHECK(stars[0].level == "nat1" && stars[0].stars == 3 && stars[0].all == 7);
+    CHECK(stars[1].level == "quest1" && stars[1].stars == 1 && stars[1].all == 1);
+  }
   for (const bool inline_state : {false, true}) {
     const size_t slot = inline_state ? 3 : 2;
     const auto before = Build(inline_state, {{"intro/intro", 1}, {"intro1/intro1", kNone}, {"nat1/nat1", kNone}},

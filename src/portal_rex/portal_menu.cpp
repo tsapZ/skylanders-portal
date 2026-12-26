@@ -12425,24 +12425,36 @@ void LevelFinished(std::string_view level, uint32_t stars, uint32_t all_stars) {
     // A choice waits (this level's, or one put off): said again after every level.
     const bool choose = !run::CurrentChoices().offer.empty();
     if (freed.empty()) {
-      if (choose) ShowToast(T(Text::kRunChooseSoon), 5.0f);
-      else if (run::OnlyGemsBring()) ShowToast(T(Text::kRunOnlyGems), 5.0f);
+      if (choose) ShowToast(T(Text::kRunChooseSoon), 5.0f, true);
+      else if (run::OnlyGemsBring()) ShowToast(T(Text::kRunOnlyGems), 5.0f, true);
       else if (const uint32_t brought = run::LevelCoins()) {
         const bool opened = REXCVAR_GET(run_shop_every) > 1 && run::ShopOpen();
-        ShowToast(run_way_text::LevelShardsText(brought, run::CurrentChoices().coins, opened, German()), 5.0f);
+        ShowToast(run_way_text::LevelShardsText(brought, run::CurrentChoices().coins, opened, German()), 5.0f, true);
       }
       return;
     }
     const std::string names = run_way_text::NameList(freed, German());
     char line[512];
     std::snprintf(line, sizeof(line), T(Text::kLevelFreed), names.c_str());
-    ShowToast(choose ? std::string(line) + "\n" + T(Text::kRunChooseSoon) : std::string(line), 5.0f);
+    ShowToast(choose ? std::string(line) + "\n" + T(Text::kRunChooseSoon) : std::string(line), 5.0f, true);
+  });
+}
+
+// The slot was saved with these stars (soul_gems.h): the new ones of the run's levels, behind the level's own message.
+void RunStarsSaved(std::vector<portal::run::LevelStars> stars) {
+  if (!g_app_context) return;
+  g_app_context->CallInUIThread([stars = std::move(stars)]() mutable {
+    const portal::run::SavedStars got = run::StarsSaved(std::move(stars));
+    std::string text = run_way_text::NewStarsText(got.fresh, got.coins, run::CurrentChoices().coins, got.back, German());
+    if (got.more) text += (text.empty() ? "" : "\n") + std::string(T(Text::kRunChooseSoon));
+    if (!text.empty()) ShowToast(std::move(text), 5.0f);
   });
 }
 
 void SetPortalMenuConfigPath(std::filesystem::path config_path) {
   g_config_path = std::move(config_path);
   OnSoulGem(&RunSoulGemFound);
+  OnStarsSaved(&RunStarsSaved);
 }
 
 void PortalScreenComing(uint32_t user) {

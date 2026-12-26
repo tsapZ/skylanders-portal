@@ -569,7 +569,8 @@ bool WaitGem(RunState& state, std::string_view game, std::string_view gem) {
   if (level.empty() || !ListHas(state.done, LevelKey(game, level))) return false;
   const std::string key = LevelKey(game, gem);
   if (ListHas(state.gems_opened, key)) return false;
-  state.gems_waiting = ListAdd(state.gems_waiting, key);
+  // One gem can tell twice: its movie and the save.
+  if (!ListHas(state.gems_waiting, key)) state.gems_waiting = ListAdd(state.gems_waiting, key);
   return true;
 }
 
@@ -1575,6 +1576,28 @@ StarGain TakeStars(RunState& state, std::string_view game, std::string_view leve
   } else {
     state.picks = std::min<uint32_t>(state.picks + 1, 99);
     RefreshOffer(state, game, random);  // nobody left: no choice either
+  }
+  return out;
+}
+
+SavedStars TakeSavedStars(RunState& state, std::string_view game, const std::vector<LevelStars>& save, const StarRules& rules,
+                          const Random& random) {
+  SavedStars out;
+  if (game.empty()) return out;
+  const auto of_game = [prefix = LevelKey(game, {})](const std::string& list) {
+    const std::vector<std::string> items = SplitList(list);
+    return std::count_if(items.begin(), items.end(), [&](const std::string& item) { return item.starts_with(prefix); });
+  };
+  const bool past = of_game(state.stars) == 0 && of_game(state.done) > 1;
+  for (const LevelStars& level : save) {
+    if (!ListHas(state.done, LevelKey(game, level.level))) continue;
+    const uint32_t picks = state.picks;
+    StarGain got = TakeStars(state, game, level.level, level.stars, level.all, past ? StarRules{} : rules, random);
+    if (past) continue;
+    out.fresh += got.fresh;
+    out.coins += got.coins;
+    if (!got.back.empty()) out.back.push_back(std::move(got.back));
+    out.more = out.more || (state.picks > picks && !state.offer.empty());
   }
   return out;
 }

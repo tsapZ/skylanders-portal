@@ -963,10 +963,35 @@ std::string SoulGemFound(std::string_view skylander, bool from_save) {
 namespace {
 bool g_only_gems = false;  // OnlyGemsBring
 uint32_t g_level_coins = 0;  // LevelCoins
+std::vector<logic::LevelStars> g_saved_stars;  // the last written slot's (StarsSaved)
+
+logic::StarRules StarsNow() {
+  return {.shards = REXCVAR_GET(run_star_shards) && REXCVAR_GET(run_shop), .more = REXCVAR_GET(run_stars_more)};
+}
 }  // namespace
 
 bool OnlyGemsBring() { return g_only_gems; }
 uint32_t LevelCoins() { return g_level_coins; }
+
+logic::SavedStars StarsSaved(std::vector<logic::LevelStars> stars) {
+  if (!REXCVAR_GET(run_stars_offered)) return {};
+  g_saved_stars = std::move(stars);
+  const std::string game = ThisGame();
+  if (!Active() || game.empty()) return {};
+  std::lock_guard lock(g_mutex);
+  logic::RunState state = StateForNews();
+  if (!g_file.readable) {
+    REXLOG_WARN("Run: the save has stars, but the run file can't be read right now");
+    return {};
+  }
+  const std::string before = state.stars;
+  logic::SavedStars got = logic::TakeSavedStars(state, game, g_saved_stars, StarsNow(), Draw());
+  if (state.stars == before) return {};
+  Write(state);
+  REXLOG_INFO("Run: the save has {} new stars{}: {} Light Shards, {} back{}", got.fresh, got.fresh ? "" : " (older than the run's count)",
+              got.coins, got.back.size(), got.more ? ", one more to choose" : "");
+  return got;
+}
 
 std::vector<std::string> LevelFinished(std::string_view level, uint32_t stars, uint32_t all_stars, bool german) {
   std::vector<std::string> freed;
@@ -993,9 +1018,11 @@ std::vector<std::string> LevelFinished(std::string_view level, uint32_t stars, u
   }
   const auto take_stars = [&] {
     if (!REXCVAR_GET(run_stars_offered)) return;
-    const logic::StarGain got = logic::TakeStars(
-        state, game, level, stars, all_stars,
-        {.shards = REXCVAR_GET(run_star_shards) && REXCVAR_GET(run_shop), .more = REXCVAR_GET(run_stars_more)}, Draw());
+    // Saved before the level counted (Stormy Stronghold ends well before it is left).
+    for (const logic::LevelStars& saved : g_saved_stars) {
+      if (logic::NameKey(saved.level) == logic::NameKey(level)) stars |= saved.stars, all_stars |= saved.all;
+    }
+    const logic::StarGain got = logic::TakeStars(state, game, level, stars, all_stars, StarsNow(), Draw());
     if (got.fresh == 0) return;
     Write(state);
     g_level_coins += got.coins;

@@ -538,6 +538,19 @@ std::string LevelShardsText(uint32_t brought, uint32_t now, bool shop_open, bool
   return out;
 }
 
+std::string NewStarsText(uint32_t stars, uint32_t brought, uint32_t now, const std::vector<std::string>& back, bool german) {
+  if (brought == 0 && back.empty()) return {};
+  std::string out = stars == 1 ? german ? "Ein neuer Stern" : "One new star"
+                               : std::to_string(stars) + (german ? " neue Sterne" : " new stars");
+  out += brought == 0 ? "." : With({": %s for you, now you have %s.", ": %s f\xC3\xBCr dich, jetzt hast du %s."}, german,
+                                  {ShardsWord(brought, german), std::to_string(now)});
+  if (!back.empty()) {
+    out += With({back.size() == 1 ? " %s is back." : " %s are back.", back.size() == 1 ? " %s ist wieder da." : " %s sind wieder da."},
+                german, {NameList(back, german)});
+  }
+  return out;
+}
+
 std::string LockedText(std::string_view name, const LockedWays& ways, bool german) {
   const std::string who(name);
   if (ways.gem && ways.random_gem) {

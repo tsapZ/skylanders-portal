@@ -151,6 +151,7 @@ add_library(skylanders_portal_core STATIC
     src/portal/run_seller.cpp
     src/portal/shop_page.cpp
     src/portal/save_medals.cpp
+    src/portal/save_stars.cpp
     src/portal/settings_lines.cpp
     src/portal/shared_files.cpp
     src/portal/shared_progress.cpp
@@ -189,7 +190,7 @@ if(SKYLANDERS_PORTAL_TESTS)
     foreach(t portal_framing_test portal_claim_test portal_mode_test software_portal_test figure_file_test
               figure_catalog_test figure_crypto_test figure_stats_test audio_test xam_bridge_test
               trap_villain_test g726_test figure_info_test real_portal_bridge_test toy_save_test traffic_log_test
-              old_portal_light_test finish_once_test prompt_icons_test run_logic_test save_medals_test soul_gem_names_test mod_list_test
+              old_portal_light_test finish_once_test prompt_icons_test run_logic_test save_medals_test save_stars_test soul_gem_names_test mod_list_test
               vv_save_test vv_tracker_bits_test menu_favourites_test problem_report_test centred_picture_test case_path_test font_file_test
               soul_gem_cache_test soul_gem_view_test slot_saves_test player_ring_test script_numbers_test tab_row_test imaginator_picture_test
               player_columns_test twin_pads_test gone_pads_test data_folder_test one_copy_test network_figures_test guest_library_test network_pad_test

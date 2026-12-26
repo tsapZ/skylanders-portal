@@ -15,6 +15,7 @@
 #include <string_view>
 #include <vector>
 
+#include "portal/run_logic.h"
 #include "portal/soul_gem_cache.h"
 #include "portal/soul_gem_names.h"
 
@@ -59,6 +60,13 @@ void CacheSoulGems(std::filesystem::path file, std::vector<std::string> all, Sou
 // written), for the in-game Soul Gem page (achievements_ui.cpp); nothing in a game that doesn't call CacheSoulGems.
 // Any thread.
 std::optional<portal::SoulGemCache> CurrentSoulGems();
+
+// The stars a watched slot holds (portal/save_stars.h), for the star rules of a run. `in_save` reads them after each write the watcher sees
+// (not at the start: which slot is played isn't known yet), OnStarsSaved gets them on the watcher's thread; an empty list isn't told.
+// Set once, before WatchSoulGemSaves. A game without gems in its saves passes that one no `finds`.
+using StarsInFile = std::vector<portal::run::LevelStars> (*)(std::span<const uint8_t> data);
+void WatchStarSaves(StarsInFile in_save);
+void OnStarsSaved(void (*saved)(std::vector<portal::run::LevelStars> stars));
 
 // A Soul Gem the game's own scripts just handed out (Giants and Trap Team: their pickup script, the game's
 // soul_gem_hook.cpp, naming the Skylander), the same way as a save's: a log line "Soul Gem script: <name>",

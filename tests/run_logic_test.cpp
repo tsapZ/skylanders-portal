@@ -1151,8 +1151,46 @@ void TestStars() {
   CHECK(ComeBack(apart, "Spyro") && apart.versions.empty() && apart.away.empty() && apart.open == "Spyro");
 }
 
+// The stars out of a slot save (TakeSavedStars).
+void TestSavedStars() {
+  const std::string game = "Giants";
+  const Random random = Counting();
+  const StarRules shards{.shards = true}, more{.more = true};
+  RunState s;
+  s.done = LevelKey(game, "Level_201") + ";" + LevelKey("Swap Force", "ww1");
+  // Only what the run has finished; the rest of the save comes once it has.
+  const std::vector<LevelStars> save = {{"Level_201", 1, 7}, {"Level_206", 7, 7}};
+  SavedStars got = TakeSavedStars(s, game, save, shards, random);
+  CHECK(got.fresh == 1 && got.coins == 10 && s.coins == 10 && s.stars == "Giants/Level_201:1");
+  CHECK(TakeSavedStars(s, game, save, shards, random).fresh == 0);
+  s.done = ListAdd(s.done, LevelKey(game, "Level_206"));
+  got = TakeSavedStars(s, game, save, shards, random);
+  CHECK(got.fresh == 3 && got.coins == 50 && s.coins == 60 && !got.more);
+  got = TakeSavedStars(s, game, {{"Level_201", 7, 7}, {"Level_206", 7, 7}}, more, random);
+  CHECK(got.fresh == 2 && got.coins == 0 && got.more && s.picks == 1);
+  // A run from before the stars: noted, nothing for the past, from then on as always.
+  RunState old;
+  old.done = LevelKey(game, "Level_201") + ";" + LevelKey(game, "Level_206");
+  got = TakeSavedStars(old, game, save, {.shards = true, .more = true}, random);
+  CHECK(got.fresh == 0 && got.coins == 0 && !got.more && old.coins == 0 && old.picks == 0);
+  CHECK(SplitList(old.stars).size() == 2);
+  got = TakeSavedStars(old, game, {{"Level_201", 3, 7}}, shards, random);
+  CHECK(got.fresh == 1 && old.coins == 10);
+  // Two fallen Skylanders, two levels with all stars.
+  RunState nuz;
+  nuz.nuzlocke = true;
+  nuz.open = "Spyro;Eruptor;Zook";
+  nuz.done = LevelKey(game, "Level_201") + ";" + LevelKey(game, "Level_206");
+  nuz.stars = "Giants/Level_201:1";
+  Fall(nuz, "Eruptor", "Level_201", 3);
+  Fall(nuz, "Zook", "Level_201", 3);
+  got = TakeSavedStars(nuz, game, {{"Level_201", 7, 7}, {"Level_206", 7, 7}}, more, random);
+  CHECK((got.back == std::vector<std::string>{"Zook", "Eruptor"}) && nuz.fallen.empty() && !got.more);
+}
+
 int main() {
   TestVersionsToList();
+  TestSavedStars();
   TestStars();
   TestShopEvery();
   TestMissedGems();
