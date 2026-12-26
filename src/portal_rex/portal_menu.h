@@ -86,6 +86,8 @@ std::string GemJoiner(std::string_view gem);
 
 // The game itself is about to tell the player who joins (Giants: the box of the pickup shows this name), so the menu
 // says nothing when that is who the gem brings. Called right before the gem reaches the run; any thread.
+// kGemBoxAnyone: it names whoever that is (Trap Team fills all its names in at once, before it is known which gem it was).
+inline constexpr std::string_view kGemBoxAnyone = "*";
 void GemBoxNames(std::string_view skylander);
 
 // The settings file the menu writes its options to (ReXApp's config path). Without it the options

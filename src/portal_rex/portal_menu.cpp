@@ -12230,7 +12230,8 @@ static void RunSoulGemFound(const std::string& skylander, bool from_save) {
     if (joins.empty()) return;
     {
       std::lock_guard lock(g_gem_box_mutex);
-      if (joins == std::exchange(g_gem_box_name, {}) && std::chrono::steady_clock::now() < g_gem_box_until) return;
+      const std::string named = std::exchange(g_gem_box_name, {});
+      if ((named == joins || named == kGemBoxAnyone) && std::chrono::steady_clock::now() < g_gem_box_until) return;
     }
     char line[256];
     std::snprintf(line, sizeof(line), T(Text::kSoulGemFound), joins.c_str());

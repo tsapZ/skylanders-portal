@@ -5,6 +5,7 @@
 #include <mutex>
 #include <sstream>
 
+#include <rex/cvar.h>
 #include <rex/logging.h>
 
 #include "portal_rex/portal_menu_input.h"
@@ -22,6 +23,8 @@ REXCVAR_DEFINE_BOOL(movie_skip_all, false, "Game",
 
 namespace skylanders {
 namespace {
+
+constexpr uint16_t kButtonB = 0x2000;  // X_INPUT_GAMEPAD_B
 
 std::mutex g_mutex;
 uint32_t g_movie = 0;       // the HBINK seen last
@@ -88,7 +91,10 @@ void MovieEndCheck(uint8_t* membase, uint32_t hbink) {
   if (fresh) g_skipped = 0;
   g_movie = hbink;
   g_last_frame = frame;
-  const bool skip = (pressed & SkipMask()) || REXCVAR_GET(movie_skip_all);
+  // With the games' switch for dialogue on (skip_talks, the same name in all six) B ends a movie too: a player can't tell a
+  // movie from a scene the game draws (SuperChargersRecomp #26, HUB10_Intro.bk2). Asked only after a press of B.
+  const bool talks = (pressed & kButtonB) && rex::cvar::GetFlagByName("skip_talks") == "true";
+  const bool skip = (pressed & SkipMask()) || talks || REXCVAR_GET(movie_skip_all);
   if (fresh || !skip || menu_input::MenuOpen() || frame >= frames) return;
   g_skipped = hbink;
   g_skipped_frames = frames;
@@ -100,9 +106,11 @@ void MovieEndCheck(uint8_t* membase, uint32_t hbink) {
 Setting MovieSkipSetting() {
   Setting s{"movie_skip_buttons", "Skip movies with a button", "Filme per Taste \xC3\xBC" "berspringen",
             "Ends the movie that is playing when you press this button, as if it had played out. "
-            "Scenes the game draws itself are not movies and play as usual.",
+            "Scenes the game draws itself are not movies and play as usual. "
+            "B does it too while the setting for skipping dialogue with B is on.",
             "Beendet den laufenden Film, wenn du diese Taste dr\xC3\xBC" "ckst, als w\xC3\xA4re er zu Ende "
-            "gelaufen. Szenen, die das Spiel selbst zeichnet, sind keine Filme und laufen wie immer.",
+            "gelaufen. Szenen, die das Spiel selbst zeichnet, sind keine Filme und laufen wie immer. "
+            "Mit der Einstellung zum Dialog mit B geht es auch mit B.",
             {{"none", "Off", "Aus"},
              {"start", "Start", "Start"},
              {"a", "A", "A"},
