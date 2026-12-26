@@ -156,6 +156,7 @@ RunState ParseRunState(std::string_view text) {
     if (line.starts_with("theme=")) state.theme = std::string(line.substr(6));
     if (line.starts_with("seed=")) state.seed = Number(line.substr(5));
     if (line.starts_with("gems=")) state.gems_opened = std::string(line.substr(5));
+    if (line.starts_with("gemwait=")) state.gems_waiting = std::string(line.substr(8));
     if (line.starts_with("fallen=")) state.fallen = std::string(line.substr(7));
     if (line.starts_with("graves=")) state.graves = std::string(line.substr(7));
     if (line.starts_with("away=")) state.away = std::string(line.substr(5));
@@ -180,6 +181,7 @@ std::string FormatRunState(const RunState& state) {
   if (!state.theme.empty()) out += "theme=" + state.theme + "\n";
   if (state.seed) out += "seed=" + std::to_string(state.seed) + "\n";
   if (!state.gems_opened.empty()) out += "gems=" + state.gems_opened + "\n";
+  if (!state.gems_waiting.empty()) out += "gemwait=" + state.gems_waiting + "\n";
   if (!state.fallen.empty()) out += "fallen=" + state.fallen + "\n";
   if (!state.graves.empty()) out += "graves=" + state.graves + "\n";
   if (!state.away.empty()) out += "away=" + state.away + "\n";
@@ -441,6 +443,145 @@ std::vector<std::string> GemJoiners(const RunState& state, std::string_view game
       out[i] = *next;
     }
   }
+  return out;
+}
+
+namespace {
+
+struct LevelGems {
+  std::string_view level;
+  std::string_view gems[3];
+};
+// Spyro's Adventure: the save's Soul Gem counts per level (where_hook.cpp there, kGemLevels). Giants: the level select's own
+// lists. Swap Force: the map files. Trap Team: the preview pictures in each level's archive. Imaginators: the map files and the
+// collectibles of each chapter in the Skylanders wiki, both agreeing; its adventure packs' gems aren't here.
+constexpr LevelGems kSpyroGems[] = {
+    {"Level_000", {"Flameslinger", "Cynder"}},     {"Level_001", {"Prism Break"}},   {"Level_002", {"Trigger Happy", "Hex"}},
+    {"Level_003", {"Slam Bam"}},                   {"Level_006", {"Zap"}},           {"Level_008", {"Terrafin"}},
+    {"Level_009", {"Zook"}},                       {"Level_010", {"Double Trouble"}}, {"Level_014", {"Wham-Shell", "Boomer"}},
+    {"Level_017", {"Stealth Elf"}},                {"Level_018", {"Sonic Boom"}},    {"Level_019", {"Lightning Rod", "Bash"}},
+    {"Level_021", {"Stump Smash"}},                {"Level_023", {"Spyro"}},         {"Level_024", {"Eruptor"}},
+    {"Level_025", {"Voodood"}},                    {"Level_026", {"Warnado"}},       {"Level_027", {"Chop Chop"}},
+    {"Level_032", {"Whirlwind"}},                  {"Level_034", {"Drill Sergeant", "Drobot"}}, {"Level_036", {"Ghost Roaster"}},
+    {"Level_037", {"Dino-Rang", "Ignitor"}},       {"Level_038", {"Gill Grunt"}},    {"Level_039", {"Wrecking Ball"}},
+    {"Level_040", {"Camo"}},                       {"Level_046", {"Sunburn"}},
+};
+constexpr LevelGems kGiantsGems[] = {
+    {"Level_213_Tutotial", {"Shroomboom"}},      {"Level_214_Tutotial_2", {"Hot Head"}},
+    {"Level_201", {"Hot Dog"}},                  {"Level_205_PirateCards", {"Swarm"}},
+    {"Level_208_Ice", {"Thumpback"}},            {"Level_209_GiantRobot", {"Bouncer"}},
+    {"Level_210_TheVillage", {"Pop Fizz"}},      {"Level_206", {"Crusher"}},
+    {"Level_215_Enter_Arkus", {"Ninjini"}},      {"Level_212_Defend_the_Ship", {"Fright Rider"}},
+    {"Level_203_The_Machine", {"Sprocket"}},     {"Level_200", {"Tree Rex"}},
+    {"Level_204_Choices", {"Eye-Brawl"}},        {"Level_202_ArkeyanCopter", {"Jet-Vac"}},
+    {"Level_207_Arkus_Adventure", {"Chill"}},    {"Level_211_Final_Level", {"Flashwing"}},
+};
+constexpr LevelGems kSwapForceGems[] = {
+    {"tutorial_b", {"Pop Thorn", "Magna Charge"}},
+    {"ww1", {"Countdown", "Rattle Shake", "Slobber Tooth"}},
+    {"ww2", {"Bumble Blast", "Zoo Lou", "Free Ranger"}},
+    {"ww3", {"Star Strike", "Roller Brawl"}},
+    {"brn1", {"Wind-Up", "Grilla Drilla", "Grim Creeper"}},
+    {"brn2", {"Boom Jet", "Night Shift", "Scorp"}},
+    {"brn3", {"Rip Tide", "Fire Kraken", "Wash Buckler"}},
+    {"fg1", {"Dune Bug", "Spy Rise"}},
+    {"fg3", {"Trap Shadow", "Fryno"}},
+    {"winterkeep02", {"Rubble Rouser", "Stink Bomb"}},
+    {"verdant1", {"Blast Zone", "Freeze Blade", "Scratch"}},
+    {"outlands01", {"Punk Shock", "Doom Stone"}},
+};
+constexpr LevelGems kTrapTeamGems[] = {
+    {"Level_300_BirdCage", {"Snap Shot", "Funny Bone"}},
+    {"Level_301_The_Machine", {"Ka-Boom"}},
+    {"Level_302_Chompywurm", {"Tuff Luck"}},
+    {"Level_303_DOTA", {"Enigma", "Cobra Cadabra"}},
+    {"Level_304_Water_Wave", {"Lob-Star", "D\xC3\xA9" "j\xC3\xA0 Vu"}},
+    {"Level_305_WilikinFactory", {"Fling Kong", "Head Rush"}},
+    {"Level_306_Copter", {"Chopper"}},
+    {"Level_307_clockworks", {"Thunderbolt", "Rocky Roll"}},
+    {"Level_308_NiteLite", {"Knight Mare"}},
+    {"Level_309_Sewers", {"Echo", "High Five"}},
+    {"Level_310_DreamLand", {"Wildfire", "Bat Spin"}},
+    {"Level_311_Arkeyan_Mechanism", {"Fist Bump", "Krypt King"}},
+    {"Level_312_Starlands", {"Blastermind"}},
+    {"Level_313_Tutorial", {"Blades", "Jawbreaker", "Spotlight"}},
+    {"Level_314_Tutorial_2", {"Food Fight", "Blackout"}},
+    {"Level_316_PirateFortress", {"Gusto", "Wallop", "Bushwhack"}},
+    {"Level_318_DOTAFortress", {"Torch", "Flip Wreck", "Tread Head"}},
+    {"Level_319_Pyramid", {"Short Cut"}},
+    {"Level_326_SciFi", {"Trail Blazer", "Gearshift"}},
+};
+constexpr LevelGems kImaginatorsGems[] = {
+    {"level_500", {"Chain Reaction", "Pain-Yatta"}}, {"level_501", {"Dr. Krankcase", "Mysticat"}},
+    {"level_502", {"Bad Juju", "Flare Wolf"}},       {"level_503", {"Blaster-Tron", "Starcast"}},
+    {"level_504", {"Chopscotch", "Pit Boss"}},       {"level_505", {"Tidepool"}},
+    {"level_506", {"Grave Clobber"}},                {"level_508", {"Ambush", "Barbella"}},
+    {"level_509", {"Ember", "Tri-Tip"}},             {"level_510", {"Kaos"}},
+};
+
+std::span<const LevelGems> GemsByLevel(std::string_view game) {
+  switch (GameRank(game)) {
+    case 0: return kSpyroGems;
+    case 1: return kGiantsGems;
+    case 2: return kSwapForceGems;
+    case 3: return kTrapTeamGems;
+    case 5: return kImaginatorsGems;
+    default: return {};
+  }
+}
+
+}  // namespace
+
+std::string_view GemLevel(std::string_view game, std::string_view gem) {
+  const std::string key = NameKey(gem);
+  for (const LevelGems& level : GemsByLevel(game)) {
+    for (const std::string_view name : level.gems) {
+      if (!name.empty() && NameKey(name) == key) return level.level;
+    }
+  }
+  return {};
+}
+
+std::vector<std::string> MissedGems(const RunState& state, std::string_view game, bool random) {
+  std::vector<std::string> out;
+  if (state.nuzlocke) return out;
+  const std::vector<std::string> gems = GemSkylanders(game);
+  const std::vector<std::string> joins = random ? GemJoiners(state, game) : std::vector<std::string>();
+  for (size_t i = 0; i < gems.size(); ++i) {
+    const std::string_view level = GemLevel(game, gems[i]);
+    if (level.empty() || !ListHas(state.done, LevelKey(game, level))) continue;
+    const std::string key = LevelKey(game, gems[i]);
+    if (ListHas(state.gems_opened, key) || ListHas(state.gems_waiting, key)) continue;
+    // Without a seed yet nobody knows who is in a gem: its own Skylander, as the switch wasn't on until now.
+    const std::string& name = random && state.seed != 0 ? joins[i] : gems[i];
+    if (name.empty() || IsStarter(game, name) || ListHas(state.open, name)) continue;
+    if (std::find(out.begin(), out.end(), name) == out.end()) out.push_back(name);
+  }
+  return out;
+}
+
+bool WaitGem(RunState& state, std::string_view game, std::string_view gem) {
+  const std::string_view level = GemLevel(game, gem);
+  if (level.empty() || !ListHas(state.done, LevelKey(game, level))) return false;
+  const std::string key = LevelKey(game, gem);
+  if (ListHas(state.gems_opened, key)) return false;
+  state.gems_waiting = ListAdd(state.gems_waiting, key);
+  return true;
+}
+
+std::vector<std::string> TakeWaiting(RunState& state, std::string_view game, std::string_view level) {
+  std::vector<std::string> out;
+  std::string left;
+  const std::string prefix = LevelKey(game, {});
+  for (const std::string& key : SplitList(state.gems_waiting)) {
+    const std::string gem = key.starts_with(prefix) ? key.substr(prefix.size()) : std::string();
+    if (!gem.empty() && NameKey(GemLevel(game, gem)) == NameKey(level)) {
+      out.push_back(gem);
+    } else {
+      left = ListAdd(left, key);
+    }
+  }
+  state.gems_waiting = std::move(left);
   return out;
 }
 
@@ -1340,10 +1481,20 @@ std::vector<std::string> FinishLevel(RunState& state, std::string_view game, std
   RefreshOffer(state, game, random);
   if (rules.shop) {
     state.coins = std::min(state.coins + kCoinsLevel, kMaxCoins);
+    const std::vector<std::string> missed =
+        rules.missed ? MissedGems(state, game, rules.gem_random) : std::vector<std::string>();
     if (rules.seller) {
-      DealWares(state, game, random);
+      DealWares(state, game, random, missed);
     } else {
-      state.shop = DealChoice(state, game, {}, kShopSize, random);
+      // The missed gems first, then as ever.
+      const std::string first = Deal(missed, Taken(state), {}, kShopSize, random);
+      state.shop = first;
+      const size_t left = kShopSize - SplitList(first).size();
+      if (left > 0) {
+        RunState rest = state;
+        for (const std::string& name : SplitList(first)) rest.open = ListAdd(rest.open, name);  // not twice
+        for (const std::string& name : SplitList(DealChoice(rest, game, {}, left, random))) state.shop = ListAdd(state.shop, name);
+      }
       state.theme.clear();
     }
   }
@@ -1407,7 +1558,9 @@ struct Ware {
 };
 
 // What the seller can have in `game` for this run: `gems` with a Soul Gem in the game, `others` without one.
-void WaresOf(const RunState& state, std::string_view game, std::vector<Ware>& gems, std::vector<Ware>& others) {
+// `missed` among the gems, whoever comes out of them.
+void WaresOf(const RunState& state, std::string_view game, const std::vector<std::string>& missed, std::vector<Ware>& gems,
+             std::vector<Ware>& others) {
   std::vector<std::string> names = Candidates(state, game);
   if (!state.nuzlocke) {
     // RewardCandidates leaves out those with a Soul Gem in the game.
@@ -1415,7 +1568,9 @@ void WaresOf(const RunState& state, std::string_view game, std::vector<Ware>& ge
   }
   const std::string taken = Taken(state);
   for (const std::string& name : names) {
-    if (!ListHas(taken, name)) (HasSoulGem(game, name) ? gems : others).push_back({name, ElementOfCharacter(name)});
+    if (ListHas(taken, name)) continue;
+    const bool gem = HasSoulGem(game, name) || std::find(missed.begin(), missed.end(), name) != missed.end();
+    (gem ? gems : others).push_back({name, ElementOfCharacter(name)});
   }
 }
 
@@ -1438,13 +1593,16 @@ void AddWares(std::vector<std::string>& stock, const std::vector<Ware>& pool, si
 
 }  // namespace
 
-void DealWares(RunState& state, std::string_view game, const Random& random) {
+void DealWares(RunState& state, std::string_view game, const Random& random, const std::vector<std::string>& missed) {
   state.shop.clear();
   state.theme.clear();
-  std::vector<Ware> gems, others;
-  WaresOf(state, game, gems, others);
+  std::vector<Ware> gems, others, early;
+  WaresOf(state, game, missed, gems, others);
+  for (const Ware& ware : gems) {
+    if (std::find(missed.begin(), missed.end(), ware.name) != missed.end()) early.push_back(ware);
+  }
   // The themes there is something for.
-  const std::vector<Ware>& first = gems.empty() ? others : gems;
+  const std::vector<Ware>& first = !early.empty() ? early : gems.empty() ? others : gems;
   std::vector<const SellerTheme*> themes;
   for (const SellerTheme& theme : kSellerThemes) {
     if (std::any_of(first.begin(), first.end(), [&](const Ware& ware) { return ware.element == theme.element; })) {
@@ -1461,6 +1619,7 @@ void DealWares(RunState& state, std::string_view game, const Random& random) {
   // The rest of another element; of any when there is nothing else.
   const auto other = [&](Element element) { return !theme || element != theme->element; };
   const auto any = [](Element) { return true; };
+  AddWares(stock, early, kShopSize - stock.size(), random, any);
   AddWares(stock, gems, kShopSize - stock.size(), random, other);
   AddWares(stock, others, kShopSize - stock.size(), random, other);
   AddWares(stock, gems, kShopSize - stock.size(), random, any);
@@ -1470,11 +1629,11 @@ void DealWares(RunState& state, std::string_view game, const Random& random) {
   for (const std::string& name : stock) state.shop = ListAdd(state.shop, name);
 }
 
-void RefreshWares(RunState& state, std::string_view game, const Random& random) {
+void RefreshWares(RunState& state, std::string_view game, const Random& random, const std::vector<std::string>& missed) {
   const std::vector<std::string> before = SplitList(state.shop);
   if (before.empty() || game.empty()) return;
   std::vector<Ware> gems, others;
-  WaresOf(state, game, gems, others);
+  WaresOf(state, game, missed, gems, others);
   std::vector<std::string> stock;
   size_t without = 0;
   for (const std::string& name : before) {

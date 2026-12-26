@@ -5956,6 +5956,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         REXLOG_INFO("Portal menu: run: new Skylanders by {}", page.On(setting) ? "Soul Gems" : "finished levels");
         break;
       case PageRow::kGemRandom: REXLOG_INFO("Portal menu: run: random Skylander in a Soul Gem {}", on); break;
+      case PageRow::kGemFinish: REXLOG_INFO("Portal menu: run: a replay's Soul Gem counts at the end {}", on); break;
+      case PageRow::kShopMissed: REXLOG_INFO("Portal menu: run: missed Soul Gems first {}", on); break;
       case PageRow::kLevelRandom: REXLOG_INFO("Portal menu: run: random Skylander after a level {}", on); break;
       case PageRow::kPick: REXLOG_INFO("Portal menu: run: one of three after a level {}", on); break;
       case PageRow::kRedraw: REXLOG_INFO("Portal menu: run: the packs can be drawn again {} times", page.Number(setting)); break;
@@ -12337,6 +12339,11 @@ static void RunSoulGemFound(const std::string& skylander, bool from_save) {
   g_app_context->CallInUIThread([skylander, from_save] {
     // Its own Skylander, or a random one (run_gem_random).
     const std::string joins = run::SoulGemFound(skylander, from_save);
+    if (run::GemWaits()) {
+      ShowToast(German() ? "Der Seelenstein z\xC3\xA4hlt, sobald du dieses Level wieder schaffst."
+                         : "This Soul Gem counts once you finish the level again.",
+                5.0f);
+    }
     if (joins.empty()) return;
     {
       std::lock_guard lock(g_gem_box_mutex);

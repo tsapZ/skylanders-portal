@@ -27,6 +27,7 @@ constexpr Setting kSettings[] = {
     {8, "run_team_size", 0, 6},      {9, "run_no_healing", 0, 1},     {10, "run_nuzlocke_gems", 0, 1},
     {11, "run_gem_random", 0, 1},    {12, "run_fall_here", 0, 1},     {13, "run_second_chance", 0, 1},
     {14, "run_versions_apart", 0, 1}, {15, "run_items_locked", 0, 1}, {16, "run_seller", 0, 1},
+    {17, "run_shop_missed", 1, 1},    {18, "run_gem_finish", 0, 1},
 };
 static_assert(std::size(kSettings) == std::size(kModeSettings), "a new setting needs a number here");
 

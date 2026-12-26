@@ -57,6 +57,8 @@ REXCVAR_DECLARE(bool, run_fall_here);
 REXCVAR_DECLARE(bool, run_second_chance);
 REXCVAR_DECLARE(bool, run_versions_apart);
 REXCVAR_DECLARE(bool, run_items_locked);
+REXCVAR_DECLARE(bool, run_shop_missed);
+REXCVAR_DECLARE(bool, run_gem_finish);
 REXCVAR_DECLARE(int32_t, run_redraw);
 REXCVAR_DECLARE(int32_t, run_team_size);
 
@@ -223,6 +225,8 @@ std::vector<GemContent> GemContents(uint64_t& generation, uint32_t& seed);
 // unless the find came from the save; in a Nuzlocke run only with run_nuzlocke_gems, always its own, and nobody who fell).
 // Writes the run file.
 std::string SoulGemFound(std::string_view skylander, bool from_save = false);
+// The gem SoulGemFound had last lies in a level finished before and counts at its next end (run_gem_finish). UI thread.
+bool GemWaits();
 
 // A level was finished (the game's own signal): the Skylanders its first finish in this run frees,
 // picked at random; empty for a hub, a level finished before, or when none is left. With run_items_locked the items, traps

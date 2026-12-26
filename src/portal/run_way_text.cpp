@@ -93,7 +93,7 @@ std::string ItemsInfo(std::string_view game, bool german) {
 
 // How many rows `group` has when everything in it is on.
 size_t MostRows(PageRow group, const ModeValues& values, const Offers& offers) {
-  if (group == PageRow::kShardsAndShop) return offers.seller && logic::ModeOf(values) == Mode::kSoulGems ? 2 : 1;
+  if (group == PageRow::kShardsAndShop) return logic::ModeOf(values) != Mode::kSoulGems ? 1 : offers.seller ? 3 : 2;
   return GroupRows(group, values, offers).size();
 }
 
@@ -234,10 +234,12 @@ std::string_view SettingOf(PageRow row) {
   switch (row) {
     case PageRow::kWay: return "run_nuzlocke_gems";
     case PageRow::kGemRandom: return "run_gem_random";
+    case PageRow::kGemFinish: return "run_gem_finish";
     case PageRow::kLevelRandom: return "run_level_random";
     case PageRow::kPick: return "run_level_pick";
     case PageRow::kRedraw: return "run_redraw";
     case PageRow::kShop: return "run_shop";
+    case PageRow::kShopMissed: return "run_shop_missed";
     case PageRow::kSeller: return "run_seller";
     case PageRow::kItemsLocked: return "run_items_locked";
     case PageRow::kFallHere: return "run_fall_here";
@@ -261,6 +263,7 @@ std::vector<PageRow> GroupRows(PageRow group, const ModeValues& values, const Of
       if (!IsRun(mode)) break;
       add(PageRow::kWay, nuzlocke);
       add(PageRow::kGemRandom, !nuzlocke && offers.gem_random);  // a Nuzlocke run's gems always bring their own
+      add(PageRow::kGemFinish, !nuzlocke || On(values, "run_nuzlocke_gems"));
       add(PageRow::kLevelRandom);
       add(PageRow::kPick);
       add(PageRow::kRedraw, nuzlocke);
@@ -268,6 +271,7 @@ std::vector<PageRow> GroupRows(PageRow group, const ModeValues& values, const Of
     case PageRow::kShardsAndShop:
       if (!IsRun(mode)) break;
       add(PageRow::kShop);
+      add(PageRow::kShopMissed, !nuzlocke && On(values, "run_shop"));  // a Nuzlocke run's shop has no gem Skylanders
       add(PageRow::kSeller, !nuzlocke && offers.seller && On(values, "run_shop"));  // he only knows a Soul Gem run so far
       break;
     case PageRow::kLockedAtFirst:
@@ -318,10 +322,12 @@ std::string RowLabel(PageRow row, const ModeValues& values, bool german) {
     case PageRow::kNewRun: return kNewRun.In(german);
     case PageRow::kWay: return tr("New ones by", "Neue kommen durch");
     case PageRow::kGemRandom: return tr("Random Skylander in a Soul Gem", "Zuf\xC3\xA4lliger Skylander im Seelenstein");
+    case PageRow::kGemFinish: return tr("Replays: gem counts at the end", "Wiederholt: Stein erst am Ende");
     case PageRow::kLevelRandom: return tr("Random Skylander after a level", "Zuf\xC3\xA4lliger Skylander nach einem Level");
     case PageRow::kPick: return tr("Pick one of three after a level", "Nach einem Level einen aus drei w\xC3\xA4hlen");
     case PageRow::kRedraw: return tr("Draw the elements again", "Elemente neu ziehen");
     case PageRow::kShop: return tr("Light Shards and a shop", "Lichtsplitter und ein Shop");
+    case PageRow::kShopMissed: return tr("Missed Soul Gems first", "Verpasste Seelensteine zuerst");
     case PageRow::kSeller: return tr("Seller in the hub", "H\xC3\xA4ndler im Hub");
     case PageRow::kItemsLocked: return tr("Magic items locked at first", "Magische Objekte anfangs gesperrt");
     case PageRow::kFallHere: return tr("Gone only in this game", "Nur in diesem Spiel weg");
@@ -378,6 +384,8 @@ std::string RowInfo(PageRow row, const PageState& state, bool german) {
                    "Aus: Jeder bringt seinen eigenen Skylander."},
                   german, {gem, joins});
     }
+    case PageRow::kGemFinish:
+      return tr("In a finished level: finish it again for its gem", "In geschafften Leveln z\xC3\xA4hlt ein Stein erst am Ende");
     case PageRow::kLevelRandom: return RandomInfo(state, german);
     case PageRow::kPick:
       // Without the shop nothing takes Light Shards, so there are none for turning a choice down either.
@@ -387,6 +395,8 @@ std::string RowInfo(PageRow row, const PageState& state, bool german) {
       return state.run.first_taken ? tr("From your next run on, you have your first one", "Erst im n\xC3\xA4" "chsten Durchlauf, du hast schon einen")
                                    : tr("At the start, three others to choose from", "Am Anfang drei andere zur Auswahl");
     case PageRow::kShop: return tr("New levels bring Light Shards to buy Skylanders", "Neue Level bringen Lichtsplitter zum Einkaufen");
+    case PageRow::kShopMissed:
+      return tr("The shop has gems of finished levels first", "Der Shop hat zuerst Steine aus geschafften Leveln");
     case PageRow::kSeller: return tr("Talk to them there; the shop here stays open too", "Sprich dort mit ihm; der Shop hier bleibt offen");
     case PageRow::kItemsLocked: return ItemsInfo(state.game, german);
     case PageRow::kFallHere:

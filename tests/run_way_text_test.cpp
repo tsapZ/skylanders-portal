@@ -43,7 +43,7 @@ PageState State(ModeValues values, std::string_view game = "Spyro's Adventure") 
 const ModeValues kGemRun = Values({"run_soul_gems"}), kNuz = Values({"run_nuzlocke"});
 
 using enum PageRow;
-constexpr PageRow kRules[] = {kWay, kGemRandom, kLevelRandom, kPick, kRedraw, kShop, kSeller, kItemsLocked, kFallHere, kSecondChance,
+constexpr PageRow kRules[] = {kWay, kGemRandom, kGemFinish, kLevelRandom, kPick, kRedraw, kShop, kShopMissed, kSeller, kItemsLocked, kFallHere, kSecondChance,
                               kVersionsApart, kTeamSize, kNoHealing};
 constexpr PageRow kGroups[] = {kNewSkylanders, kShardsAndShop, kLockedAtFirst, kWhenOneFalls, kExtraRules};
 
@@ -56,7 +56,7 @@ void TestFirstPage() {
   CHECK((FirstPage(challenge, now) == Rows{kMode, kTeamSize, kRunCode}));
   CHECK((FirstPage(challenge, {.no_healing = true}) == Rows{kMode, kExtraRules, kRunCode}));
   // A group with one row left is that row.
-  CHECK((FirstPage(kGemRun, now) == Rows{kMode, kNewSkylanders, kShop, kItemsLocked, kTeamSize, kRunCode, kNewRun}));
+  CHECK((FirstPage(kGemRun, now) == Rows{kMode, kNewSkylanders, kShardsAndShop, kItemsLocked, kTeamSize, kRunCode, kNewRun}));
   CHECK((FirstPage(kNuz, now) == Rows{kMode, kNewSkylanders, kShop, kItemsLocked, kWhenOneFalls, kTeamSize, kRunCode, kNewRun}));
   // Nine rows at most, whatever is on and offered.
   ModeValues all = kNuz;
@@ -68,11 +68,11 @@ void TestFirstPage() {
   CHECK((GroupRows(kShardsAndShop, kGemRun, {.seller = true}) == Rows{kShop}));
   CHECK(std::ranges::count(FirstPage(kGemRun, {.seller = true}), kShardsAndShop) == 1);
   const ModeValues shop = Values({"run_soul_gems", "run_shop"});
-  CHECK((GroupRows(kShardsAndShop, shop, {.seller = true}) == Rows{kShop, kSeller}));
-  CHECK((GroupRows(kShardsAndShop, shop, now) == Rows{kShop}));
+  CHECK((GroupRows(kShardsAndShop, shop, {.seller = true}) == Rows{kShop, kShopMissed, kSeller}));
+  CHECK((GroupRows(kShardsAndShop, shop, now) == Rows{kShop, kShopMissed}));
   CHECK(FirstPage(shop, now)[1] == kOpenShop);
-  CHECK((GroupRows(kNewSkylanders, kGemRun, now) == Rows{kGemRandom, kLevelRandom, kPick}));
-  CHECK((GroupRows(kNewSkylanders, kGemRun, {.gem_random = false}) == Rows{kLevelRandom, kPick}));
+  CHECK((GroupRows(kNewSkylanders, kGemRun, now) == Rows{kGemRandom, kGemFinish, kLevelRandom, kPick}));
+  CHECK((GroupRows(kNewSkylanders, kGemRun, {.gem_random = false}) == Rows{kGemFinish, kLevelRandom, kPick}));
   CHECK((GroupRows(kNewSkylanders, kNuz, now) == Rows{kWay, kLevelRandom, kPick, kRedraw}));
   CHECK(GroupRows(kShop, shop, now).empty());
 }

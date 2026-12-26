@@ -80,8 +80,8 @@ const Line* ModeHint(const PageState& state);
 // The first page, then each group, in the page's order.
 enum class PageRow {
   kMode, kOpenShop, kNewSkylanders, kShardsAndShop, kLockedAtFirst, kWhenOneFalls, kExtraRules, kRunCode, kNewRun,
-  kWay, kGemRandom, kLevelRandom, kPick, kRedraw,  // New Skylanders
-  kShop, kSeller,                                  // Light Shards and shop
+  kWay, kGemRandom, kGemFinish, kLevelRandom, kPick, kRedraw,  // New Skylanders
+  kShop, kShopMissed, kSeller,                     // Light Shards and shop
   kItemsLocked,                                    // Locked at first
   kFallHere, kSecondChance, kVersionsApart,        // When one falls
   kTeamSize, kNoHealing,                           // Extra rules

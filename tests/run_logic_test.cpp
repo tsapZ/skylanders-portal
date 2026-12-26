@@ -1021,8 +1021,72 @@ void TestItemsLocked() {
 
 }  // namespace
 
+// The level of each Soul Gem, the shop's missed ones first, and a gem out of a level played again.
+void TestMissedGems() {
+  // Every gem of these games in one level; Swap Force's two in its hub in none, SuperChargers' shop gems neither.
+  const std::pair<std::string_view, size_t> kWithout[] = {
+      {"Spyro's Adventure", 0}, {"Giants", 0}, {"Swap Force", 2}, {"Trap Team", 0}};
+  for (const auto& [game, without] : kWithout) {
+    size_t none = 0;
+    for (const std::string& gem : GemSkylanders(game)) {
+      if (!GemLevel(game, gem).empty()) continue;
+      ++none;
+      if (without == 0) std::printf("no level: %s, %s\n", std::string(game).c_str(), gem.c_str());
+    }
+    CHECK(none == without);
+  }
+  for (const std::string& gem : GemSkylanders("SuperChargers")) CHECK(GemLevel("SuperChargers", gem).empty());
+  size_t known = 0;
+  for (const std::string& gem : GemSkylanders("Imaginators")) known += GemLevel("Imaginators", gem).empty() ? 0 : 1;
+  CHECK(known == 18);  // all names of the table are the catalog's
+  CHECK(GemLevel("Spyro's Adventure", "chop chop") == "Level_027");
+  CHECK(GemLevel("Swap Force", "Hoot Loop").empty());
+
+  const std::string game = "Giants";
+  RunState s;
+  s.done = LevelKey(game, "Level_206") + ";" + LevelKey(game, "Level_208_Ice") + ";" + LevelKey("Trap Team", "Level_306_Copter");
+  CHECK((MissedGems(s, game, false) == std::vector<std::string>{"Crusher", "Thumpback"} ||
+         MissedGems(s, game, false) == std::vector<std::string>{"Thumpback", "Crusher"}));
+  s.open = "Crusher";
+  CHECK(MissedGems(s, game, false) == std::vector<std::string>{"Thumpback"});
+  // The shop: the missed one in it after every level, whatever else is dealt.
+  for (const bool seller : {false, true}) {
+    for (uint32_t start = 0; start < 40; ++start) {
+      uint32_t n = start * 7919;
+      const Random random = [&n] { return n += 104729; };
+      RunState shop = s;
+      FinishLevel(shop, game, "Level_201", {"Level_201", "Level_200"},
+                  {.random = false, .shop = true, .seller = seller, .missed = true}, random);
+      CHECK(ListHas(shop.shop, "Thumpback") && ListHas(shop.shop, "Hot Dog"));
+      CHECK(SplitList(shop.shop).size() == kShopSize && !ListHas(shop.shop, "Crusher"));
+      const std::string before = shop.shop;
+      RefreshWares(shop, game, random, MissedGems(shop, game, false));
+      CHECK(shop.shop == before);
+    }
+  }
+  // Random gems: who the run's seed put into the missed ones.
+  RunState mixed = s;
+  mixed.seed = 4711;
+  const std::vector<std::string> gems = GemSkylanders(game), joins = GemJoiners(mixed, game);
+  for (const std::string& name : MissedGems(mixed, game, true)) {
+    CHECK(std::ranges::count(joins, name) >= 1 && !ListHas(mixed.open, name));
+  }
+
+  // Played again: the gem waits for the level's end; a level not finished yet doesn't make it wait.
+  RunState again = s;
+  CHECK(!WaitGem(again, game, "Ninjini") && again.gems_waiting.empty());
+  CHECK(WaitGem(again, game, "Thumpback") && WaitGem(again, game, "Thumpback"));
+  CHECK(again.gems_waiting == "Giants/Thumpback" && MissedGems(again, game, false).empty());
+  const RunState read = ParseRunState(FormatRunState(again));
+  CHECK(read.gems_waiting == again.gems_waiting);
+  CHECK(TakeWaiting(again, game, "Level_206").empty() && !again.gems_waiting.empty());
+  CHECK(TakeWaiting(again, "Trap Team", "Level_208_Ice").empty());
+  CHECK(TakeWaiting(again, game, "Level_208_Ice") == std::vector<std::string>{"Thumpback"} && again.gems_waiting.empty());
+}
+
 int main() {
   TestVersionsToList();
+  TestMissedGems();
   TestItemsLocked();
   TestChoices();
   TestNuzlocke();

@@ -63,6 +63,10 @@ REXCVAR_DEFINE_BOOL(run_second_chance, false, "Portal",
 REXCVAR_DEFINE_BOOL(run_versions_apart, false, "Portal",
                     "Nuzlocke run: the versions of a Skylander (Series 2, LightCore, Legendary, ...) fall on their own. Off, "
                     "all of them are gone with the one that fell. Counts from the next one that falls");
+REXCVAR_DEFINE_BOOL(run_shop_missed, true, "Portal",
+                    "Soul Gem run: the shop offers the Soul Gems of finished levels that weren't found before anything else");
+REXCVAR_DEFINE_BOOL(run_gem_finish, false, "Portal",
+                    "A Soul Gem found in a level this run has finished before counts when that level is finished again");
 REXCVAR_DEFINE_BOOL(run_items_locked, false, "Portal",
                     "Soul Gem run and Nuzlocke run: magic items, traps and creation crystals are locked at first, and every "
                     "story level finished for the first time frees some. Adventure packs, trophies, vehicles, Trap Team's "
@@ -872,7 +876,24 @@ std::vector<GemContent> GemContents(uint64_t& generation, uint32_t& seed) {
   return out;
 }
 
+namespace {
+using RunClock = std::chrono::steady_clock;
+bool g_gem_waits = false;  // GemWaits
+// The level LevelFinished had last, and when: some games tell of a gem in the save that is written at the level's end.
+std::string g_level_ended;
+RunClock::time_point g_level_ended_at{};
+
+// Who a gem brings into `state`; "" when nobody.
+std::string OpenInto(logic::RunState& state, std::string_view game, std::string_view gem) {
+  if (!state.nuzlocke) return logic::OpenGem(state, game, gem, GemsAreRandom(), Draw());
+  return logic::FindGem(state, game, gem) ? std::string(gem) : std::string();
+}
+}  // namespace
+
+bool GemWaits() { return g_gem_waits; }
+
 std::string SoulGemFound(std::string_view skylander, bool from_save) {
+  g_gem_waits = false;
   if (!Active() || logic::NameKey(skylander).empty()) return {};
   // A movie in a hub can be one watched again; a gem's bit in the save comes only from a pickup (Swap
   // Force has two gems in its hub, Woodburrow).
@@ -888,6 +909,19 @@ std::string SoulGemFound(std::string_view skylander, bool from_save) {
     return {};
   }
   ChooseWay(state);
+  if (const std::string game = ThisGame(); REXCVAR_GET(run_gem_finish) && !game.empty()) {
+    const bool just_ended = logic::NameKey(logic::GemLevel(game, skylander)) == logic::NameKey(g_level_ended) &&
+                            RunClock::now() - g_level_ended_at < std::chrono::seconds(30);
+    logic::RunState tried = state;
+    const std::string would = just_ended ? std::string() : OpenInto(tried, game, skylander);
+    if (!would.empty() && logic::WaitGem(state, game, skylander)) {
+      g_gem_waits = true;
+      Write(state);
+      REXLOG_INFO("Run: {}'s Soul Gem waits for the end of {}, finished before in this run", skylander,
+                  logic::GemLevel(game, skylander));
+      return {};
+    }
+  }
   std::string joins;
   if (state.nuzlocke) {
     // Always its own Skylander: which one a gem has is what the player plans with there.
@@ -935,10 +969,25 @@ std::vector<std::string> LevelFinished(std::string_view level, bool german) {
     REXLOG_WARN("Run: {} finished, but the run file can't be read right now", level);
     return freed;
   }
-  if (game.empty() || !logic::FirstFinish(game, level, state.done)) return freed;
+  if (game.empty()) return freed;
+  g_level_ended = std::string(level);
+  g_level_ended_at = RunClock::now();
+  if (const std::vector<std::string> gems = logic::TakeWaiting(state, game, level); !gems.empty()) {
+    for (const std::string& gem : gems) {
+      std::string joins = OpenInto(state, game, gem);
+      REXLOG_INFO("Run: {}'s Soul Gem counts now, {} is finished: {}", gem, level, joins.empty() ? "nobody in it" : joins);
+      if (!joins.empty()) freed.push_back(std::move(joins));
+    }
+    Write(state);
+  }
+  if (!logic::FirstFinish(game, level, state.done)) return freed;
   ChooseWay(state);
-  const logic::RunRules rules{REXCVAR_GET(run_level_random), REXCVAR_GET(run_level_pick), REXCVAR_GET(run_shop),
-                              REXCVAR_GET(run_seller)};
+  const logic::RunRules rules{.random = REXCVAR_GET(run_level_random),
+                              .pick = REXCVAR_GET(run_level_pick),
+                              .shop = REXCVAR_GET(run_shop),
+                              .seller = REXCVAR_GET(run_seller),
+                              .missed = REXCVAR_GET(run_shop_missed),
+                              .gem_random = GemsAreRandom()};
   std::vector<std::string> extras;
   if (REXCVAR_GET(run_items_locked)) {
     logic::CatchUpExtras(state, game, g_story, g_extras);
@@ -1006,7 +1055,8 @@ std::vector<SellerWare> SellerWares() {
   // Dealt in another game, or a ware came free some other way: made to fit and kept, as the offer in CurrentChoices.
   if (!game.empty() && g_file.readable) {
     const std::string before = state.shop;
-    logic::RefreshWares(state, game, Draw());
+    logic::RefreshWares(state, game, Draw(),
+                        REXCVAR_GET(run_shop_missed) ? logic::MissedGems(state, game, GemsAreRandom()) : std::vector<std::string>());
     if (state.shop != before) Write(state);
   }
   for (std::string& name : logic::SplitList(state.shop)) {

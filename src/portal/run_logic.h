@@ -83,6 +83,8 @@ struct RunState {
   // Random Soul Gems (OpenGem below), only once that switch was on in this run:
   uint32_t seed = 0;  // decides who is in which gem; 0: not drawn yet
   std::string gems_opened;  // the gems opened so far, "<game>/<the gem's own Skylander>"
+  // Found in a level played again and waiting for its end (run_gem_finish, WaitGem): as in gems_opened.
+  std::string gems_waiting;
   // A Nuzlocke run only (Core of Light #263), kept in a file of its own, so a Soul Gem run going on stays as it is:
   std::string fallen;     // the Skylanders that fell: gone until a new run
   std::string graves;     // where they fell: a ';' list of "<name>|<level's name>|<the Skylander's level>"
@@ -123,6 +125,8 @@ struct RunRules {
                        // without it every one of the level's Skylanders is a choice
   bool shop = false;   // coins for a level finished for the first time, and something to buy with them
   bool seller = false;  // the shop is a character in the hub: its stock is DealWares'
+  bool missed = false;  // the shop has the Soul Gems of finished levels first (MissedGems)
+  bool gem_random = false;  // a gem brings a Skylander of the run's seed (OpenGem), so a missed one stands for that one
 };
 // The coins. Turning a choice down twice is one buy in the shop ("nicht zu viel", the owner).
 inline constexpr uint32_t kCoinsDeclined = 50;
@@ -210,10 +214,11 @@ const SellerTheme* ThemeOf(Element element);
 const SellerTheme* ThemeNamed(std::string_view element);
 // A new stock for the seller, and his theme with it. He sells `game`'s real Soul Gems (HasSoulGem), of the Skylanders this
 // run doesn't have yet; the run's other Skylanders only when fewer of those are left than he has places.
-void DealWares(RunState& state, std::string_view game, const Random& random);
+// `missed` (MissedGems): those come before all others.
+void DealWares(RunState& state, std::string_view game, const Random& random, const std::vector<std::string>& missed = {});
 // The stock fit for `game`: a ware from another game, or one that is free by now, is replaced. A place that was bought
 // empty stays empty.
-void RefreshWares(RunState& state, std::string_view game, const Random& random);
+void RefreshWares(RunState& state, std::string_view game, const Random& random, const std::vector<std::string>& missed = {});
 
 // A Nuzlocke run, as with Pokemon (the owner, 2026-12-22): nobody is there at the start, not even the game's starters; the
 // first Skylander comes from one of three packs; a level finished for the first time brings one new Skylander (at random,
@@ -286,7 +291,7 @@ inline constexpr std::string_view kModeSettings[] = {"run_soul_gems", "run_nuzlo
                                                      "run_shop",      "run_redraw",   "run_team_size",
                                                      "run_no_healing", "run_nuzlocke_gems", "run_gem_random",
                                                      "run_fall_here", "run_second_chance", "run_versions_apart",
-                                                     "run_items_locked", "run_seller"};
+                                                     "run_items_locked", "run_seller", "run_shop_missed", "run_gem_finish"};
 // The lines of `text` with a name of kModeSettings and a value, in the file's order, each name once (its last line).
 std::vector<std::pair<std::string, std::string>> ParseModeFile(std::string_view text);
 // `text` with `name` set to `value`: its line replaced, or added at the end. Every other line stays.
@@ -395,6 +400,18 @@ void SeedGems(RunState& state, const Random& draw);
 // Who would join from each gem of the game if it were the next one opened with `random` on, by GemSkylanders' order; ""
 // for a gem opened before, when nobody is left, and everywhere without a seed.
 std::vector<std::string> GemJoiners(const RunState& state, std::string_view game);
+// The level a Soul Gem lies in, a name as the game's finished levels have it (RunState::done); "" when it lies in none that
+// is ever finished (Swap Force's two in its hub, SuperChargers' in the shop) or the level isn't known (Imaginators' others).
+std::string_view GemLevel(std::string_view game, std::string_view gem);
+// The Soul Gems of levels finished in this run that weren't opened: who each would bring, its own Skylander or with `random`
+// the run's (GemJoiners). A Soul Gem run only.
+std::vector<std::string> MissedGems(const RunState& state, std::string_view game, bool random);
+// A gem found in a level this run has finished before waits for that level's next end (run_gem_finish), or jumping in and out
+// again would be the cheapest way to a Skylander. True: it waits now, or did already. Nothing is lost when the level is left.
+bool WaitGem(RunState& state, std::string_view game, std::string_view gem);
+// `level` is finished: its gems that waited, off the list.
+std::vector<std::string> TakeWaiting(RunState& state, std::string_view game, std::string_view level);
+
 // Whether a figure is one of the run's Skylanders (a character, a Mini or a version of one), not a
 // sidekick figure, vehicle, trap, item, creation crystal or one of the Nintendo-only two.
 bool IsRunCharacter(const SkylanderInfo& sky);
