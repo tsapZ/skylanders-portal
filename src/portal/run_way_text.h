@@ -1,9 +1,21 @@
 #pragma once
 
-// The texts of the row "New Skylanders" on the portal menu's page "Game mode" (a Nuzlocke run by finished levels or by Soul
-// Gems, run_logic.h RunState::gems), and the small lines under the page's switches: every switch says what it does (the
-// owner, 2026-12-25). Apart from the menu's lists, so the tests can read them: both languages, and short
-// enough for the row, where the choice stands on the right of the small line.
+// The page "Game mode" in words: its rows, groups and texts, and the messages of a run. The portal menu and the launcher both
+// read them here, so a switch has the same name, place and explanation in both (the owner, 2026-12-26). Plain C++ without the
+// menu, unit-tested (tests/run_way_text_test.cpp): what a text says can depend on the mode, the other switches, how the run
+// stands and the game, and the functions below choose it.
+//
+// The words: a Skylander "joins" / "kommt dazu" and is "in the run" / "dabei"; items and locked cards are "unlocked" /
+// "freigeschaltet"; the run's currency is Light Shards / Lichtsplitter (the run file and the log still call it coins).
+
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "portal/run_logic.h"
 
 namespace skylanders::run_way_text {
 
@@ -13,53 +25,187 @@ struct Line {
   constexpr const char* In(bool in_german) const { return in_german ? german : english; }
 };
 
-inline constexpr Line kTitle{"New Skylanders", "Neue Skylander"};
+// `line` with each "%s" replaced by the next of `values`.
+std::string With(const Line& line, bool german, std::initializer_list<std::string> values);
+// "Bash", "Bash and Zap", "Bash, Zap and Boomer".
+std::string NameList(const std::vector<std::string>& names, bool german);
+
+// --- the modes ---
+
+inline constexpr Line kNormal{"Normal game", "Normales Spiel"};
+inline constexpr Line kNormalInfo{"Every figure is there from the start", "Alle Figuren sind von Anfang an da"};
+inline constexpr Line kChallenge{"Challenge", "Herausforderung"};
+inline constexpr Line kChallengeInfo{"Every figure, but only a few per level", "Alle Figuren, aber nur ein paar pro Level"};
+inline constexpr Line kChallengeRulesInfo{"Every figure, but with your own rules", "Alle Figuren, aber mit eigenen Regeln"};
+inline constexpr Line kSoulGemRun{"Soul Gem run", "Seelenstein-Durchlauf"};
+inline constexpr Line kSoulGemRunInfo{"Only the starters at first, you unlock the others",
+                                      "Erst nur die Starter, andere schaltest du frei"};
+inline constexpr Line kNuzlocke{"Nuzlocke", "Nuzlocke"};
+inline constexpr Line kNuzlockeInfo{"Start with one. Out of health means gone", "Du startest mit einem. Wer ersch\xC3\xB6pft ist, ist weg"};
+const Line& ModeName(portal::run::Mode mode);
+// What the mode is. `values`: a Challenge by what its rules are.
+const Line& ModeText(portal::run::Mode mode, const portal::run::ModeValues& values);
+
+// --- how a run stands ---
+
+struct RunNumbers {
+  bool begun = false;
+  bool gems = false;         // a Nuzlocke run that has begun: its new Skylanders come by Soul Gems
+  bool lost = false;         // everyone fell
+  bool lost_here = false;    // with `lost`: in this game only
+  bool first_taken = false;  // a Nuzlocke run: somebody has a first Skylander, so the elements aren't drawn again
+  bool chance_used = false;  // run_second_chance
+  size_t in_run = 0, fallen = 0, levels = 0;
+  uint32_t shards = 0;
+};
+// `run` as `game` sees it (ViewOf); `game` empty: not known, as in the launcher. `shop`: run_shop.
+RunNumbers NumbersOf(const portal::run::RunState& run, std::string_view game, bool shop);
+
+// Everything a text on the page can depend on.
+struct PageState {
+  portal::run::ModeValues values;  // what the page says now
+  RunNumbers run;                  // of the page's mode
+  std::string game;                // as the run's functions name it, "Spyro's Adventure"; empty in the launcher
+};
+
+// "5 levels finished"
+std::string LevelsText(size_t levels, bool german);
+// "18 in the run, 27 levels finished"; "4 in the run, 2 fallen" in a Nuzlocke run; empty before the run has begun.
+std::string NumbersText(const PageState& state, bool german);
+// What is wrong with the mode as it is set, or with its run: it is over, or nothing brings anybody any more. Null: nothing.
+const Line* ModeHint(const PageState& state);
+
+// --- the page's rows ---
+
+// The first page, then each group, in the page's order.
+enum class PageRow {
+  kMode, kOpenShop, kNewSkylanders, kShardsAndShop, kLockedAtFirst, kWhenOneFalls, kExtraRules, kRunCode, kNewRun,
+  kWay, kGemRandom, kLevelRandom, kPick, kRedraw,  // New Skylanders
+  kShop, kSeller,                                  // Light Shards and shop
+  kItemsLocked,                                    // Locked at first
+  kFallHere, kSecondChance, kVersionsApart,        // When one falls
+  kTeamSize, kNoHealing,                           // Extra rules
+};
+// What A does there: the next mode, open a group, turn a switch, the next of several values, open something else.
+enum class RowKind { kMode, kGroup, kSwitch, kSteps, kOpen };
+RowKind KindOf(PageRow row);
+// The setting of a switch or a row with values (portal/run_logic.h kModeSettings); empty for the others.
+std::string_view SettingOf(PageRow row);
+
+// What isn't in every version yet.
+struct Offers {
+  bool gem_random = true;
+  bool seller = false;
+  bool no_healing = false;
+};
+// The rows of the first page. A group that has only one row here is no group: that row stands in its place.
+std::vector<PageRow> FirstPage(const portal::run::ModeValues& values, const Offers& offers);
+// The rows of `group`; empty for a row that is none.
+std::vector<PageRow> GroupRows(PageRow group, const portal::run::ModeValues& values, const Offers& offers);
+
+std::string RowLabel(PageRow row, const portal::run::ModeValues& values, bool german);
+// What stands on the right: a switch's "On", a row's value, a group in short; empty for a row without any.
+std::string RowValue(PageRow row, const portal::run::ModeValues& values, bool german);
+// What the row does, for the place under the list. The mode's can have two lines.
+std::string RowInfo(PageRow row, const PageState& state, bool german);
+// The switch does nothing with the others as they are.
+bool RowIdle(PageRow row, const PageState& state);
+// The rules of `values` in words, a line each, for a code from a friend.
+std::string RulesText(const portal::run::ModeValues& values, bool german);
+
+// What A does on the row of the mode and on one with values.
+inline constexpr Line kNextMode{"Next mode", "N\xC3\xA4" "chster Modus"};
+inline constexpr Line kChange{"Change", "\xC3\x84ndern"};
+// Under the list of the games' page; the launcher's counts at once, but not in a game that runs.
+inline constexpr Line kCountsOnClose{"Counts when you close this page, for all players and all six games.",
+                                     "Gilt, sobald du die Seite schlie\xC3\x9Ft, f\xC3\xBCr alle Spieler und alle sechs Spiele."};
+inline constexpr Line kCountsInGame{"The running game takes this over when you open its portal menu.",
+                                    "Das laufende Spiel \xC3\xBC" "bernimmt das, sobald du sein Portal-Men\xC3\xBC \xC3\xB6" "ffnest."};
+// The row of the options that opens the page: "Now on: Soul Gem run".
+inline constexpr Line kNowOn{"Now on: %s", "An ist: %s"};
+
 inline constexpr Line kLevels{"Finished levels", "Geschaffte Level"};
 inline constexpr Line kGems{"Soul Gems", "Seelensteine"};
-// The small line under the title, by the choice; kNextRun while the run under way began with the other one.
-inline constexpr Line kLevelsInfo{"How others join after your first one", "So kommen nach dem ersten weitere dazu"};
-inline constexpr Line kGemsInfo{"Found in this run; the others come with levels",
-                                "Im Durchlauf gefunden; die anderen mit Leveln"};
-inline constexpr Line kNextRun{"From your next run on; this one stays as it is",
-                               "Erst ab dem n\xC3\xA4" "chsten Durchlauf, dieser bleibt so"};
-// The mode's own line with Soul Gems, in place of "a new one per level".
-inline constexpr Line kNuzlockeInfo{"One Skylander at first, more by Soul Gems; if one falls, it's gone (all six games)",
-                                    "Am Anfang ein Skylander, neue durch Seelensteine; wer f\xC3\xA4llt, ist weg "
-                                    "(alle sechs Spiele)"};
+inline constexpr Line kNextRun{"From your next run on; this one stays as it is", "Erst ab dem n\xC3\xA4" "chsten Durchlauf, dieser bleibt so"};
 
-// Under the run's switches. The launcher's page has the same ones in longer words (game_modes_ui.cpp).
-inline constexpr Line kRandomInfo{"Every newly finished level frees some",
-                                  "Neu geschaffte Level bringen zuf\xC3\xA4" "llige Skylander"};
-inline constexpr Line kGemRandomInfo{"Who is in which gem is decided once per run",
-                                     "Wer in welchem steckt, steht pro Durchlauf fest"};
-inline constexpr Line kPickInfo{"You choose yourself, or take coins instead",
-                                "Du w\xC3\xA4" "hlst selbst oder nimmst stattdessen M\xC3\xBC" "nzen"};
-inline constexpr Line kShopInfo{"New levels bring coins to buy Skylanders with",
-                                "Neue Level bringen M\xC3\xBC" "nzen zum Kauf von Skylandern"};
-// The switch run_seller, in a Soul Gem run with the shop on. The shop's own row in the menu stays.
-inline constexpr Line kSeller{"Seller in the hub", "H\xC3\xA4" "ndler im Hub"};
-inline constexpr Line kSellerInfo{"Talk to them there; the shop here stays open too",
-                                  "Sprich dort mit ihm; der Shop hier bleibt offen"};
-// The switch run_items_locked, in both kinds of run. The menu calls them "Magic items" / "Magische Objekte".
-inline constexpr Line kItemsLocked{"Magic items locked at first", "Magische Objekte anfangs gesperrt"};
-inline constexpr Line kItemsLockedInfo{"Traps and crystals too; each new level frees some",
-                                       "Auch Fallen und Kristalle; neue Level bringen sie"};
-inline constexpr Line kRedrawInfo{"At the start, three others to choose from",
-                                  "Am Anfang drei andere zur Auswahl"};
+// --- a new run ---
 
-// A Nuzlocke run: what falling means.
-inline constexpr Line kFallHere{"Fallen only in this game", "Gefallen nur in diesem Spiel"};
-inline constexpr Line kFallHereInfo{"Still there in the other five games", "In den anderen f\xC3\xBC" "nf Spielen noch da"};
-inline constexpr Line kSecondChance{"One second chance", "Eine zweite Chance"};
-inline constexpr Line kSecondChanceInfo{"The first one to fall stays, once per run",
-                                        "Wer als Erster f\xC3\xA4" "llt, bleibt, einmal pro Durchlauf"};
-inline constexpr Line kVersionsApart{"Versions on their own", "Versionen einzeln"};
-inline constexpr Line kVersionsApartInfo{"Spyro falls, Legendary Spyro is still there",
-                                         "F\xC3\xA4" "llt Spyro, ist der Legend\xC3\xA4" "re noch da"};
-// What the game says then; %s: the Skylander.
-inline constexpr Line kSaved{"%s fell and stays: that was the second chance.",
-                             "%s ist gefallen und bleibt: Das war die zweite Chance."};
+inline constexpr Line kNewRun{"New run", "Neuer Durchlauf"};
+// What is lost and what isn't; where Soul Gems bring somebody also that the ones a save has don't come again.
+std::string NewRunText(const PageState& state, bool german);
+
+// --- the run's code (portal/run_code.h) ---
+
+inline constexpr Line kCodeTitle{"Share the rules as a code", "Regeln als Code teilen"};
+inline constexpr Line kCodeInfo{"Whoever pastes this code plays by the same rules. Your run and your figures are not in it.",
+                                "Wer diesen Code einf\xC3\xBCgt, spielt mit denselben Regeln. Dein Durchlauf und deine Figuren stecken "
+                                "nicht darin."};
+inline constexpr Line kCodeNormal{"The normal game has no rules to share. If you copied a friend's code, paste it here.",
+                                  "Das normale Spiel hat keine Regeln zum Teilen. Hast du einen Code von einem Freund kopiert, f\xC3\xBCge "
+                                  "ihn hier ein."};
+inline constexpr Line kCodeCopy{"Copy the code", "Code kopieren"};
+inline constexpr Line kCodePaste{"Paste a code", "Code einf\xC3\xBCgen"};
+inline constexpr Line kCodeCopied{"Copied. Paste it on Discord, for example.", "Kopiert. F\xC3\xBCg ihn zum Beispiel bei Discord ein."};
+inline constexpr Line kCodeNone{"There is no valid code on the clipboard. Copy the whole code again.",
+                                "In der Zwischenablage ist kein g\xC3\xBCltiger Code. Kopiere ihn noch einmal ganz."};
+inline constexpr Line kCodeNewer{"This code has rules this version doesn't know yet. Get the update first.",
+                                 "Dieser Code hat Regeln, die diese Version noch nicht kennt. Hol dir zuerst das Update."};
+inline constexpr Line kCodeSameLuck{"The same luck as your friend", "Gleiches Gl\xC3\xBC" "ck wie bei deinem Freund"};
+inline constexpr Line kCodeYes{"Yes, play with it", "Ja, damit spielen"};
+inline constexpr Line kCodeWait{"Close the game first, then you can start with it.",
+                                "Beende zuerst das Spiel, dann kannst du damit anfangen."};
+// What happens with "Yes"; `begun`: there is a run of that mode under way.
+const Line& CodeQuestion(portal::run::Mode mode, bool begun);
+
+// --- messages; %s: a Skylander, or a number ---
+
+// Another mode was chosen while a run is under way.
+inline constexpr Line kRunWaits{"Your run waits. Choose its mode again to go on.",
+                                "Dein Durchlauf wartet. W\xC3\xA4hl den Modus wieder, dann geht er weiter."};
+// A Soul Gem run begins: who is there and what brings the others.
+std::string StartText(const PageState& state, bool german);
+// A level brought nothing but Light Shards.
+std::string LevelShardsText(uint32_t brought, uint32_t now, bool german);
+// "You have 75 Light Shards."
+std::string ShardsText(uint32_t shards, bool german);
+// "75 Light Shards"
+std::string ShardsWord(uint32_t shards, bool german);
+inline constexpr Line kNobodyChosen{"Nobody joins this time.", "Diesmal kommt niemand dazu."};
+inline constexpr Line kTooFewShards{"Not enough Light Shards.", "Zu wenig Lichtsplitter."};
+inline constexpr Line kShopBeforeFirst{"The shop opens after your first finished level.",
+                                       "Der Shop \xC3\xB6" "ffnet nach deinem ersten geschafften Level."};
+inline constexpr Line kPacksInfo{"Three elements, one Skylander in each. You start with this one alone.",
+                                 "Drei Elemente, in jedem steckt ein Skylander. Mit ihm allein f\xC3\xA4ngst du an."};
+inline constexpr Line kDrawAgain{"Draw again (%s left)", "Neu ziehen (noch %s)"};
+inline constexpr Line kLater{"Later", "Sp\xC3\xA4ter"};
+
+// A card with a padlock: what can bring that Skylander in this game.
+struct LockedWays {
+  std::string_view game;
+  bool gem = false;         // has a Soul Gem in this game
+  bool random_gem = false;  // GemsAreRandom
+  bool levels = false;      // finished levels can bring them
+  bool shop = false;
+};
+std::string LockedText(std::string_view name, const LockedWays& ways, bool german);
+inline constexpr Line kNotInRun{"%s isn't in your run yet.", "%s ist in deinem Durchlauf noch nicht dabei."};
+// The same before anybody has a first Skylander: with a real portal the menu doesn't open by itself.
+inline constexpr Line kChooseFirst{"Choose your first Skylander in the portal menu, then put it on the portal.",
+                                   "Such dir erst im Portal-Men\xC3\xBC deinen ersten Skylander aus, dann stell ihn aufs Portal."};
+// Nobody of a Nuzlocke run can play in this game.
+inline constexpr Line kNobodyHere{"Nobody in your run can play here. Go on in a later game or start a new run.",
+                                  "Aus deinem Durchlauf kann hier niemand spielen. Spiel in einem sp\xC3\xA4teren Teil weiter oder fang "
+                                  "neu an."};
+// With the message that a team is full or a Skylander is out of health, when nobody else could go on.
+inline constexpr Line kStartAgain{"All out of health? Start the level again.", "Alle ersch\xC3\xB6pft? Starte das Level neu."};
+
+// A Nuzlocke run: somebody fell.
+inline constexpr Line kSaved{"%s fell and stays: second chance used. Rest until this level starts again or the next one.",
+                             "%s ist gefallen und bleibt: Zweite Chance verbraucht. Pause, bis dieses Level neu startet oder das "
+                             "n\xC3\xA4" "chste beginnt."};
 inline constexpr Line kFellHere{"%s fell and is out in this game.", "%s ist gefallen und in diesem Spiel weg."};
+inline constexpr Line kNobodyLeft{"Nobody is left. Get someone in the portal menu: your choice or the shop is waiting.",
+                                  "Niemand ist mehr da. Hol dir jemanden im Portal-Men\xC3\xBC: Deine Auswahl oder der Shop wartet."};
 inline constexpr Line kLostHere{"Everyone fell in this game. The others are still there.\nStart again: Options > Game mode > New run.",
                                 "In diesem Spiel sind alle gefallen, in den anderen nicht.\nNeu anfangen: Optionen > Spielmodus > "
                                 "Neuer Durchlauf."};

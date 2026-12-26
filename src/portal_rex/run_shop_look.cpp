@@ -6,6 +6,7 @@
 #include <cstdio>
 
 #include "portal/figure_info.h"
+#include "portal/run_way_text.h"
 #include "portal/soul_gem_frame.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/menu_parts.h"
@@ -27,12 +28,12 @@ void Centred(ImDrawList* dl, ImFont* font, float size, float cx, float cy, ImU32
   else Label(dl, font, fit, at, col, text);
 }
 
-// The coin and a number behind it; `x` is their middle (or, with `right`, their right end).
-void Coins(ImDrawList* dl, float x, float cy, float size, uint32_t coins, ImU32 col, bool right = false) {
+// The Light Shards' picture and a number behind it; `x` is their middle (or, with `right`, their right end).
+void Shards(ImDrawList* dl, float x, float cy, float size, uint32_t coins, ImU32 col, bool right = false) {
   const std::string number = std::to_string(coins);
   const float w = TextSize(BoldFont(), size, number).x, r = size * 0.62f, gap = size * 0.35f;
   const float left = right ? x - w - gap - 2 * r : x - (w + gap + 2 * r) / 2;
-  DrawCoin(dl, {left + r, cy}, r);
+  DrawShards(dl, {left + r, cy}, r);
   OutlinedLabel(dl, BoldFont(), size, {left + 2 * r + gap, CapCentredY(cy, size)}, col, number, S(1.5f));
 }
 
@@ -88,7 +89,7 @@ void DrawCard(ImDrawList* dl, ImVec2 c, float k, const std::string& name, bool s
     return;
   }
   const bool enough = look.page->enough();
-  Coins(dl, c.x, c.y + U(206), U(34) * (chosen ? 1.0f + 0.25f * look.refused : 1.0f), look.page->price(),
+  Shards(dl, c.x, c.y + U(206), U(34) * (chosen ? 1.0f + 0.25f * look.refused : 1.0f), look.page->price(),
         enough ? kWhite : kBackRed);
 }
 
@@ -133,9 +134,9 @@ ShopHit DrawShopPage(ImDrawList* dl, ImVec2 display, const ShopLook& look) {
   const MenuPage room = DrawMenuPage(dl, display.x, height, Tr("Soul Gem Run Shop", "Shop im Seelenstein-Durchlauf"), S(1500));
   const float cx = (room.a.x + room.b.x) / 2, width = room.b.x - room.a.x;
 
-  // Right of the title: whose page it is and the run's coins.
+  // Right of the title: whose page it is and the run's Light Shards.
   const float top = room.classic ? room.a.y - S(56) : S(92);
-  Coins(dl, room.b.x, top, S(34), page.coins(), kWhite, true);
+  Shards(dl, room.b.x, top, S(34), page.coins(), kWhite, true);
   if (look.player >= 0) {
     const std::string who = With(Tr("Player %u", "Spieler %u"), uint32_t(look.player) + 1);
     const float x = room.b.x - S(190), w = TextSize(BoldFont(), S(25), who).x;
@@ -178,20 +179,21 @@ ShopHit DrawShopPage(ImDrawList* dl, ImVec2 display, const ShopLook& look) {
     says = With(Tr("%s joins your run.", "%s ist jetzt dabei."), look.joined);
     says_col = kGold;
   } else if (page.empty() && look.before_first) {
-    says = Tr("The shop opens after your first finished level.", "Der Shop \xC3\xB6" "ffnet nach deinem ersten geschafften Level.");
+    says = run_way_text::kShopBeforeFirst.In(look.german);
   } else if (page.empty()) {
     says = Tr("Sold out until the next new level.", "Ausverkauft bis zum n\xC3\xA4" "chsten neuen Level.");
   } else if (!page.enough()) {
-    says = page.missing() == 1 ? Tr("Not enough coins: one more needed.", "Zu wenig M\xC3\xBCnzen: Es fehlt noch eine.")
-                               : With(Tr("Not enough coins: %u more needed.", "Zu wenig M\xC3\xBCnzen: Es fehlen noch %u."), page.missing());
+    says = page.missing() == 1
+               ? Tr("Not enough Light Shards: one more needed.", "Zu wenig Lichtsplitter: Es fehlt noch einer.")
+               : With(Tr("Not enough Light Shards: %u more needed.", "Zu wenig Lichtsplitter: Es fehlen noch %u."), page.missing());
     says_col = kBackRed;
   } else {
     says = With(Tr("Buy %s for your run.", "Hol %s in deinen Durchlauf."), page.chosen_name());
   }
   Centred(dl, BoldFont(), S(30), cx, cards.empty() ? middle : line, says_col, says, width);
   Centred(dl, BoldFont(), S(21), cx, (cards.empty() ? middle : line) + S(48), kDim,
-          Tr("Coins and offers belong to this run. A new level brings other Skylanders.",
-             "M\xC3\xBCnzen und Angebote geh\xC3\xB6ren zu diesem Durchlauf. Ein neues Level bringt andere Skylander."),
+          Tr("Light Shards and offers belong to this run. A new level brings other Skylanders.",
+             "Lichtsplitter und Angebote geh\xC3\xB6ren zu diesem Durchlauf. Ein neues Level bringt andere Skylander."),
           width, false);
 
   // The buttons, which the mouse can press too.

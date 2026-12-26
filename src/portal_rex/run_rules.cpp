@@ -36,9 +36,9 @@ REXCVAR_DEFINE_BOOL(run_level_random, true, "Portal",
                     "run_level_pick off too, only Soul Gems and the shop bring new ones");
 REXCVAR_DEFINE_BOOL(run_level_pick, false, "Portal",
                     "Soul Gem run: after a level finished for the first time the player chooses one of three Skylanders, "
-                    "or takes coins instead. With run_level_random on the level's other Skylanders come at random");
+                    "or takes Light Shards instead. With run_level_random on the level's other Skylanders come at random");
 REXCVAR_DEFINE_BOOL(run_shop, false, "Portal",
-                    "Soul Gem run: levels give coins, and the shop sells Skylanders for them; its stock changes with "
+                    "Soul Gem run: levels give Light Shards, and the shop sells Skylanders for them; its stock changes with "
                     "every level finished for the first time");
 REXCVAR_DEFINE_BOOL(run_seller, false, "Portal",
                     "Experimental: the shop of a run is a character in the hub who sells Soul Gems (so far without a shop "
@@ -106,7 +106,8 @@ std::string ThisGame() {
 }
 
 // Each kind of run has its file, so starting the one leaves the other as it is.
-std::filesystem::path RunFilePath() { return ProfileFile(Nuzlocke() ? "nuzlocke_run.txt" : "soul_gem_run.txt"); }
+std::filesystem::path RunFileOf(bool nuzlocke) { return ProfileFile(nuzlocke ? "nuzlocke_run.txt" : "soul_gem_run.txt"); }
+std::filesystem::path RunFilePath() { return RunFileOf(Nuzlocke()); }
 
 // The characters the menu can put on (SetPlayable), as keys.
 std::unordered_set<std::string> g_playable;
@@ -505,6 +506,50 @@ void KeepModePage() {
   if (WriteModePage(*g_page)) REXLOG_INFO("Run: the game mode chosen on the open page is stored");
 }
 
+namespace {
+
+// The run of the kind that isn't on, for the page before it is closed: from its file, looked at once a second.
+logic::RunState WaitingRun(bool nuzlocke) {
+  struct Seen {
+    std::filesystem::path path;
+    Clock::time_point checked{};
+    logic::RunState state;
+  };
+  static Seen seen;  // UI thread
+  const Clock::time_point now = Clock::now();
+  if (seen.state.nuzlocke == nuzlocke && seen.checked != Clock::time_point{} && now - seen.checked < std::chrono::seconds(1)) {
+    return seen.state;
+  }
+  seen.checked = now;
+  const std::filesystem::path path = RunFileOf(nuzlocke);
+  std::optional<std::string> text = path.empty() ? std::nullopt : ReadAll(path);
+  if (text && !logic::IsWholeRunText(*text)) {
+    if (std::optional<std::string> copy = ReadAll(CopyOf(path)); copy && logic::IsWholeRunText(*copy)) text = std::move(copy);
+  }
+  seen.state = logic::ViewOf(logic::ParseRunState(text.value_or(std::string())), ThisGame());
+  seen.state.nuzlocke = nuzlocke;
+  return seen.state;
+}
+
+}  // namespace
+
+run_way_text::PageState CurrentPageState() {
+  run_way_text::PageState out;
+  out.values = g_page ? g_page->values() : NowValues();
+  out.game = ThisGame();
+  const logic::Mode mode = logic::ModeOf(out.values);
+  if (mode != logic::Mode::kSoulGems && mode != logic::Mode::kNuzlocke) return out;
+  const bool nuzlocke = mode == logic::Mode::kNuzlocke;
+  const bool shop = std::ranges::count(out.values, std::pair<std::string, std::string>("run_shop", "true")) > 0;
+  if (Active() && Nuzlocke() == nuzlocke) {
+    std::lock_guard lock(g_mutex);
+    out.run = run_way_text::NumbersOf(State(), out.game, shop);
+  } else {
+    out.run = run_way_text::NumbersOf(WaitingRun(nuzlocke), out.game, shop);
+  }
+  return out;
+}
+
 void SetPlayable(const std::vector<std::string>& characters) {
   std::unordered_set<std::string> keys;
   for (const std::string& name : characters) keys.insert(logic::NameKey(name));
@@ -631,6 +676,28 @@ FellHow Fell(const portal::SkylanderInfo& figure, std::string_view place, uint32
   return here.empty() ? FellHow::kGone : FellHow::kGoneHere;
 }
 
+std::vector<std::string> TeamMembers(uint32_t user) {
+  std::lock_guard lock(g_mutex);
+  g_teams.Follow(dev::CurrentLevel(), dev::LevelVisits());
+  return g_teams.Members(user);
+}
+
+bool NobodyPlaysHere() {
+  if (!Nuzlocke()) return false;
+  static uint64_t generation = UINT64_MAX;  // UI thread; the list is empty and asks in every frame
+  static bool nobody = false;
+  const std::string game = ThisGame();
+  std::lock_guard lock(g_mutex);
+  const logic::RunState& state = State();
+  static size_t playable = 0;  // SetPlayable may come after the first look
+  if (generation == g_file.generation && playable == state.only.size()) return nobody;
+  generation = g_file.generation;
+  playable = state.only.size();
+  const std::vector<std::string> here = logic::NuzlockeCandidates(game, state.only), alive = logic::SplitList(state.open);
+  nobody = !alive.empty() && std::ranges::none_of(here, [&](const std::string& name) { return logic::ListHas(state.open, name); });
+  return nobody;
+}
+
 Standing CurrentStanding() {
   Standing out;
   if (!Nuzlocke()) return out;
@@ -642,7 +709,7 @@ Standing CurrentStanding() {
     for (std::string& life : logic::FallenVersions(state, ThisGame())) out.fallen.push_back(std::move(life));
   }
   out.levels = logic::SplitList(state.done).size();
-  out.lost = logic::RunLost(state);
+  out.lost = logic::RunLost(state, REXCVAR_GET(run_shop));
   out.lost_here = out.lost && !logic::WholeOf(state, ThisGame()).open.empty();
   out.begun = logic::RunBegun(state);
   out.gems = state.gems;
@@ -683,9 +750,10 @@ bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& w
   if (!CharacterLocked(sky)) return false;
   std::string name(portal::CharacterName(RunFigure(sky)));
   if (Nuzlocke()) {
-    bool fell = false;
+    bool fell = false, begun = true;
     {
       std::lock_guard lock(g_mutex);
+      begun = logic::RunBegun(State());
       const portal::SkylanderInfo& figure = RunFigure(sky);
       if (LifeFell(State(), figure)) {
         fell = true;
@@ -697,32 +765,28 @@ bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& w
     if (fell) {
       why = german ? fmt::format("{} ist in diesem Durchlauf gefallen.", name)
                    : fmt::format("{} fell in this run.", name);
+    } else if (!begun) {
+      why = run_way_text::kChooseFirst.In(german);
     } else {
-      why = german ? fmt::format("{} geh\xC3\xB6rt noch nicht zu deinem Durchlauf.", name)
-                   : fmt::format("{} isn't part of your run yet.", name);
+      why = run_way_text::With(run_way_text::kNotInRun, german, {name});
     }
     return true;
   }
-  // What frees this one: a Skylander with a Soul Gem in this game only by it (never a level's reward),
-  // the others only by levels, four in Spyro's Adventure by either.
+  // What brings this one: a Skylander with a Soul Gem in this game by it, the others by levels, four in Spyro's Adventure by
+  // either. The choice after a level and the shop have somebody with a Soul Gem too (run_logic.cpp DealChoice).
   std::string game;
   {
     std::lock_guard lock(g_mutex);
     game = ThisGame();
   }
-  if (logic::HasSoulGem(game, name) && GemsAreRandom()) {
-    why = german ? fmt::format("{} ist noch gesperrt und steckt in irgendeinem Seelenstein.", name)
-                 : fmt::format("{} is still locked: one of the Soul Gems brings this Skylander.", name);
-  } else if (logic::HasSoulGem(game, name)) {
-    why = german ? fmt::format("{} ist noch gesperrt: Finde den Seelenstein.", name)
-                 : fmt::format("{} is still locked: find the Soul Gem.", name);
-  } else if (logic::GemOrLevels(game, name)) {
-    why = german ? fmt::format("{} ist noch gesperrt: Finde den Seelenstein oder schaff neue Level.", name)
-                 : fmt::format("{} is still locked: find the Soul Gem or finish new levels.", name);
-  } else {
-    why = german ? fmt::format("{} ist noch gesperrt: Schaff neue Level.", name)
-                 : fmt::format("{} is still locked: finish new levels.", name);
-  }
+  const bool gem = logic::HasSoulGem(game, name), pick = REXCVAR_GET(run_level_pick);
+  run_way_text::LockedWays ways;
+  ways.game = game;
+  ways.gem = gem || logic::GemOrLevels(game, name);
+  ways.random_gem = gem && GemsAreRandom();
+  ways.levels = pick || (!gem && REXCVAR_GET(run_level_random));
+  ways.shop = REXCVAR_GET(run_shop);
+  why = run_way_text::LockedText(name, ways, german);
   return true;
 }
 
@@ -853,13 +917,16 @@ std::string SoulGemFound(std::string_view skylander, bool from_save) {
 
 namespace {
 bool g_only_gems = false;  // OnlyGemsBring
+uint32_t g_level_coins = 0;  // LevelCoins
 }  // namespace
 
 bool OnlyGemsBring() { return g_only_gems; }
+uint32_t LevelCoins() { return g_level_coins; }
 
 std::vector<std::string> LevelFinished(std::string_view level, bool german) {
   std::vector<std::string> freed;
   g_only_gems = false;
+  g_level_coins = 0;
   if (!Active()) return freed;
   const std::string game = ThisGame();
   std::lock_guard lock(g_mutex);
@@ -877,7 +944,9 @@ std::vector<std::string> LevelFinished(std::string_view level, bool german) {
     logic::CatchUpExtras(state, game, g_story, g_extras);
     extras = logic::FinishExtras(state, game, level, g_story, g_extras);
   }
+  const uint32_t coins = state.coins;
   freed = logic::FinishLevel(state, game, level, g_story, rules, Draw());
+  g_level_coins = state.coins - coins;
   g_only_gems = freed.empty() && rules.random && !rules.pick && !rules.shop && logic::OnlyGemsLeft(state, game);
   Write(state);
   REXLOG_INFO("Run: {} finished for the first time: {} freed, {} to choose, {} coins", level, freed.size(), state.picks,
@@ -918,8 +987,9 @@ bool TakeOffer(std::string_view skylander) {
 
 bool DeclineOffer() {
   const std::string game = ThisGame();
-  return Change([&](logic::RunState& state) { return logic::DeclineOffer(state, game, Draw()); }, "coins instead of a Skylander",
-                {});
+  const bool shop = REXCVAR_GET(run_shop);
+  return Change([&](logic::RunState& state) { return logic::DeclineOffer(state, game, Draw(), shop); },
+                shop ? "coins instead of a Skylander" : "nobody chosen after a level", {});
 }
 
 bool Buy(std::string_view skylander) {
@@ -959,10 +1029,12 @@ bool AnyLevelFinished() {
   return !State().done.empty();
 }
 
-void NewRun() {
+void NewRun(uint32_t seed) {
   HealthStartOver();
   std::lock_guard lock(g_mutex);
-  Write({});
+  logic::RunState fresh;
+  fresh.seed = seed;
+  Write(fresh);
   if (Nuzlocke()) {
     REXLOG_INFO("Run: a new Nuzlocke run for all six games, three packs");
   } else {
@@ -970,6 +1042,16 @@ void NewRun() {
                 ThisGame().empty() ? "every game's" : ThisGame());
   }
 }
+
+bool Begun(logic::Mode mode) {
+  if (mode != logic::Mode::kSoulGems && mode != logic::Mode::kNuzlocke) return false;
+  const bool nuzlocke = mode == logic::Mode::kNuzlocke;
+  if (!Active() || Nuzlocke() != nuzlocke) return logic::RunBegun(WaitingRun(nuzlocke));
+  std::lock_guard lock(g_mutex);
+  return logic::RunBegun(State());
+}
+
+bool UnderWay() { return Begun(CurrentMode()); }
 
 size_t FoundCount() {
   std::lock_guard lock(g_mutex);

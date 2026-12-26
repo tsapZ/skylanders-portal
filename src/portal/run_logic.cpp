@@ -815,9 +815,10 @@ Grave GraveOf(const RunState& state, std::string_view name) {
   return out;
 }
 
-bool RunLost(const RunState& state) {
+bool RunLost(const RunState& state, bool shop) {
   // Not while the shop could still bring someone.
-  const std::vector<std::string> stock = SplitList(state.coins >= kShopPrice ? std::string_view(state.shop) : std::string_view());
+  const bool can_buy = shop && state.coins >= kShopPrice;
+  const std::vector<std::string> stock = SplitList(can_buy ? std::string_view(state.shop) : std::string_view());
   return state.nuzlocke && state.open.empty() && !state.fallen.empty() && state.picks == 0 &&
          std::all_of(stock.begin(), stock.end(), [&](const std::string& n) { return ListHas(state.fallen, n); });
 }
@@ -959,6 +960,10 @@ bool ModePage::On(std::string_view name) const { return ValueOf(now_, name) == "
 int ModePage::Number(std::string_view name) const { return int(run::Number(ValueOf(now_, name))); }
 
 void ModePage::Set(std::string_view name, std::string_view value) { SetValue(now_, name, value); }
+
+void ModePage::Take(const ModeValues& values) {
+  for (const auto& [name, value] : values) Set(name, value);
+}
 
 void ModePage::StepMode(bool nuzlocke) {
   const Mode to = NextMode(mode(), nuzlocke);
@@ -1344,10 +1349,10 @@ bool TakeOffer(RunState& state, std::string_view game, std::string_view name, co
   return true;
 }
 
-bool DeclineOffer(RunState& state, std::string_view game, const Random& random) {
+bool DeclineOffer(RunState& state, std::string_view game, const Random& random, bool shop) {
   if (state.picks == 0) return false;
   --state.picks;
-  state.coins = std::min(state.coins + kCoinsDeclined, kMaxCoins);
+  if (shop) state.coins = std::min(state.coins + kCoinsDeclined, kMaxCoins);
   state.offer.clear();
   RefreshOffer(state, game, random);
   return true;

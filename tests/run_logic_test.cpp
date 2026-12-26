@@ -10,7 +10,6 @@
 #include "portal/figure_catalog.h"
 #include "portal/figure_info.h"
 #include "portal/run_logic.h"
-#include "portal/run_way_text.h"
 #include "test_util.h"
 
 using namespace skylanders::portal;  // the catalog (the figures the run locks)
@@ -71,6 +70,7 @@ void TestNuzlocke() {
     CHECK(RunLost(shop));
     shop.shop = "Bash;Zap";
     CHECK(!RunLost(shop));
+    CHECK(RunLost(shop, false));  // the shop switched off since: nobody can buy there
     shop.coins = 0;
     CHECK(RunLost(shop));
     // A file a power cut left.
@@ -285,30 +285,6 @@ void TestWaySetting() {
   CHECK(ParseModeFile("run_nuzlocke_gems=true\n").size() == 1);
   page.Switch("run_nuzlocke_gems");
   CHECK(page.Changes().empty());
-}
-
-// The row's texts: both languages, UTF-8 letters counted, short enough for its place.
-void TestWayTexts() {
-  using namespace skylanders::run_way_text;
-  CHECK(std::string_view(kTitle.In(false)) == "New Skylanders" && std::string_view(kTitle.In(true)) == "Neue Skylander");
-  CHECK(std::string_view(kLevels.In(false)) == "Finished levels" && std::string_view(kLevels.In(true)) == "Geschaffte Level");
-  CHECK(std::string_view(kGems.In(false)) == "Soul Gems" && std::string_view(kGems.In(true)) == "Seelensteine");
-  CHECK(std::string_view(kNextRun.In(true)).find("n\xC3\xA4" "chsten") != std::string_view::npos);
-  CHECK(std::string_view(kNuzlockeInfo.In(true)).find("f\xC3\xA4llt") != std::string_view::npos);
-  for (const Line* line : {&kTitle, &kLevels, &kGems, &kLevelsInfo, &kGemsInfo, &kNextRun, &kNuzlockeInfo, &kRandomInfo, &kPickInfo,
-                           &kShopInfo, &kRedrawInfo, &kFallHere, &kFallHereInfo, &kSecondChance, &kSecondChanceInfo,
-                           &kGemRandomInfo, &kVersionsApart, &kVersionsApartInfo, &kItemsLocked,
-                           &kItemsLockedInfo, &kSeller, &kSellerInfo}) {
-    const std::string_view english = line->In(false), german = line->In(true);
-    CHECK(!english.empty() && !german.empty() && english != german);
-    for (const char c : english) CHECK(static_cast<unsigned char>(c) < 0x80);
-    if (line == &kNuzlockeInfo) continue;  // drawn smaller when it is too long
-    for (const std::string_view text : {english, german}) {
-      size_t letters = 0;
-      for (const char c : text) letters += (static_cast<unsigned char>(c) & 0xC0) != 0x80 ? 1 : 0;
-      CHECK(letters <= 50);
-    }
-  }
 }
 
 // Fallen in one game only (run_fall_here), and the second chance.
@@ -571,6 +547,10 @@ void TestLimitTexts() {
 // The page "Game mode": a copy, stored in one go.
 void TestModePage() {
   using enum Mode;
+  // A friend's code on the page: its mode and rules, stored like any other change.
+  ModePage taken(Settings("false", "false", "0", "false"));
+  taken.Take({{"run_nuzlocke", "true"}, {"run_team_size", "4"}});
+  CHECK(taken.mode() == kNuzlocke && taken.Number("run_team_size") == 4 && !taken.Changes().empty());
   const std::string crlf = "run_soul_gems=true\r\nrun_shop=true\r\nnew_thing=7\r\nrun_team_size=1\nrun_team_size=2";
   for (const std::string& file : {std::string(), crlf}) {
     for (const ModeValues& opened : {Settings("false", "false", "0", "false"), Settings("false", "false", "2", "true"),
@@ -793,6 +773,8 @@ void TestChoices() {
     CHECK(SplitList(s.offer).size() == kOfferSize);
     CHECK(DeclineOffer(s, game, Counting()));
     CHECK(s.coins == kShopPrice);
+    // Without the shop nothing takes coins, so there are none.
+    if (s.picks > 0) CHECK(DeclineOffer(s, game, Counting(), false) && s.coins == kShopPrice);
   }
   {
     // Neither: the level counts, nobody comes.
@@ -1034,7 +1016,6 @@ int main() {
   TestNuzlockeByLevels();
   TestNuzlockeByGems();
   TestWaySetting();
-  TestWayTexts();
   TestRandomGems();
   TestFallHere();
   TestVersionsApart();

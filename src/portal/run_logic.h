@@ -154,8 +154,8 @@ bool OnlyGemsLeft(const RunState& state, std::string_view game);
 // The player takes `name` of the offer: it is free, and the next choice is dealt if there is one. False when the offer
 // doesn't have it.
 bool TakeOffer(RunState& state, std::string_view game, std::string_view name, const Random& random);
-// The player takes nobody: coins instead. False without an offer.
-bool DeclineOffer(RunState& state, std::string_view game, const Random& random);
+// The player takes nobody: coins instead, with a `shop` that takes them. False without an offer.
+bool DeclineOffer(RunState& state, std::string_view game, const Random& random, bool shop = true);
 
 // Buys `name` from the shop. False when it isn't in the stock or the coins don't reach. Its place stays empty until the
 // next level, so a full purse can't empty the list in one go.
@@ -275,8 +275,9 @@ struct Grave {
   uint32_t level = 0;
 };
 Grave GraveOf(const RunState& state, std::string_view name);
-// Whether the run is over: somebody fell, nobody is left and no choice waits.
-bool RunLost(const RunState& state);
+// Whether the run is over: somebody fell, nobody is left, no choice waits and the shop can't bring anybody. `shop`: run_shop;
+// with the switch off nobody can buy, whatever coins and stock are left from before.
+bool RunLost(const RunState& state, bool shop = true);
 
 // The profile's game mode (game_mode.txt next to its figures, for all six games: the owner, 2026-12-22): lines
 // "<setting>=<value>" with the names of the run's settings. A setting the file has goes before the game's own settings
@@ -341,6 +342,8 @@ class ModePage {
   void StepRedraw() { Set("run_redraw", std::to_string((Number("run_redraw") + 1) % 4)); }
   void SwitchNoHealing() { now_ = SetNoHealing(now_, !On("run_no_healing")); }
   void Switch(std::string_view name) { Set(name, On(name) ? "false" : "true"); }
+  // Every setting of `values` (a friend's code).
+  void Take(const ModeValues& values);
 
   // What has to be stored: nothing, or what is another value now; with another mode all four settings that make one.
   ModeValues Changes() const;
@@ -433,6 +436,8 @@ class Teams {
   // Adds `key` to `user`'s team: true if it wasn't in it (never in a hub).
   bool Add(uint32_t user, std::string_view key);
   size_t Count(uint32_t user) const;
+  // The keys of `user`'s team; empty for a player number out of range.
+  std::vector<std::string> Members(uint32_t user) const { return user < kPlayers ? teams_[user] : std::vector<std::string>(); }
   const std::string& level() const { return level_; }
 
  private:

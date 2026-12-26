@@ -14,6 +14,7 @@
 //   reasons). How a finished level brings its Skylanders (Core of Light #284, the owner 2026-12-22):
 //   run_level_random, on, at random; run_level_pick, off, the player chooses one of three or takes
 //   coins instead; run_shop, off, coins per level and a small shop whose stock changes with a level.
+//   The player reads "Light Shards" for the coins.
 // - Nuzlocke run (run_nuzlocke, Core of Light #263): run_logic.h. Its new Skylanders come with finished levels, or, with
 //   run_nuzlocke_gems, by Soul Gems, and levels only bring those without one in the game. A run keeps the way it began with.
 // - run_gem_random, off: in a Soul Gem run a gem brings a random Skylander instead of its own (the owner, 2026-12-24).
@@ -40,6 +41,7 @@
 #include "portal/figure_catalog.h"
 #include "portal/figure_stats.h"
 #include "portal/run_logic.h"
+#include "portal/run_way_text.h"
 
 REXCVAR_DECLARE(bool, run_soul_gems);
 REXCVAR_DECLARE(bool, run_gem_random);
@@ -88,6 +90,10 @@ enum class PageStored { kUnchanged, kKept, kNotKept };
 PageStored CloseModePage();
 // The game is closing with the page still open: into the file only. Any thread, more than once does no harm.
 void KeepModePage();
+// What the page's texts go by (portal/run_way_text.h): its values, or the settings while it isn't open, this game, and how the
+// run of the page's mode stands. That run has a file of its own, also when the game plays by another mode until the page is
+// closed. Cheap enough for every frame. UI thread.
+run_way_text::PageState CurrentPageState();
 
 // The characters the portal menu can put on in this game (CharacterName): a Nuzlocke run brings only those, since
 // Imaginators' toys need a file of the player's own.
@@ -118,6 +124,11 @@ FellHow Fell(const portal::SkylanderInfo& sky, std::string_view place, uint32_t 
 std::string FallName(const portal::SkylanderInfo& sky);
 // Fallen in this game only: in the others it is still in the run.
 bool FallenHere(const portal::SkylanderInfo& sky);
+
+// The characters (NameKey) of `user`'s team in this level.
+std::vector<std::string> TeamMembers(uint32_t user);
+// A Nuzlocke run is under way and none of its Skylanders can play in this game: all of them are from later ones.
+bool NobodyPlaysHere();
 
 // How the Nuzlocke run stands.
 struct Standing {
@@ -219,6 +230,8 @@ std::string SoulGemFound(std::string_view skylander, bool from_save = false);
 std::vector<std::string> LevelFinished(std::string_view level, bool german);
 // The level LevelFinished counted last brought nobody, and only Soul Gems will from now on (no choice, no shop). UI thread.
 bool OnlyGemsBring();
+// The coins the last call of LevelFinished brought. UI thread.
+uint32_t LevelCoins();
 
 // What the run holds for the player now, for the menu: the choice after a level, the coins, the shop.
 struct Choices {
@@ -245,8 +258,12 @@ portal::Element SellerElement();
 // Whether a level has counted in this run: before the first one the shop is closed, after that an empty one is sold out.
 bool AnyLevelFinished();
 
-// Starts the run over, for all six games: only the starters. Writes the run file.
-void NewRun();
+// Starts the run over, for all six games: only the starters. `seed`: who is in which Soul Gem, from a friend's code; 0: the
+// run draws its own. Writes the run file.
+void NewRun(uint32_t seed = 0);
+// Whether a run of `mode` has begun (its own file, also when another mode is on), and the same for the mode that is on.
+bool Begun(portal::run::Mode mode);
+bool UnderWay();
 
 // The Skylanders freed in this run so far (starters not counted).
 size_t FoundCount();
