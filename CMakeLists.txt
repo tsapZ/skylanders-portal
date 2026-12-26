@@ -130,6 +130,7 @@ add_library(skylanders_portal_core STATIC
     src/portal/hybrid/toy_save.cpp
     src/portal/menu_favourites.cpp
     src/portal/mod_list.cpp
+    src/portal/mod_words.cpp
     src/portal/network_figures.cpp
     src/portal/guest_library.cpp
     src/portal/enlarge_picture.cpp

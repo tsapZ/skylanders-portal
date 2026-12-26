@@ -9,6 +9,7 @@
 #include <rex/logging.h>
 
 #include "portal/mod_list.h"
+#include "portal/mod_words.h"
 #include "portal_rex/portal_rex.h"
 #include "portal_rex/utf8_path.h"
 
@@ -116,8 +117,8 @@ SettingsPage ModsPage(std::string_view game) {
     }
     if (!problem.empty()) {
       // Shown, so its maker sees why; it can still be switched (the log says it's left out).
-      s.help_en = about + "\nCan't be used: " + problem + ".";
-      s.help_de = about_de + "\nGeht nicht: " + problem + ".";
+      s.help_en = about + "\nCan't be used: " + portal::ModProblemText(problem, false);
+      s.help_de = about_de + "\nGeht nicht: " + portal::ModProblemText(problem, true);
     } else {
       s.help_en = about + "\nTakes effect at the next start.";
       s.help_de = about_de + "\nWirkt ab dem n\xC3\xA4" "chsten Start.";

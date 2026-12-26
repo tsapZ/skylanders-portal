@@ -3,6 +3,7 @@
 #include <string>
 
 #include "portal/mod_list.h"
+#include "portal/mod_words.h"
 #include "test_util.h"
 
 using namespace skylanders::portal;
@@ -130,9 +131,17 @@ static void FolderTests() {
   fs::remove_all(root, ec);
 }
 
+// The same reasons in plain words; the launcher's plain_errors_test goes through every one of them.
+void WordsTests() {
+  CHECK(ModProblemText("needs hats switched on", false) == "It needs another mod: hats. Switch that one on too.");
+  CHECK(ModProblemText("made for another game (ssa)", true).ends_with("gemacht: Spyro's Adventure."));
+  CHECK(ModProblemText("something new", true) == "something new.");
+}
+
 int main() {
   ManifestTests();
   ListTests();
   FolderTests();
+  WordsTests();
   return Finish("mod_list");
 }
