@@ -204,7 +204,7 @@ std::string NumbersText(const PageState& state, bool german) {
 const Line* ModeHint(const PageState& state) {
   static constexpr Line kOver{"Run over: everyone fell. Start a new run", "Durchlauf vorbei: Alle gefallen. Fang neu an"};
   static constexpr Line kOverHere{"Run over in this game. Start a new run", "In diesem Spiel vorbei. Fang neu an"};
-  static constexpr Line kNoWay{"Nobody new joins: turn on a way below", "Niemand kommt dazu: Schalte unten etwas ein"};
+  static constexpr Line kNoWay{"Nobody new joins: turn on levels or the shop", "Niemand kommt dazu: Schalte Level oder Shop ein"};
   static constexpr Line kOnlyGems{"Only Soul Gems bring new Skylanders now", "Neue Skylander kommen nur durch Seelensteine"};
   if (!IsRun(logic::ModeOf(state.values))) return nullptr;
   if (state.run.lost) return state.run.lost_here ? &kOverHere : &kOver;
