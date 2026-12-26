@@ -116,6 +116,19 @@ std::string CurrentLevel() {
 
 uint32_t LevelVisits() { return g_visits.load(std::memory_order_relaxed); }
 
+void LevelStartedAgain(const char* why) {
+  std::string level;
+  {
+    std::lock_guard lock(g_level_mutex);
+    level = g_level_named;
+  }
+  if (level.empty()) return;
+  g_level_logged = false;
+  g_level_since = Clock::now();
+  const uint32_t visit = ++g_visits;  // not in the log line: with the log off that isn't worked out
+  REXLOG_INFO("Level start: {} counts anew, {} (visit {})", level, why, visit);
+}
+
 bool HasPlayer() { return g_has_player.load(std::memory_order_relaxed); }
 
 bool LevelReady(const std::string& level) {
