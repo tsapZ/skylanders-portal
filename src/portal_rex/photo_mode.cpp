@@ -47,6 +47,8 @@
 #include "portal_rex/utf8_path.h"
 
 REXCVAR_DECLARE(bool, started_by_launcher);
+REXCVAR_DEFINE_BOOL(photo_mode_walls, true, "Game",
+                    "Photo mode: the camera stays in front of walls and above the ground (off: it flies through everything)");
 REXCVAR_DEFINE_DOUBLE(photo_mode_range, 60.0, "Game",
                       "Photo mode: how far the camera may fly from what it looks at when the mode opens (higher: farther)")
     .range(10.0, 500.0);
@@ -629,7 +631,7 @@ portal::PhotoPose PhotoCameraFrame(const portal::PhotoPose& game, portal::PhotoV
     if (reset) g_camera.Reset();
     const float dt = std::chrono::duration<float>(now - g_last_step).count();
     g_last_step = now;
-    g_camera.Step(input, dt, walls);
+    g_camera.Step(input, dt, REXCVAR_GET(photo_mode_walls) ? walls : portal::PhotoWalls{});
     g_zoom = g_camera.Zoom();
     g_frames.fetch_add(1);
     return g_camera.Pose();
