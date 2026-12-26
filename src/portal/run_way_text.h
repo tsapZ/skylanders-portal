@@ -57,9 +57,10 @@ struct RunNumbers {
   bool chance_used = false;  // run_second_chance
   size_t in_run = 0, fallen = 0, levels = 0;
   uint32_t shards = 0;
+  uint32_t shop_in = 0;      // new levels until the shop is there again; 0: it is, or it is off
 };
-// `run` as `game` sees it (ViewOf); `game` empty: not known, as in the launcher. `shop`: run_shop.
-RunNumbers NumbersOf(const portal::run::RunState& run, std::string_view game, bool shop);
+// `run` as `game` sees it (ViewOf); `game` empty: not known, as in the launcher. `values`: whether and when there is a shop.
+RunNumbers NumbersOf(const portal::run::RunState& run, std::string_view game, const portal::run::ModeValues& values);
 
 // Everything a text on the page can depend on.
 struct PageState {
@@ -81,7 +82,7 @@ const Line* ModeHint(const PageState& state);
 enum class PageRow {
   kMode, kOpenShop, kNewSkylanders, kShardsAndShop, kLockedAtFirst, kWhenOneFalls, kExtraRules, kRunCode, kNewRun,
   kWay, kGemRandom, kGemFinish, kLevelRandom, kPick, kRedraw,  // New Skylanders
-  kShop, kShopMissed, kSeller,                     // Light Shards and shop
+  kShop, kShopEvery, kShopMissed, kSeller,                     // Light Shards and shop
   kItemsLocked,                                    // Locked at first
   kFallHere, kSecondChance, kVersionsApart,        // When one falls
   kTeamSize, kNoHealing,                           // Extra rules
@@ -165,7 +166,10 @@ inline constexpr Line kRunWaits{"Your run waits. Choose its mode again to go on.
 // A Soul Gem run begins: who is there and what brings the others.
 std::string StartText(const PageState& state, bool german);
 // A level brought nothing but Light Shards.
-std::string LevelShardsText(uint32_t brought, uint32_t now, bool german);
+// `shop_open`: the shop isn't always there, and is now.
+std::string LevelShardsText(uint32_t brought, uint32_t now, bool shop_open, bool german);
+// The shop's page while it isn't there; `levels`: ShopOpensIn, above 0.
+std::string ShopClosedText(uint32_t levels, bool german);
 // "You have 75 Light Shards."
 std::string ShardsText(uint32_t shards, bool german);
 // "75 Light Shards"

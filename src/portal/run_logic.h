@@ -283,6 +283,9 @@ Grave GraveOf(const RunState& state, std::string_view name);
 // Whether the run is over: somebody fell, nobody is left, no choice waits and the shop can't bring anybody. `shop`: run_shop;
 // with the switch off nobody can buy, whatever coins and stock are left from before.
 bool RunLost(const RunState& state, bool shop = true);
+// How many more new levels until the shop is there again (run_shop_every: with `every` 2 or 3 only after every second or third
+// level finished for the first time, until the next one); 0: it is there. With 1 always, also before the first level.
+uint32_t ShopOpensIn(const RunState& state, int every);
 
 // The profile's game mode (game_mode.txt next to its figures, for all six games: the owner, 2026-12-22): lines
 // "<setting>=<value>" with the names of the run's settings. A setting the file has goes before the game's own settings
@@ -291,7 +294,8 @@ inline constexpr std::string_view kModeSettings[] = {"run_soul_gems", "run_nuzlo
                                                      "run_shop",      "run_redraw",   "run_team_size",
                                                      "run_no_healing", "run_nuzlocke_gems", "run_gem_random",
                                                      "run_fall_here", "run_second_chance", "run_versions_apart",
-                                                     "run_items_locked", "run_seller", "run_shop_missed", "run_gem_finish"};
+                                                     "run_items_locked", "run_seller", "run_shop_missed", "run_gem_finish",
+                                                     "run_shop_every"};
 // The lines of `text` with a name of kModeSettings and a value, in the file's order, each name once (its last line).
 std::vector<std::pair<std::string, std::string>> ParseModeFile(std::string_view text);
 // `text` with `name` set to `value`: its line replaced, or added at the end. Every other line stays.
@@ -317,6 +321,9 @@ ModeValues ChangeMode(ModeValues values, Mode to);
 // The limit `step` (1 or -1) further on, 1 to 6 and round; 0, no limit, only in a run or with no healing: a challenge
 // without a rule would be the normal game.
 int NextTeamSize(const ModeValues& values, int step);
+// run_shop_every `step` (1 or -1) further on: 1, 2, 3 and round.
+inline constexpr int kMostShopEvery = 3;
+int NextShopEvery(int every, int step);
 // `values` with no healing on or off. Off in a challenge without a limit: kChallengeLimit, so it stays one.
 ModeValues SetNoHealing(ModeValues values, bool on);
 // What a player reads whose team has its `size` Skylanders in this level, in the words of the page "Game mode".
@@ -350,6 +357,7 @@ class ModePage {
   void StepMode(bool nuzlocke);
   void StepTeamSize() { Set("run_team_size", std::to_string(NextTeamSize(now_, 1))); }
   void StepRedraw() { Set("run_redraw", std::to_string((Number("run_redraw") + 1) % 4)); }
+  void StepShopEvery() { Set("run_shop_every", std::to_string(NextShopEvery(Number("run_shop_every"), 1))); }
   void SwitchNoHealing() { now_ = SetNoHealing(now_, !On("run_no_healing")); }
   void Switch(std::string_view name) { Set(name, On(name) ? "false" : "true"); }
   // Every setting of `values` (a friend's code).

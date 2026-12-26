@@ -22,6 +22,16 @@ bool HasNumber(const ModeValues& values, std::string_view name) {
   const std::string_view value = ValueIn(values, name);
   return !value.empty() && value != "0";
 }
+// run_shop_every: 1, always, also without the setting.
+int ShopEvery(const ModeValues& values) {
+  const std::string_view value = ValueIn(values, "run_shop_every");
+  return value == "2" ? 2 : value == "3" ? 3 : 1;
+}
+std::string EveryText(int every, bool german) {
+  if (every <= 1) return german ? "Immer" : "Always";
+  if (german) return "Alle " + std::to_string(every) + " Level";
+  return every == 2 ? "Every 2nd level" : "Every 3rd level";
+}
 bool IsRun(Mode mode) { return mode == Mode::kSoulGems || mode == Mode::kNuzlocke; }
 
 // Finished levels bring Skylanders by themselves or by a choice.
@@ -93,7 +103,7 @@ std::string ItemsInfo(std::string_view game, bool german) {
 
 // How many rows `group` has when everything in it is on.
 size_t MostRows(PageRow group, const ModeValues& values, const Offers& offers) {
-  if (group == PageRow::kShardsAndShop) return logic::ModeOf(values) != Mode::kSoulGems ? 1 : offers.seller ? 3 : 2;
+  if (group == PageRow::kShardsAndShop) return logic::ModeOf(values) != Mode::kSoulGems ? 2 : offers.seller ? 4 : 3;
   return GroupRows(group, values, offers).size();
 }
 
@@ -112,6 +122,9 @@ std::string GroupValue(PageRow group, const ModeValues& values, bool german) {
       return german ? "Niemand" : "Nobody";
     }
     case PageRow::kShardsAndShop:
+      if (On(values, "run_shop") && ShopEvery(values) > 1) {
+        return german ? "Shop alle " + std::to_string(ShopEvery(values)) + " Level" : "Shop e" + EveryText(ShopEvery(values), false).substr(1);
+      }
       if (On(values, "run_shop") && On(values, "run_seller") && mode == Mode::kSoulGems) {
         return german ? "An, H\xC3\xA4ndler im Hub" : "On, seller in the hub";
       }
@@ -173,8 +186,10 @@ const Line& ModeText(Mode mode, const ModeValues& values) {
   }
 }
 
-RunNumbers NumbersOf(const logic::RunState& run, std::string_view game, bool shop) {
+RunNumbers NumbersOf(const logic::RunState& run, std::string_view game, const ModeValues& values) {
   RunNumbers out;
+  if (On(values, "run_shop")) out.shop_in = logic::ShopOpensIn(run, ShopEvery(values));
+  const bool shop = On(values, "run_shop") && out.shop_in == 0;
   out.begun = logic::RunBegun(run);
   out.gems = run.gems;
   out.lost = logic::RunLost(run, shop);
@@ -225,6 +240,7 @@ RowKind KindOf(PageRow row) {
     case PageRow::kNewRun: return RowKind::kOpen;
     case PageRow::kWay:
     case PageRow::kRedraw:
+    case PageRow::kShopEvery:
     case PageRow::kTeamSize: return RowKind::kSteps;
     default: return RowKind::kSwitch;
   }
@@ -239,6 +255,7 @@ std::string_view SettingOf(PageRow row) {
     case PageRow::kPick: return "run_level_pick";
     case PageRow::kRedraw: return "run_redraw";
     case PageRow::kShop: return "run_shop";
+    case PageRow::kShopEvery: return "run_shop_every";
     case PageRow::kShopMissed: return "run_shop_missed";
     case PageRow::kSeller: return "run_seller";
     case PageRow::kItemsLocked: return "run_items_locked";
@@ -271,6 +288,7 @@ std::vector<PageRow> GroupRows(PageRow group, const ModeValues& values, const Of
     case PageRow::kShardsAndShop:
       if (!IsRun(mode)) break;
       add(PageRow::kShop);
+      add(PageRow::kShopEvery, On(values, "run_shop"));
       add(PageRow::kShopMissed, !nuzlocke && On(values, "run_shop"));  // a Nuzlocke run's shop has no gem Skylanders
       add(PageRow::kSeller, !nuzlocke && offers.seller && On(values, "run_shop"));  // he only knows a Soul Gem run so far
       break;
@@ -327,6 +345,7 @@ std::string RowLabel(PageRow row, const ModeValues& values, bool german) {
     case PageRow::kPick: return tr("Pick one of three after a level", "Nach einem Level einen aus drei w\xC3\xA4hlen");
     case PageRow::kRedraw: return tr("Draw the elements again", "Elemente neu ziehen");
     case PageRow::kShop: return tr("Light Shards and a shop", "Lichtsplitter und ein Shop");
+    case PageRow::kShopEvery: return tr("How often the shop is there", "Wie oft der Shop da ist");
     case PageRow::kShopMissed: return tr("Missed Soul Gems first", "Verpasste Seelensteine zuerst");
     case PageRow::kSeller: return tr("Seller in the hub", "H\xC3\xA4ndler im Hub");
     case PageRow::kItemsLocked: return tr("Magic items locked at first", "Magische Objekte anfangs gesperrt");
@@ -348,6 +367,7 @@ std::string RowValue(PageRow row, const ModeValues& values, bool german) {
   }
   if (row == PageRow::kWay) return (On(values, "run_nuzlocke_gems") ? kGems : kLevels).In(german);
   if (row == PageRow::kTeamSize) return TeamSizeText(values, german);
+  if (row == PageRow::kShopEvery) return EveryText(ShopEvery(values), german);
   if (!HasNumber(values, "run_redraw")) return german ? "Nie" : "Never";
   return std::string(ValueIn(values, "run_redraw")) + "x";
 }
@@ -362,6 +382,11 @@ std::string RowInfo(PageRow row, const PageState& state, bool german) {
       return numbers.empty() ? says : says + "\n" + numbers;
     }
     case PageRow::kOpenShop:
+      if (state.run.shop_in == 1) return tr("Opens after your next new level", "\xC3\x96" "ffnet nach deinem n\xC3\xA4" "chsten neuen Level");
+      if (state.run.shop_in > 1) {
+        return With({"Opens after %s more new levels", "\xC3\x96" "ffnet nach %s weiteren neuen Leveln"}, german,
+                    {std::to_string(state.run.shop_in)});
+      }
       return tr("You have ", "Du hast ") + ShardsWord(state.run.shards, german);
     case PageRow::kNewSkylanders: return tr("How new ones join your run", "So kommen neue in deinen Durchlauf");
     case PageRow::kShardsAndShop:
@@ -395,6 +420,10 @@ std::string RowInfo(PageRow row, const PageState& state, bool german) {
       return state.run.first_taken ? tr("From your next run on, you have your first one", "Erst im n\xC3\xA4" "chsten Durchlauf, du hast schon einen")
                                    : tr("At the start, three others to choose from", "Am Anfang drei andere zur Auswahl");
     case PageRow::kShop: return tr("New levels bring Light Shards to buy Skylanders", "Neue Level bringen Lichtsplitter zum Einkaufen");
+    case PageRow::kShopEvery:
+      return ShopEvery(state.values) == 1
+                 ? tr("New offers after every new level", "Neue Angebote nach jedem neuen Level")
+                 : tr("It goes again when you finish the next new level", "Mit dem n\xC3\xA4" "chsten neuen Level ist er wieder weg");
     case PageRow::kShopMissed:
       return tr("The shop has gems of finished levels first", "Der Shop hat zuerst Steine aus geschafften Leveln");
     case PageRow::kSeller: return tr("Talk to them there; the shop here stays open too", "Sprich dort mit ihm; der Shop hier bleibt offen");
@@ -479,9 +508,19 @@ std::string ShardsText(uint32_t shards, bool german) {
   return With({"You have %s.", "Du hast %s."}, german, {ShardsWord(shards, german)});
 }
 
-std::string LevelShardsText(uint32_t brought, uint32_t now, bool german) {
-  return With({"Level finished: %s for you, now you have %s.", "Level geschafft: %s f\xC3\xBCr dich, jetzt hast du %s."}, german,
+std::string ShopClosedText(uint32_t levels, bool german) {
+  if (levels == 1) {
+    return german ? "Der Shop \xC3\xB6" "ffnet nach deinem n\xC3\xA4" "chsten neuen Level." : "The shop opens after your next new level.";
+  }
+  return With({"The shop opens after %s more new levels.", "Der Shop \xC3\xB6" "ffnet nach %s weiteren neuen Leveln."}, german,
+              {std::to_string(levels)});
+}
+
+std::string LevelShardsText(uint32_t brought, uint32_t now, bool shop_open, bool german) {
+  std::string out = With({"Level finished: %s for you, now you have %s.", "Level geschafft: %s f\xC3\xBCr dich, jetzt hast du %s."}, german,
               {ShardsWord(brought, german), std::to_string(now)});
+  if (shop_open) out += german ? " Der Shop hat jetzt offen." : " The shop is open now.";
+  return out;
 }
 
 std::string LockedText(std::string_view name, const LockedWays& ways, bool german) {

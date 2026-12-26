@@ -58,6 +58,7 @@ REXCVAR_DECLARE(bool, run_second_chance);
 REXCVAR_DECLARE(bool, run_versions_apart);
 REXCVAR_DECLARE(bool, run_items_locked);
 REXCVAR_DECLARE(bool, run_shop_missed);
+REXCVAR_DECLARE(int32_t, run_shop_every);
 REXCVAR_DECLARE(bool, run_gem_finish);
 REXCVAR_DECLARE(int32_t, run_redraw);
 REXCVAR_DECLARE(int32_t, run_team_size);
@@ -242,7 +243,8 @@ struct Choices {
   std::vector<std::string> offer;  // choose one of these, or take the coins; empty: nothing to choose
   uint32_t waiting = 0;            // choices to make, this one counted
   uint32_t coins = 0;
-  std::vector<std::string> shop;   // empty with the shop off
+  std::vector<std::string> shop;   // empty with the shop off, or while it isn't there
+  uint32_t shop_in = 0;            // new levels until it is there again (run_shop_every); 0: it is
 };
 Choices CurrentChoices();
 // The player's answers; false when it isn't possible (not offered, too few coins, the run file can't
@@ -259,6 +261,8 @@ struct SellerWare {
 };
 std::vector<SellerWare> SellerWares();
 portal::Element SellerElement();
+// The shop is on and there now (run_shop_every).
+bool ShopOpen();
 // Whether a level has counted in this run: before the first one the shop is closed, after that an empty one is sold out.
 bool AnyLevelFinished();
 

@@ -65,6 +65,10 @@ REXCVAR_DEFINE_BOOL(run_versions_apart, false, "Portal",
                     "all of them are gone with the one that fell. Counts from the next one that falls");
 REXCVAR_DEFINE_BOOL(run_shop_missed, true, "Portal",
                     "Soul Gem run: the shop offers the Soul Gems of finished levels that weren't found before anything else");
+REXCVAR_DEFINE_INT32(run_shop_every, 1, "Portal",
+                     "The shop of a run is there: 1 always, 2 or 3 only after every second or third level finished for the first "
+                     "time, until the next one")
+    .range(1, 3);
 REXCVAR_DEFINE_BOOL(run_gem_finish, false, "Portal",
                     "A Soul Gem found in a level this run has finished before counts when that level is finished again");
 REXCVAR_DEFINE_BOOL(run_items_locked, false, "Portal",
@@ -544,12 +548,11 @@ run_way_text::PageState CurrentPageState() {
   const logic::Mode mode = logic::ModeOf(out.values);
   if (mode != logic::Mode::kSoulGems && mode != logic::Mode::kNuzlocke) return out;
   const bool nuzlocke = mode == logic::Mode::kNuzlocke;
-  const bool shop = std::ranges::count(out.values, std::pair<std::string, std::string>("run_shop", "true")) > 0;
   if (Active() && Nuzlocke() == nuzlocke) {
     std::lock_guard lock(g_mutex);
-    out.run = run_way_text::NumbersOf(State(), out.game, shop);
+    out.run = run_way_text::NumbersOf(State(), out.game, out.values);
   } else {
-    out.run = run_way_text::NumbersOf(WaitingRun(nuzlocke), out.game, shop);
+    out.run = run_way_text::NumbersOf(WaitingRun(nuzlocke), out.game, out.values);
   }
   return out;
 }
@@ -713,7 +716,7 @@ Standing CurrentStanding() {
     for (std::string& life : logic::FallenVersions(state, ThisGame())) out.fallen.push_back(std::move(life));
   }
   out.levels = logic::SplitList(state.done).size();
-  out.lost = logic::RunLost(state, REXCVAR_GET(run_shop));
+  out.lost = logic::RunLost(state, REXCVAR_GET(run_shop) && logic::ShopOpensIn(state, REXCVAR_GET(run_shop_every)) == 0);
   out.lost_here = out.lost && !logic::WholeOf(state, ThisGame()).open.empty();
   out.begun = logic::RunBegun(state);
   out.gems = state.gems;
@@ -1024,7 +1027,10 @@ Choices CurrentChoices() {
   out.offer = logic::SplitList(state.offer);
   out.waiting = state.picks;
   out.coins = state.coins;
-  if (REXCVAR_GET(run_shop)) out.shop = logic::SplitList(state.shop);
+  if (REXCVAR_GET(run_shop)) {
+    out.shop_in = logic::ShopOpensIn(state, REXCVAR_GET(run_shop_every));
+    if (out.shop_in == 0) out.shop = logic::SplitList(state.shop);
+  }
   return out;
 }
 
@@ -1041,14 +1047,20 @@ bool DeclineOffer() {
                 shop ? "coins instead of a Skylander" : "nobody chosen after a level", {});
 }
 
+bool ShopOpen() {
+  if (!Active() || !REXCVAR_GET(run_shop)) return false;
+  std::lock_guard lock(g_mutex);
+  return logic::ShopOpensIn(State(), REXCVAR_GET(run_shop_every)) == 0;
+}
+
 bool Buy(std::string_view skylander) {
-  if (!REXCVAR_GET(run_shop)) return false;
+  if (!ShopOpen()) return false;
   return Change([&](logic::RunState& state) { return logic::Buy(state, skylander); }, "bought in the shop", skylander);
 }
 
 std::vector<SellerWare> SellerWares() {
   std::vector<SellerWare> out;
-  if (!Active() || !REXCVAR_GET(run_shop)) return out;
+  if (!ShopOpen()) return out;
   const std::string game = ThisGame();
   std::lock_guard lock(g_mutex);
   logic::RunState state = State();

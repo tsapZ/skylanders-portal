@@ -964,6 +964,18 @@ bool RunLost(const RunState& state, bool shop) {
          std::all_of(stock.begin(), stock.end(), [&](const std::string& n) { return ListHas(state.fallen, n); });
 }
 
+uint32_t ShopOpensIn(const RunState& state, int every) {
+  if (every <= 1) return 0;
+  const uint32_t step = uint32_t(std::min(every, kMostShopEvery));
+  const uint32_t levels = uint32_t(SplitList(state.done).size());
+  return levels > 0 && levels % step == 0 ? 0 : step - levels % step;
+}
+
+int NextShopEvery(int every, int step) {
+  const int now = std::clamp(every, 1, kMostShopEvery) - 1;
+  return ((now + step) % kMostShopEvery + kMostShopEvery) % kMostShopEvery + 1;
+}
+
 std::vector<std::pair<std::string, std::string>> ParseModeFile(std::string_view text) {
   std::vector<std::pair<std::string, std::string>> out;
   size_t start = 0;

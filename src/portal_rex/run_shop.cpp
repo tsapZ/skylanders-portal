@@ -146,6 +146,7 @@ class ShopDialog final : public rex::ui::ImGuiDialog {
     look.page = &page_;
     look.german = menu_draw::GermanText();
     look.before_first = !AnyLevelFinished();
+    look.opens_in = opens_in_;
     look.player = SeveralPlay() ? int(player_) : -1;
     if (told_ != Clock::time_point{} && Seconds(told_) < 3.5f) {
       look.joined = joined_;
@@ -174,7 +175,9 @@ class ShopDialog final : public rex::ui::ImGuiDialog {
     looked_ = Clock::now();
     std::vector<std::string> stock;
     for (SellerWare& ware : SellerWares()) stock.push_back(std::move(ware.skylander));
-    page_.Update(stock, CurrentChoices().coins, portal::run::kShopPrice);
+    const Choices now = CurrentChoices();
+    opens_in_ = now.shop_in;
+    page_.Update(stock, now.coins, portal::run::kShopPrice);
   }
 
   void Buy() {
@@ -250,6 +253,7 @@ class ShopDialog final : public rex::ui::ImGuiDialog {
   const uint32_t player_, user_, visit_;
   std::function<void()> on_done_;
   ShopPage page_;
+  uint32_t opens_in_ = 0;  // ShopLook::opens_in
   bool held_ = false, done_ = false, first_frame_ = true, waiting_for_release_ = true;
   std::unordered_map<uint64_t, PadEdges> pads_;  // by device
   std::string joined_;                           // of the last purchase; empty: it failed

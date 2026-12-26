@@ -43,7 +43,7 @@ PageState State(ModeValues values, std::string_view game = "Spyro's Adventure") 
 const ModeValues kGemRun = Values({"run_soul_gems"}), kNuz = Values({"run_nuzlocke"});
 
 using enum PageRow;
-constexpr PageRow kRules[] = {kWay, kGemRandom, kGemFinish, kLevelRandom, kPick, kRedraw, kShop, kShopMissed, kSeller, kItemsLocked, kFallHere, kSecondChance,
+constexpr PageRow kRules[] = {kWay, kGemRandom, kGemFinish, kLevelRandom, kPick, kRedraw, kShop, kShopEvery, kShopMissed, kSeller, kItemsLocked, kFallHere, kSecondChance,
                               kVersionsApart, kTeamSize, kNoHealing};
 constexpr PageRow kGroups[] = {kNewSkylanders, kShardsAndShop, kLockedAtFirst, kWhenOneFalls, kExtraRules};
 
@@ -57,7 +57,7 @@ void TestFirstPage() {
   CHECK((FirstPage(challenge, {.no_healing = true}) == Rows{kMode, kExtraRules, kRunCode}));
   // A group with one row left is that row.
   CHECK((FirstPage(kGemRun, now) == Rows{kMode, kNewSkylanders, kShardsAndShop, kItemsLocked, kTeamSize, kRunCode, kNewRun}));
-  CHECK((FirstPage(kNuz, now) == Rows{kMode, kNewSkylanders, kShop, kItemsLocked, kWhenOneFalls, kTeamSize, kRunCode, kNewRun}));
+  CHECK((FirstPage(kNuz, now) == Rows{kMode, kNewSkylanders, kShardsAndShop, kItemsLocked, kWhenOneFalls, kTeamSize, kRunCode, kNewRun}));
   // Nine rows at most, whatever is on and offered.
   ModeValues all = kNuz;
   for (auto& [name, value] : all) {
@@ -68,8 +68,8 @@ void TestFirstPage() {
   CHECK((GroupRows(kShardsAndShop, kGemRun, {.seller = true}) == Rows{kShop}));
   CHECK(std::ranges::count(FirstPage(kGemRun, {.seller = true}), kShardsAndShop) == 1);
   const ModeValues shop = Values({"run_soul_gems", "run_shop"});
-  CHECK((GroupRows(kShardsAndShop, shop, {.seller = true}) == Rows{kShop, kShopMissed, kSeller}));
-  CHECK((GroupRows(kShardsAndShop, shop, now) == Rows{kShop, kShopMissed}));
+  CHECK((GroupRows(kShardsAndShop, shop, {.seller = true}) == Rows{kShop, kShopEvery, kShopMissed, kSeller}));
+  CHECK((GroupRows(kShardsAndShop, shop, now) == Rows{kShop, kShopEvery, kShopMissed}));
   CHECK(FirstPage(shop, now)[1] == kOpenShop);
   CHECK((GroupRows(kNewSkylanders, kGemRun, now) == Rows{kGemRandom, kGemFinish, kLevelRandom, kPick}));
   CHECK((GroupRows(kNewSkylanders, kGemRun, {.gem_random = false}) == Rows{kGemFinish, kLevelRandom, kPick}));
@@ -164,12 +164,13 @@ void TestInfos() {
 
 void TestHowItStands() {
   RunState file;
-  CHECK(!NumbersOf(file, "Spyro's Adventure", false).begun);
+  const ModeValues off{{"run_shop", "false"}}, on{{"run_shop", "true"}};
+  CHECK(!NumbersOf(file, "Spyro's Adventure", off).begun);
   file.open = "Bash;Zap";
   file.done = "Spyro's Adventure/Level_1";
   file.coins = 75;
   PageState state = State(kGemRun);
-  state.run = NumbersOf(file, state.game, true);
+  state.run = NumbersOf(file, state.game, on);
   // With the three starters, whom the file doesn't name.
   CHECK(state.run.begun && state.run.in_run == 5 && state.run.levels == 1 && state.run.shards == 75);
   CHECK(NumbersText(state, false) == "5 in the run, 1 level finished");
@@ -196,8 +197,8 @@ void TestHowItStands() {
   lost.fallen = "Bash;Zap";
   lost.shop = "Boomer";
   lost.coins = 200;
-  CHECK(!NumbersOf(lost, "Spyro's Adventure", true).lost);
-  nuzlocke.run = NumbersOf(lost, nuzlocke.game, false);  // the shop was switched off since: nobody can be bought
+  CHECK(!NumbersOf(lost, "Spyro's Adventure", {{"run_shop", "true"}}).lost);
+  nuzlocke.run = NumbersOf(lost, nuzlocke.game, {{"run_shop", "false"}});  // the shop was switched off since: nobody can be bought
   CHECK(nuzlocke.run.lost && !nuzlocke.run.lost_here && nuzlocke.run.first_taken);
   CHECK(RowInfo(kMode, nuzlocke, false) == "Run over: everyone fell. Start a new run\n0 in the run, 2 fallen");
   // In one game only.
@@ -205,7 +206,7 @@ void TestHowItStands() {
   here.nuzlocke = true;
   here.open = "Bash";
   CHECK(Fall(here, "Bash", {}, 0, "Giants"));
-  nuzlocke.run = NumbersOf(here, "Giants", false);
+  nuzlocke.run = NumbersOf(here, "Giants", {{"run_shop", "false"}});
   CHECK(nuzlocke.run.lost && nuzlocke.run.lost_here && Has(ModeHint(nuzlocke)->In(false), "in this game"));
 }
 
@@ -249,7 +250,7 @@ void TestMessages() {
   CHECK(Has(gems, "Your saves and figures stay.") && Has(gems, "new save") && !Has(levels, "Soul Gems") && Has(levels, "Light Shards"));
   CHECK(!Has(NewRunText(State(kGemRun, "SuperChargers"), false), "new save"));  // one file for all its saves
 
-  CHECK(LevelShardsText(25, 75, false) == "Level finished: 25 Light Shards for you, now you have 75.");
+  CHECK(LevelShardsText(25, 75, false, false) == "Level finished: 25 Light Shards for you, now you have 75.");
   CHECK(ShardsText(1, false) == "You have 1 Light Shard." && ShardsText(50, true) == "Du hast 50 Lichtsplitter.");
 
   LockedWays ways;

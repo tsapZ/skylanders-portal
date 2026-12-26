@@ -90,7 +90,9 @@ SellerOrders SellerFrame(const SellerSight& sight) {
     case SellerFreed::kClosed:
       break;
   }
-  switch (g_place.Update(REXCVAR_GET(run_seller), sight.in_hub, sight.calm, sight.there, now, sight.gone)) {
+  // Only there while the shop is (run_shop_every); with two linked copies he stays, their run files may differ.
+  const bool wanted = REXCVAR_GET(run_seller) && (REXCVAR_GET(run_shop_every) <= 1 || Linked() || ShopOpen());
+  switch (g_place.Update(wanted, sight.in_hub, sight.calm, sight.there, now, sight.gone)) {
     case SellerPlace::Step::kMake:
       orders.make = true;
       if (!Linked()) orders.element = SellerElement();

@@ -178,6 +178,8 @@ ShopHit DrawShopPage(ImDrawList* dl, ImVec2 display, const ShopLook& look) {
   } else if (!look.joined.empty()) {
     says = With(Tr("%s joins your run.", "%s ist jetzt dabei."), look.joined);
     says_col = kGold;
+  } else if (page.empty() && look.opens_in > 0) {
+    says = run_way_text::ShopClosedText(look.opens_in, look.german);
   } else if (page.empty() && look.before_first) {
     says = run_way_text::kShopBeforeFirst.In(look.german);
   } else if (page.empty()) {

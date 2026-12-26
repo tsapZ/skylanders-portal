@@ -1084,8 +1084,25 @@ void TestMissedGems() {
   CHECK(TakeWaiting(again, game, "Level_208_Ice") == std::vector<std::string>{"Thumpback"} && again.gems_waiting.empty());
 }
 
+// The shop after every level, every second or every third new one (run_shop_every).
+void TestShopEvery() {
+  RunState s;
+  CHECK(ShopOpensIn(s, 0) == 0 && ShopOpensIn(s, 1) == 0 && ShopOpensIn(s, 2) == 2 && ShopOpensIn(s, 3) == 3);
+  const uint32_t third[] = {2, 1, 0, 2, 1, 0}, second[] = {1, 0, 1, 0, 1, 0};
+  for (int level = 0; level < 6; ++level) {
+    s.done = ListAdd(s.done, LevelKey("Giants", "Level_" + std::to_string(level)));
+    CHECK(ShopOpensIn(s, 1) == 0 && ShopOpensIn(s, 2) == second[level] && ShopOpensIn(s, 3) == third[level]);
+    CHECK(ShopOpensIn(s, 99) == third[level]);
+  }
+  CHECK(NextShopEvery(1, 1) == 2 && NextShopEvery(3, 1) == 1 && NextShopEvery(1, -1) == 3 && NextShopEvery(0, 1) == 2);
+  ModePage page({{"run_shop_every", "1"}});
+  page.StepShopEvery();
+  CHECK(page.Number("run_shop_every") == 2);
+}
+
 int main() {
   TestVersionsToList();
+  TestShopEvery();
   TestMissedGems();
   TestItemsLocked();
   TestChoices();

@@ -5945,6 +5945,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const portal::run::ModePage& page = EditMode([&](auto& edit) {
       switch (row) {
         case PageRow::kRedraw: edit.StepRedraw(); break;
+        case PageRow::kShopEvery: edit.StepShopEvery(); break;
         case PageRow::kTeamSize: edit.StepTeamSize(); break;  // 1, 2, ... 6, no limit where there is another rule, 1 again
         case PageRow::kNoHealing: edit.SwitchNoHealing(); break;
         default: edit.Switch(setting); break;
@@ -5957,6 +5958,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         break;
       case PageRow::kGemRandom: REXLOG_INFO("Portal menu: run: random Skylander in a Soul Gem {}", on); break;
       case PageRow::kGemFinish: REXLOG_INFO("Portal menu: run: a replay's Soul Gem counts at the end {}", on); break;
+      case PageRow::kShopEvery: REXLOG_INFO("Portal menu: run: the shop after every {}. new level", page.Number(setting)); break;
       case PageRow::kShopMissed: REXLOG_INFO("Portal menu: run: missed Soul Gems first {}", on); break;
       case PageRow::kLevelRandom: REXLOG_INFO("Portal menu: run: random Skylander after a level {}", on); break;
       case PageRow::kPick: REXLOG_INFO("Portal menu: run: one of three after a level {}", on); break;
@@ -6490,7 +6492,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     if (places == 0) {
       Label(dl, BoldFont(), S(24), {a.x + S(36), a.y + S(130)}, kDim,
-            run::AnyLevelFinished() ? T(Text::kRunShopEmpty) : run_way_text::kShopBeforeFirst.In(German()));
+            run_choices_.shop_in > 0  ? run_way_text::ShopClosedText(run_choices_.shop_in, German())
+            : run::AnyLevelFinished() ? T(Text::kRunShopEmpty) : run_way_text::kShopBeforeFirst.In(German()));
       return;
     }
     const float x0 = (a.x + b.x) / 2 - float(places - 1) * step / 2;
@@ -12406,7 +12409,8 @@ void LevelFinished(std::string_view level) {
       if (choose) ShowToast(T(Text::kRunChooseSoon), 5.0f);
       else if (run::OnlyGemsBring()) ShowToast(T(Text::kRunOnlyGems), 5.0f);
       else if (const uint32_t brought = run::LevelCoins()) {
-        ShowToast(run_way_text::LevelShardsText(brought, run::CurrentChoices().coins, German()), 5.0f);
+        const bool opened = REXCVAR_GET(run_shop_every) > 1 && run::ShopOpen();
+        ShowToast(run_way_text::LevelShardsText(brought, run::CurrentChoices().coins, opened, German()), 5.0f);
       }
       return;
     }
