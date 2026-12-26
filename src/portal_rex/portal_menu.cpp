@@ -76,6 +76,7 @@
 #include "portal/picture_shape.h"
 #include "portal/run_logic.h"
 #include "portal/run_way_text.h"
+#include "portal/save_wait.h"
 #include "portal/shared_files.h"
 #include "portal_rex/network_figures.h"
 #include "portal_rex/network_pad.h"
@@ -3693,19 +3694,91 @@ std::atomic<bool> g_keep_on_open{false};  // KeepSkylanderOnWhileMenuOpen
 std::atomic<bool> g_pause_with_menu{false};  // PauseGameWhileMenuOpen
 // Not while a friend plays along in their own copy (system link): stopped here, theirs would wait for this one or lose it.
 bool GameMayStop() { return !rex::system::system_link::enabled(); }
+portal::GameTime g_game_time;  // for the waits below: it stands still with the game
 std::atomic<int> g_menu_holds{0};  // menus the game stands still for (SetGuestFramesHeld): the first holds, the last releases
 // Each menu lets go exactly once what it held: opened over one another for a moment (Back + Y and the menu button in the
 // same poll), the one that goes must not start the game behind the other.
 void HoldGame() {
   if (g_menu_holds.fetch_add(1) != 0) return;
   rex::system::SetGuestFramesHeld(true);
+  g_game_time.Hold(Clock::now());
   menu_input::SetGameStopped(true);
 }
 void LetGameGo() {
   if (g_menu_holds.fetch_sub(1) != 1) return;
   menu_input::SetGameStopped(false);
+  g_game_time.Go(Clock::now());
   rex::system::SetGuestFramesHeld(false);
 }
+
+// Before our own hand takes figures off: the game gathers gold and experience and writes them up to 30 s later, and what
+// still waited was lost (portal/save_wait.h). With nothing waiting it is over at once, as it is in a game that doesn't report
+// its figures. A toy on the real portal isn't waited for or asked for: only a hand lifts it. UI thread only.
+class LiftWait {
+ public:
+  // `what`: whose, for the log ("player 1's Skylander").
+  LiftWait(const std::vector<int>& slots, std::string what) : what_(std::move(what)), wait_(g_game_time.At(Clock::now())) {
+    portal::SoftwarePortal* software = GetSoftwarePortal();
+    for (const int slot : slots) {
+      const std::optional<portal::FigureData> data = software && !IsRealPortalCopy(slot) ? software->Figure(slot) : std::nullopt;
+      if (!data) continue;
+      const uint32_t uid = portal::RealPortalBridge::UidOf(*data);
+      if (const auto state = portal::GameFigureSaves().Of(uid); state.known) figures_.push_back({slot, uid, state.reports});
+    }
+  }
+  ~LiftWait() { Ask(false); }
+  LiftWait(const LiftWait&) = delete;
+  LiftWait& operator=(const LiftWait&) = delete;
+
+  // Every frame until it says yes; the figures may go then. The game has to run meanwhile.
+  bool Over() {
+    if (over_) return true;
+    portal::SoftwarePortal* software = GetSoftwarePortal();
+    std::vector<portal::SaveWait::Figure> now;
+    for (const Figure& f : figures_) {
+      const std::optional<portal::FigureData> data = software ? software->Figure(f.slot) : std::nullopt;
+      if (!data || portal::RealPortalBridge::UidOf(*data) != f.uid) continue;  // taken off by somebody else
+      const auto state = portal::GameFigureSaves().Of(f.uid);
+      std::optional<Clock::time_point> written = software->LastWrite(f.slot);
+      if (written) written = g_game_time.At(*written);
+      now.push_back({state.unsaved, state.reports != f.reports, written});
+    }
+    const auto time = g_game_time.At(Clock::now());
+    const portal::SaveWait::End end = wait_.Step(now, time);
+    if (end == portal::SaveWait::End::kNotYet) {
+      Ask(true);
+      return false;
+    }
+    over_ = true;
+    Ask(false);
+    if (!figures_.empty()) {
+      REXLOG_INFO("Portal menu: {} goes off after {:.2f} s: {}", what_, double(wait_.Waited(time).count()) / 1000.0,
+                  portal::SaveWaitText(end));
+    }
+    return true;
+  }
+
+ private:
+  struct Figure {
+    int slot;
+    uint32_t uid;
+    uint64_t reports;  // the game's, when the wait began
+  };
+  void Ask(bool now) {
+    if (now || asked_) {
+      for (const Figure& f : figures_) portal::GameFigureSaves().WriteNow(f.uid, now);
+    }
+    asked_ = now;
+  }
+
+  std::string what_;
+  std::vector<Figure> figures_;
+  portal::SaveWait wait_;
+  bool asked_ = false, over_ = false;
+};
+// Runs `then`, which takes the figures on these slots off, once the game has written them: at once (true) with nothing to
+// write, else later on the UI thread. Below, with the messages.
+bool AfterSave(const std::vector<int>& slots, std::string what, std::function<void()> then);
 std::atomic<int> g_menu_pauses{0};  // menus whose pause stands: the first one pauses, the last one resumes
 constexpr uint16_t kStartButton = 0x0010;   // X_INPUT_GAMEPAD_START: opens Giants' pause menu
 constexpr uint16_t kBackButton = 0x2000;    // X_INPUT_GAMEPAD_B: closes it (Start doesn't, 2026-11-18 test)
@@ -3911,7 +3984,7 @@ const SkylanderInfo* PortalSidekick(uint32_t user) {
 
 // Puts an item (or the sidekick) on the portal in place of the previous one; no path just
 // takes the previous one off. A different slot each time, so the game sees the old one leave.
-void SetExtraFigure(int& slot, uint32_t user, const std::optional<std::filesystem::path>& path) {
+void PutExtraFigure(int& slot, uint32_t user, const std::optional<std::filesystem::path>& path) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   if (!software) return;
   const int old_slot = slot;
@@ -3922,6 +3995,12 @@ void SetExtraFigure(int& slot, uint32_t user, const std::optional<std::filesyste
   if (free >= 0 && PlaceFigureFromFile(free, *path)) slot = free;
   REXLOG_INFO("Portal menu: {} {} slot {}", PathUtf8(path->filename()),
               slot >= 0 ? "placed in" : "could not be placed in", free);
+}
+
+// `slot` is one of the globals above. The previous one's progress first (a vehicle's, a trap's).
+void SetExtraFigure(int& slot, uint32_t user, const std::optional<std::filesystem::path>& path) {
+  AfterSave(slot >= 0 ? std::vector<int>{slot} : std::vector<int>{}, "the figure before it",
+            [&slot, user, path] { PutExtraFigure(slot, user, path); });
 }
 
 void SetPortalItem(uint32_t user, const std::optional<std::filesystem::path>& path) {
@@ -4314,8 +4393,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       // A quick swap that only asks changes nothing on the portal, so their Skylander plays on.
       if (asks_ && !quick_paths.empty()) stays_on_ = true;
       CountForTeam(user_, OwnSlots(user_));
-      if (!stays_on_) lifted_ = LiftPlayer(user_);
       lift_time_ = Clock::now();
+      if (!stays_on_) TakeOff();
       // What this player has on the portal, for the cards' pills: the Skylander just lifted (back on
       // with B), one left on (asked for a trap or a vehicle), and a real toy's copy, which stays.
       for (const LiftedFigure& figure : lifted_) {
@@ -4373,7 +4452,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // Core of Light #160): the game doesn't show its portal screen for a lone half, so the menu waited for its
     // fallback (portal_menu_open_delay_ms), and a second press in that time cancelled it. Nothing to wait for then.
     const bool real_half_left = software_ && !lifted_.empty() && RealLoneSwapperHalfOf(user_) != nullptr;
-    revealed_ = auto_opened_ || !software_ || lifted_.empty() || real_half_left;
+    revealed_ = auto_opened_ || !software_ || (lifted_.empty() && !save_wait_) || real_half_left;
     if (revealed_) reveal_time_ = Clock::now();
     if (real_half_left) REXLOG_INFO("Portal menu: a real half stays on for player {}, the menu comes up at once", player_ + 1);
     REXLOG_INFO("Portal menu: opened for player {}{}", player_ + 1,
@@ -4405,6 +4484,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   void RealFigurePlaced() {
     // The toy this player just asked for is on before their own figure went back: it stays off.
     if (asks_ && state_ == State::kWaiting) restore_ = false;
+    // Their Skylander isn't off yet for the one they picked: the toy is it now.
+    if (save_wait_ && state_ == State::kWaiting && !leave_) {
+      pending_paths_.clear();
+      guest_pick_.reset();
+      REXLOG_INFO("Portal menu: player {} put a figure on the real portal; the one picked stays off", player_ + 1);
+    }
     if (state_ == State::kWaiting || state_ == State::kDone) return;
     LeaveModePage(false);
     pending_paths_.clear();
@@ -4492,6 +4577,18 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     SetScale(io.DisplaySize.y / 1080.0f);
     TrackMouse(io);
+    if (save_wait_) {
+      // The Skylander is still on: the game writes what it gained first.
+      if (!save_wait_->Over()) return;
+      FinishTakeOff();
+      if (state_ == State::kWaiting && CoopGuestGone(user_)) {
+        // Nobody is there any more for the one picked: as with B.
+        restore_ = true;
+        item_change_ = sidekick_change_ = false;
+      } else if (state_ != State::kWaiting && (lifted_.empty() || RealLoneSwapperHalfOf(user_))) {
+        Reveal();  // the game's portal screen won't come (the constructor's rules)
+      }
+    }
     if (state_ == State::kWaiting) {
       // Leaving with a Skylander that came off only now: the game first has to show its portal screen for this player
       // (0.9 s in Spyro's Adventure), and its "leave the game" there needs a moment. Without that screen nothing is pressed.
@@ -6178,11 +6275,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     ResumeGame();  // before the leave: the game has to see the figure go and show its screen
     // In a game that keeps the Skylander on while the menu is open it is still there: off now. Until 2026-12-22 it stayed
     // on and nobody left (Spyro's Adventure, reported on Discord).
-    if (stays_on_ && lifted_.empty()) {
-      lifted_ = LiftPlayer(user_);
-      lift_time_ = Clock::now();
-      leave_lifted_ = !lifted_.empty();  // nothing on: the game asks for this player already
-    }
+    if (stays_on_ && lifted_.empty()) TakeOff();
     state_ = State::kWaiting;
     REXLOG_INFO("Portal menu: player {} leaves the game", player_ + 1);
   }
@@ -6691,10 +6784,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     ResumeGame();  // before the swap: the game takes it as usual
     // Opened while the game asked for a companion (or in a game that keeps it on), the Skylander is
     // still on: off now, and the new one follows after the usual wait.
-    if (stays_on_ && lifted_.empty()) {
-      lifted_ = LiftPlayer(user_);
-      lift_time_ = Clock::now();
-    }
+    if (stays_on_ && lifted_.empty()) TakeOff();
     state_ = State::kWaiting;
     REXLOG_INFO("Portal menu: player {} places {}", player_ + 1,
                 figures.empty() ? std::string("?") : ComboName(figures));
@@ -6850,12 +6940,22 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     pending_paths_.clear();
     restore_ = false;
     ResumeGame();
-    if (stays_on_ && lifted_.empty()) {
-      lifted_ = LiftPlayer(user_);
-      lift_time_ = Clock::now();
-    }
+    if (stays_on_ && lifted_.empty()) TakeOff();
     state_ = State::kWaiting;
     REXLOG_INFO("Portal menu: player {} picks the guest's own {}", player_ + 1, sky.name);
+  }
+
+  // This player's Skylander off the portal: at once when the game has nothing to write for it, else as soon as that is
+  // written, in OnDraw. The usual wait before the next one begins when it is off.
+  void TakeOff() {
+    save_wait_.emplace(PlayerSkylanderSlots(user_), "player " + std::to_string(player_ + 1) + "'s Skylander");
+    if (save_wait_->Over()) FinishTakeOff();
+  }
+  void FinishTakeOff() {
+    save_wait_.reset();
+    lifted_ = LiftPlayer(user_);
+    lift_time_ = Clock::now();
+    if (leave_) leave_lifted_ = !lifted_.empty();  // nothing on: the game asks for this player already
   }
 
   // The end of the stop the menu made (PauseGameWhileMenuOpen), once: the next frame may come, or B, the pause menu's back.
@@ -6876,6 +6976,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // B with a magic item or sidekick kept for a Skylander nobody chose: none of it goes on.
     if (held_extra_) item_change_ = sidekick_change_ = false;
     ResumeGame();
+    save_wait_.reset();  // the Skylander was about to go off for this menu: it stays
     restore_ = true;
     state_ = State::kWaiting;
   }
@@ -9346,6 +9447,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   State previous_state_ = State::kBrowsing;
   Library library_;
   std::vector<LiftedFigure> lifted_;
+  std::optional<LiftWait> save_wait_;  // TakeOff: the game writes the Skylander's progress before it goes off
   // By character, what this player has on the portal while the menu is open (the cards' pills).
   std::unordered_set<std::string> mine_on_, mine_real_;
   Library other_library_;              // a co-op guest's menu: the one of the two that isn't on the screen (library_)
@@ -9550,6 +9652,39 @@ class Toast final : public rex::ui::ImGuiDialog {
   ImFont* font_ = nullptr;
   float letters_ = 0, width_ = 0;
 };
+
+// AfterSave's wait: nothing to see, only a look in every frame.
+class LaterOff final : public rex::ui::ImGuiDialog {
+ public:
+  LaterOff(rex::ui::ImGuiDrawer* drawer, std::unique_ptr<LiftWait> wait, std::function<void()> then)
+      : ImGuiDialog(drawer), wait_(std::move(wait)), then_(std::move(then)) {}
+  bool done() const { return !then_; }
+
+ protected:
+  void OnDraw(ImGuiIO&) override {
+    if (!then_ || !wait_->Over()) return;
+    std::exchange(then_, nullptr)();
+    // It finishes inside its own OnDraw; destroyed afterwards.
+    g_app_context->CallInUIThreadDeferred(&LaterOff::Clear);
+  }
+
+ private:
+  static void Clear();
+  std::unique_ptr<LiftWait> wait_;
+  std::function<void()> then_;
+};
+std::vector<std::unique_ptr<LaterOff>> g_later_offs;  // UI thread only
+void LaterOff::Clear() { std::erase_if(g_later_offs, [](const auto& later) { return later->done(); }); }
+
+bool AfterSave(const std::vector<int>& slots, std::string what, std::function<void()> then) {
+  auto wait = std::make_unique<LiftWait>(slots, std::move(what));
+  if (wait->Over() || !g_drawer || !g_app_context) {
+    then();
+    return true;
+  }
+  g_later_offs.push_back(std::make_unique<LaterOff>(g_drawer, std::move(wait), std::move(then)));
+  return false;
+}
 
 void CloseOverviewIfOpen();  // below, with the overview
 
@@ -10575,6 +10710,34 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
 
   void TakeOff(size_t index) {
     const PortalEntry e = entries_[index];
+    // What the game still has for it is written first. For that the game has to run, so the overview closes then.
+    if (!AfterSave(e.slots, EntryName(e, true), [e, uids = UidsOn(e.slots)] { TakeOffEntry(e, uids); })) {
+      Close();
+      return;
+    }
+    entries_.erase(entries_.begin() + std::ptrdiff_t(index));
+    if (cursor_ >= entries_.size() && cursor_ > 0) --cursor_;
+    // A player's Skylander or vehicle gone: the game asks for one and the portal menu takes over.
+    // The overview holds the game still, so it closes for that (left open, the game couldn't ask,
+    // and the next A took the Skylander off as well; the owner, 2026-10-25).
+    if ((e.kind == PortalEntry::Kind::kSkylander && e.player) ||
+        (e.kind == PortalEntry::Kind::kSidekick && GameCompanionKind() == CompanionKind::kVehicle)) {
+      Close();
+    }
+  }
+
+  // The figures on these slots, 0 for none: a later look can tell whether they are still the same.
+  static std::vector<uint32_t> UidsOn(const std::vector<int>& slots) {
+    std::vector<uint32_t> uids;
+    for (const int slot : slots) {
+      const auto data = GetSoftwarePortal() ? GetSoftwarePortal()->Figure(slot) : std::nullopt;
+      uids.push_back(data ? portal::RealPortalBridge::UidOf(*data) : 0);
+    }
+    return uids;
+  }
+
+  static void TakeOffEntry(const PortalEntry& e, const std::vector<uint32_t>& uids) {
+    if (UidsOn(e.slots) != uids) return;  // swapped or taken off meanwhile
     for (int slot : e.slots) {
       RemoveFigureFromSlot(slot);
       if (slot == g_item_slot) g_item_slot = -1;
@@ -10591,15 +10754,6 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
     char text[160];
     std::snprintf(text, sizeof(text), T(Text::kOverviewTook), name.c_str());
     ShowToast(text);
-    entries_.erase(entries_.begin() + std::ptrdiff_t(index));
-    if (cursor_ >= entries_.size() && cursor_ > 0) --cursor_;
-    // A player's Skylander or vehicle gone: the game asks for one and the portal menu takes over.
-    // The overview holds the game still, so it closes for that (left open, the game couldn't ask,
-    // and the next A took the Skylander off as well; the owner, 2026-10-25).
-    if ((e.kind == PortalEntry::Kind::kSkylander && e.player) ||
-        (e.kind == PortalEntry::Kind::kSidekick && GameCompanionKind() == CompanionKind::kVehicle)) {
-      Close();
-    }
   }
 
   // The new look: the figures as round pictures in the light of the stone portal.
@@ -11640,6 +11794,7 @@ void ShutdownPortalMenu() {
   for (auto& wheel : g_wheels) wheel.reset();
   g_menu.reset();
   g_check.reset();
+  g_later_offs.clear();
   g_toasts_waiting.clear();
   g_toast.reset();
   g_textures.clear();
