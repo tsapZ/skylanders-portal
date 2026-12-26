@@ -3,7 +3,10 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
+#include <thread>
+#include <vector>
 
 #include "portal/data_folder.h"
 #include "portal/photo_file.h"
@@ -42,6 +45,49 @@ int main() {
   CHECK(second.stem().u8string().ends_with(u8" (2)"));
   std::ofstream(second) << "b";
   CHECK(FreePhotoPath(folder, name).stem().u8string().ends_with(u8" (3)"));
+
+  // Two at the same time: the second one starts before the first one's file is there.
+  auto put = [](const fs::path& path) {
+    std::ofstream(path) << "p";
+    return fs::exists(path);
+  };
+  const std::vector<fs::path> here{folder / "two"};
+  fs::path outer, inner;
+  CHECK(SavePhoto(here, name, [&](const fs::path& path) {
+          outer = path;
+          CHECK(SavePhoto(here, name, [&](const fs::path& other) {
+                  inner = other;
+                  return put(other);
+                }) == 0);
+          return put(path);
+        }) == 0);
+  CHECK(outer != inner && fs::exists(outer) && fs::exists(inner));
+  std::vector<std::thread> writers;
+  for (int k = 0; k < 8; ++k) writers.emplace_back([&] { SavePhoto(here, name, put); });
+  for (std::thread& writer : writers) writer.join();
+  CHECK(std::distance(fs::directory_iterator(here[0]), fs::directory_iterator()) == 10);
+
+  // A folder that can't be made, one that takes no file, then one that does. A name that failed is free again.
+  put(folder / "file");
+  const std::vector<fs::path> folders{fs::path(), folder / "file" / "photos", folder / "refuses", folder / "takes"};
+  auto refused = [&](const fs::path& path) { return path.parent_path() != folder / "refuses" && put(path); };
+  CHECK(SavePhoto(folders, name, refused) == 3);
+  CHECK(SavePhoto(std::vector<fs::path>{folders[1], folders[2]}, name, refused) == -1);
+  CHECK(!FreePhotoPath(folder / "refuses", name).stem().u8string().ends_with(u8")"));
+
+  // What a game that was ended in the middle left behind, and what isn't ours.
+  const fs::path left = folder / "left";
+  fs::create_directories(left);
+  const std::string hex = "0123456789abcdef0123456789abcdef";
+  const std::string mine = "png-" + hex + ".tmp", fresh = "png-f" + hex.substr(1) + ".tmp";
+  for (const std::string& file : {mine, fresh, std::string("png-holiday.tmp"), "png-" + hex.substr(1) + "x.tmp", std::string("old.png")}) {
+    put(left / file);
+    if (file != fresh) fs::last_write_time(left / file, fs::file_time_type::clock::now() - std::chrono::hours(2));
+  }
+  CHECK(RemoveUnfinishedPhotos(left) == 1);
+  CHECK(!fs::exists(left / mine) && fs::exists(left / fresh));
+  CHECK(std::distance(fs::directory_iterator(left), fs::directory_iterator()) == 4);
+  CHECK(RemoveUnfinishedPhotos(folder / "nowhere") == 0);
   fs::remove_all(folder);
 
   // The Pictures folder a Linux desktop names (user-dirs.dirs).
