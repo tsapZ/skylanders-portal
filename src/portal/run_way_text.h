@@ -39,7 +39,7 @@ inline constexpr Line kShopInfo{"New levels bring coins to buy Skylanders with",
 // The switch run_seller, in a Soul Gem run with the shop on. The shop's own row in the menu stays.
 inline constexpr Line kSeller{"Seller in the hub", "H\xC3\xA4" "ndler im Hub"};
 inline constexpr Line kSellerInfo{"Talk to them there; the shop here stays open too",
-                                  "Sprich dort mit ihm; der Shop hier bleibt auch offen"};
+                                  "Sprich dort mit ihm; der Shop hier bleibt offen"};
 // The switch run_items_locked, in both kinds of run. The menu calls them "Magic items" / "Magische Objekte".
 inline constexpr Line kItemsLocked{"Magic items locked at first", "Magische Objekte anfangs gesperrt"};
 inline constexpr Line kItemsLockedInfo{"Traps and crystals too; each new level frees some",
