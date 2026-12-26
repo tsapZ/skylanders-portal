@@ -1524,6 +1524,7 @@ std::string RunningGame() {
 }
 
 bool OfferUnreleased(const SkylanderInfo& sky, const std::string& running_game, bool owned);
+std::string FigureName(const SkylanderInfo& sky);  // as the game calls it, below
 
 // Whether the running game can use this figure, for the ways past the menu's lists (quick swap, the swap wheel, the small
 // preview): the recent and pinned lists are the same files in all six games, and a Skylander of a later game only gets
@@ -1830,6 +1831,7 @@ class Library {
     known_ids_.clear();
     std::vector<size_t> items;
     std::vector<std::string> playable;  // the run's characters this menu could put on (run::SetPlayable)
+    std::vector<std::pair<std::string, std::string>> extras;  // its items, traps and crystals, as their cards name them
     // The catalog, each entry followed by the toys split off it (SplitToys) and the chase figures made as it
     // (portal::ChaseTwins, Core of Light #195: Spyro's Adventure's, versions of their character under their own name).
     std::unordered_map<const SkylanderInfo*, std::vector<const SkylanderInfo*>> twins;
@@ -1860,6 +1862,9 @@ class Library {
     for (const SkylanderInfo* entry : entries) {
       const SkylanderInfo& sky = *entry;
       const bool game_allowed = std::find(games.begin(), games.end(), sky.game) != games.end();
+      if (const std::string_view extra = portal::run::ExtraOf(sky); !extra.empty() && game_allowed && possible(&sky)) {
+        extras.emplace_back(extra, IsItem(&sky) ? portal::ChestCardName(FigureName(sky)) : portal::run::ExtraName(extra, German()));
+      }
       if (sky.category == "Items" && game_allowed) {
         if (guest || !listed(&sky, nullptr)) continue;  // magic items are the host's
         const auto from = split_from.find(&sky);
@@ -1941,7 +1946,10 @@ class Library {
     }
 
     // Not from the shorter list of the toys at hand or a guest's: the run's draw is the same for every player.
-    if (!real_toys_only_ && !guest) run::SetPlayable(playable);
+    if (!real_toys_only_ && !guest) {
+      run::SetPlayable(playable);
+      run::SetExtras(extras);
+    }
 
     if (!friend_title_.empty()) {
       BuildFriendTabs(user, games, shown, items);
@@ -4793,6 +4801,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     return any;
   }
 
+  // The padlock on a card. Companions go on another way: of them only what the run locks as an item (run_items_locked).
+  bool CardLocked(const Character& character, const SkylanderInfo& shown) const {
+    if (run::ExtraLocked(shown)) return true;
+    return !character.item && !character.sidekick && (run::Locked(shown) || CrystalCardLocked(character));
+  }
+
   size_t ItemCount() const {
     const Tab& tab = CurrentTab();
     if (tab.recent) return extras_.size() + library_.recent().size();
@@ -5488,6 +5502,15 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     return true;
   }
 
+  // An item or a trap locked in the run can't go on; off it always comes.
+  bool ExtraRefused(const SkylanderInfo& sky) {
+    std::string why;
+    if (!run::ExtraLocked(sky) || !run::LockedMessage(sky, German(), why)) return false;
+    ShowToast(why, 3.5f);
+    REXLOG_INFO("Portal menu: player {}: {} is locked in this run", player_ + 1, sky.name);
+    return true;
+  }
+
   // Another player's file (an item or a companion is nobody's own).
   std::optional<uint32_t> ChoiceTakenBy(const Choice& choice) const {
     return choosing_companion_ || choice.villain || choice.figures.empty() || IsItem(choice.figures.front())
@@ -5668,7 +5691,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   struct OptionRow {
     enum class Kind {
       kLeave, kGame, kOwnedOnly, kOwnedFirst, kAskVersion, kWishes, kClassic, kGameMode,  // the first page
-      kRunMode, kRunWay, kRunGems, kRunRandom, kRunPick, kRunShop, kShop, kRedraw, kFallHere, kSecondChance,
+      kRunMode, kRunWay, kRunGems, kRunRandom, kRunPick, kRunShop, kShop, kItemsLocked, kRedraw, kFallHere, kSecondChance,
       kVersionsApart, kTeamSize, kNoHealing,
       kNewRun  // the page "Game mode", from kRunMode on
     } kind;
@@ -5692,6 +5715,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         rows.push_back({OptionRow::Kind::kRunPick, {}});
         rows.push_back({OptionRow::Kind::kRunShop, {}});
         if (page->On("run_shop")) rows.push_back({OptionRow::Kind::kShop, {}});
+        rows.push_back({OptionRow::Kind::kItemsLocked, {}});
       }
       if (mode == kNuzlocke) {
         rows.push_back({OptionRow::Kind::kRedraw, {}});
@@ -5882,6 +5906,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         // Normal game, Challenge, Soul Gem run, Nuzlocke (run_nuzlocke_offered), and again; each run stays as it is meanwhile.
         const portal::run::Mode mode = EditMode([](auto& page) { page.StepMode(REXCVAR_GET(run_nuzlocke_offered)); }).mode();
         REXLOG_INFO("Portal menu: game mode: {}", ModeName(mode));
+        return;
+      }
+      case OptionRow::Kind::kItemsLocked: {
+        const bool on = EditMode([](auto& page) { page.Switch("run_items_locked"); }).On("run_items_locked");
+        REXLOG_INFO("Portal menu: run: items locked at first {}", on ? "on" : "off");
         return;
       }
       case OptionRow::Kind::kFallHere: {
@@ -6370,6 +6399,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           }
           continue;
         }
+        case OptionRow::Kind::kItemsLocked:
+          Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, run_way_text::kItemsLocked.In(German()));
+          if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, run_way_text::kItemsLockedInfo.In(German()));
+          on = page.On("run_items_locked");
+          break;
         case OptionRow::Kind::kFallHere:
           Label(dl, BoldFont(), S(23), {r0.x + S(20), title}, kWhite, run_way_text::kFallHere.In(German()));
           if (roomy) Label(dl, BoldFont(), S(15), {r0.x + S(20), r0.y + S(36)}, kDim, run_way_text::kFallHereInfo.In(German()));
@@ -6470,6 +6504,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       item_path_.reset();
       REXLOG_INFO("Portal menu: player {} takes off {}", player_ + 1, item.name);
     } else {
+      if (ExtraRefused(item)) return;
       if (RealPortalHas(IsItem)) {
         ShowToast(T(Text::kRealItem));
         return;
@@ -6516,6 +6551,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       sidekick_path_.reset();
       REXLOG_INFO("Portal menu: player {} takes off companion {}", player_ + 1, sidekick.name);
     } else {
+      if (ExtraRefused(sidekick)) return;
       if (RealPortalHas(IsCompanion)) {
         ShowToast(T(Text::kRealSidekick));
         return;
@@ -6551,6 +6587,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // the Skylander, else a new trap of `shape` with the villain inside (CreateVillainTrapFile).
   void BringVillainTrap(const SkylanderInfo& shape, const portal::TrapVillain& villain,
                         const std::filesystem::path& holding) {
+    if (ExtraRefused(shape)) return;
     if (RealPortalHas(IsCompanion)) {
       ShowToast(T(Text::kRealSidekick));
       return;
@@ -7246,7 +7283,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       DrawFallenCross(dl, c, r * 0.8f);
       return;
     }
-    if (!character.item && !character.sidekick && (run::Locked(*shown) || CrystalCardLocked(character))) {
+    if (CardLocked(character, *shown)) {
       dl->AddCircleFilled(c, r + S(1), Rgba(8, 10, 24, 185), 64);
       DrawPadlock(dl, {c.x, c.y + r * 0.12f}, r * 0.62f);
       return;
@@ -8017,6 +8054,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         Pill(dl, {(p0.x + p1.x - w) / 2, p1.y - S(30)}, T(Text::kOnPortal), Rgba(60, 170, 80),
              kWhite, 15);
       }
+      if (CardLocked(character, *shown)) DrawLocked(dl, a, b);
       return;
     }
     // A favourite: a gold star on a dark disc in the picture's top-left corner, the same place on every card
@@ -8082,13 +8120,13 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     if (auto owner = TakenBy(character)) DrawTaken(dl, a, b, *owner);
     if (IsTired(shown)) DrawTired(dl, a, b);
-    // Companions (sidekicks, traps, vehicles) go on another way and aren't locked (run_rules.h); a
-    // creation crystal card by its Imaginators' classes.
+    // Companions (sidekicks, vehicles) go on another way and aren't locked (run_rules.h), traps with run_items_locked; a
+    // creation crystal card by its Imaginators' classes too.
     if (!character.sidekick && run::Fallen(*shown)) {
       const float w = b.x - a.x;
       dl->AddRectFilled(a, b, Rgba(20, 14, 26, 105), S(12));
       DrawFallenCross(dl, {(a.x + b.x) / 2, a.y + w * 0.5f}, w * 0.38f);
-    } else if (!character.sidekick && (run::Locked(*shown) || CrystalCardLocked(character))) {
+    } else if (CardLocked(character, *shown)) {
       DrawLocked(dl, a, b);
     }
   }
@@ -11446,6 +11484,8 @@ portal::ToyGate& RealToyGate() {
   using Lock = portal::ToyGate::Lock;
   static portal::ToyGate gate({
       .extra = [](const SkylanderInfo& sky) { return IsItem(&sky) || IsCompanion(&sky); },
+      .extra_locked = [](const SkylanderInfo& sky,
+                         std::string& why) { return run::ExtraLocked(sky) && run::LockedMessage(sky, German(), why); },
       .locked =
           [](const portal::RealToy& toy, const SkylanderInfo& sky, std::string& why) {
             if (!run::Active()) return Lock::kFree;
@@ -11739,7 +11779,7 @@ void SetOlderSkylanderHint(OlderSkylanderHint hint) { g_older_hint = std::move(h
 void LevelFinished(std::string_view level) {
   if (!g_app_context || !run::Active()) return;
   g_app_context->CallInUIThread([level = std::string(level)] {
-    const std::vector<std::string> freed = run::LevelFinished(level);
+    const std::vector<std::string> freed = run::LevelFinished(level, German());
     // A choice waits (this level's, or one put off): said again after every level.
     const bool choose = !run::CurrentChoices().offer.empty();
     if (freed.empty()) {

@@ -81,8 +81,10 @@ class ToyGate {
 
   enum class Lock { kFree, kLocked, kReadAll };
   struct Rules {
-    // An item, trap, vehicle or sidekick, as the menu tells them: no rule holds it back.
+    // An item, trap, vehicle or sidekick, as the menu tells them: no rule holds it back but extra_locked.
     std::function<bool(const SkylanderInfo& sky)> extra;
+    // One of those the run locks after all (run_items_locked), with the player's message. Not set: none.
+    std::function<bool(const SkylanderInfo& sky, std::string& why)> extra_locked;
     // Locked in this run; `why` gets the player's message (left empty: nothing to say).
     std::function<Lock(const RealToy& toy, const SkylanderInfo& sky, std::string& why)> locked;
     // Out of health until the level ends.

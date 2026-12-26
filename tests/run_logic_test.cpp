@@ -1,6 +1,8 @@
 // run_logic: the plain rules of a run (Core of Light #71 / #52) without the menu or ReXGlue.
 
+#include <algorithm>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -295,7 +297,8 @@ void TestWayTexts() {
   CHECK(std::string_view(kNuzlockeInfo.In(true)).find("f\xC3\xA4llt") != std::string_view::npos);
   for (const Line* line : {&kTitle, &kLevels, &kGems, &kLevelsInfo, &kGemsInfo, &kNextRun, &kNuzlockeInfo, &kRandomInfo, &kPickInfo,
                            &kShopInfo, &kRedrawInfo, &kFallHere, &kFallHereInfo, &kSecondChance, &kSecondChanceInfo,
-                           &kGemRandomInfo, &kVersionsApart, &kVersionsApartInfo}) {
+                           &kGemRandomInfo, &kVersionsApart, &kVersionsApartInfo, &kItemsLocked,
+                           &kItemsLockedInfo}) {
     const std::string_view english = line->In(false), german = line->In(true);
     CHECK(!english.empty() && !german.empty() && english != german);
     for (const char c : english) CHECK(static_cast<unsigned char>(c) < 0x80);
@@ -849,9 +852,112 @@ void TestChoices() {
   }
 }
 
+// Magic items, traps and creation crystals locked at first (run_items_locked).
+void TestItemsLocked() {
+  const auto named = [](std::string_view name) -> const SkylanderInfo& {
+    for (const SkylanderInfo& sky : AllSkylanders()) {
+      if (sky.name == name) return sky;
+    }
+    CHECK(false);
+    return AllSkylanders().front();
+  };
+  // One name for all versions; packs, trophies and characters have none.
+  CHECK(ExtraOf(named("Anvil Rain")) == "Anvil Rain");
+  CHECK(ExtraOf(named("Spyro")).empty());
+  size_t items = 0, traps = 0, crystals = 0;
+  for (const SkylanderInfo& sky : AllSkylanders()) {
+    const std::string_view extra = ExtraOf(sky);
+    items += sky.category == "Items" && !extra.empty();
+    traps += sky.category == "Traps" && !extra.empty();
+    crystals += sky.category == "Creation Crystals" && !extra.empty();
+    if (sky.category == "Traps" || sky.category == "Creation Crystals") CHECK(!extra.empty());
+    if (sky.category == "Adventure Packs" || sky.category == "Vehicles" || sky.category == "Sidekicks") CHECK(extra.empty());
+    if (sky.id >= 3500 && sky.id <= 3503) CHECK(extra.empty());  // SuperChargers' trophies open races
+    if ((sky.id >= 300 && sky.id <= 311) || sky.id == 3300 || sky.id == 3301) CHECK(extra.empty());  // the packs open levels
+  }
+  CHECK(items > 20 && traps > 40 && crystals > 10);
+  CHECK(ExtraName("Earth Trap", true) == "Erd-Falle");
+  CHECK(ExtraName("Fire Creation Crystal", true) == "Feuerkreationskristall");
+  CHECK(ExtraName("Fire Creation Crystal", false) == "Fire Creation Crystal");
+  CHECK(ExtraName("Anvil Rain", true) == "Anvil Rain");
+
+  const std::vector<std::string> games{"Spyro's Adventure", "Giants",        "Swap Force",
+                                       "Trap Team",         "SuperChargers", "Imaginators"};
+  for (size_t g = 0; g < games.size(); ++g) {
+    const auto order = ExtraOrder(games[g]);
+    CHECK(!order.empty());
+    // Every name in it is a real one, once.
+    std::set<std::string_view> known, listed(order.begin(), order.end());
+    for (const SkylanderInfo& sky : AllSkylanders()) known.insert(ExtraOf(sky));
+    CHECK(listed.size() == order.size());
+    for (const std::string_view extra : order) CHECK(known.contains(extra));
+    // And no item a game can take is missing.
+    for (const SkylanderInfo& sky : AllSkylanders()) {
+      const auto of = std::find(games.begin(), games.end(), sky.game);
+      if (sky.category != "Items" || ExtraOf(sky).empty() || size_t(of - games.begin()) > g) continue;
+      CHECK(listed.contains(ExtraOf(sky)));
+    }
+    // Never locked: what the story needs.
+    const RunState fresh;
+    CHECK(!ExtraLocked(fresh, games[g], ""));
+    CHECK(!ExtraLocked(fresh, games[g], "Water Trap"));
+    CHECK(!ExtraLocked(fresh, games[g], "Life Trap"));
+    CHECK(ExtraLocked(fresh, games[g], "Hidden Treasure"));
+    CHECK(ExtraLocked(fresh, games[g], "Air Trap") == (g == 3));
+    CHECK(!ExtraLocked(fresh, games[g], "Fire Creation Crystal"));
+  }
+  CHECK(ExtraOrder("").empty() && !ExtraLocked({}, "", "Hidden Treasure"));
+
+  // One for each new level, none for a replay or a hub; the last story level frees the rest.
+  const std::string game = games[0];
+  const std::vector<std::string> story{"level_a", "level_b", "level_c"};
+  RunState s;
+  const auto finish = [&](std::string_view level) {
+    const std::vector<std::string> freed = FinishExtras(s, game, level, story);
+    s.done = ListAdd(s.done, LevelKey(game, level));  // FinishLevel's part
+    return freed;
+  };
+  CHECK(finish("level_a") == std::vector<std::string>{"Hidden Treasure"});
+  CHECK(!ExtraLocked(s, game, "Hidden Treasure") && ExtraLocked(s, game, "Winged Boots"));
+  CHECK(finish("level_a").empty());
+  // What the menu can put on comes first.
+  CHECK(FinishExtras(s, game, "level_b", story, {NameKey("Ghost Swords")}) == std::vector<std::string>{"Ghost Swords"});
+  s.done = ListAdd(s.done, LevelKey(game, "level_b"));
+  CHECK(finish("level_c").size() == ExtraOrder(game).size() - 2);
+  for (const std::string_view extra : ExtraOrder(game)) CHECK(!ExtraLocked(s, game, extra));
+  // Kept in the run file, and free in a later game too; a file without the line reads as before.
+  CHECK(ParseRunState(FormatRunState(s)).extras == s.extras);
+  CHECK(FormatRunState(RunState{}).find("extras=") == std::string::npos);
+  CHECK(!ExtraLocked(s, games[1], "Hidden Treasure") && ExtraLocked(s, games[1], "Dragonfire Cannon"));
+
+  // The switch came on after two levels: two are free, once; after the whole story all.
+  RunState late;
+  late.done = ListAdd(LevelKey(game, "level_a"), LevelKey(game, "level_b"));
+  CHECK(!CatchUpExtras(late, games[1], story));  // another game's levels don't count
+  CHECK(CatchUpExtras(late, game, story) && SplitList(late.extras).size() == 2);
+  CHECK(!CatchUpExtras(late, game, story));
+  late.done = ListAdd(late.done, LevelKey(game, "level_c"));
+  CHECK(CatchUpExtras(late, game, story) && !ExtraLocked(late, game, "Healing Elixir"));
+  CHECK(!CatchUpExtras(late, game, story));
+  RunState none;
+  CHECK(!CatchUpExtras(none, game, story) && none.extras.empty());
+
+  // Imaginators' crystals: all open until the first one goes on, from then on only that one, and levels bring the others.
+  const std::string im = games[5];
+  RunState c;
+  CHECK(FinishExtras(c, im, "level_a", story) == std::vector<std::string>{"Hidden Treasure"});
+  c.done = LevelKey(im, "level_a");
+  CHECK(FinishExtras(c, im, "level_b", story) == std::vector<std::string>{"Bronze Mystery Chest"});  // no crystal before the first
+  CHECK(!FirstCrystal(c, im, "Hidden Treasure") && !FirstCrystal(c, game, "Air Creation Crystal"));
+  CHECK(FirstCrystal(c, im, "Air Creation Crystal") && !FirstCrystal(c, im, "Magic Creation Crystal"));
+  CHECK(!ExtraLocked(c, im, "Air Creation Crystal") && ExtraLocked(c, im, "Magic Creation Crystal"));
+  CHECK(FinishExtras(c, im, "level_b", story) == std::vector<std::string>{"Magic Creation Crystal"});
+}
+
 }  // namespace
 
 int main() {
+  TestItemsLocked();
   TestChoices();
   TestNuzlocke();
   TestNuzlockeByLevels();

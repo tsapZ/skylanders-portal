@@ -61,6 +61,10 @@ REXCVAR_DEFINE_BOOL(run_second_chance, false, "Portal",
 REXCVAR_DEFINE_BOOL(run_versions_apart, false, "Portal",
                     "Nuzlocke run: the versions of a Skylander (Series 2, LightCore, Legendary, ...) fall on their own. Off, "
                     "all of them are gone with the one that fell. Counts from the next one that falls");
+REXCVAR_DEFINE_BOOL(run_items_locked, false, "Portal",
+                    "Soul Gem run and Nuzlocke run: magic items, traps and creation crystals are locked at first, and every "
+                    "story level finished for the first time frees one. Adventure packs, trophies, vehicles, Trap Team's "
+                    "Water and Life Traps and the first crystal are always free");
 REXCVAR_DEFINE_INT32(run_redraw, 1, "Portal", "Nuzlocke run: how often the three packs can be drawn again")
     .range(0, 3);
 REXCVAR_DEFINE_INT32(run_team_size, 0, "Portal",
@@ -280,6 +284,46 @@ void RefreshOpen() {
   g_cache.built = true;
 }
 
+// The items, traps and crystals the menu can put on (SetExtras): their names on the cards, and as keys. g_mutex.
+std::unordered_map<std::string, std::string> g_extra_names;
+std::unordered_set<std::string> g_extras;
+
+std::string ExtraName(const std::string& extra, bool german) {
+  const auto it = g_extra_names.find(extra);
+  return it != g_extra_names.end() ? it->second : logic::ExtraName(extra, german);
+}
+
+// Which ones are locked now, worked out again only when the run or the game changed: every card asks in every frame.
+// g_mutex held, UI thread.
+bool ExtraIsLocked(std::string_view extra) {
+  static std::vector<std::string_view> locked;  // ExtraOrder's own texts
+  static std::string games;
+  static uint64_t generation = 0;
+  static size_t story = 0;  // the game tells its levels when it has read them, maybe later than the first card asks
+  static bool built = false;
+  RefreshOpen();
+  if (!built || generation != g_file.generation || games != g_cache.games || story != g_story.size()) {
+    const std::string game = ThisGame();
+    logic::RunState state = g_file.state;
+    // The switch came on in the middle of the run.
+    if (g_file.readable && logic::CatchUpExtras(state, game, g_story, g_extras)) {
+      Write(state);
+      REXLOG_INFO("Run: items, traps and crystals for the levels finished before: {} free", logic::SplitList(state.extras).size());
+    }
+    locked.clear();
+    for (const std::string_view name : logic::ExtraOrder(game)) {
+      if (logic::ExtraLocked(g_file.state, game, name)) locked.push_back(name);
+    }
+    generation = g_file.generation;
+    games = g_cache.games;
+    story = g_story.size();
+    built = true;
+  }
+  return std::find(locked.begin(), locked.end(), extra) != locked.end();
+}
+
+bool CharacterLocked(const portal::SkylanderInfo& figure);  // Locked without ExtraLocked
+
 // SetCrystalClassProvider (any thread), and per class number its Senseis' names and its name once
 // the provider knew them (the game's class table doesn't change while it runs; UI thread).
 std::mutex g_crystal_mutex;
@@ -456,6 +500,16 @@ void SetPlayable(const std::vector<std::string>& characters) {
   g_file.state.only = g_playable;
 }
 
+void SetExtras(const std::vector<std::pair<std::string, std::string>>& names) {
+  std::lock_guard lock(g_mutex);
+  g_extra_names.clear();
+  g_extras.clear();
+  for (const auto& [extra, name] : names) {
+    g_extra_names.emplace(extra, name);
+    g_extras.insert(logic::NameKey(extra));
+  }
+}
+
 bool Fallen(const portal::SkylanderInfo& figure) {
   if (!Nuzlocke()) return false;
   const portal::SkylanderInfo& sky = RunFigure(figure);
@@ -491,7 +545,16 @@ logic::Grave GraveOf(const portal::SkylanderInfo& figure) {
   return logic::GraveOf(state, LifeFell(state, sky) ? std::string_view(LifeOf(sky)) : portal::CharacterName(sky));
 }
 
-bool Hidden(const portal::SkylanderInfo& sky) { return Nuzlocke() && Locked(sky) && !Fallen(sky); }
+// A trap or a crystal that is locked is shown so: it isn't somebody who could be in the run.
+bool Hidden(const portal::SkylanderInfo& sky) { return Nuzlocke() && CharacterLocked(sky) && !Fallen(sky); }
+
+bool ExtraLocked(const portal::SkylanderInfo& sky) {
+  if (!Active() || !REXCVAR_GET(run_items_locked)) return false;
+  const std::string_view extra = logic::ExtraOf(sky);
+  if (extra.empty()) return false;
+  std::lock_guard lock(g_mutex);
+  return ExtraIsLocked(extra);
+}
 
 std::vector<std::string> Packs(uint32_t user) {
   if (!Nuzlocke()) return {};
@@ -572,7 +635,9 @@ Standing CurrentStanding() {
   return out;
 }
 
-bool Locked(const portal::SkylanderInfo& figure) {
+namespace {
+
+bool CharacterLocked(const portal::SkylanderInfo& figure) {
   if (!Active()) return false;
   const portal::SkylanderInfo& sky = RunFigure(figure);
   const std::string& key = KeyOf(sky);
@@ -589,8 +654,19 @@ bool Locked(const portal::SkylanderInfo& figure) {
   return !g_cache.open_keys.contains(key) || (Nuzlocke() && LifeFell(State(), sky));
 }
 
+}  // namespace
+
+bool Locked(const portal::SkylanderInfo& sky) { return ExtraLocked(sky) || CharacterLocked(sky); }
+
 bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& why) {
-  if (!Locked(sky)) return false;
+  if (ExtraLocked(sky)) {
+    std::lock_guard lock(g_mutex);
+    const std::string extra = ExtraName(std::string(logic::ExtraOf(sky)), german);
+    why = german ? fmt::format("{} ist noch gesperrt: Schaff neue Level.", extra)
+                 : fmt::format("{} is still locked: finish new levels.", extra);
+    return true;
+  }
+  if (!CharacterLocked(sky)) return false;
   std::string name(portal::CharacterName(RunFigure(sky)));
   if (Nuzlocke()) {
     bool fell = false;
@@ -642,11 +718,12 @@ void SetCrystalClassProvider(CrystalClassProvider provider) {
 }
 
 bool CrystalLocked(const portal::SkylanderInfo& sky, const portal::FigureStats* stats) {
-  return LockedCrystalClass(sky, stats) != nullptr;
+  return ExtraLocked(sky) || LockedCrystalClass(sky, stats) != nullptr;
 }
 
 bool CrystalLockedMessage(const portal::SkylanderInfo& sky, const portal::FigureStats* stats, bool german,
                           std::string& why) {
+  if (ExtraLocked(sky)) return LockedMessage(sky, german, why);
   const KnownClass* c = LockedCrystalClass(sky, stats);
   if (!c) return false;
   // A Sensei comes free by its Soul Gem or, without one in this game, with a first level finish.
@@ -677,6 +754,16 @@ void Placed(uint32_t user, const portal::SkylanderInfo& lead) {
   g_teams.Follow(dev::CurrentLevel(), dev::LevelVisits());
   if (g_teams.Add(user, key) && size > 0) {
     REXLOG_INFO("Run: player {}'s team in {}: {} of {}", user + 1, g_teams.level(), g_teams.Count(user), size);
+  }
+  const std::string_view crystal = logic::ExtraOf(lead);
+  if (crystal.empty() || !Active() || !REXCVAR_GET(run_items_locked)) return;
+  logic::RunState state = State();
+  const std::string game = ThisGame();
+  // The levels finished before the switch came on first: a list with only the crystal would look as if they had counted.
+  logic::CatchUpExtras(state, game, g_story, g_extras);
+  if (g_file.readable && logic::FirstCrystal(state, game, crystal)) {
+    Write(state);
+    REXLOG_INFO("Run: {} is the run's first crystal", crystal);
   }
 }
 
@@ -750,7 +837,7 @@ std::string SoulGemFound(std::string_view skylander, bool from_save) {
   return joins;
 }
 
-std::vector<std::string> LevelFinished(std::string_view level) {
+std::vector<std::string> LevelFinished(std::string_view level, bool german) {
   std::vector<std::string> freed;
   if (!Active()) return freed;
   const std::string game = ThisGame();
@@ -764,10 +851,19 @@ std::vector<std::string> LevelFinished(std::string_view level) {
   ChooseWay(state);
   const logic::RunRules rules{REXCVAR_GET(run_level_random), REXCVAR_GET(run_level_pick), REXCVAR_GET(run_shop),
                               REXCVAR_GET(run_seller)};
+  std::vector<std::string> extras;
+  if (REXCVAR_GET(run_items_locked)) {
+    logic::CatchUpExtras(state, game, g_story, g_extras);
+    extras = logic::FinishExtras(state, game, level, g_story, g_extras);
+  }
   freed = logic::FinishLevel(state, game, level, g_story, rules, Draw());
   Write(state);
   REXLOG_INFO("Run: {} finished for the first time: {} freed, {} to choose, {} coins", level, freed.size(), state.picks,
               state.coins);
+  if (!extras.empty()) REXLOG_INFO("Run: free now too: {} ({} items, traps or crystals)", extras[0], extras.size());
+  for (size_t i = 0; i < extras.size() && i < 3; ++i) {
+    freed.push_back(ExtraName(extras[i], german) + (i == 2 && extras.size() > 3 ? " ..." : ""));
+  }
   return freed;
 }
 

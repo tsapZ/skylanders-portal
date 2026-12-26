@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -92,6 +93,9 @@ struct RunState {
   // The versions that fell on their own (run_versions_apart): "<game>/<life>", or "/<life>" for all six games (LifeOf). Their
   // character stays in `open` while another version of it is left.
   std::string versions;
+  // The magic items, traps and creation crystals free so far (run_items_locked), as ExtraOf names them. An older version of
+  // the games leaves the line out when it writes; CatchUpExtras gives one for each level of the game back then.
+  std::string extras;
   std::string packs;      // the packs to choose a first Skylander from, one in each
   uint32_t starters = 0;  // who has taken a first Skylander from the packs: bit 0 the first player, bit 1 the second, ...
   uint32_t redrawn = 0;   // how often the packs were drawn again
@@ -154,6 +158,33 @@ bool DeclineOffer(RunState& state, std::string_view game, const Random& random);
 // Buys `name` from the shop. False when it isn't in the stock or the coins don't reach. Its place stays empty until the
 // next level, so a full purse can't empty the list in one go.
 bool Buy(RunState& state, std::string_view name);
+
+// Items, traps and crystals locked at first (run_items_locked, off by default; players asked for it in a poll,
+// 2026-12-25). Each story level finished for the first time frees one, in the game's own order (ExtraOrder), and the last
+// one whatever is left, so nothing stays locked for good. What isn't in the order is never locked: the adventure packs and
+// SuperChargers' trophies (they open levels and races), vehicles, sidekicks, and what the story can ask for (below).
+//
+// The name of what locks `sky`, the same for all its versions: an item's ("Hidden Treasure" for the platinum chest too),
+// one for all traps and one for all crystals of an element ("Air Trap", "Fire Creation Crystal"). Empty: never locked.
+std::string_view ExtraOf(const SkylanderInfo& sky);
+// It as the player reads it; the items keep their names, as in the games' figure lists.
+std::string ExtraName(std::string_view extra, bool german);
+// What `game` locks, in the order it comes free. Trap Team's Water and Life Trap aren't in it: they came with the game, so
+// its story can be played with them, and its tutorial asks for the water one.
+std::span<const std::string_view> ExtraOrder(std::string_view game);
+// Whether `extra` is locked in `game`. Imaginators' crystals stay open until the first one goes on (FirstCrystal): the
+// player's first Imaginator is on whichever crystal they have.
+bool ExtraLocked(const RunState& state, std::string_view game, std::string_view extra);
+// What finishing `level` frees, before FinishLevel counts it: one, with the last story level all that is left. `can`: the
+// ones the menu can put on, as NameKey (Imaginators' own toys need a file); they come first. Empty: all.
+std::vector<std::string> FinishExtras(RunState& state, std::string_view game, std::string_view level,
+                                      const std::vector<std::string>& story, const std::unordered_set<std::string>& can = {});
+// The switch came on in the middle of a run: one for each level finished in `game` before, everything when its story is
+// done. True when that changed something.
+bool CatchUpExtras(RunState& state, std::string_view game, const std::vector<std::string>& story,
+                   const std::unordered_set<std::string>& can = {});
+// A creation crystal goes on: the run's first one is free from now on. False when there is one already.
+bool FirstCrystal(RunState& state, std::string_view game, std::string_view extra);
 
 // The seller in the hub (portal/run_seller.h). Each stock has its own theme, so another seller each time: `least` to `most`
 // of the wares have his element, the others have another one ("Spooky" and Undead: themuffin_god's idea).
@@ -247,7 +278,8 @@ bool RunLost(const RunState& state);
 inline constexpr std::string_view kModeSettings[] = {"run_soul_gems", "run_nuzlocke", "run_level_random", "run_level_pick",
                                                      "run_shop",      "run_redraw",   "run_team_size",
                                                      "run_no_healing", "run_nuzlocke_gems", "run_gem_random",
-                                                     "run_fall_here", "run_second_chance", "run_versions_apart"};
+                                                     "run_fall_here", "run_second_chance", "run_versions_apart",
+                                                     "run_items_locked"};
 // The lines of `text` with a name of kModeSettings and a value, in the file's order, each name once (its last line).
 std::vector<std::pair<std::string, std::string>> ParseModeFile(std::string_view text);
 // `text` with `name` set to `value`: its line replaced, or added at the end. Every other line stays.

@@ -161,6 +161,7 @@ RunState ParseRunState(std::string_view text) {
     if (line.starts_with("away=")) state.away = std::string(line.substr(5));
     if (line.starts_with("chances=")) state.chances = std::min<uint32_t>(Number(line.substr(8)), 99);
     if (line.starts_with("versions=")) state.versions = std::string(line.substr(9));
+    if (line.starts_with("extras=")) state.extras = std::string(line.substr(7));
     if (line.starts_with("packs=")) state.packs = std::string(line.substr(6));
     if (line.starts_with("starters=")) state.starters = std::min<uint32_t>(Number(line.substr(9)), 99);
     if (line.starts_with("redrawn=")) state.redrawn = std::min<uint32_t>(Number(line.substr(8)), 99);
@@ -184,6 +185,7 @@ std::string FormatRunState(const RunState& state) {
   if (!state.away.empty()) out += "away=" + state.away + "\n";
   if (state.chances) out += "chances=" + std::to_string(state.chances) + "\n";
   if (!state.versions.empty()) out += "versions=" + state.versions + "\n";
+  if (!state.extras.empty()) out += "extras=" + state.extras + "\n";
   if (!state.packs.empty()) out += "packs=" + state.packs + "\n";
   if (state.starters) out += "starters=" + std::to_string(state.starters) + "\n";
   if (state.redrawn) out += "redrawn=" + std::to_string(state.redrawn) + "\n";
@@ -1015,6 +1017,197 @@ void RefreshOffer(RunState& state, std::string_view game, const Random& random) 
   if (state.offer.empty()) state.picks = 0;
 }
 
+namespace {
+
+// The story levels of `game` not finished in this run yet.
+size_t LevelsLeft(const RunState& state, std::string_view game, const std::vector<std::string>& story) {
+  size_t left = 0;
+  for (const std::string& name : story) {
+    if (IsHubLevel(name)) continue;  // never finished
+    left += ListHas(state.done, LevelKey(game, name)) ? 0 : 1;
+  }
+  return left;
+}
+
+constexpr size_t kAllExtras = size_t(-1);
+
+// The items by toy id; their variants (the platinum chest, the golden cannon, the legendary hand) are the same item.
+constexpr std::pair<uint16_t, std::string_view> kItemExtras[] = {
+    {200, "Anvil Rain"},        {201, "Hidden Treasure"}, {202, "Healing Elixir"},
+    {203, "Ghost Swords"},      {204, "Time Twister"},    {205, "Sky-Iron Shield"},
+    {206, "Winged Boots"},      {207, "Sparx Dragonfly"}, {208, "Dragonfire Cannon"},
+    {209, "Scorpion Striker Catapult"},                   {230, "Hand of Fate"},
+    {231, "Piggy Bank"},        {232, "Rocket Ram"},      {233, "Tiki Speaky"},
+    {3200, "Battle Hammer"},    {3201, "Sky Diamond"},    {3202, "Platinum Sheep"},
+    {3203, "Groove Machine"},   {3204, "UFO Hat"},        {3302, "Fiery Forge"},
+    {3303, "Arkeyan Crossbow"},
+};
+
+// `german`: how the German games begin both words ("Erd-Falle", "Erdkreationskristall"; Imaginators' texts).
+struct ElementExtras {
+  Element element;
+  std::string_view trap, crystal, german;
+};
+constexpr ElementExtras kElementExtras[] = {
+    {Element::kMagic, "Magic Trap", "Magic Creation Crystal", "Magie"},
+    {Element::kWater, "Water Trap", "Water Creation Crystal", "Wasser"},
+    {Element::kAir, "Air Trap", "Air Creation Crystal", "Luft"},
+    {Element::kUndead, "Undead Trap", "Undead Creation Crystal", "Gespenster"},
+    {Element::kTech, "Tech Trap", "Tech Creation Crystal", "Technologie"},
+    {Element::kFire, "Fire Trap", "Fire Creation Crystal", "Feuer"},
+    {Element::kEarth, "Earth Trap", "Earth Creation Crystal", "Erd"},
+    {Element::kLife, "Life Trap", "Life Creation Crystal", "Lebens"},
+    {Element::kDark, "Dark Trap", "Dark Creation Crystal", "Schatten"},
+    {Element::kLight, "Light Trap", "Light Creation Crystal", "Licht"},
+    {Element::kKaos, "Kaos Trap", "", "Kaos"},
+};
+
+// Gold and speed first, what fights for the player later, healing last. A game's own new items come in between.
+constexpr std::string_view kSpyroExtras[] = {
+    "Hidden Treasure", "Winged Boots",    "Anvil Rain",   "Sparx Dragonfly",
+    "Ghost Swords",    "Sky-Iron Shield", "Time Twister", "Healing Elixir",
+};
+constexpr std::string_view kGiantsExtras[] = {
+    "Hidden Treasure",   "Winged Boots",    "Anvil Rain",   "Sparx Dragonfly", "Ghost Swords", "Scorpion Striker Catapult",
+    "Dragonfire Cannon", "Sky-Iron Shield", "Time Twister", "Healing Elixir",
+};
+constexpr std::string_view kSwapForceExtras[] = {
+    "Hidden Treasure",   "Sky Diamond",       "Winged Boots",   "UFO Hat",
+    "Anvil Rain",        "Fiery Forge",       "Sparx Dragonfly", "Ghost Swords",
+    "Scorpion Striker Catapult", "Battle Hammer", "Dragonfire Cannon", "Sky-Iron Shield",
+    "Groove Machine",    "Time Twister",      "Platinum Sheep", "Arkeyan Crossbow",
+    "Healing Elixir",
+};
+// The traps by the order the villains appear in (the number in the game's villain list, character/Init_Setup): air, earth,
+// tech, fire, ..., Kaos in the last level. Tech long before Time Town, whose texts have a gate for Dr. Krankcase.
+constexpr std::string_view kTrapTeamExtras[] = {
+    "Air Trap",        "Earth Trap",       "Hidden Treasure", "Tech Trap",      "Fire Trap",       "Winged Boots",
+    "Magic Trap",      "Undead Trap",      "Piggy Bank",      "Dark Trap",      "Light Trap",      "Anvil Rain",
+    "Sky Diamond",     "Kaos Trap",        "Sparx Dragonfly", "Ghost Swords",   "Battle Hammer",   "Tiki Speaky",
+    "Scorpion Striker Catapult", "Dragonfire Cannon", "Fiery Forge", "Arkeyan Crossbow", "Rocket Ram", "Sky-Iron Shield",
+    "Groove Machine",  "Time Twister",     "Platinum Sheep",  "UFO Hat",        "Hand of Fate",    "Healing Elixir",
+};
+constexpr std::string_view kSuperChargersExtras[] = {
+    "Hidden Treasure", "Sky Diamond",      "Piggy Bank",      "Winged Boots",   "Anvil Rain",      "Sky-Iron Shield",
+    "Ghost Swords",    "Battle Hammer",    "Healing Elixir",  "Platinum Sheep", "Tiki Speaky",     "Rocket Ram",
+    "Scorpion Striker Catapult", "Dragonfire Cannon", "Time Twister", "Fiery Forge", "Hand of Fate", "Arkeyan Crossbow",
+    "Groove Machine",  "Sparx Dragonfly",  "UFO Hat",
+};
+// The crystals and the chests first: the older games' items only bring gold here.
+constexpr std::string_view kImaginatorsExtras[] = {
+    "Hidden Treasure",        "Magic Creation Crystal", "Bronze Mystery Chest",  "Water Creation Crystal",
+    "Winged Boots",           "Fire Creation Crystal",  "Life Creation Crystal", "Silver Mystery Chest",
+    "Earth Creation Crystal", "Air Creation Crystal",   "Gold Mystery Chest",    "Tech Creation Crystal",
+    "Undead Creation Crystal", "Light Creation Crystal", "Dark Creation Crystal", "Blue Chest",
+    "Anvil Rain",             "Sparx Dragonfly",        "Ghost Swords",          "Sky-Iron Shield",
+    "Time Twister",           "Healing Elixir",         "Dragonfire Cannon",     "Scorpion Striker Catapult",
+    "Sky Diamond",            "Battle Hammer",          "Fiery Forge",           "Groove Machine",
+    "Platinum Sheep",         "Arkeyan Crossbow",       "Piggy Bank",            "Tiki Speaky",
+    "Rocket Ram",             "Hand of Fate",           "UFO Hat",
+};
+
+bool IsCrystal(std::string_view extra) { return extra.ends_with(" Creation Crystal"); }
+
+bool HasCrystal(const RunState& state) {
+  return std::any_of(std::begin(kElementExtras), std::end(kElementExtras),
+                     [&](const ElementExtras& e) { return ListHas(state.extras, e.crystal); });
+}
+
+bool InOrder(std::string_view game, std::string_view extra) {
+  const auto order = ExtraOrder(game);
+  return !extra.empty() && std::find(order.begin(), order.end(), extra) != order.end();
+}
+
+// The next ones locked in `game`, at most `count`, and free from now on. `can` as in FinishExtras.
+std::vector<std::string> FreeExtras(RunState& state, std::string_view game, size_t count,
+                                    const std::unordered_set<std::string>& can) {
+  std::vector<std::string> freed;
+  // Which crystal comes first is the player's choice, not the list's: none before that.
+  const bool crystals = HasCrystal(state) || count == kAllExtras;
+  for (const bool only_can : {true, false}) {
+    for (const std::string_view extra : ExtraOrder(game)) {
+      if (freed.size() >= count) return freed;
+      if (ListHas(state.extras, extra) || (!crystals && IsCrystal(extra))) continue;
+      if (only_can && !can.empty() && !can.contains(NameKey(extra))) continue;
+      state.extras = ListAdd(state.extras, extra);
+      freed.emplace_back(extra);
+    }
+  }
+  return freed;
+}
+
+}  // namespace
+
+std::string_view ExtraOf(const SkylanderInfo& sky) {
+  if (sky.category == "Items") {
+    for (const auto& [id, name] : kItemExtras) {
+      if (id == sky.id) return name;
+    }
+    for (const std::string_view chest : {"Bronze Mystery Chest", "Silver Mystery Chest", "Gold Mystery Chest", "Blue Chest"}) {
+      if (sky.name.starts_with(chest)) return chest;
+    }
+    return {};
+  }
+  const bool trap = sky.category == "Traps";
+  // The unreleased crystals too ("Corrupted Air Acorn 1").
+  if (!trap && sky.category != "Creation Crystals" && (sky.id < 680 || sky.id > 689)) return {};
+  const Element element = trap ? TrapElement(sky) : FigureElement(sky);
+  for (const ElementExtras& e : kElementExtras) {
+    if (e.element == element) return trap ? e.trap : e.crystal;
+  }
+  return {};
+}
+
+std::string ExtraName(std::string_view extra, bool german) {
+  for (const ElementExtras& e : kElementExtras) {
+    if (!german || extra.empty()) break;
+    if (extra == e.trap) return std::string(e.german) + "-Falle";
+    if (extra == e.crystal) return std::string(e.german) + "kreationskristall";
+  }
+  return std::string(extra);
+}
+
+std::span<const std::string_view> ExtraOrder(std::string_view game) {
+  switch (GameRank(game)) {
+    case 0: return kSpyroExtras;
+    case 1: return kGiantsExtras;
+    case 2: return kSwapForceExtras;
+    case 3: return kTrapTeamExtras;
+    case 4: return kSuperChargersExtras;
+    case 5: return kImaginatorsExtras;
+    default: return {};
+  }
+}
+
+bool ExtraLocked(const RunState& state, std::string_view game, std::string_view extra) {
+  if (!InOrder(game, extra) || ListHas(state.extras, extra)) return false;
+  return !IsCrystal(extra) || HasCrystal(state);
+}
+
+std::vector<std::string> FinishExtras(RunState& state, std::string_view game, std::string_view level,
+                                      const std::vector<std::string>& story, const std::unordered_set<std::string>& can) {
+  if (game.empty() || !FirstFinish(game, level, state.done)) return {};
+  RunState after = state;
+  after.done = ListAdd(after.done, LevelKey(game, level));
+  const bool last = !story.empty() && LevelsLeft(after, game, story) == 0;
+  return FreeExtras(state, game, last ? kAllExtras : 1, can);
+}
+
+bool CatchUpExtras(RunState& state, std::string_view game, const std::vector<std::string>& story,
+                   const std::unordered_set<std::string>& can) {
+  size_t count = 0;
+  for (const std::string& level : SplitList(state.done)) count += level.starts_with(LevelKey(game, {})) ? 1 : 0;
+  if (game.empty() || count == 0) return false;
+  if (!story.empty() && LevelsLeft(state, game, story) == 0) return !FreeExtras(state, game, kAllExtras, can).empty();
+  return state.extras.empty() && !FreeExtras(state, game, count, can).empty();
+}
+
+bool FirstCrystal(RunState& state, std::string_view game, std::string_view extra) {
+  if (!IsCrystal(extra) || !InOrder(game, extra) || HasCrystal(state)) return false;
+  state.extras = ListAdd(state.extras, extra);
+  return true;
+}
+
 std::vector<std::string> FinishLevel(RunState& state, std::string_view game, std::string_view level,
                                      const std::vector<std::string>& story, const RunRules& rules, const Random& random) {
   std::vector<std::string> freed;
@@ -1024,11 +1217,7 @@ std::vector<std::string> FinishLevel(RunState& state, std::string_view game, std
   const std::string taken = Taken(state);
   size_t left = 0;
   for (const std::string& name : candidates) left += ListHas(taken, name) ? 0 : 1;
-  size_t levels_left = 0;
-  for (const std::string& name : story) {
-    if (IsHubLevel(name)) continue;  // never finished
-    levels_left += ListHas(state.done, LevelKey(game, name)) ? 0 : 1;
-  }
+  const size_t levels_left = LevelsLeft(state, game, story);
   const size_t count =
       // A Nuzlocke run brings one per level, as Pokemon's one catch per area; by Soul Gems it goes as in a Soul Gem run.
       story.empty() || (state.nuzlocke && !state.gems) ? std::min<size_t>(left, 1)

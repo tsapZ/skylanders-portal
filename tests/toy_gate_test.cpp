@@ -125,6 +125,7 @@ struct Table {
   bool answers = true;                 // false: nobody judges (the menu's thread is busy)
   int asked = 0;                       // Options::gate_on calls
   std::set<std::string> locked;        // characters
+  std::set<std::string> locked_extras;  // items, by category
   std::set<std::string> tired;         // characters
   std::set<std::string> team;          // player 1's
   size_t team_size = 0;                // 0: no limit
@@ -141,6 +142,11 @@ struct Table {
   ToyGate gate{{
       .extra = [](const SkylanderInfo& sky) { return sky.category == "Items" || sky.category == "Traps" ||
                                                      sky.category == "Vehicles" || sky.category == "Sidekicks"; },
+      .extra_locked =
+          [this](const SkylanderInfo& sky, std::string& why) {
+            why = "the item is locked";
+            return locked_extras.contains(std::string(sky.category));
+          },
       .locked =
           [this](const RealToy& toy, const SkylanderInfo& sky, std::string& why) {
             if (sky.category == "Creation Crystals") {
@@ -800,6 +806,22 @@ int main() {
     t.real.portal.PlaceFigure(0, CreateBlankFigure(0xFFF0, 0, {13, 0x22, 0x33, 0x44}));
     t.RunFor(milliseconds(1000));
     CHECK(t.Count() == 1);
+  }
+
+  // One the run locks after all (run_items_locked): out, said once for a placing, in as soon as it is free.
+  {
+    const SkylanderInfo* item = OfCategory("Items");
+    REQUIRE_OR_RETURN(item);
+    Table t(dir());
+    t.locked_extras = {"Items"};
+    t.real.portal.PlaceFigure(0, Toy(*item, 12));
+    t.RunFor(milliseconds(3000));
+    CHECK(t.Count() == 0);
+    CHECK(t.said == std::vector<std::string>{"the item is locked"});
+    t.locked_extras.clear();
+    t.RunFor(milliseconds(1000));
+    CHECK(t.Count() == 1);
+    CHECK(t.said.size() == 1 && t.joined.empty());
   }
 
   // Out of health: not back in before the level ends; one the game still has stays.

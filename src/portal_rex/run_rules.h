@@ -8,7 +8,7 @@
 //   spread over the story (all free by the last story level) and picked at random; a level played
 //   again brings nothing. One run for all six games: soul_gem_run.txt in the figures folder they
 //   share keeps who is free and which levels are done, so the Skylanders freed in one game stay
-//   free in the next. Traps, vehicles and items aren't locked, nor the sidekicks where they are
+//   free in the next. Vehicles aren't locked, traps and items only with run_items_locked (below), nor the sidekicks where they are
 //   companions (before Trap Team); from Trap Team on the Minis are (2026-12-02). A Soul Gem found
 //   in a hub doesn't count (the gems are in levels; a hub could show a Soul Gem's movie for other
 //   reasons). How a finished level brings its Skylanders (Core of Light #284, the owner 2026-12-22):
@@ -17,6 +17,8 @@
 // - Nuzlocke run (run_nuzlocke, Core of Light #263): run_logic.h. Its new Skylanders come with finished levels, or, with
 //   run_nuzlocke_gems, by Soul Gems, and levels only bring those without one in the game. A run keeps the way it began with.
 // - run_gem_random, off: in a Soul Gem run a gem brings a random Skylander instead of its own (the owner, 2026-12-24).
+// - Items locked at first (run_items_locked, off, in both kinds of run): magic items, traps and creation crystals come with
+//   finished levels, one each; which ones never are locked, so nobody gets stuck: run_logic.h ExtraOrder.
 // - Team size (run_team_size, 0 = off, 1 to 6): in a level, each player puts on at most that many
 //   different Skylanders (a placement is one member, a swapper's two halves too); the teams start
 //   empty when the level changes (dev/where.h), and the hubs don't count. Without a run the game mode is Challenge then.
@@ -30,6 +32,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <rex/cvar.h>
@@ -50,6 +53,7 @@ REXCVAR_DECLARE(bool, run_nuzlocke_gems);
 REXCVAR_DECLARE(bool, run_fall_here);
 REXCVAR_DECLARE(bool, run_second_chance);
 REXCVAR_DECLARE(bool, run_versions_apart);
+REXCVAR_DECLARE(bool, run_items_locked);
 REXCVAR_DECLARE(int32_t, run_redraw);
 REXCVAR_DECLARE(int32_t, run_team_size);
 
@@ -130,8 +134,15 @@ Standing CurrentStanding();
 // Without them, a first finish frees one.
 void SetStoryLevels(std::vector<std::string> levels);
 
+// The items, traps and crystals the portal menu can put on (run_logic.h ExtraOf), each with the name its card has: a
+// finished level frees one of these first.
+void SetExtras(const std::vector<std::pair<std::string, std::string>>& names);
+
+// Whether an item, a trap or a crystal is locked in this run (run_items_locked). Other figures: false.
+bool ExtraLocked(const portal::SkylanderInfo& sky);
+
 // Whether a figure is locked in this Soul Gem run (a Skylander that is neither a starter nor freed
-// yet). Items, companions and figures the catalog can't name a character for are never locked.
+// yet, or ExtraLocked). Other companions and figures the catalog can't name a character for are never locked.
 // Cheap enough for every card in every frame (the run file is looked at once a second at most).
 bool Locked(const portal::SkylanderInfo& sky);
 
@@ -155,7 +166,7 @@ struct CrystalClass {
 using CrystalClassProvider = std::function<std::optional<CrystalClass>(uint8_t battle_class)>;
 void SetCrystalClassProvider(CrystalClassProvider provider);
 
-// Whether a creation crystal's Imaginator is locked in this run; `stats` from the crystal's file
+// Whether a creation crystal is locked in this run, itself (ExtraLocked) or its Imaginator; `stats` from the crystal's file
 // (null: not known, free). Other figures: false.
 bool CrystalLocked(const portal::SkylanderInfo& sky, const portal::FigureStats* stats);
 
@@ -176,7 +187,8 @@ bool KeepsTiredOut();
 bool TeamRefuses(uint32_t user, const portal::SkylanderInfo& lead, bool german, std::string& why);
 
 // A Skylander led by `lead` went on for `user`, or stands there: one member of this level's team, also without a limit (one
-// may be set later in the level). Counted once, however often it is told.
+// may be set later in the level). Counted once, however often it is told. The first creation crystal of a run with
+// run_items_locked is the one the player chose: free from then on.
 void Placed(uint32_t user, const portal::SkylanderInfo& lead);
 
 // Whether a Soul Gem brings a random Skylander now (a Soul Gem run with run_gem_random): the game's gems then show a
@@ -201,9 +213,9 @@ std::vector<GemContent> GemContents(uint64_t& generation, uint32_t& seed);
 std::string SoulGemFound(std::string_view skylander, bool from_save = false);
 
 // A level was finished (the game's own signal): the Skylanders its first finish in this run frees,
-// picked at random; empty for a hub, a level finished before, or when none is left. Writes the run
-// file.
-std::vector<std::string> LevelFinished(std::string_view level);
+// picked at random; empty for a hub, a level finished before, or when none is left. With run_items_locked the item, trap or
+// crystal it frees is among the names (of more than three only three, the last one with "..."). Writes the run file.
+std::vector<std::string> LevelFinished(std::string_view level, bool german);
 
 // What the run holds for the player now, for the menu: the choice after a level, the coins, the shop.
 struct Choices {
