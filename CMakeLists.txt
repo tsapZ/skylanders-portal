@@ -198,6 +198,11 @@ if(SKYLANDERS_PORTAL_TESTS)
         target_link_libraries(skylanders_${t} PRIVATE skylanders_portal_core)
         add_test(NAME skylanders_${t} COMMAND skylanders_${t})
     endforeach()
+    # Where the player is needs the SDK for its log only: tests/stubs has that header, empty.
+    add_executable(skylanders_where_test tests/where_test.cpp src/dev/where.cpp)
+    target_include_directories(skylanders_where_test PRIVATE tests/stubs tests)
+    target_link_libraries(skylanders_where_test PRIVATE skylanders_portal_core)
+    add_test(NAME skylanders_where_test COMMAND skylanders_where_test)
     # Every case of the bridge and the portal test sits in main() with its own portal (16 figures of 1 KB and more each);
     # without optimization MSVC gives each scope its own stack space, more than Windows' default 1 MB together, and
     # the README's plain build stopped with a stack overflow. 8 MB, as Linux gives a main thread anyway.
