@@ -114,6 +114,7 @@ struct RunFile {
   Clock::time_point checked{};
   bool read = false;
   bool readable = true;  // false: the file is there but couldn't be opened; `state` is the last one read
+  bool waited = false;   // StateForNews has waited for it in vain since it could be read last
   uint64_t generation = 0;  // goes up whenever `state` changes (the cards' cache)
   bool unsaved = false;     // `state` isn't in the file; `time` is the file's as it was then
   bool trying = false;      // TryAgain's thread runs
@@ -229,6 +230,7 @@ const logic::RunState& State() {
   g_file.time = ec ? std::filesystem::file_time_type{} : time;
   g_file.read = true;
   g_file.readable = true;
+  g_file.waited = false;
   state.nuzlocke = Nuzlocke();
   state.only = g_playable;
   g_file.state = std::move(state);
@@ -237,16 +239,19 @@ const logic::RunState& State() {
 }
 
 // State() for something told only once (a gem, a finish, a fall): a run file another program holds just now is asked for again for
-// up to half a second, else it would be lost for this run (g_mutex held, UI thread).
+// up to half a second, once; after that only looked at, as the picture stands meanwhile (g_mutex held, UI thread).
 const logic::RunState& StateForNews() {
   const logic::RunState* state = &State();
-  for (int i = 0; i < 10 && !g_file.readable; ++i) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  for (int i = 0; i < (g_file.waited ? 1 : 10) && !g_file.readable; ++i) {
+    if (!g_file.waited) std::this_thread::sleep_for(std::chrono::milliseconds(50));
     g_file.checked = {};
     state = &State();
   }
+  g_file.waited = !g_file.readable;
   return *state;
 }
+
+bool g_untold = false;  // Untold
 
 // Writes `state` as the run file, through a temporary file (g_mutex held). Kept for the session
 // even when there's no folder or the write fails; that is tried again.
@@ -978,10 +983,11 @@ std::string OpenInto(logic::RunState& state, std::string_view game, std::string_
 }
 }  // namespace
 
+bool Untold() { return g_untold; }
 bool GemWaits() { return g_gem_waits; }
 
 std::string SoulGemFound(std::string_view skylander, bool from_save) {
-  g_gem_waits = false;
+  g_gem_waits = g_untold = false;
   if (!Active() || logic::NameKey(skylander).empty()) return {};
   // A movie in a hub can be one watched again; a gem's bit in the save comes only from a pickup (Swap
   // Force has two gems in its hub, Woodburrow).
@@ -993,7 +999,8 @@ std::string SoulGemFound(std::string_view skylander, bool from_save) {
   std::lock_guard lock(g_mutex);
   logic::RunState state = StateForNews();
   if (!g_file.readable) {
-    REXLOG_WARN("Run: {}'s Soul Gem not saved, the run file can't be read right now", skylander);
+    REXLOG_WARN("Run: {}'s Soul Gem isn't counted yet, the run file can't be read right now", skylander);
+    g_untold = true;
     return {};
   }
   ChooseWay(state);
@@ -1051,6 +1058,7 @@ bool OnlyGemsBring() { return g_only_gems; }
 uint32_t LevelCoins() { return g_level_coins; }
 
 logic::SavedStars StarsSaved(std::vector<logic::LevelStars> stars) {
+  g_untold = false;
   if (!REXCVAR_GET(run_stars_offered)) return {};
   g_saved_stars = std::move(stars);
   const std::string game = ThisGame();
@@ -1058,7 +1066,8 @@ logic::SavedStars StarsSaved(std::vector<logic::LevelStars> stars) {
   std::lock_guard lock(g_mutex);
   logic::RunState state = StateForNews();
   if (!g_file.readable) {
-    REXLOG_WARN("Run: the save has stars, but the run file can't be read right now");
+    REXLOG_WARN("Run: the save's stars aren't counted yet, the run file can't be read right now");
+    g_untold = true;
     return {};
   }
   const std::string before = state.stars;
@@ -1072,14 +1081,15 @@ logic::SavedStars StarsSaved(std::vector<logic::LevelStars> stars) {
 
 std::vector<std::string> LevelFinished(std::string_view level, uint32_t stars, uint32_t all_stars, bool german) {
   std::vector<std::string> freed;
-  g_only_gems = false;
+  g_only_gems = g_untold = false;
   g_level_coins = 0;
   if (!Active()) return freed;
   const std::string game = ThisGame();
   std::lock_guard lock(g_mutex);
   logic::RunState state = StateForNews();
   if (!g_file.readable) {
-    REXLOG_WARN("Run: {} finished, but the run file can't be read right now", level);
+    REXLOG_WARN("Run: {} finished, not counted yet, the run file can't be read right now", level);
+    g_untold = true;
     return freed;
   }
   if (game.empty()) return freed;

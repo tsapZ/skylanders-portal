@@ -58,6 +58,7 @@
 #include "portal/guest_library.h"
 #include "portal/hybrid/real_portal_bridge.h"
 #include "portal/imaginator_picture.h"
+#include "portal/late_news.h"
 #include "portal/menu_favourites.h"
 #include "portal/older_hint.h"
 #include "portal/software/software_portal.h"
@@ -166,6 +167,7 @@ REXCVAR_DEFINE_INT32(portal_menu_open_delay_ms, 2500, "Portal",
     .range(0, 10000);
 
 namespace skylanders {
+static void ForgetLateNews();  // below, with what a run is told
 namespace {
 
 using namespace menu_draw;
@@ -6569,6 +6571,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       RebuildLibrary();
       return;
     }
+    ForgetLateNews();
     run::NewRun(seed);
     mode_group_.reset();
     option_ = 0;
@@ -12379,13 +12382,56 @@ void GemBoxNames(std::string_view skylander) {
   g_gem_box_until = std::chrono::steady_clock::now() + std::chrono::seconds(5);
 }
 
+// What a run is told once and couldn't take, as its file couldn't be read (portal/late_news.h), and the look at it in every frame
+// while something waits. What still waits when the game closes is lost. UI thread only.
+static portal::LateNews g_late_news;
+class NewsAgain final : public rex::ui::ImGuiDialog {
+ public:
+  explicit NewsAgain(rex::ui::ImGuiDrawer* drawer) : ImGuiDialog(drawer) {}
+
+ protected:
+  void OnDraw(ImGuiIO&) override {
+    if (done_ || !g_late_news.Again(Clock::now())) return;
+    done_ = true;
+    // It finishes inside its own OnDraw; destroyed afterwards.
+    g_app_context->CallInUIThreadDeferred(&NewsAgain::Clear);
+  }
+
+ private:
+  static void Clear();
+  bool done_ = false;
+};
+static std::unique_ptr<NewsAgain> g_news_again;
+void NewsAgain::Clear() {
+  g_news_again.reset();
+  if (g_late_news.Waits() && g_drawer) g_news_again = std::make_unique<NewsAgain>(g_drawer);  // told between the two
+}
+
+static void ForgetLateNews() { g_late_news.Forget(); }
+
+// `tell` calls the run's function, and returns before it says anything when run::Untold(). UI thread.
+static void TellRun(std::function<void()> tell) {
+  const bool told = g_late_news.Tell(
+      [tell = std::move(tell), nuzlocke = run::Nuzlocke()] {
+        if (!run::Active() || run::Nuzlocke() != nuzlocke) return true;  // the other kind of run has a file of its own
+        tell();
+        return !run::Untold();
+      },
+      Clock::now());
+  if (!told && !g_news_again && g_drawer) g_news_again = std::make_unique<NewsAgain>(g_drawer);
+}
+
 // A Skylander's Soul Gem movie opened (soul_gems.h, the game's file thread): in a Soul Gem run, or a
 // Nuzlocke run by Soul Gems, it joins, and the player sees so.
 static void RunSoulGemFound(const std::string& skylander, bool from_save) {
   if (!g_app_context || !run::Active()) return;
-  g_app_context->CallInUIThread([skylander, from_save] {
+  auto tell = [skylander, from_save]() mutable {
     // Its own Skylander, or a random one (run_gem_random).
     const std::string joins = run::SoulGemFound(skylander, from_save);
+    if (run::Untold()) {
+      from_save = true;  // found in a level, wherever the player is when it is told again
+      return;
+    }
     if (run::GemWaits()) {
       ShowToast(German() ? "Der Seelenstein z\xC3\xA4hlt, sobald du dieses Level wieder schaffst."
                          : "This Soul Gem counts once you finish the level again.",
@@ -12400,7 +12446,8 @@ static void RunSoulGemFound(const std::string& skylander, bool from_save) {
     char line[256];
     std::snprintf(line, sizeof(line), T(Text::kSoulGemFound), joins.c_str());
     ShowToast(line, 4.5f);
-  });
+  };
+  g_app_context->CallInUIThread([tell = std::move(tell)]() mutable { TellRun(std::move(tell)); });
 }
 
 std::string GemJoiner(std::string_view gem) {
@@ -12445,8 +12492,9 @@ void SetOlderSkylanderHint(OlderSkylanderHint hint) { g_older_hint = std::move(h
 
 void LevelFinished(std::string_view level, uint32_t stars, uint32_t all_stars) {
   if (!g_app_context || !run::Active()) return;
-  g_app_context->CallInUIThread([level = std::string(level), stars, all_stars] {
+  auto tell = [level = std::string(level), stars, all_stars] {
     const std::vector<std::string> freed = run::LevelFinished(level, stars, all_stars, German());
+    if (run::Untold()) return;
     // A choice waits (this level's, or one put off): said again after every level.
     const bool choose = !run::CurrentChoices().offer.empty();
     const uint32_t brought = run::LevelCoins();
@@ -12463,18 +12511,21 @@ void LevelFinished(std::string_view level, uint32_t stars, uint32_t all_stars) {
     char line[512];
     std::snprintf(line, sizeof(line), T(Text::kLevelFreed), names.c_str());
     ShowToast((choose ? std::string(line) + "\n" + T(Text::kRunChooseSoon) : std::string(line)) + shop, 5.0f, true);
-  });
+  };
+  g_app_context->CallInUIThread([tell = std::move(tell)]() mutable { TellRun(std::move(tell)); });
 }
 
 // The slot was saved with these stars (soul_gems.h): the new ones of the run's levels, behind the level's own message.
 void RunStarsSaved(std::vector<portal::run::LevelStars> stars) {
   if (!g_app_context) return;
-  g_app_context->CallInUIThread([stars = std::move(stars)]() mutable {
-    const portal::run::SavedStars got = run::StarsSaved(std::move(stars));
+  auto tell = [stars = std::move(stars)] {
+    const portal::run::SavedStars got = run::StarsSaved(stars);
+    if (run::Untold()) return;
     std::string text = run_way_text::NewStarsText(got.fresh, got.coins, run::CurrentChoices().coins, got.back, German());
     if (got.more) text += (text.empty() ? "" : "\n") + std::string(T(Text::kRunChooseSoon));
     if (!text.empty()) ShowToast(std::move(text), 5.0f);
-  });
+  };
+  g_app_context->CallInUIThread([tell = std::move(tell)]() mutable { TellRun(std::move(tell)); });
 }
 
 void SetPortalMenuConfigPath(std::filesystem::path config_path) {
@@ -12537,6 +12588,7 @@ void ShutdownPortalMenu() {
   g_menu.reset();
   g_check.reset();
   g_later_offs.clear();
+  g_news_again.reset();
   g_toasts_waiting.clear();
   g_toast.reset();
   g_textures.clear();
