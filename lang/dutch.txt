@@ -167,7 +167,7 @@ nl: tweede kans
 en: one version
 nl: één versie
 en: Gone in all six games
-nl: Weg in alle zes spellen
+nl: Weg in alle zes de spellen
 en: no healing
 nl: geen genezing
 en: None
@@ -269,7 +269,7 @@ nl: Maak het moeilijker, als je wilt
 en: Your rules as a code for friends
 nl: Je regels als code voor vrienden
 en: Your run starts again, in all six games
-nl: Je run begint opnieuw, in alle zes spellen
+nl: Je run begint opnieuw, in alle zes de spellen
 en: On: the Soul Gems are mixed up. The gem of %s may bring %s, in every run somebody else. Off: each gem brings its own Skylander.
 nl: Aan: de zieljuwelen worden door elkaar gehusseld. Het juweel van %s kan %s brengen, in elke run iemand anders. Uit: elk juweel brengt zijn eigen Skylander.
 en: In a finished level: finish it again for its gem
@@ -311,13 +311,13 @@ nl: Hoeveel verschillende elke speler in een level mag gebruiken
 en: Food heals nobody; a new level gives a quarter
 nl: Eten geneest niemand; een nieuw level geeft een kwart
 en: Gone: who joined, the levels that counted, Light Shards and unlocked items, in all six games. Your saves and figures stay.
-nl: Dit verdwijnt: wie erbij kwam, de levels die telden, lichtscherven en vrijgespeelde voorwerpen, in alle zes spellen. Je opslagbestanden en figuren blijven.
+nl: Dit verdwijnt: wie erbij kwam, de levels die telden, lichtscherven en vrijgespeelde voorwerpen, in alle zes de spellen. Je opslagbestanden en figuren blijven.
 en: Soul Gems already found in a save don't come back, so it's best to start a new save.
 nl: Zieljuwelen die in een opslagbestand al gevonden zijn, komen niet terug. Begin daarom liever een nieuw spel.
 en: Soul Gems you already have don't come back.
 nl: Zieljuwelen die je al hebt, komen niet terug.
 en: You start again with it: the run you have is deleted, for all six games. Saves and figures stay.
-nl: Je begint er opnieuw mee: de run die je nu hebt wordt gewist, voor alle zes spellen. Opslagbestanden en figuren blijven.
+nl: Je begint er opnieuw mee: de run die je nu hebt wordt gewist, voor alle zes de spellen. Opslagbestanden en figuren blijven.
 en: You start a new run with it.
 nl: Je begint er een nieuwe run mee.
 en: Counts from the next level on.
@@ -409,7 +409,7 @@ nl: Volgende modus
 en: Change
 nl: Wijzigen
 en: Counts when you close this page, for all players and all six games.
-nl: Geldt zodra je deze pagina sluit, voor alle spelers en alle zes spellen.
+nl: Geldt zodra je deze pagina sluit, voor alle spelers en alle zes de spellen.
 en: The running game takes this over when you open its portal menu.
 nl: Het spel dat draait neemt dit over als je het portalmenu opent.
 en: Now on: %s
@@ -445,7 +445,7 @@ nl: Het geluk van je run zit er ook in: wie speelt zoals jij, krijgt dezelfde Sk
 en: Yes, play with it
 nl: Ja, hiermee spelen
 en: Close the game first, then you can start with it.
-nl: Sluit eerst het spel, dan kun je ermee beginnen.
+nl: Sluit eerst het spel af, dan kun je ermee beginnen.
 en: Your run waits. Choose its mode again to go on.
 nl: Je run wacht op je. Kies de modus weer om verder te gaan.
 en: Nobody joins this time.
@@ -1425,7 +1425,7 @@ nl: Kopen
 en: The game hasn't saved anything since you started it.
 nl: Het spel heeft nog niets opgeslagen sinds je het startte.
 en: Close it and start it again before you play on, or this progress may be lost.
-nl: Sluit het en start het opnieuw voordat je verder speelt, anders raak je deze voortgang misschien kwijt.
+nl: Sluit het af en start het opnieuw voordat je verder speelt, anders raak je deze voortgang misschien kwijt.
 en: Still the same? F4, Game, Report a problem.
 nl: Nog steeds zo? F4, Spel, Probleem melden.
 en: The game can't save right now.
@@ -1649,13 +1649,13 @@ nl: Dit zet een meldingsbestand (instellingen en logs van dit spel) en de afbeel
 en: Quit the game
 nl: Spel afsluiten
 en: Closes the game, like the X of its window. What the game saved stays saved.
-nl: Sluit het spel, net als het kruisje van het venster. Wat het spel heeft opgeslagen, blijft bewaard.
+nl: Sluit het spel af, net als het kruisje van het venster. Wat het spel heeft opgeslagen, blijft bewaard.
 en: Quit the game?
 nl: Het spel afsluiten?
 en: Restart the game
 nl: Spel opnieuw starten
 en: Closes the game and starts it again, for the settings that apply only from the next start.
-nl: Sluit het spel en start het opnieuw, voor de instellingen die pas vanaf de volgende start gelden.
+nl: Sluit het spel af en start het opnieuw, voor de instellingen die pas vanaf de volgende start gelden.
 en: Restart the game?
 nl: Het spel opnieuw starten?
 en: Back to your own picture
