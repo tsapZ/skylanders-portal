@@ -160,6 +160,7 @@ add_library(skylanders_portal_core STATIC
     src/portal/gone_pads.cpp
     src/portal/health_ledger.cpp
     src/portal/old_portal_light.cpp
+    src/portal/picture_grid.cpp
     src/portal/player_ring.cpp
     src/portal/portal_claim.cpp
     src/portal/portal_mode.cpp
@@ -224,7 +225,7 @@ if(SKYLANDERS_PORTAL_TESTS)
               health_ledger_test enlarge_picture_test toy_gate_test figure_wish_test toast_text_test figure_edit_test edited_figures_test shared_progress_test
               shared_files_test shared_files_review_test run_seller_test run_code_test run_way_text_test shop_page_test soul_gem_frame_test older_hint_test gem_picture_test
               photo_camera_test photo_file_test photo_gate_test photo_view_test photo_walls_test save_net_test save_wait_test figure_saver_test whole_file_test
-              late_news_test texts_test own_beside_toy_test)
+              late_news_test texts_test own_beside_toy_test picture_grid_test)
         add_executable(skylanders_${t} tests/${t}.cpp)
         target_include_directories(skylanders_${t} PRIVATE tests)
         target_link_libraries(skylanders_${t} PRIVATE skylanders_portal_core)
@@ -305,6 +306,7 @@ if(TARGET rex::runtime)
         src/portal_rex/png_file.cpp
         src/portal_rex/pc_facts.cpp
         src/portal_rex/problem_note.cpp
+        src/portal_rex/picture_check.cpp
         src/portal_rex/problem_report.cpp
         src/portal_rex/movie_skip.cpp
         src/portal_rex/file_watch.cpp

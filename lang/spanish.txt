@@ -795,6 +795,10 @@ es: Foto guardada
 en: Picture saved in the game's data folder
 es: Foto guardada en la carpeta de datos del juego
 
+[picture_check.cpp]
+en: Picture reloaded.
+es: Imagen recargada.
+
 [player_menu.cpp]
 en: Players
 es: Jugadores
@@ -1684,6 +1688,12 @@ en: in the game keeps the picture of that very moment, without this menu. Your n
 es: en el juego guarda la imagen de ese mismo momento, sin este menú. Tu próximo informe incluye las tres últimas.
 en: It puts a report file (this game's settings and logs) and the pictures on your desktop. Nothing is sent by itself: attach them to your Discord post or GitHub issue.
 es: Deja un archivo de informe (los ajustes y los registros de este juego) y las imágenes en tu escritorio. No se envía nada por sí solo: adjúntalos a tu mensaje de Discord o a tu issue de GitHub.
+en: Reload the picture
+es: Recargar la imagen
+en: For something that looks wrong and stays that way. Gives the graphics card everything the picture is made of again, the game goes on.
+es: Para algo que se ve mal y se queda así. Vuelve a darle a la tarjeta gráfica todo lo que forma la imagen, y el juego sigue.
+en: Better report the problem first: the report checks this by itself, and afterwards it may be gone.
+es: Mejor informa antes del problema: el informe lo comprueba solo, y después puede que ya no esté.
 en: Quit the game
 es: Salir del juego
 en: Closes the game, like the X of its window. What the game saved stays saved.

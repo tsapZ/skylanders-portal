@@ -51,6 +51,7 @@
 #include "portal_rex/portal_look.h"
 #include "portal_rex/portal_menu_input.h"
 #include "portal_rex/portal_rex.h"
+#include "portal_rex/picture_check.h"
 #include "portal_rex/problem_note.h"
 #include "portal_rex/settings_file.h"
 #include "portal_rex/settings_schema.h"
@@ -2192,6 +2193,20 @@ void AddQuitSettings(SettingsPage& page) {
   restart.action = [] { RestartGame(); };
   if (!REXCVAR_GET(started_by_launcher)) top.push_back(std::move(restart));
   top.push_back(std::move(report));
+  // The picture check's reload (picture_check.h) for the player: where a wrong picture was only old data, it is right again.
+  Setting reload;
+  reload.en = "Reload the picture";
+  reload.de = "Bild neu laden";
+  reload.help_en = "For something that looks wrong and stays that way. Gives the graphics card everything the picture is made "
+                   "of again, the game goes on.\n"
+                   "\n"
+                   "Better report the problem first: the report checks this by itself, and afterwards it may be gone.";
+  reload.help_de = "F\xC3\xBCr etwas, das falsch aussieht und so bleibt. Die Grafikkarte bekommt alles neu, woraus das Bild besteht, das "
+                   "Spiel l\xC3\xA4uft weiter.\n"
+                   "\n"
+                   "Melde das Problem am besten vorher: Der Bericht pr\xC3\xBC" "ft das von selbst, und danach ist es vielleicht weg.";
+  reload.action = [] { ReloadPicture(); };
+  if (CanReloadPicture()) top.push_back(std::move(reload));
   // The start that tells where a wrong picture comes from (the owner, 2026-12-25: a photo shows that something is wrong, not
   // why). In that start the row leads back.
   Setting plain;

@@ -779,6 +779,10 @@ nl: Foto opgeslagen
 en: Picture saved in the game's data folder
 nl: Foto opgeslagen in de gegevensmap van het spel
 
+[picture_check.cpp]
+en: Picture reloaded.
+nl: Beeld opnieuw geladen.
+
 [player_menu.cpp]
 en: Players
 nl: Spelers
@@ -1644,6 +1648,12 @@ en: in the game keeps the picture of that very moment, without this menu. Your n
 nl: in het spel bewaart een screenshot van precies dat moment, zonder dit menu. Je volgende melding neemt de laatste drie mee.
 en: It puts a report file (this game's settings and logs) and the pictures on your desktop. Nothing is sent by itself: attach them to your Discord post or GitHub issue.
 nl: Dit zet een meldingsbestand (instellingen en logs van dit spel) en de screenshots op je bureaublad. Er wordt niets vanzelf verstuurd: voeg ze toe aan je Discord-bericht of GitHub-issue.
+en: Reload the picture
+nl: Beeld opnieuw laden
+en: For something that looks wrong and stays that way. Gives the graphics card everything the picture is made of again, the game goes on.
+nl: Voor iets dat er verkeerd uitziet en zo blijft. Geeft de grafische kaart alles waaruit het beeld bestaat opnieuw, het spel gaat gewoon door.
+en: Better report the problem first: the report checks this by itself, and afterwards it may be gone.
+nl: Meld het probleem liever eerst: de melding controleert dit vanzelf, en daarna is het misschien weg.
 en: Quit the game
 nl: Spel afsluiten
 en: Closes the game, like the X of its window. What the game saved stays saved.

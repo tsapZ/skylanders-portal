@@ -477,6 +477,12 @@ en: in the game keeps the picture of that very moment, without this menu. Your n
 fr: pendant le jeu garde l'image de ce moment précis, sans ce menu. Ton prochain signalement joint les trois dernières.
 en: It puts a report file (this game's settings and logs) and the pictures on your desktop. Nothing is sent by itself: attach them to your Discord post or GitHub issue.
 fr: Un fichier de rapport (les paramètres et les journaux de ce jeu) et les images sont placés sur ton bureau. Rien n'est envoyé tout seul : joins-les à ton message Discord ou à ton issue GitHub.
+en: Reload the picture
+fr: Recharger l'image
+en: For something that looks wrong and stays that way. Gives the graphics card everything the picture is made of again, the game goes on.
+fr: Pour quelque chose qui s'affiche mal et qui reste ainsi. Redonne à la carte graphique tout ce qui compose l'image, le jeu continue.
+en: Better report the problem first: the report checks this by itself, and afterwards it may be gone.
+fr: Signale plutôt le problème d'abord : le signalement vérifie cela tout seul, et après il aura peut-être disparu.
 en: Quit the game
 fr: Quitter le jeu
 en: Closes the game, like the X of its window. What the game saved stays saved.
@@ -1021,6 +1027,10 @@ en: Picture saved
 fr: Photo enregistrée
 en: Picture saved in the game's data folder
 fr: Photo enregistrée dans le dossier de données du jeu
+
+[picture_check.cpp]
+en: Picture reloaded.
+fr: Image rechargée.
 
 [player_menu.cpp]
 en: Players
