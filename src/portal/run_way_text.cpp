@@ -515,11 +515,11 @@ std::string NewRunText(const PageState& state, bool german) {
                        "and figures stay.",
                        "Weg sind: wer dabei war, die gez\xC3\xA4hlten Level, Lichtsplitter und freigeschaltete Objekte, in allen sechs "
                        "Spielen. Spielst\xC3\xA4nde und Figuren bleiben."};
-  constexpr Line kOldGems{" Soul Gems a save has already don't come again, so a new save is best.",
+  constexpr Line kOldGems{" Soul Gems already found in a save don't come back, so it's best to start a new save.",
                           " Seelensteine, die ein Spielstand schon hat, kommen nicht wieder. Am besten beginnst du einen neuen "
                           "Spielstand."};
   // This game keeps them for all its saves together.
-  constexpr Line kOldGemsAllSaves{" Soul Gems you have already don't come again.",
+  constexpr Line kOldGemsAllSaves{" Soul Gems you already have don't come back.",
                                   " Seelensteine, die du schon hast, kommen nicht wieder."};
   std::string out = kGone.In(german);
   // By the setting: the new run goes by it, not by what the old one began with.
