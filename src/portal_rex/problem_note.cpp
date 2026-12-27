@@ -88,6 +88,7 @@ struct Kind {
   const char* en;
   const char* de;
 };
+// texts: 0 with 1
 constexpr Kind kKinds[] = {
     {"Picture or graphics", "Grafikfehler"},
     {"Sound", "Ton"},
@@ -98,6 +99,7 @@ constexpr Kind kKinds[] = {
     {"Something else", "Etwas anderes"},
 };
 // The two questions after the kind, one press each; the first answer is the one for "I don't know".
+// texts: 0 with 1
 constexpr Kind kSince[] = {
     {"Not sure", "Wei\xC3\x9F nicht"},
     {"Just now", "Gerade eben"},
@@ -105,6 +107,7 @@ constexpr Kind kSince[] = {
     {"Since an update", "Seit einem Update"},
     {"Always", "Schon immer"},
 };
+// texts: 0 with 1
 constexpr Kind kAgain[] = {
     {"Not tried", "Nicht probiert"},
     {"Yes, it comes back every time", "Ja, es kommt jedes Mal wieder"},

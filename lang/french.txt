@@ -861,8 +861,6 @@ en: finish new levels
 fr: finis de nouveaux niveaux
 en: look in the shop
 fr: va voir à la boutique
-en: turn on a way in Options > Game mode
-fr: active un moyen dans Options > Mode de jeu
 en: or
 fr: ou
 en: %s is still locked: %s.
@@ -901,8 +899,6 @@ en: Finished levels
 fr: Niveaux terminés
 en: Soul Gems
 fr: Gemmes d'âme
-en: From your next run on; this one stays as it is
-fr: Dès ta prochaine partie ; celle-ci reste comme elle est
 en: New run
 fr: Nouvelle partie
 en: Share the rules as a code
@@ -2414,3 +2410,113 @@ en: Sold out
 fr: Tout est vendu
 en: Everybody I had is already with you.
 fr: Tous ceux que j'avais sont déjà avec toi.
+
+[run_way_text.cpp]
+en: Fixed
+fr: Fixes
+en: Nobody new joins. For other rules start a new run
+fr: Personne ne te rejoint. Pour d'autres règles, recommence une partie
+en: Rules
+fr: Règles
+en: To look at. A new run can have others
+fr: À regarder seulement. Une nouvelle partie peut en avoir d'autres
+en: A new run begins with these rules
+fr: Une nouvelle partie commence avec ces règles
+en: your rules bring nobody here (Options > Game mode)
+fr: tes règles n'amènent personne ici (Options > Mode de jeu)
+
+[run_way_text.h]
+en: Fixed until you start a new run.
+fr: Fixes jusqu'à ta prochaine partie.
+en: Counts once you choose Start, for all players and all six games.
+fr: S'applique dès que tu choisis Start, pour tous les joueurs et les six jeux.
+
+[problem_note.cpp]
+en: Picture or graphics
+fr: Image ou graphismes
+en: Portal or figures
+fr: Portail ou figurines
+en: Freezes or crashes
+fr: Se fige ou plante
+en: Saves
+fr: Sauvegardes
+en: Something else
+fr: Autre chose
+en: Not sure
+fr: Je ne sais pas
+en: Just now
+fr: À l'instant
+en: Since the level began
+fr: Depuis le début du niveau
+en: Since an update
+fr: Depuis une mise à jour
+en: Not tried
+fr: Pas essayé
+en: Yes, it comes back every time
+fr: Oui, il revient à chaque fois
+en: No, it was gone
+fr: Non, il avait disparu
+
+[settings_menu.cpp]
+en: not connected
+fr: non connecté
+
+[settings_pages.cpp]
+en: What opens the portal menu on a controller (keyboard: F6). Applies to every controller.
+fr: Ce qui ouvre le menu du portail avec une manette (clavier : F6). Vaut pour toutes les manettes.
+en: If the Xbox button also opens the Xbox Game Bar, turn the Game Bar off in Windows.
+fr: Si le bouton Xbox ouvre aussi la Xbox Game Bar, désactive la Game Bar dans Windows.
+en: Portal overview
+fr: Aperçu du portail
+en: Opens the portal overview: see what is on the portal and take each figure or the magic item off on its own (keyboard: F5).
+fr: Ouvre l'aperçu du portail : tu vois ce qui est sur le portail et tu enlèves une par une les figurines ou l'objet magique (clavier : F5).
+en: Quick swap
+fr: Échange rapide
+en: Puts the Skylander you played before back on the portal without opening the portal menu; press it again to swap back (keyboard: F2).
+fr: Remet sur le portail le Skylander que tu jouais avant, sans ouvrir le menu du portail ; appuie encore pour revenir à l'autre (clavier : F2).
+en: Player menu
+fr: Menu des joueurs
+en: Opens the player menu: which controller plays as which player (keyboard: F9).
+fr: Ouvre le menu des joueurs : quelle manette va avec quel joueur (clavier : F9).
+en: Gather players
+fr: Rassembler les joueurs
+en: Brings the other players to the one who presses it, e.g. when player 3 got left behind. Only with a third player.
+fr: Amène les autres joueurs à celui qui appuie, par exemple quand le joueur 3 est resté en arrière. Seulement à partir de trois joueurs.
+en: Settings menu
+fr: Menu des paramètres
+en: Opens this menu (keyboard: F4). With Back+X, Quick swap has no button.
+fr: Ouvre ce menu (clavier : F4). Avec Back+X, Échange rapide n'a plus de bouton.
+en: Free camera
+fr: Caméra libre
+en: Two more cameras besides the game's own: a third-person camera behind your Skylander and one you turn yourself. LT + R3 switches between the three; LT + right stick (or the right mouse button) turns the camera. During dialogue and cutscenes the game uses its own camera.
+fr: Deux caméras de plus que celle du jeu : une derrière ton Skylander et une que tu tournes toi-même. LT + R3 passe de l'une à l'autre ; LT + stick droit (ou le bouton droit de la souris) tourne la caméra. Pendant les dialogues et les cinématiques, le jeu prend sa propre caméra.
+en: Field of view
+fr: Champ de vision
+en: How much you see at once with the third-person camera and the one you turn yourself. Higher shows more to the sides.
+fr: Ce que tu vois d'un coup avec la caméra derrière ton Skylander et celle que tu tournes toi-même. Plus haut, tu vois plus sur les côtés.
+en: The game's own camera stays as it is.
+fr: La caméra du jeu reste comme elle est.
+en: Turning speed
+fr: Vitesse de rotation
+en: How fast the right stick turns the camera.
+fr: La vitesse à laquelle le stick droit tourne la caméra.
+en: Invert left / right
+fr: Inverser gauche / droite
+en: Right on the right stick (or the mouse) turns the camera the other way.
+fr: Vers la droite, le stick droit (ou la souris) tourne la caméra dans l'autre sens.
+en: Invert up / down
+fr: Inverser haut / bas
+en: Up on the right stick (or the mouse) turns the camera the other way.
+fr: Vers le haut, le stick droit (ou la souris) tourne la caméra dans l'autre sens.
+en: Mouse look
+fr: Caméra à la souris
+en: Hold the right mouse button and move the mouse to turn the camera.
+fr: Maintiens le bouton droit de la souris et bouge-la pour tourner la caméra.
+en: Third person: distance
+fr: Troisième personne : distance
+en: How far the third-person camera stays behind your Skylander.
+fr: La distance entre la caméra et ton Skylander.
+en: Third person: camera angle
+fr: Troisième personne : angle de la caméra
+en: How far the third-person camera looks down at your Skylander, in degrees.
+fr: De combien de degrés la caméra regarde ton Skylander d'en haut.

@@ -2421,6 +2421,7 @@ Setting MonitorSetting() {
   const int saved = std::atoi(rex::cvar::GetFlagByName("monitor").c_str());
   if (saved > int(screens.size())) {
     const std::string number = std::to_string(saved);
+    // texts: "not connected"
     monitor.options.push_back({number, number + ": not connected", number + ": nicht angeschlossen"});
   }
   return monitor;

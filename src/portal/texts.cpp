@@ -69,10 +69,17 @@ std::string Make(const Table& table, std::string_view english, std::string_view 
   } else if (core.find('\n') == std::string_view::npos) {
     // "Vibration, player 2": the words, and the number after them as it is.
     const size_t words = Trim(core.substr(0, core.find_last_not_of("0123456789") + 1)).size();
-    const std::string* found = words && words < core.size() ? Find(table, core.substr(0, words), {}) : nullptr;
-    if (!found) return std::string(english);
-    out += *found;
-    out += core.substr(words);
+    if (const std::string* found = words && words < core.size() ? Find(table, core.substr(0, words), {}) : nullptr) {
+      out += *found;
+      out += core.substr(words);
+    } else {
+      // "3: not connected": the number before the words.
+      const size_t digits = std::min(core.find_first_not_of("0123456789"), core.size());
+      const std::string* after = digits && core.substr(digits).starts_with(": ") ? Find(table, Trim(core.substr(digits + 2)), {}) : nullptr;
+      if (!after) return std::string(english);
+      out += core.substr(0, digits + 2);
+      out += *after;
+    }
   } else {
     for (std::string_view left = core; !left.empty();) {
       const size_t end = std::min(left.find('\n'), left.size());

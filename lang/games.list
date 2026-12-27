@@ -256,6 +256,10 @@ en: Controls
 de: Steuerung
 en: Button overview
 en: Every menu button on the controller. The game's own buttons (jump, attacks) are shown by the game: Pause > Options > Controls.
+en: Portal menu
+de: Portal-Menü
+en: What opens the portal menu on a controller (keyboard: F6). Applies to every controller.\n\nIf the Xbox button also opens the Xbox Game Bar, turn the Game Bar off in Windows.
+de: Womit sich das Portal-Menü am Controller öffnet (Tastatur: F6). Gilt für jeden Controller.\n\nWenn die Xbox-Taste auch die Xbox Game Bar öffnet, schalte die Game Bar in Windows aus.
 en: Xbox, Back+Start, hold Back
 de: Xbox, Back+Start, Back halten
 en: Xbox button only
@@ -264,18 +268,38 @@ en: Back+Start, hold Back
 de: Back+Start, Back halten
 en: Back+Start only
 de: Nur Back+Start
+en: Portal overview
+de: Portal-Übersicht
+en: Opens the portal overview: see what is on the portal and take each figure or the magic item off on its own (keyboard: F5).
+de: Öffnet die Portal-Übersicht: Du siehst, was auf dem Portal steht, und kannst jede Figur und das magische Objekt einzeln herunternehmen (Tastatur: F5).
 en: Back+Y
 de: Back+Y
 en: Back+B
 de: Back+B
+en: Quick swap
+de: Schnelltausch
+en: Puts the Skylander you played before back on the portal without opening the portal menu; press it again to swap back (keyboard: F2).
+de: Stellt den Skylander, den du vorher gespielt hast, wieder aufs Portal, ohne das Portal-Menü zu öffnen; ein zweiter Druck tauscht zurück (Tastatur: F2).
 en: Back+X
 de: Back+X
+en: Player menu
+de: Spieler-Menü
+en: Opens the player menu: which controller plays as which player (keyboard: F9).
+de: Öffnet das Spieler-Menü: welcher Controller welcher Spieler ist (Tastatur: F9).
 en: L3+R3 (press both sticks)
 de: L3+R3 (beide Sticks drücken)
 en: Back+LB
 de: Back+LB
+en: Gather players
+de: Spieler sammeln
+en: Brings the other players to the one who presses it, e.g. when player 3 got left behind. Only with a third player.
+de: Holt die anderen Spieler zu dem, der es drückt, z. B. wenn Spieler 3 zurückgeblieben ist. Nur mit einem dritten Spieler.
 en: Back+L3
 de: Back+L3
+en: Settings menu
+de: Einstellungsmenü
+en: Opens this menu (keyboard: F4). With Back+X, Quick swap has no button.
+de: Öffnet dieses Menü (Tastatur: F4). Mit Back+X hat der Schnelltausch keine Taste.
 en: Back+RB
 de: Back+RB
 en: Keyboard and mouse
@@ -292,8 +316,40 @@ en: Player 2
 de: Spieler 2
 en: Camera
 de: Kamera
+en: Free camera
+de: Freie Kamera
+en: Two more cameras besides the game's own: a third-person camera behind your Skylander and one you turn yourself. LT + R3 switches between the three; LT + right stick (or the right mouse button) turns the camera. During dialogue and cutscenes the game uses its own camera.
+de: Zwei weitere Kameras neben der des Spiels: eine Verfolgerkamera hinter deinem Skylander und eine, die du selbst drehst. LT + R3 wechselt zwischen den dreien; LT + rechter Stick (oder die rechte Maustaste) dreht die Kamera. In Gesprächen und Zwischensequenzen übernimmt das Spiel seine Kamera wieder.
 en: Original
 de: Original
+en: Field of view
+de: Sichtfeld
+en: How much you see at once with the third-person camera and the one you turn yourself. Higher shows more to the sides.\nThe game's own camera stays as it is.
+de: Wie viel du mit der Verfolgerkamera und der Kamera, die du selbst drehst, auf einmal siehst. Höher zeigt an den Seiten mehr.\nDie Kamera des Spiels bleibt, wie sie ist.
+en: Turning speed
+de: Drehgeschwindigkeit
+en: How fast the right stick turns the camera.
+de: Wie schnell der rechte Stick die Kamera dreht.
+en: Invert left / right
+de: Links / rechts umkehren
+en: Right on the right stick (or the mouse) turns the camera the other way.
+de: Rechts am rechten Stick (oder der Maus) dreht die Kamera andersherum.
+en: Invert up / down
+de: Oben / unten umkehren
+en: Up on the right stick (or the mouse) turns the camera the other way.
+de: Oben am rechten Stick (oder der Maus) dreht die Kamera andersherum.
+en: Mouse look
+de: Mit der Maus umsehen
+en: Hold the right mouse button and move the mouse to turn the camera.
+de: Mit gehaltener rechter Maustaste dreht die Maus die Kamera.
+en: Third person: distance
+de: Verfolgerkamera: Abstand
+en: How far the third-person camera stays behind your Skylander.
+de: Wie weit die Verfolgerkamera hinter deinem Skylander bleibt.
+en: Third person: camera angle
+de: Verfolgerkamera: Winkel
+en: How far the third-person camera looks down at your Skylander, in degrees.
+de: Wie steil die Verfolgerkamera auf deinen Skylander herabblickt, in Grad.
 en: Extras
 de: Extras
 en: Third player (experimental)

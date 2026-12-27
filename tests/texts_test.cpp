@@ -59,6 +59,9 @@ int main() {
   CHECK(std::string(texts::T("Player")) == "Gracz!");
   CHECK(std::string(texts::T("Player 2")) == "Gracz! 2");
   CHECK(std::string(texts::T(" level finished")) == " poziom");
+  CHECK(std::string(texts::T("3: level finished")) == "3: poziom");
+  CHECK(std::string(texts::T("3: Unknown")) == "3: Unknown");
+  CHECK(std::string(texts::T("360")) == "360");
   CHECK(std::string(texts::T("One.\n\nTwo.")) == "Raz.\n\nDwa.");
   CHECK(std::string(texts::T("\nTwo.\n3:")) == "\nDwa.\n3:");
   CHECK(std::string(texts::T("One.\nThree.")) == "One.\nThree.");  // no half translations

@@ -107,6 +107,7 @@ def texts(path):
       counted from 0; `// texts: 1, 2` for English ones alone);
       `// texts: "Magic", "Earth"` names texts that come from elsewhere, `// texts: Outcome` a type that works like Line
       Setting name{"cvar", "en", "de", "help en", "help de", {{"value", "en", "de"}, ...}}, SettingsPage, SettingOption
+      ButtonSetting("cvar", "en", "de", "help en", "help de"), add(...) with the same in a settings page's code
       x.en = "..", x.help_en = "..", with the German in the same way right after it
       kEnglish[] = {...} and kGerman[] = {...}, row by row"""
     source = path.read_text(encoding="utf-8", errors="replace")
@@ -145,6 +146,9 @@ def texts(path):
                 one, two = ([s for s in a if isinstance(s, Str)] for a in args[:2])
                 for k, s in enumerate(one):
                     add(s, two[k] if len(one) == len(two) else None)
+        # The games' settings pages: ButtonSetting("cvar", "en", "de", "help en", "help de"), and add(..) with the same.
+        elif page and t in ("ButtonSetting", "add") and named == 1:
+            row(arguments(toks, i + 1))
         elif t == "T" and named == 1 and nxt == "(":
             args = arguments(toks, i + 1)
             for s in (args[0] if args and "german" not in args[0] else []):
