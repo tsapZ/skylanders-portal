@@ -418,12 +418,17 @@ GemDeal DealGems(uint32_t seed, std::string_view game) {
   return out;
 }
 
-void SeedGems(RunState& state, const Random& draw) {
+void SeedGems(RunState& state, std::string_view game, const Random& draw) {
   while (state.seed == 0) {
     state.seed = draw();
     if (state.seed == 0) continue;
-    // The switch came on in the middle of a run: who is in it by a Soul Gem came out of the own one.
+    // The switch came on in the middle of a run: who is in it by a Soul Gem came out of the own one. Not in a game the run was
+    // never in: a level of another one brought that Skylander, and their gem there is still to be found.
+    const std::vector<std::string> done = SplitList(state.done);
     for (const std::string_view g : kGameOrder) {
+      if (g != game && std::none_of(done.begin(), done.end(), [&](const std::string& key) { return key.starts_with(LevelKey(g, {})); })) {
+        continue;
+      }
       for (const std::string& name : SplitList(state.open)) {
         if (HasSoulGem(g, name) && !IsStarter(g, name)) state.gems_opened = ListAdd(state.gems_opened, LevelKey(g, name));
       }
@@ -603,7 +608,7 @@ std::string OpenGem(RunState& state, std::string_view game, std::string_view gem
     if (IsStarter(game, gem) || ListHas(state.open, gem)) return {};
     joins = std::string(gem);
   } else {
-    SeedGems(state, draw);
+    SeedGems(state, game, draw);
     const std::string key = LevelKey(game, *place);
     // One gem can tell twice: its movie and the save, or a second save slot.
     if (ListHas(state.gems_opened, key)) return {};

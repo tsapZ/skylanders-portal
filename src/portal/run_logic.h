@@ -479,8 +479,8 @@ GemDeal DealGems(uint32_t seed, std::string_view game);
 // that never had the switch on `state` stays as it always was (no seed, no list of gems).
 std::string OpenGem(RunState& state, std::string_view game, std::string_view gem, bool random, const Random& draw);
 // Draws the seed of a run that has none yet; OpenGem does it too. Who is in the run by a Soul Gem already came out of
-// the own one.
-void SeedGems(RunState& state, const Random& draw);
+// the own one, in `game` and in every other one with a finished level.
+void SeedGems(RunState& state, std::string_view game, const Random& draw);
 // Who would join from each gem of the game if it were the next one opened with `random` on, by GemSkylanders' order; ""
 // for a gem opened before, when nobody is left, and everywhere without a seed.
 std::vector<std::string> GemJoiners(const RunState& state, std::string_view game);

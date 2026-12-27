@@ -953,7 +953,7 @@ std::vector<GemContent> GemContents(uint64_t& generation, uint32_t& seed) {
   if (game.empty() || !g_file.readable) return out;
   if (now.seed == 0) {
     logic::RunState state = now;
-    logic::SeedGems(state, Draw());
+    logic::SeedGems(state, game, Draw());
     Write(state);
     REXLOG_INFO("Run: who is in which Soul Gem is drawn");
   } else if (generation == g_file.generation) {

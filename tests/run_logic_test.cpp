@@ -1620,7 +1620,7 @@ int main() {
     RunState state;
     const std::vector<std::string> gems = GemSkylanders(game);
     CHECK(GemJoiners(state, game)[1].empty());  // no seed yet
-    SeedGems(state, one);
+    SeedGems(state, game, one);
     CHECK(state.seed == 77);
     for (size_t i = 0; i < gems.size(); ++i) {
       const std::vector<std::string> told = GemJoiners(state, game);
@@ -1631,6 +1631,26 @@ int main() {
       OpenGem(state, game, gems[i], true, one);
       CHECK(GemJoiners(state, game)[i].empty());
     }
+  }
+
+  // Random gems switched on in the middle of a run: Prism Break came in Giants, whose levels bring them. Their gem in Spyro's Adventure
+  // was opened only if the run was there.
+  {
+    const Random one = [] { return 77u; };
+    const std::string own = LevelKey("Spyro's Adventure", "Prism Break");
+    RunState state;
+    state.open = "Prism Break";
+    state.done = LevelKey("Giants", "Level_201");
+    RunState giants = state;
+    SeedGems(giants, "Giants", one);
+    CHECK(!ListHas(giants.gems_opened, own));
+    CHECK(!OpenGem(giants, "Spyro's Adventure", "Prism Break", true, one).empty());
+    RunState spyro = state;
+    SeedGems(spyro, "Spyro's Adventure", one);
+    CHECK(ListHas(spyro.gems_opened, own));
+    state.done = ListAdd(state.done, LevelKey("Spyro's Adventure", "Level_001"));
+    SeedGems(state, "Giants", one);
+    CHECK(ListHas(state.gems_opened, own));
   }
 
   // An empty candidate list gives an empty name.
