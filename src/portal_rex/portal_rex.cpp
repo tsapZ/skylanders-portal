@@ -918,8 +918,20 @@ void BackUpBeforeFirstSave(const std::filesystem::path& file) {
 
 // Never freed: its thread runs until the program ends.
 skylanders::portal::FigureSaver& Saver() {
-  static auto* saver = new skylanders::portal::FigureSaver();
+  static auto* saver = new skylanders::portal::FigureSaver([](const std::filesystem::path& file) {
+    return skylanders::portal::FigureBackupDir(file, Utf8ToPath(REXCVAR_GET(portal_figures_dir)));
+  });
   return *saver;
+}
+
+// Says which figure files another game or program changed while this one had them: both states are kept, but only one of them is
+// the figure from now on, and the player has to know where the other one is.
+void TellChangedElsewhere() {
+  for (const std::filesystem::path& file : Saver().TakeChangedElsewhere()) {
+    REXLOG_WARN("Portal: a figure file was changed by another program while the game had the figure; one state is in the file, the "
+                "other one among its backups");
+    skylanders::NoteFigureChangedElsewhere(file);
+  }
 }
 
 // What is still open with the figures' files: a refused save again, and saved ones onto the disk itself.
@@ -928,6 +940,7 @@ void WorkOnFigureFiles(bool all) {
     REXLOG_INFO("Portal: a figure file took its changes after all");
     skylanders::NoteFigureSave(file, skylanders::portal::SaveFailure::kNone);
   }
+  TellChangedElsewhere();
   for (const std::filesystem::path& file : Saver().TakeQuiet(std::chrono::steady_clock::now(), all)) {
     skylanders::portal::FlushFigureFile(file);
   }
@@ -994,6 +1007,7 @@ skylanders::portal::SoftwarePortal* SetUpSoftwarePortal() {
                   kWhat[static_cast<int>(failure.what)], failure.code);
     }
     skylanders::NoteFigureSave(*source, failure.what);
+    TellChangedElsewhere();
   });
   // Trace-log every 'Q'/'W' figure block, matching UsbPortal's own research logging, so both
   // backends produce comparable "Portal figure research: ..." lines for the future offset
@@ -1122,6 +1136,11 @@ void SwitchPortalMode(std::string_view mode_text) {
     if (!dir_utf8.empty()) options.backup_dir = Utf8ToPath(dir_utf8) / "real";
     options.log = [](const std::string& text) { REXLOG_INFO("{}", text); };
     options.on_backup_in_use = [](const std::string& name) { skylanders::NoteRealToyLeftOut(name); };
+    options.save_file = [](const std::filesystem::path& file, const skylanders::portal::FigureData& data) {
+      const bool saved = Saver().Put(file, data, std::chrono::steady_clock::now());
+      WakeFigureFileThread();
+      return saved;
+    };
     options.on_save = [](const std::string& name, bool saved) { skylanders::NoteRealToySave(name, saved); };
     options.trap_light_like_wiiu = [] { return REXCVAR_GET(portal_trap_light) == "wiiu"; };
     options.sound_on_portal = [] {
@@ -1455,7 +1474,8 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path, bool share
   }
   auto figure = portal::LoadFigureFile(path);
   // Saved by the game and refused by the file: that is the figure, not the older one in the file.
-  if (const auto unsaved = Saver().Unsaved(path)) {
+  const auto unsaved = Saver().Unsaved(path);
+  if (unsaved) {
     REXLOG_INFO("Portal: '{}' goes on as the game saved it last; its file hasn't taken that yet", name);
     figure = unsaved;
     share = false;  // works on the file
@@ -1487,12 +1507,15 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path, bool share
   if (share) {
     if (const auto shared = ShareBeforePlacing(path, software->FilesInUse())) figure = shared;
   }
+  const portal::FigureData in_file = *figure;
   if (REXCVAR_GET(cheat_full_gold)) FillGold(slot, *figure);
   if (!software->PlaceFigure(slot, *figure, path)) {
     REXLOG_WARN("Portal: '{}' not placed in slot {}: the same file is on another slot, or there is no slot {}", name,
                 slot, slot);
     return false;
   }
+  // After it: a file another slot saves into is refused above, and it is that one's.
+  if (!unsaved) Saver().Loaded(path, in_file);
   NoteEditedFigure(slot, portal::ReadEditedFigures(Utf8ToPath(REXCVAR_GET(portal_figures_dir)))
                              .contains(portal::EditedFigureKey(*figure)));
   return true;

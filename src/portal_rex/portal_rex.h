@@ -89,6 +89,9 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path, bool share
 // the file last saved fine shows a message with the reason, so a file that can't be written doesn't
 // lose progress unnoticed (Core of Light #60, #298). Defined with the portal menu's messages.
 void NoteFigureSave(const std::filesystem::path& file, portal::SaveFailure failure);
+// From any thread: a second game or another program changed this figure's file while the game had the figure. Both states are kept
+// (portal/figure_saver.h); shows where. Defined with the portal menu's messages.
+void NoteFigureChangedElsewhere(const std::filesystem::path& file);
 // Closing the game: a save a figure's file didn't take gets a last try, and what was saved is on the disk.
 void SaveFigureFilesNow();
 
