@@ -63,3 +63,5 @@ Dutch: only Spyro's Adventure's disc has it (none of the discs here of the later
 are "Aan" and "Uit". "gevallen" fits every name. A "poppetje" is the real toy, a "figuur" (de figuur, figuren) what we keep of
 it. A compound is one word ("zieljuwelenrun"), with a hyphen after a name or a short form ("Skylander-info", "HD-textures").
 Element names have a capital, as in the game ("Vuur-Skylander"); the other words here only at the start of a text.
+To set up (a disc, a game) is "klaarzetten", an achievement is a "prestatie", to delete is "wissen", a Skylander out of health for now
+is "uitgeschakeld". "alle zes de spellen", not "alle zes spellen".
