@@ -24,6 +24,7 @@
 #include <rex/ui/windowed_app_context.h>
 
 #include "portal/player_columns.h"
+#include "portal/texts.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/portal_look.h"
 #include "portal_rex/portal_menu_input.h"
@@ -52,7 +53,7 @@ uint32_t ColumnOf(uint32_t user) { return Cols().ColumnOf(user); }
 
 bool g_german = false;
 
-const char* Tr(const char* english, const char* german) { return g_german ? german : english; }
+const char* Tr(const char* english, const char* german) { return texts::Pick(g_german, english, german); }
 
 // Edges of one controller's buttons and stick.
 struct PadEdges {

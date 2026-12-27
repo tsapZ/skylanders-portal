@@ -83,6 +83,7 @@
 #include "portal/run_way_text.h"
 #include "portal/save_wait.h"
 #include "portal/shared_files.h"
+#include "portal/texts.h"
 #include "portal_rex/network_figures.h"
 #include "portal_rex/network_pad.h"
 #include "portal_rex/portal_menu_input.h"
@@ -856,7 +857,7 @@ bool German() {
   return german;
 }
 
-const char* T(Text text) { return (German() ? kGerman : kEnglish)[size_t(text)]; }
+const char* T(Text text) { return texts::Pick(German(), kEnglish[size_t(text)], kGerman[size_t(text)]); }
 
 // Element names as the German game shows them (systemdata_de.mua _elementNames: "Technologie-",
 // "Gespenster-Skylander"). Light and Dark are not in Swap Force.
@@ -889,8 +890,9 @@ std::string_view ElementLabel(Element element) {
         return "-";
     }
   }
-  std::string_view name = portal::ElementName(element);
-  return name.empty() ? "-" : name;
+  // texts: "Magic", "Earth", "Water", "Fire", "Tech", "Undead", "Life", "Air", "Light", "Dark"
+  std::string_view name = portal::ElementName(element);  // a literal
+  return name.empty() ? "-" : texts::T(name.data());
 }
 
 // The German words are the games' own (Imaginators' German text: "Fahrzeug", "Kreationskristall",
@@ -916,7 +918,8 @@ std::string BadgeLabel(const std::string& badge) {
     if (badge == "Creation Crystal") return "Kreationskristall";
     if (badge == "Unreleased") return "Unver\xC3\xB6" "ffentlicht";
   }
-  return badge;
+  // texts: "Series", "Variant", "Chase", "Giant", "Swapper", "Eon's Elite", "Sidekick", "Mini", "Trap", "Vehicle", "Item"
+  return texts::T(badge);
 }
 
 // The version badge as a card shows it under the name: "S2" for Series 2, else the badge.
@@ -8125,7 +8128,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     const portal::FigureStats& stats = *owned->stats;
     char text[64];
-    std::snprintf(text, sizeof(text), German() ? "Stufe %u" : "Level %u", unsigned(stats.level));
+    std::snprintf(text, sizeof(text), German() ? "Stufe %u" : texts::T("Level %u"), unsigned(stats.level));
     Label(dl, BoldFont(), S(27), {x, y}, kGold, text);
     version_line(text, S(27));
     const std::string gold = std::to_string(stats.gold);
@@ -8666,7 +8669,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   float DrawLevelBar(ImDrawList* dl, ImVec2 a, float width, const portal::FigureStats& s,
                      float scale = 1.0f) {
     char text[96];
-    std::snprintf(text, sizeof(text), German() ? "Stufe %u" : "Level %u", unsigned(s.level));
+    std::snprintf(text, sizeof(text), German() ? "Stufe %u" : texts::T("Level %u"), unsigned(s.level));
     OutlinedLabel(dl, TitleFont(), S(30) * scale, a, kGold, text, S(1.5f));
     // Gold: the game's coin and the amount at the right.
     const std::string gold = std::to_string(s.gold);
@@ -9745,7 +9748,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     DrawGoldCoin(dl, {x - S(6) - coin, cy}, coin);
     x -= S(6) + 2 * coin + S(22);
     char level[32];
-    std::snprintf(level, sizeof(level), German() ? "Stufe %u" : "Level %u", unsigned(entry.stats->level));
+    std::snprintf(level, sizeof(level), German() ? "Stufe %u" : texts::T("Level %u"), unsigned(entry.stats->level));
     x -= TextSize(BoldFont(), S(20), level).x;
     Label(dl, BoldFont(), S(20), {x, CapCentredY(cy, S(20))}, kGold, level);
   }
@@ -10305,7 +10308,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     if (HasPages() && !empty() && !menu_input::IsDeviceGuest(device_)) read_ = WheelRead::Start();
   }
   static std::string NothingBeside() {
-    return German() ? "Hier gibt es noch nichts f\xC3\xBCr dieses Rad" : "There is nothing for this wheel here yet";
+    return German() ? "Hier gibt es noch nichts f\xC3\xBCr dieses Rad" : texts::T("There is nothing for this wheel here yet");
   }
   ~SwapWheelDialog() override {
     menu_input::SetRightStickHidden(user_, false);
@@ -11735,8 +11738,14 @@ void ShowPortalToast(std::string text, bool edge) { ShowToast(std::move(text), 2
 
 void PostPortalToast(const char* en, const char* de, float seconds, bool whole) {
   if (!g_app_context || !en || !de) return;
-  std::string text = menu_draw::GermanText() ? de : en;
+  std::string text = texts::Pick(menu_draw::GermanText(), en, de);
   g_app_context->CallInUIThreadDeferred([text, seconds, whole] { ShowToast(text, seconds, whole); });
+}
+
+void PostPortalToast(const char* en, const char* de, std::initializer_list<std::string> values, float seconds) {
+  if (!g_app_context || !en || !de) return;
+  std::string text = texts::Fill(texts::Pick(menu_draw::GermanText(), en, de), values);
+  g_app_context->CallInUIThreadDeferred([text, seconds] { ShowToast(text, seconds); });
 }
 
 bool NotePortalDriverUnusable(const char* driver) {
@@ -11746,8 +11755,8 @@ bool NotePortalDriverUnusable(const char* driver) {
     ShowToast(menu_draw::GermanText()
                   ? "Das Spiel kann den Treiber des Portals nicht nutzen (" + name + ").\n"
                         "W\xC3\xA4hl in Zadig WinUSB f\xC3\xBCr das Portal."
-                  : "The game can't use the portal's driver (" + name + ").\n"
-                        "In Zadig, choose WinUSB for the portal.",
+                  : texts::T("The game can't use the portal's driver (") + name + texts::T(").\n"
+                        "In Zadig, choose WinUSB for the portal."),
               10.0f);
   });
   return true;
@@ -11759,8 +11768,8 @@ void NoteRealToyLeftOut(const std::string& name) {
     ShowToast(menu_draw::GermanText()
                   ? name + " steht schon \xC3\xBC" "ber das Men\xC3\xBC auf dem Portal.\n"
                            "Nimm die Figur dort runter, dann stell sie neu auf."
-                  : name + " is already on the portal through the menu.\n"
-                           "Take it off there, then put the toy on again.",
+                  : name + texts::T(" is already on the portal through the menu.\n"
+                           "Take it off there, then put the toy on again."),
               7.0f);
   });
 }
@@ -11770,11 +11779,11 @@ void NoteRealToySave(const std::string& name, bool saved) {
   g_app_context->CallInUIThreadDeferred([name, saved] {
     const bool german = menu_draw::GermanText();
     if (saved) {
-      ShowToast(name + (german ? ": Der letzte Spielstand ist jetzt auf der Figur." : ": the last save is on the toy now."),
+      ShowToast(name + (german ? ": Der letzte Spielstand ist jetzt auf der Figur." : texts::T(": the last save is on the toy now.")),
                 5.0f);
     } else {
       ShowToast(name + (german ? ": Der letzte Spielstand ist noch nicht auf der Figur.\nLass sie stehen oder stell sie wieder auf."
-                               : ": the last save isn't on the toy yet.\nLeave it on the portal, or put it back."),
+                               : texts::T(": the last save isn't on the toy yet.\nLeave it on the portal, or put it back.")),
                 7.0f);
     }
   });
@@ -11798,8 +11807,8 @@ void NoteFigureChangedElsewhere(const std::filesystem::path& file) {
                   ? "\xE2\x80\x9E" + name + "\xE2\x80\x9C wurde auch au\xC3\x9F" "erhalb dieses Spiels ge\xC3\xA4ndert. L\xC3\xA4uft ein "
                         "zweites Spiel damit?\nNichts ist verloren: Der andere Stand liegt bei den Sicherungen der Figur "
                         "(Portal-Men\xC3\xBC > Details > Y)."
-                  : "\"" + name + "\" was also changed outside this game. Is a second game using it?\n"
-                        "Nothing is lost: the other version is in the figure's backups (portal menu > Details > Y).",
+                  : "\"" + name + texts::T("\" was also changed outside this game. Is a second game using it?\n"
+                        "Nothing is lost: the other version is in the figure's backups (portal menu > Details > Y)."),
               12.0f, true);
   });
 }
@@ -11816,31 +11825,31 @@ void NoteFigureSave(const std::filesystem::path& file, portal::SaveFailure failu
   g_app_context->CallInUIThreadDeferred([name, failure] {
     const bool german = menu_draw::GermanText();
     if (failure == portal::SaveFailure::kNone) {
-      ShowToast(german ? "\xE2\x80\x9E" + name + "\xE2\x80\x9C ist jetzt gespeichert." : "\"" + name + "\" is saved now.", 5.0f);
+      ShowToast(german ? "\xE2\x80\x9E" + name + "\xE2\x80\x9C ist jetzt gespeichert." : "\"" + name + texts::T("\" is saved now."), 5.0f);
       return;
     }
     const char* why = "";
     switch (failure) {
       case portal::SaveFailure::kFull:
-        why = german ? "die Festplatte ist voll" : "the disk is full";
+        why = german ? "die Festplatte ist voll" : texts::T("the disk is full");
         break;
       case portal::SaveFailure::kReadOnly:
-        why = german ? "die Datei ist schreibgesch\xC3\xBCtzt" : "the file is read-only";
+        why = german ? "die Datei ist schreibgesch\xC3\xBCtzt" : texts::T("the file is read-only");
         break;
       case portal::SaveFailure::kInUse:
-        why = german ? "ein anderes Programm benutzt die Datei" : "another program is using the file";
+        why = german ? "ein anderes Programm benutzt die Datei" : texts::T("another program is using the file");
         break;
       default:
 #ifdef _WIN32
         why = german ? "Windows sperrt den Ordner (Ransomware-Schutz?)"
-                     : "Windows blocks the folder (ransomware protection?)";
+                     : texts::T("Windows blocks the folder (ransomware protection?)");
 #else
-        why = german ? "das Spiel darf nicht in den Ordner schreiben" : "the game isn't allowed to write into its folder";
+        why = german ? "das Spiel darf nicht in den Ordner schreiben" : texts::T("the game isn't allowed to write into its folder");
 #endif
         break;
     }
     ShowToast(german ? "\xE2\x80\x9E" + name + "\xE2\x80\x9C wird nicht gespeichert: " + why
-                     : "\"" + name + "\" isn't saved: " + why,
+                     : "\"" + name + texts::T("\" isn't saved: ") + why,
               9.0f);
   });
 }
@@ -11851,8 +11860,8 @@ bool TellSharedNotesDamaged() {
     ShowToast(menu_draw::GermanText()
                   ? "Geteilter Fortschritt pausiert: shared_progress.txt im Figurenordner ist besch\xC3\xA4" "digt. L\xC3\xB6sch die Datei, "
                     "dann wird wieder geteilt. Aus einer Sicherung geholte Figuren teilen dann auch wieder."
-                  : "Shared progress is paused: shared_progress.txt in the figures folder is damaged. Delete it and sharing "
-                    "starts again, also for figures you restored from a backup.",
+                  : texts::T("Shared progress is paused: shared_progress.txt in the figures folder is damaged. Delete it and sharing "
+                    "starts again, also for figures you restored from a backup."),
               12.0f);
   });
   return true;
@@ -12951,7 +12960,7 @@ static void RunSoulGemFound(const std::string& skylander, bool from_save) {
     }
     if (run::GemWaits()) {
       ShowToast(German() ? "Der Seelenstein z\xC3\xA4hlt, sobald du dieses Level wieder schaffst."
-                         : "This Soul Gem counts once you finish the level again.",
+                         : texts::T("This Soul Gem counts once you finish the level again."),
                 5.0f);
     }
     if (joins.empty()) return;

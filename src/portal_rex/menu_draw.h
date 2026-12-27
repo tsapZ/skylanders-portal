@@ -121,5 +121,7 @@ void FadeVertices(ImDrawList* dl, int first_vertex, float alpha);
 // True when the menus should speak German: the game runs in German, by the Xbox 360 language the
 // app gave it (user_language 3), which also covers a `language` of "auto" or a raw id.
 bool GermanText();
+// The language of our texts as the `language` setting names it ("french"): menu_language, else what the game runs in.
+std::string TextLanguage();
 
 }  // namespace skylanders::menu_draw

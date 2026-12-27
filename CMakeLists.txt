@@ -45,6 +45,26 @@ if(SKYLANDERS_ALCHEMY_STB)
     target_compile_features(skylanders_alchemy PUBLIC cxx_std_23)
 endif()
 
+# lang/<language>.txt, our texts in further languages, built into the program as bytes (src/portal/texts_files.h). In both
+# libraries below; written again only when a file changes.
+set(_skylanders_langs "")
+set(_skylanders_lang_rows "")
+file(GLOB _skylanders_lang_files CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/lang/*.txt")
+foreach(_file IN LISTS _skylanders_lang_files)
+    get_filename_component(_name "${_file}" NAME_WE)
+    file(READ "${_file}" _hex HEX)
+    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _bytes "${_hex}")
+    string(APPEND _skylanders_langs "const unsigned char k_${_name}[] = {${_bytes}};\n")
+    string(APPEND _skylanders_lang_rows "    {\"${_name}\", k_${_name}, sizeof(k_${_name})},\n")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_file}")
+endforeach()
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/texts_files.cpp.new"
+     "#include \"portal/texts_files.h\"\n\nnamespace skylanders::texts {\nnamespace {\n${_skylanders_langs}}  // namespace\n"
+     "extern const BuiltInFile kBuiltInFiles[] = {\n${_skylanders_lang_rows}    {nullptr, nullptr, 0},\n};\n}  // namespace skylanders::texts\n")
+configure_file("${CMAKE_CURRENT_BINARY_DIR}/generated/texts_files.cpp.new"
+               "${CMAKE_CURRENT_BINARY_DIR}/generated/texts_files.cpp" COPYONLY)
+set(SKYLANDERS_TEXTS_SOURCES src/portal/texts.cpp "${CMAKE_CURRENT_BINARY_DIR}/generated/texts_files.cpp")
+
 # skylanders_portal_figures: only the figure files (catalog, names, elements, stats), for programs
 # without the SDK such as the Core of Light launcher. On Windows it needs no SDK tree: AES and MD5
 # come from Windows (CNG). Built whenever REXSDK_DIR isn't set. one_copy.cpp: the launcher looks up a
@@ -72,7 +92,7 @@ set(SKYLANDERS_PORTAL_FIGURE_SOURCES
     src/portal/trap_villain.cpp
 )
 if(NOT REXSDK_DIR)
-    add_library(skylanders_portal_figures STATIC ${SKYLANDERS_PORTAL_FIGURE_SOURCES})
+    add_library(skylanders_portal_figures STATIC ${SKYLANDERS_PORTAL_FIGURE_SOURCES} ${SKYLANDERS_TEXTS_SOURCES})
     target_include_directories(skylanders_portal_figures PUBLIC src)
     if(WIN32)
         target_compile_definitions(skylanders_portal_figures PRIVATE SKYLANDERS_PORTAL_CRYPTO_CNG)
@@ -114,6 +134,7 @@ if(NOT REXSDK_DIR)
 endif()
 
 add_library(skylanders_portal_core STATIC
+    ${SKYLANDERS_TEXTS_SOURCES}
     src/portal/audio.cpp
     src/portal/data_folder.cpp
     src/portal/edited_figures.cpp
@@ -201,12 +222,18 @@ if(SKYLANDERS_PORTAL_TESTS)
               health_ledger_test enlarge_picture_test toy_gate_test figure_wish_test toast_text_test figure_edit_test edited_figures_test shared_progress_test
               shared_files_test shared_files_review_test run_seller_test run_code_test run_way_text_test shop_page_test soul_gem_frame_test older_hint_test gem_picture_test
               photo_camera_test photo_file_test photo_gate_test photo_view_test photo_walls_test save_net_test save_wait_test figure_saver_test whole_file_test
-              late_news_test)
+              late_news_test texts_test)
         add_executable(skylanders_${t} tests/${t}.cpp)
         target_include_directories(skylanders_${t} PRIVATE tests)
         target_link_libraries(skylanders_${t} PRIVATE skylanders_portal_core)
         add_test(NAME skylanders_${t} COMMAND skylanders_${t})
     endforeach()
+    # The language files against the texts in the code (lang/README.md): no entry without a text, the same places for values.
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME skylanders_language_files_test
+                 COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_CURRENT_SOURCE_DIR}/lang/check.py")
+    endif()
     # Where the player is needs the SDK for its log only: tests/stubs has that header, empty.
     add_executable(skylanders_where_test tests/where_test.cpp src/dev/where.cpp)
     target_include_directories(skylanders_where_test PRIVATE tests/stubs tests)

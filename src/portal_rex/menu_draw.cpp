@@ -1,11 +1,15 @@
 #include "portal_rex/menu_draw.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cfloat>
+#include <charconv>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <initializer_list>
 #include <string>
 #include <unordered_map>
@@ -15,10 +19,16 @@
 #include <imgui_internal.h>
 
 #include "portal/tab_row.h"
+#include "portal/data_folder.h"
+#include "portal/texts.h"
 #include "portal_rex/font_file.h"
 #include "portal_rex/game_font.h"
 #include "portal_rex/input_pictures.h"
 #include "portal_rex/portal_menu_input.h"
+
+REXCVAR_DEFINE_STRING(menu_language, "auto", "Game",
+                      "Language of our own menus and messages: auto (as the game), or english, german or one there is a "
+                      "lang/<language>.txt for. The game itself keeps its language.");
 
 namespace skylanders {
 namespace {
@@ -629,10 +639,35 @@ int DrawTabRow(ImDrawList* dl, ImVec2 a, float right, const std::vector<std::str
 }
 
 bool GermanText() {
+  // Asked anew once a second: the menus call this for every text, and the answer changes at start-up only, or with
+  // menu_language.
+  static std::atomic<bool> german{false};
+  static std::atomic<int64_t> asked{INT64_MIN};
+  const int64_t now =
+      std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+  if (const int64_t last = asked.load(); last != INT64_MIN && now - last < 1000) return german;
+  asked = now;
+  const std::string language = TextLanguage();
+  static const std::filesystem::path beside = ProgramFolder();
+  texts::SetLanguage(language, beside);
+  german = language == "german";
+  return german;
+}
+
+std::string TextLanguage() {
+  if (const std::string own = REXCVAR_GET(menu_language); !own.empty() && own != "auto") return own;
   // user_language is the SDK's (XGetLanguage); the apps set it from their `language` setting at
-  // startup. Before that, or in an app without that step, the setting itself.
-  if (rex::cvar::GetFlagByName("user_language") == "3") return true;
-  return rex::cvar::GetFlagByName("language") == "german";
+  // startup, some languages through the country. Before that, or in an app without that step, the setting itself.
+  const auto number = [](const char* name) {
+    const std::string value = rex::cvar::GetFlagByName(name);
+    uint32_t out = 0;
+    std::from_chars(value.data(), value.data() + value.size(), out);
+    return out;
+  };
+  const std::string console = texts::LanguageOfConsole(number("user_language"), number("user_country"));
+  if (console != "english") return console;
+  const std::string setting = rex::cvar::GetFlagByName("language");
+  return setting == "german" ? setting : console;
 }
 
 }  // namespace skylanders::menu_draw

@@ -20,6 +20,7 @@
 #include "dev/where.h"
 #include "portal/figure_info.h"
 #include "portal/run_logic.h"
+#include "portal/texts.h"
 #include "portal_rex/no_healing.h"
 #include "portal_rex/run_files.h"
 #include "portal_rex/settings_file.h"
@@ -925,7 +926,7 @@ bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& w
     }
     const std::string extra = ExtraName(std::string(logic::ExtraOf(sky)), german);
     why = german ? fmt::format("{} ist noch gesperrt: Schaff neue Level.", extra)
-                 : fmt::format("{} is still locked: finish new levels.", extra);
+                 : texts::Fill(texts::T("{} is still locked: finish new levels."), {extra});
     return true;
   }
   if (!CharacterLocked(sky)) return false;
@@ -945,7 +946,7 @@ bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& w
     }
     if (fell) {
       why = german ? fmt::format("{} ist in diesem Durchlauf gefallen.", name)
-                   : fmt::format("{} fell in this run.", name);
+                   : texts::Fill(texts::T("{} fell in this run."), {name});
     } else if (!begun) {
       why = run_way_text::kChooseFirst.In(german);
     } else {
@@ -987,7 +988,7 @@ bool CrystalLockedMessage(const portal::SkylanderInfo& sky, const portal::Figure
   if (!c) return false;
   // A Sensei comes free by its Soul Gem or, without one in this game, with a first level finish.
   why = german ? fmt::format("Dieser Imaginator ist noch gesperrt: Schalte zuerst einen {}-Sensei frei.", c->name_de)
-               : fmt::format("This Imaginator is still locked: unlock a {} Sensei first.", c->name_en);
+               : texts::Fill(texts::T("This Imaginator is still locked: unlock a {} Sensei first."), {texts::T(c->name_en, c->name_de)});
   return true;
 }
 
