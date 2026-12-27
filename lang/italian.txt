@@ -1849,7 +1849,7 @@ it: Bordi ancora più lisci
 en: Smooths jagged edges once more, over the whole picture.
 it: Smussa ancora una volta i bordi seghettati, su tutta l'immagine.
 en: Off (recommended).
-it: No (consigliato).
+it: Consigliato: No.
 en: On, Strong: smoother edges, but for now the picture also gets darker and paler (a known bug).
 it: Sì, Forte: bordi più lisci, ma per ora l'immagine diventa anche più scura e spenta (un errore noto).
 en: Strong

@@ -1891,7 +1891,7 @@ es: Bordes extrasuaves
 en: Smooths jagged edges once more, over the whole picture.
 es: Suaviza una vez más los bordes dentados, en toda la imagen.
 en: Off (recommended).
-es: No (recomendado).
+es: Recomendado: No.
 en: On, Strong: smoother edges, but for now the picture also gets darker and paler (a known bug).
 es: Sí, Fuerte: bordes más suaves, pero por ahora la imagen también se ve más oscura y apagada (un fallo conocido).
 en: Strong
