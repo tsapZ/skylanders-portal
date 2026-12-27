@@ -109,6 +109,9 @@ struct RunState {
   // New Skylanders come by Soul Gems (run_nuzlocke_gems): the line "way=gems". Without it, as in every run from before the
   // choice was there, by finished levels. Chosen when the run begins (ChooseWay) and the same until a new one.
   bool gems = false;
+  // The rules this run goes by, from its first progress on (KeepRules): a ';' list of "<setting>=<value>". Without the line, as in
+  // every file from before 2026-12-27 or written by an older version since, they are noted again as the settings say then.
+  std::string rules;
   // Which rules the functions below go by. Not in the file: the file it was read from says it.
   bool nuzlocke = false;
   // A Nuzlocke run: only these can come, as keys (NameKey); empty: everyone. The ones the menu can put on, since
@@ -309,7 +312,11 @@ void RefreshShop(RunState& state, std::string_view game, const Random& random, c
 
 // Whether the run has begun: somebody is or was in it, or a level counts already.
 bool RunBegun(const RunState& state);
-// How new Skylanders come into a Nuzlocke run, as the setting says it now; nothing changes in one that has begun.
+// Whether the run goes: the rules are fixed from here until a new one (the owner, 2026-12-27: changing them in the middle feels
+// like cheating). With its first progress: a level that counts, a Soul Gem, a fall or the second chance. Packs that were drawn or
+// opened aren't any yet, so somebody who only looks round, or has just taken a first Skylander, can still change everything.
+bool RunGoes(const RunState& state);
+// How new Skylanders come into a Nuzlocke run, as the setting says it now; nothing changes in one that goes.
 void ChooseWay(RunState& state, bool gems);
 // `name`'s Soul Gem was found in `game`: they join the run. False when nobody comes: in the run already, fallen, a starter
 // of a Soul Gem run, a Nuzlocke run by finished levels, or a gem that isn't a Skylander's this run could bring (Imaginators
@@ -368,6 +375,17 @@ bool RunLost(const RunState& state, bool shop = true);
 // `game`'s whole `story` done: no new level would bring it back.
 uint32_t ShopOpensIn(const RunState& state, int every, std::string_view game = {}, const std::vector<std::string>& story = {});
 
+using ModeValues = std::vector<std::pair<std::string, std::string>>;  // names of kModeSettings with their values
+// `values` with the rules of the run that goes put back; without one that goes they stay as they are, as does a setting the run
+// has noted nothing of (a later version's). A Nuzlocke run's way is `gems`, whatever a setting said since.
+ModeValues WithRules(ModeValues values, const RunState& run);
+// Notes `values` as the rules of a run that goes: all of them the first time, later only a setting it has none of. True when that
+// changed something.
+bool KeepRules(RunState& state, const ModeValues& values);
+// Whether setting `name` is a rule of that kind of run. The mode itself isn't one, nor the seller in the hub (run_seller): he is
+// another way to open the shop.
+bool IsRunRule(std::string_view name, bool nuzlocke);
+
 // The profile's game mode (game_mode.txt next to its figures, for all six games: the owner, 2026-12-22): lines
 // "<setting>=<value>" with the names of the run's settings. A setting the file has goes before the game's own settings
 // file. The settings it may have; other names are left alone (a newer version's).
@@ -387,7 +405,6 @@ std::string SetModeLine(std::string_view text, std::string_view name, std::strin
 // healing" (run_no_healing), and no setting of its own: any of the two without a run is a challenge. In a run they are extra
 // rules. For the portal menu and the launcher alike.
 enum class Mode { kNormal, kChallenge, kSoulGems, kNuzlocke };
-using ModeValues = std::vector<std::pair<std::string, std::string>>;  // names of kModeSettings with their values
 // The mode the settings say; a Nuzlocke run goes before a Soul Gem run.
 Mode ModeOf(const ModeValues& values);
 // The mode after `now` in the menu's order, round and round; `nuzlocke`: that one is offered.
@@ -407,8 +424,9 @@ inline constexpr int kMostShopEvery = 3;
 int NextShopEvery(int every, int step);
 // `values` with no healing on or off. Off in a challenge without a limit: kChallengeLimit, so it stays one.
 ModeValues SetNoHealing(ModeValues values, bool on);
-// What a player reads whose team has its `size` Skylanders in this level, in the words of the page "Game mode".
-std::string TeamFullText(int size, bool german);
+// What a player reads whose team has its `size` Skylanders in this level, in the words of the page "Game mode". `fixed`: the
+// limit is a rule of a run that goes, so nothing about changing it.
+std::string TeamFullText(int size, bool german, bool fixed = false);
 // A limit stored before there was a Challenge (the normal game had one then) makes the game a Challenge nobody chose. Said
 // once: true while `values` are a Challenge with a limit and the mode file `text` has no line kChallengeTold, which is
 // written with the message, and whenever the menu's page stores something.
@@ -424,12 +442,27 @@ std::vector<bool> VersionsToList(const std::vector<bool>& owned, const std::vect
 // The page "Game mode" while it is open: a copy of the settings, so a step through the modes changes nothing yet (each
 // one counted at once until 2026-12-24: with a real toy standing there, going past a run threw it off the game's portal).
 // What it says is stored in one go when the page is left.
+//
+// The rules of a run that goes are fixed: nothing here changes them, and stepping back to its mode brings them back. A new run
+// has its own: Setup makes a copy of the page for them, which counts with Start or not at all.
 class ModePage {
  public:
-  explicit ModePage(ModeValues opened) : opened_(opened), now_(std::move(opened)) {}
+  // The two runs as their files have them.
+  explicit ModePage(ModeValues opened, RunState soul_gems = {}, RunState nuzlocke = {});
 
   const ModeValues& values() const { return now_; }
   Mode mode() const { return ModeOf(now_); }
+  // The run of the page's mode goes.
+  bool fixed() const;
+
+  // A new run is being prepared, with the rules as they are now or with a friend's code; the run there is stays as it is.
+  void Setup();
+  void Setup(const ModeValues& code);
+  bool setup() const { return setup_; }
+  void CancelSetup();
+  // The new run begins: the rules prepared are the page's. The caller starts the run over once they are stored.
+  void Start();
+  bool started() const { return started_; }
   bool On(std::string_view name) const;
   int Number(std::string_view name) const;
 
@@ -440,12 +473,13 @@ class ModePage {
   void StepRedraw() { Set("run_redraw", std::to_string((Number("run_redraw") + 1) % 4)); }
   void StepShopEvery() { Set("run_shop_every", std::to_string(NextShopEvery(Number("run_shop_every"), 1))); }
   void StepPacks() { Set("run_packs", std::to_string(NextPackWay(Number("run_packs"), 1, On("run_shop")))); }
-  void SwitchNoHealing() { now_ = SetNoHealing(now_, !On("run_no_healing")); }
+  void SwitchNoHealing();
   void Switch(std::string_view name) { Set(name, On(name) ? "false" : "true"); }
-  // Every setting of `values` (a friend's code).
+  // Every setting of `values` (a friend's code for a mode without a run).
   void Take(const ModeValues& values);
 
-  // What has to be stored: nothing, or what is another value now; with another mode all four settings that make one.
+  // What has to be stored: nothing, or what is another value now; with another mode all four settings that make one. While a new
+  // run is prepared CancelSetup or Start comes first.
   ModeValues Changes() const;
   // On now, and off when the page was opened.
   bool TurnsOn(std::string_view name) const;
@@ -455,8 +489,13 @@ class ModePage {
 
  private:
   void Set(std::string_view name, std::string_view value);
+  bool Held(std::string_view name) const;
+  // `values` with the rules of their mode's run, if it goes.
+  ModeValues Kept(ModeValues values) const;
 
-  ModeValues opened_, now_;
+  RunState soul_gems_, nuzlocke_;
+  ModeValues opened_, now_, before_;  // before_: the page's while a new run is prepared
+  bool setup_ = false, started_ = false;
 };
 
 // Soul Gems by game, from the discs' level archives (2026-11-13): each game has one for each

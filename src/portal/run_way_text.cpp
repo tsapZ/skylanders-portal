@@ -37,17 +37,10 @@ bool IsRun(Mode mode) { return mode == Mode::kSoulGems || mode == Mode::kNuzlock
 // Finished levels bring Skylanders by themselves or by a choice.
 bool LevelsBring(const ModeValues& values) { return On(values, "run_level_random") || On(values, "run_level_pick"); }
 
-// Soul Gems bring Skylanders, in the run under way (it keeps the way it began with) or else in the one that would begin.
+// Soul Gems bring Skylanders. The values say it for the run that goes too (logic::WithRules).
 bool GemsBring(const PageState& state) {
   const Mode mode = logic::ModeOf(state.values);
-  if (mode != Mode::kNuzlocke) return mode == Mode::kSoulGems;
-  return state.run.begun ? state.run.gems : On(state.values, "run_nuzlocke_gems");
-}
-
-// The row says something else than the Nuzlocke run under way goes by.
-bool WayOfNextRun(const PageState& state) {
-  return logic::ModeOf(state.values) == Mode::kNuzlocke && state.run.begun &&
-         state.run.gems != On(state.values, "run_nuzlocke_gems");
+  return mode == Mode::kSoulGems || (mode == Mode::kNuzlocke && On(state.values, "run_nuzlocke_gems"));
 }
 
 // Parts of a group's short text, "Only this game, second chance": the first with a capital.
@@ -108,7 +101,6 @@ std::string WayInfo(const PageState& state, bool german) {
   constexpr Line kByLevels{"Levels bring them, Soul Gems don't", "Level bringen sie, Seelensteine nicht"};
   constexpr Line kByGems{"Soul Gems bring theirs, new levels the others", "Seelensteine bringen ihren, Level die anderen"};
   constexpr Line kByGemsAlone{"Soul Gems bring theirs, new levels nobody", "Seelensteine bringen ihren, neue Level niemanden"};
-  if (WayOfNextRun(state)) return kNextRun.In(german);
   if (const Line* hint = ModeHint(state); hint && !state.run.lost && !GemsBring(state)) return hint->In(german);
   if (!GemsBring(state)) return kByLevels.In(german);
   return (LevelsBring(state.values) ? kByGems : kByGemsAlone).In(german);
@@ -121,6 +113,10 @@ std::string ItemsInfo(std::string_view game, bool german) {
   }
   return german ? "Neue Level schalten sie nach und nach frei" : "New levels unlock them bit by bit";
 }
+
+// The groups in the page's order.
+constexpr PageRow kRuleGroups[] = {PageRow::kNewSkylanders, PageRow::kShardsAndShop, PageRow::kLockedAtFirst,
+                                   PageRow::kWhenOneFalls, PageRow::kExtraRules};
 
 // How many rows `group` has when everything in it is on.
 size_t MostRows(PageRow group, const ModeValues& values, const Offers& offers) {
@@ -165,6 +161,7 @@ std::string GroupValue(PageRow group, const ModeValues& values, bool german) {
       if (HasNumber(values, "run_team_size")) on.push_back(TeamSizeText(values, german));
       add(On(values, "run_no_healing"), {"no healing", "keine Heilung"});
       return Parts(on, {"None", "Keine"}, german);
+    case PageRow::kRules: return german ? "Fest" : "Fixed";
     default: return {};
   }
 }
@@ -215,7 +212,7 @@ RunNumbers NumbersOf(const logic::RunState& run, std::string_view game, const Mo
   if (On(values, "run_shop")) out.shop_in = logic::ShopOpensIn(run, ShopEvery(values));
   const bool shop = On(values, "run_shop") && out.shop_in == 0;
   out.begun = logic::RunBegun(run);
-  out.gems = run.gems;
+  out.goes = logic::RunGoes(run);
   out.lost = logic::RunLost(run, shop);
   out.lost_here = out.lost && !game.empty() && !logic::WholeOf(run, game).open.empty();
   out.first_taken = run.starters != 0;
@@ -244,11 +241,12 @@ const Line* ModeHint(const PageState& state) {
   static constexpr Line kOver{"Run over: everyone fell. Start a new run", "Durchlauf vorbei: Alle gefallen. Fang neu an"};
   static constexpr Line kOverHere{"Run over in this game. Start a new run", "In diesem Spiel vorbei. Fang neu an"};
   static constexpr Line kNoWay{"Nobody new joins: turn on levels or the shop", "Niemand kommt dazu: Schalte Level oder Shop ein"};
+  static constexpr Line kNoWayFixed{"Nobody new joins. For other rules start a new run", "Niemand kommt dazu. Andere Regeln: Fang neu an"};
   static constexpr Line kOnlyGems{"Only Soul Gems bring new Skylanders now", "Neue Skylander kommen nur durch Seelensteine"};
   if (!IsRun(logic::ModeOf(state.values))) return nullptr;
   if (state.run.lost) return state.run.lost_here ? &kOverHere : &kOver;
   if (LevelsBring(state.values) || On(state.values, "run_shop")) return nullptr;
-  return GemsBring(state) ? &kOnlyGems : &kNoWay;
+  return GemsBring(state) ? &kOnlyGems : state.stage == Stage::kFixed ? &kNoWayFixed : &kNoWay;
 }
 
 RowKind KindOf(PageRow row) {
@@ -258,7 +256,9 @@ RowKind KindOf(PageRow row) {
     case PageRow::kShardsAndShop:
     case PageRow::kLockedAtFirst:
     case PageRow::kWhenOneFalls:
-    case PageRow::kExtraRules: return RowKind::kGroup;
+    case PageRow::kExtraRules:
+    case PageRow::kRules: return RowKind::kGroup;
+    case PageRow::kStartRun:
     case PageRow::kOpenShop:
     case PageRow::kRunCode:
     case PageRow::kNewRun: return RowKind::kOpen;
@@ -304,6 +304,11 @@ std::vector<PageRow> GroupRows(PageRow group, const ModeValues& values, const Of
     if (there) rows.push_back(row);
   };
   switch (group) {
+    case PageRow::kRules:
+      for (const PageRow one : kRuleGroups) {
+        for (const PageRow row : GroupRows(one, values, offers)) add(row, row != PageRow::kSeller);
+      }
+      break;
     case PageRow::kNewSkylanders:
       if (!IsRun(mode)) break;
       add(PageRow::kWay, nuzlocke);
@@ -342,18 +347,26 @@ std::vector<PageRow> GroupRows(PageRow group, const ModeValues& values, const Of
   return rows;
 }
 
-std::vector<PageRow> FirstPage(const ModeValues& values, const Offers& offers) {
+std::vector<PageRow> FirstPage(const ModeValues& values, const Offers& offers, Stage stage) {
   const Mode mode = logic::ModeOf(values);
-  std::vector<PageRow> rows{PageRow::kMode};
-  if (IsRun(mode) && On(values, "run_shop")) rows.push_back(PageRow::kOpenShop);
-  for (const PageRow group : {PageRow::kNewSkylanders, PageRow::kShardsAndShop, PageRow::kLockedAtFirst, PageRow::kWhenOneFalls,
-                              PageRow::kExtraRules}) {
+  std::vector<PageRow> rows;
+  if (stage != Stage::kSetup) {
+    rows.push_back(PageRow::kMode);
+    if (IsRun(mode) && On(values, "run_shop")) rows.push_back(PageRow::kOpenShop);
+  }
+  if (stage == Stage::kFixed) {
+    const std::vector<PageRow> shop = GroupRows(PageRow::kShardsAndShop, values, offers);
+    if (std::find(shop.begin(), shop.end(), PageRow::kSeller) != shop.end()) rows.push_back(PageRow::kSeller);  // no rule
+    rows.insert(rows.end(), {PageRow::kRules, PageRow::kRunCode, PageRow::kNewRun});
+    return rows;
+  }
+  for (const PageRow group : kRuleGroups) {
     const std::vector<PageRow> in = GroupRows(group, values, offers);
     if (in.empty()) continue;
     rows.push_back(MostRows(group, values, offers) == 1 ? in.front() : group);
   }
   if (mode != Mode::kNormal) rows.push_back(PageRow::kRunCode);
-  if (IsRun(mode)) rows.push_back(PageRow::kNewRun);
+  if (IsRun(mode)) rows.push_back(stage == Stage::kSetup ? PageRow::kStartRun : PageRow::kNewRun);
   return rows;
 }
 
@@ -369,6 +382,8 @@ std::string RowLabel(PageRow row, const ModeValues& values, bool german) {
     case PageRow::kExtraRules: return tr("Extra rules", "Extraregeln");
     case PageRow::kRunCode: return tr("Run code", "Durchlauf-Code");
     case PageRow::kNewRun: return kNewRun.In(german);
+    case PageRow::kRules: return tr("Rules", "Regeln");
+    case PageRow::kStartRun: return "Start";
     case PageRow::kWay: return tr("New ones by", "Neue kommen durch");
     case PageRow::kGemRandom: return tr("Random Skylander in a Soul Gem", "Zuf\xC3\xA4lliger Skylander im Seelenstein");
     case PageRow::kGemFinish: return tr("Replays: gem counts at the end", "Wiederholt: Stein erst am Ende");
@@ -419,7 +434,8 @@ std::string RowInfo(PageRow row, const PageState& state, bool german) {
   const auto tr = [&](const char* en, const char* de) { return std::string(german ? de : en); };
   switch (row) {
     case PageRow::kMode: {
-      const std::string numbers = NumbersText(state, german);
+      // While the run goes its numbers stand in the row itself.
+      const std::string numbers = state.stage == Stage::kFixed ? std::string() : NumbersText(state, german);
       const Line* hint = ModeHint(state);
       const std::string says = (hint ? *hint : ModeText(logic::ModeOf(state.values), state.values)).In(german);
       return numbers.empty() ? says : says + "\n" + numbers;
@@ -442,6 +458,9 @@ std::string RowInfo(PageRow row, const PageState& state, bool german) {
     case PageRow::kRunCode: return tr("Your rules as a code for friends", "Deine Regeln als Code f\xC3\xBCr Freunde");
     case PageRow::kNewRun:
       return tr("Your run starts again, in all six games", "Dein Durchlauf beginnt neu, in allen sechs Spielen");
+    case PageRow::kRules:
+      return tr("To look at. A new run can have others", "Zum Ansehen. Ein neuer Durchlauf kann andere haben");
+    case PageRow::kStartRun: return tr("A new run begins with these rules", "Mit diesen Regeln beginnt ein neuer Durchlauf");
     case PageRow::kWay: return WayInfo(state, german);
     case PageRow::kGemRandom: {
       // The thing itself with an example: the short text said only the small print (the owner didn't understand it, 2026-12-26).
@@ -466,7 +485,7 @@ std::string RowInfo(PageRow row, const PageState& state, bool german) {
       return On(state.values, "run_shop") ? tr("You choose who joins, or take Light Shards", "Du w\xC3\xA4hlst, wer dazukommt, oder Lichtsplitter")
                                           : tr("You choose who joins", "Du w\xC3\xA4hlst, wer dazukommt");
     case PageRow::kRedraw:
-      return state.run.first_taken ? tr("From your next run on, you have your first one", "Erst im n\xC3\xA4" "chsten Durchlauf, du hast schon einen")
+      return state.run.first_taken && state.stage != Stage::kFixed ? tr("From your next run on, you have your first one", "Erst im n\xC3\xA4" "chsten Durchlauf, du hast schon einen")
                                    : tr("At the start, three others to choose from", "Am Anfang drei andere zur Auswahl");
     case PageRow::kShop: return tr("New levels bring Light Shards to buy Skylanders", "Neue Level bringen Lichtsplitter zum Einkaufen");
     case PageRow::kShopEvery:
@@ -493,6 +512,10 @@ std::string RowInfo(PageRow row, const PageState& state, bool german) {
   return {};
 }
 
+bool RowFixed(PageRow row, const PageState& state) {
+  return state.stage == Stage::kFixed && logic::IsRunRule(SettingOf(row), logic::ModeOf(state.values) == Mode::kNuzlocke);
+}
+
 bool RowIdle(PageRow row, const PageState& state) {
   return row == PageRow::kLevelRandom && On(state.values, "run_level_pick") && !GemsBring(state);
 }
@@ -500,8 +523,7 @@ bool RowIdle(PageRow row, const PageState& state) {
 std::string RulesText(const ModeValues& values, bool german) {
   const Offers offers{On(values, "run_gem_random"), On(values, "run_seller"), On(values, "run_no_healing"), true};
   std::string out;
-  for (const PageRow group : {PageRow::kNewSkylanders, PageRow::kShardsAndShop, PageRow::kLockedAtFirst, PageRow::kWhenOneFalls,
-                              PageRow::kExtraRules}) {
+  for (const PageRow group : kRuleGroups) {
     for (const PageRow row : GroupRows(group, values, offers)) {
       out += (out.empty() ? "" : "\n") + RowLabel(row, values, german) + ": " + RowValue(row, values, german);
     }
@@ -634,7 +656,11 @@ std::string LockedText(std::string_view name, const LockedWays& ways, bool germa
   }
   if (ways.levels) how.emplace_back(german ? "schaff neue Level" : "finish new levels");
   if (ways.shop) how.emplace_back(german ? "schau in den Shop" : "look in the shop");
-  if (how.empty()) how.emplace_back(german ? "schalte unter Optionen > Spielmodus etwas ein" : "turn on a way in Options > Game mode");
+  // The rules can't be changed in a run that goes, so no "turn it on".
+  if (how.empty()) {
+    how.emplace_back(german ? "mit deinen Regeln kommt hier niemand dazu (Optionen > Spielmodus)"
+                            : "your rules bring nobody here (Options > Game mode)");
+  }
   std::string all;
   for (size_t i = 0; i < how.size(); ++i) {
     if (i > 0) all += i + 1 == how.size() ? (german ? " oder " : " or ") : ", ";
