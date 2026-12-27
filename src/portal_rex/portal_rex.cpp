@@ -1062,6 +1062,8 @@ void ForgetEditedFigures() {
 // kept every portal alive for the whole process before this function could ever be called twice.
 // On failure (unknown mode, or USB requested but not found), logs a warning and leaves whatever
 // was already active running, rather than dropping to no portal.
+std::string g_running_mode;  // the portal_mode that runs, UI thread
+
 void SwitchPortalMode(std::string_view mode_text) {
   const auto mode = skylanders::portal::ParsePortalMode(mode_text);
   if (!mode) {
@@ -1070,6 +1072,7 @@ void SwitchPortalMode(std::string_view mode_text) {
                 mode_text);
     return;
   }
+  g_running_mode = std::string(mode_text);
   // The real portal is closed below while the bridge may be writing: a toy gets the save area it is at whole first.
   if (skylanders::portal::RealPortalBridge* bridge = g_bridge.load(); bridge && g_bridge_has_real.load()) {
     bridge->CloseAndWait(kToySaveLimit);
@@ -1397,7 +1400,9 @@ void InstallPortal(const std::filesystem::path& default_figures_dir) {
   // swap the active portal the same way. Registered once, here, at process lifetime -- never
   // unregistered, matching this project's existing "portal lives for the whole process" pattern.
   rex::cvar::RegisterChangeCallback(
-      "portal_mode", [](std::string_view, std::string_view new_value) { SwitchPortalMode(new_value); });
+      "portal_mode", [](std::string_view, std::string_view) {
+        if (!skylanders::SettingsMenuOpen()) skylanders::ApplyPortalMode();
+      });
 
   // Route the game's raw portal I/O here. Stays registered in every mode, including "none" (the
   // bridge then answers "device not connected"), so live portal_mode switches just work.
@@ -1494,6 +1499,13 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path, bool share
 }
 
 void SaveFigureFilesNow() { WorkOnFigureFiles(true); }
+
+void ApplyPortalMode() {
+  const std::string mode = REXCVAR_GET(portal_mode);
+  if (mode == g_running_mode) return;
+  SaveFigureFilesNow();  // the menu's figures go with the portal they are on
+  SwitchPortalMode(mode);
+}
 
 void FinishRealToySaves(bool hurry) {
   portal::RealPortalBridge* bridge = g_bridge.load();

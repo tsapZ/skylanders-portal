@@ -1,6 +1,7 @@
 #include "portal_rex/settings_menu.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <chrono>
 #include <cmath>
@@ -48,6 +49,7 @@
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/portal_look.h"
 #include "portal_rex/portal_menu_input.h"
+#include "portal_rex/portal_rex.h"
 #include "portal_rex/problem_note.h"
 #include "portal_rex/settings_file.h"
 #include "portal_rex/settings_schema.h"
@@ -743,6 +745,8 @@ int IndexOf(const Setting& s) {
   return -1;
 }
 
+std::atomic<bool> g_settings_open{false};
+
 bool ApplyLater(const Setting& s) {
   if (s.restart) return true;
   if (s.cvar.empty()) return false;
@@ -772,6 +776,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
 
   ~SettingsMenuDialog() override {
     if (!done_ && !waiting_for_menu_) menu_input::SetMenuOpen(false);
+    g_settings_open = false;
   }
 
   void Close() {
@@ -781,6 +786,8 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       menu_input::SetMenuOpen(false);
       REXLOG_INFO("Settings menu: closed");
     }
+    g_settings_open = false;
+    ApplyPortalMode();
     if (on_done_) on_done_();
   }
 
@@ -932,6 +939,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
   }
 
   void Start() {
+    g_settings_open = true;
     g_state.edits.clear();
     g_state.before.clear();
     // Start with the picture of what opened the menu.
@@ -2336,6 +2344,8 @@ std::vector<MonitorScreen> ScreensInSdlOrder() {
 }
 
 }  // namespace
+
+bool SettingsMenuOpen() { return g_settings_open; }
 
 void ResolutionFromScreenIfAutomatic() {
   if (!rex::cvar::GetFlagByName("settings_schema").empty()) return;  // the launcher shows the file's value

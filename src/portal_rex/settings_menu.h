@@ -76,6 +76,9 @@ struct Setting {
   bool keep_when_launched = false;
 };
 
+// The settings menu (F4) is open: a change to "portal_mode" waits for it to close (portal_rex.h ApplyPortalMode).
+bool SettingsMenuOpen();
+
 struct SettingsPage {
   std::string en, de;
   std::vector<Setting> settings;
