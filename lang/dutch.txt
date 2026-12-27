@@ -1672,8 +1672,8 @@ en: Menu language
 nl: Menutaal
 en: Only for the menus this version adds, like this one: the language of the game itself comes from its disc.
 nl: Alleen voor de menu's die deze versie toevoegt, zoals dit: de taal van het spel zelf komt van de disc.
-en: Automatic: the language of the game.
-nl: Automatisch: de taal van het spel.
+en: Automatic: the language of the game, or that of Windows if your disc doesn't have it.
+nl: Automatisch: de taal van het spel, of die van Windows als je disc die niet heeft.
 en: Monitor
 nl: Beeldscherm
 en: Which screen the game opens on, from the next start.

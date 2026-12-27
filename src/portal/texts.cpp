@@ -310,6 +310,17 @@ std::string LanguageOfConsole(uint32_t language, uint32_t country) {
   }
 }
 
+std::string LanguageOfMenus(std::string_view setting, std::string_view console, std::string_view system) {
+  const std::vector<std::string> ours = Languages();
+  const auto have = [&](std::string_view name) { return std::find(ours.begin(), ours.end(), name) != ours.end(); };
+  if (setting.empty() || setting == "auto") {
+    // English on the PC says little: many have it on a PC whose game speaks another language, so that one stays.
+    return std::string(system != "english" && have(system) ? system : console);
+  }
+  // Chosen by hand, but the disc lacks it and the game speaks English instead.
+  return std::string(console == "english" && have(setting) ? setting : console);
+}
+
 std::vector<std::string> Places(std::string_view text) {
   std::vector<std::string> out;
   for (size_t i = 0; i < text.size(); ++i) {

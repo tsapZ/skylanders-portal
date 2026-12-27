@@ -503,8 +503,8 @@ en: Write that into your report, it tells me where to look. Your settings stay a
 fr: Écris-le dans ton signalement, ça me dit où chercher. Tes paramètres restent comme ils sont, et le prochain démarrage est normal.
 en: Menu language
 fr: Langue des menus
-en: Automatic: the language of the game.
-fr: Automatique : la langue du jeu.
+en: Automatic: the language of the game, or that of Windows if your disc doesn't have it.
+fr: Automatique : la langue du jeu, ou celle de Windows si ton disque ne l'a pas.
 en: Monitor
 fr: Écran
 en: Which screen the game opens on, from the next start.

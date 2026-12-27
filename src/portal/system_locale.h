@@ -25,4 +25,10 @@ std::string LanguageFromLocale(const SystemLocale& locale, bool split_spanish_la
 // Convenience wrapper calling CurrentPosixLocale() -> LanguageFromLocale().
 std::string PosixSystemLanguage(bool split_spanish_latam = false);
 
+// The display language of Windows (elsewhere the locale's) for our own texts, also one no game has ("polish"); "" for a
+// language not in the list, where PosixSystemLanguage() says "english".
+std::string SystemTextLanguage();
+// Its reading of a locale.
+std::string TextLanguageFromLocale(const SystemLocale& locale);
+
 }  // namespace skylanders
