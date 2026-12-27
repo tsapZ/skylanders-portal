@@ -735,7 +735,7 @@ pt: Um mod é uma pasta aqui dentro com um mod.toml e uma pasta files, cujos arq
 en: the place of the disc's at the same path (as under rom).
 pt: no lugar dos do disco no mesmo caminho (como em rom).
 en: Mods come from players, not from this project: use the ones you trust.
-pt: Os mods são feitos por jogadores, não por este projeto: use os que você confia.
+pt: Os mods são feitos por jogadores, não por este projeto: use aqueles em que você confia.
 
 [movie_skip.cpp]
 en: Skip movies with a button
@@ -1161,7 +1161,7 @@ pt: Nova partida: só os Skylanders iniciais estão desbloqueados.
 en: %s is out of health: back in the next level.
 pt: %s ficou sem saúde: volta na próxima fase.
 en: Level finished, new in the run: %s
-pt: Fase concluída, chegou na partida: %s
+pt: Fase concluída, entra na partida: %s
 en: Villain in your trap
 pt: Vilão na sua armadilha
 en: Villain in a new trap
@@ -1393,7 +1393,7 @@ pt: Relato salvo na pasta Documentos, a imagem já vem.
 en: Report saved in your Documents folder.
 pt: Relato salvo na pasta Documentos.
 en: Drop it into your Discord post or GitHub issue.
-pt: Arraste para o seu post no Discord ou a sua issue no GitHub.
+pt: Arraste para o seu post no Discord ou para a sua issue no GitHub.
 en: Picture or graphics
 pt: Imagem ou gráficos
 en: Controls
@@ -1617,7 +1617,7 @@ pt: Aperte uma tecla ...
 en: Custom
 pt: Personalizado
 en: Changed in Core of Light: the game's settings, before it starts.
-pt: Mudou no Core of Light: as configurações do jogo, antes de ele abrir.
+pt: Só dá para mudar no Core of Light: configurações do jogo, antes de ele abrir.
 en: Only with "%s" on.
 pt: Só com "%s" ativado.
 en: Changed: applies at the next start
@@ -1665,7 +1665,7 @@ pt: Abaixo do FPS: o menor, o médio e o maior dos últimos cinco segundos.
 en: Volume
 pt: Volume
 en: How loud the game is. You hear the change right away.
-pt: A altura do som do jogo. Você ouve a diferença na hora.
+pt: O volume do jogo. Você ouve a diferença na hora.
 en: Windows' own volume stays as it is.
 pt: O volume do Windows fica como está.
 en: Sound output
@@ -1745,7 +1745,7 @@ pt: Se você reiniciar uma figura no jogo, ela recebe o progresso de volta. Se r
 en: While this is on, don't swap or sync these figure files by hand. Restoring a backup in this menu or in Core of Light is safe.
 pt: Enquanto estiver ativado, não troque nem sincronize esses arquivos de figuras por conta própria. Restaurar um backup neste menu ou no Core of Light é seguro.
 en: Real toys, Senseis and creation crystals never change. Pauses in a Soul Gem run, in Nuzlocke and while another Skylanders game is open.
-pt: Brinquedos físicos, Senseis e cristais de criação nunca mudam. Fica em pausa em uma partida de Joias da Alma, no Nuzlocke e enquanto outro jogo de Skylanders estiver aberto.
+pt: Brinquedos físicos, Senseis e cristais de criação nunca mudam. O compartilhamento fica em pausa em uma partida de Joias da Alma, no Nuzlocke e enquanto outro jogo de Skylanders estiver aberto.
 en: A copy from before the first change stays in Backups\\Shared progress, the last ten later ones in Backups\\Shared progress changes.
 pt: Uma cópia de antes da primeira mudança fica em Backups\\Shared progress, as dez últimas depois disso em Backups\\Shared progress changes.
 
@@ -1805,13 +1805,13 @@ pt: De Desempenho para Qualidade e para Melhor, cada passo corta o FPS mais ou m
 en: Resolution
 pt: Resolução
 en: How finely the game draws its picture. 1x is close to the console.
-pt: Com quanto detalhe o jogo desenha a imagem. 1x é parecido com o console.
+pt: Com quantos detalhes o jogo desenha a imagem. 1x é parecido com o console.
 en: 2x: sharp on screens up to 1440p.
 pt: 2x: nítido em telas até 1440p.
 en: 3x: for 4K screens.
 pt: 3x: para telas 4K.
 en: Higher is sharper but slower: each step roughly halves the frame rate.
-pt: Mais alto é mais nítido, mas mais lento: cada passo corta o FPS mais ou menos pela metade.
+pt: Quanto mais alto, mais nítido e mais lento: cada passo corta o FPS mais ou menos pela metade.
 en: 1x (720p)
 pt: 1x (720p)
 en: 2x (1440p)
@@ -1823,7 +1823,7 @@ pt: 4x
 en: Base resolution
 pt: Resolução base
 en: How large the game draws its 3D world, before "Resolution" makes it larger.
-pt: O tamanho em que o jogo desenha o mundo 3D, antes de "Resolução" aumentar.
+pt: O tamanho em que o jogo desenha o mundo 3D, antes de "Resolução" ampliar a imagem.
 en: Low: softer, for weak PCs.
 pt: Baixa: mais suave, para PCs fracos.
 en: Original: as on the Xbox 360, a bit soft.
@@ -2001,7 +2001,7 @@ pt: Taxa de quadros
 en: Frame rate limit
 pt: Limite de FPS
 en: How many pictures a second the game shows at most: more looks smoother. The game was made for 30 and keeps its normal speed above that.
-pt: Quantas imagens por segundo o jogo mostra no máximo: mais parece mais fluido. O jogo foi feito para 30 e mantém a velocidade normal acima disso.
+pt: Quantas imagens por segundo o jogo mostra no máximo: quanto mais, mais fluido. O jogo foi feito para 30 e mantém a velocidade normal acima disso.
 en: Best: as many as your screen can show (60, 144 ...). If your PC can't reach that, the game runs as fast as it can.
 pt: Melhor: quantas sua tela conseguir mostrar (60, 144 ...). Se o seu PC não chegar lá, o jogo roda o mais rápido que der.
 en: A few effects run faster above 30: the shine over "Press Start" and the light on the portal screen.
@@ -2011,11 +2011,11 @@ pt: 30 (original)
 en: VSync
 pt: VSync
 en: Keeps the picture from tearing.
-pt: Evita que a imagem se rasgue.
+pt: Evita que a imagem apareça cortada.
 en: On: the picture never splits in two when the camera moves.
 pt: Sim: a imagem nunca se divide em duas quando a câmera se move.
 en: Off: reacts a tiny bit faster, but the picture can tear. Good with a FreeSync or G-Sync screen.
-pt: Não: responde um pouquinho mais rápido, mas a imagem pode se rasgar. Bom com uma tela FreeSync ou G-Sync.
+pt: Não: responde um pouquinho mais rápido, mas a imagem pode aparecer cortada. Bom com uma tela FreeSync ou G-Sync.
 en: Language
 pt: Idioma
 en: Text and voices.
@@ -2103,7 +2103,7 @@ pt: Figuras de jogos mais novos
 en: Also shows the tabs of later games, with figures of the Skylanders this game knows.
 pt: Mostra também as abas dos jogos mais novos, com figuras dos Skylanders que este jogo conhece.
 en: The game plays them as its own.
-pt: O jogo trata essas figuras como suas.
+pt: Para o jogo, elas são como as dele.
 en: Off: a Skylander's card has the versions up to this game, and a later one only if you have a figure file for it.
 pt: Não: o cartão de um Skylander tem as versões até este jogo, e uma mais nova só se você tiver um arquivo dela.
 en: Button overview
@@ -2147,7 +2147,7 @@ pt: Back+LB
 en: Gather players
 pt: Reunir jogadores
 en: Brings the other players to the one who presses it, e.g. when player 3 got left behind. Only with a third player.
-pt: Traz os outros jogadores até quem apertar, por exemplo quando o jogador 3 ficou para trás. Só com um terceiro jogador.
+pt: Traz os outros jogadores até quem aperta o botão, por exemplo quando o jogador 3 ficou para trás. Só com um terceiro jogador.
 en: Back+L3
 pt: Back+L3
 en: Settings menu
@@ -2185,11 +2185,11 @@ pt: A velocidade com que o analógico direito gira a câmera.
 en: Invert left / right
 pt: Inverter esquerda / direita
 en: Right on the right stick (or the mouse) turns the camera the other way.
-pt: Direita no analógico direito (ou no mouse) gira a câmera para o outro lado.
+pt: Analógico direito (ou mouse) para a direita: a câmera gira para o outro lado.
 en: Invert up / down
 pt: Inverter cima / baixo
 en: Up on the right stick (or the mouse) turns the camera the other way.
-pt: Cima no analógico direito (ou no mouse) gira a câmera para o outro lado.
+pt: Analógico direito (ou mouse) para cima: a câmera gira para o outro lado.
 en: Mouse look
 pt: Olhar com o mouse
 en: Hold the right mouse button and move the mouse to turn the camera.
@@ -2219,7 +2219,7 @@ pt: Não: uma quarta figura é "demais".
 en: Invincible
 pt: Invencível
 en: Your Skylanders' health keeps refilling to full.
-pt: A saúde dos seus Skylanders se enche de novo o tempo todo.
+pt: A saúde dos seus Skylanders volta a encher o tempo todo.
 en: Always critical hits
 pt: Sempre acerto crítico
 en: Every hit of your Skylanders is a critical hit.
@@ -2277,7 +2277,7 @@ pt: Pula os vídeos dos logotipos da Activision e da Toys for Bob na abertura.
 en: Skips the long movie at the start of a new game.
 pt: Pula o filme longo no começo de um jogo novo.
 en: The skip button skips all cutscenes and dialogue in the levels, even those the game only lets you skip when you play a level again. Nothing is skipped without a press.
-pt: O botão de pular pula todas as cenas e diálogos nas fases, até os que o jogo só deixa pular quando você joga uma fase de novo. Nada é pulado sem apertar.
+pt: O botão de pular pula todas as cenas e diálogos nas fases, até os que o jogo só deixa pular quando você joga uma fase de novo. Nada é pulado sem você apertar.
 en: Skylander intro
 pt: Apresentação do Skylander
 en: When a Skylander comes onto the portal, the game shows it with its name before you can play.
@@ -2331,7 +2331,7 @@ pt: Automático: o idioma do Windows, se o disco tiver, senão inglês.
 en: Skips the Activision and Vicarious Visions logo videos at start-up.
 pt: Pula os vídeos dos logotipos da Activision e da Vicarious Visions na abertura.
 en: B or Y skips every cutscene in the levels, even those the game only lets you skip when you play a level again, and B skips all dialogue. Nothing is skipped without a press.
-pt: B ou Y pula todas as cenas nas fases, até as que o jogo só deixa pular quando você joga uma fase de novo, e B pula todos os diálogos. Nada é pulado sem apertar.
+pt: B ou Y pula todas as cenas nas fases, até as que o jogo só deixa pular quando você joga uma fase de novo, e B pula todos os diálogos. Nada é pulado sem você apertar.
 en: When a Skylander comes onto the portal, the game shows it with its name and catchphrase before you can play.
 pt: Quando um Skylander chega ao portal, o jogo o apresenta com nome e bordão antes de você poder jogar.
 en: Original: about 4 seconds.
@@ -2367,7 +2367,7 @@ pt: Som do PC
 en: Portal speaker volume
 pt: Volume do portal
 en: How loud the portal speaker plays: on the PC's speakers, and on a real PS3/Wii U portal's own speaker (lower it if the portal's sound distorts).
-pt: A altura do som do alto-falante do portal: nas caixas de som do PC e no alto-falante de um portal físico de PS3/Wii U (abaixe se o som do portal ficar distorcido).
+pt: O volume do alto-falante do portal: nas caixas de som do PC e no alto-falante de um portal físico de PS3/Wii U (abaixe se o som do portal ficar distorcido).
 en: Show who talks
 pt: Mostrar quem fala
 en: While a trapped villain talks through the PC's speakers, its picture shows at the bottom left with a ring that pulses to its voice.
@@ -2389,7 +2389,7 @@ pt: Seus Skylanders não perdem saúde quando são atingidos. Só o primeiro gol
 en: Traptanium boost always on
 pt: Impulso Traptanium sempre ativo
 en: Trap Masters always have their Traptanium boost: their weapon glows and grows, and their hits do 1.5 times the damage, not only in the fights where the game turns it on.
-pt: Os Trap Masters sempre têm o impulso Traptanium: a arma deles brilha e cresce, e os golpes causam 1,5 vez o dano, não só nas lutas em que o jogo ativa isso.
+pt: Os Trap Masters sempre têm o impulso Traptanium: a arma deles brilha e cresce, e os golpes causam 1,5 vez o dano normal, não só nas lutas em que o jogo ativa isso.
 en: Villain time only drops on hits
 pt: Tempo do vilão só cai com golpes
 en: A villain you play from a trap no longer runs out of time by itself: its bar only goes down when it gets hit, like a health bar.
