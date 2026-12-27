@@ -18,6 +18,7 @@ struct Heading {
   const char* en;
   const char* de;
 };
+// texts: 0 with 1
 inline constexpr Heading kHeadings[] = {
     {"", ""},
     {"Picture", "Bild"},

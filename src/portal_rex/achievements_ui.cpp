@@ -29,6 +29,7 @@
 #include <rex/ui/windowed_app_context.h>
 
 #include "portal/soul_gem_view.h"
+#include "portal/texts.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/portal_look.h"
 #include "portal_rex/portal_menu_input.h"
@@ -60,7 +61,7 @@ using Clock = std::chrono::steady_clock;
 using rex::system::AchievementEvent;
 using rex::system::AchievementInfo;
 
-const char* Tr(const char* en, const char* de) { return GermanText() ? de : en; }
+const char* Tr(const char* en, const char* de) { return texts::Pick(GermanText(), en, de); }
 
 ImTextureID IconTexture(rex::ui::AchievementIconCache& cache, const AchievementInfo& a) {
   return reinterpret_cast<ImTextureID>(cache.GetIcon(a));

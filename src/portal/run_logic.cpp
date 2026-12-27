@@ -11,6 +11,7 @@
 
 #include "portal/figure_catalog.h"
 #include "portal/figure_info.h"
+#include "portal/texts.h"
 
 namespace skylanders::portal::run {
 namespace {
@@ -1137,7 +1138,7 @@ ModeValues SetNoHealing(ModeValues values, bool on) {
 namespace {
 
 std::string WhereToChange(bool german) {
-  return german ? " \xC3\x84ndern: Optionen > Spielmodus." : " Change it: Options > Game mode.";
+  return german ? " \xC3\x84ndern: Optionen > Spielmodus." : texts::T(" Change it: Options > Game mode.");
 }
 
 }  // namespace
@@ -1145,7 +1146,8 @@ std::string WhereToChange(bool german) {
 std::string TeamFullText(int size, bool german) {
   const std::string most = std::to_string(size);
   if (german) return "H\xC3\xB6" "chstens " + most + (size == 1 ? "" : " verschiedene") + " Skylander pro Level." + WhereToChange(true);
-  return "At most " + most + (size == 1 ? " Skylander" : " different Skylanders") + " per level." + WhereToChange(false);
+  return texts::Fill(texts::T(size == 1 ? "At most %s Skylander per level." : "At most %s different Skylanders per level."), {most}) +
+         WhereToChange(false);
 }
 
 bool ChallengeUntold(const ModeValues& values, std::string_view text) {
@@ -1157,7 +1159,9 @@ bool ChallengeUntold(const ModeValues& values, std::string_view text) {
 std::string ChallengeText(int size, bool german) {
   const std::string most = std::to_string(size);
   if (german) return "Herausforderung ist an: h\xC3\xB6" "chstens " + most + " Skylander pro Level." + WhereToChange(true);
-  return "Challenge is on: at most " + most + (size == 1 ? " Skylander" : " Skylanders") + " per level." + WhereToChange(false);
+  return texts::Fill(texts::T(size == 1 ? "Challenge is on: at most %s Skylander per level." : "Challenge is on: at most %s Skylanders per level."),
+                     {most}) +
+         WhereToChange(false);
 }
 
 bool ModePage::On(std::string_view name) const { return ValueOf(now_, name) == "true"; }
@@ -1328,6 +1332,7 @@ struct ElementExtras {
   Element element;
   std::string_view trap, crystal, german;
 };
+// texts: 1, 2
 constexpr ElementExtras kElementExtras[] = {
     {Element::kMagic, "Magic Trap", "Magic Creation Crystal", "Magie"},
     {Element::kWater, "Water Trap", "Water Creation Crystal", "Wasser"},
@@ -1448,7 +1453,7 @@ std::string ExtraName(std::string_view extra, bool german) {
     if (extra == e.trap) return std::string(e.german) + "-Falle";
     if (extra == e.crystal) return std::string(e.german) + "kreationskristall";
   }
-  return std::string(extra);
+  return german ? std::string(extra) : texts::T(std::string(extra));
 }
 
 std::vector<std::string> ExtrasTold(const std::vector<std::string>& extras,
@@ -1459,7 +1464,7 @@ std::vector<std::string> ExtrasTold(const std::vector<std::string>& extras,
   }
   const auto tell = [&](const std::vector<std::string>& some, size_t by_name, const char* en, const char* de) {
     if (some.size() > by_name) {
-      told.push_back(std::to_string(some.size()) + " " + (german ? de : en));
+      told.push_back(std::to_string(some.size()) + " " + texts::Pick(german, en, de));
       return;
     }
     for (const std::string& extra : some) told.push_back(name(extra));

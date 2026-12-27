@@ -45,6 +45,7 @@
 #include <rex/ui/windowed_app_context.h>
 
 #include "portal/setting_look.h"
+#include "portal/texts.h"
 #include "portal_rex/input_pictures.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/portal_look.h"
@@ -94,10 +95,10 @@ using Clock = std::chrono::steady_clock;
 
 bool g_german = false;
 
-const std::string& Tr(const std::string& en, const std::string& de) {
-  return g_german && !de.empty() ? de : en;
+std::string Tr(const std::string& en, const std::string& de) {
+  return g_german && !de.empty() ? de : texts::T(en, de);
 }
-const char* Tr(const char* en, const char* de) { return g_german ? de : en; }
+const char* Tr(const char* en, const char* de) { return texts::Pick(g_german, en, de); }
 
 // What the menu does with one frame of input.
 struct Actions {
@@ -288,7 +289,7 @@ std::string EntryName(const ButtonEntry& entry) {
     names += (names.empty() ? "" : " + ") + ButtonName(button);
   }
   if (!entry.hold) return names;
-  return g_german ? names + " halten" : "hold " + names;
+  return g_german ? names + " halten" : texts::T("hold ") + names;
 }
 
 // The keyboard bind that does the same as a *_buttons setting (they are registered next to it).
@@ -1477,7 +1478,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
              help;
     }
     if (const Setting* needs = Enabled(s) ? nullptr : FindSetting(s.enabled_by)) {
-      return (g_german ? "Nur mit \xE2\x80\x9E" + needs->de + "\xE2\x80\x9C an. " : "Only with \"" + needs->en + "\" on. ") + help;
+      return (g_german ? "Nur mit \xE2\x80\x9E" + needs->de + "\xE2\x80\x9C an. " : texts::T("Only with \"") + needs->en + texts::T("\" on. ")) + help;
     }
     return help;
   }
@@ -2378,6 +2379,19 @@ void ResolutionFromScreenIfAutomatic() {
   const std::string size = std::to_string(width) + "x" + std::to_string(height);
   rex::cvar::SetFlagByName("resolution", size.c_str());
   REXLOG_INFO("Settings menu: resolution automatic in fullscreen, the screen's {}", size);
+}
+
+Setting MenuLanguageSetting() {
+  Setting s{"menu_language", "Menu language", "Men\xC3\xBCsprache",
+            "The language of the menus this version adds, like this one.\n"
+            "Automatic: the language of the game.",
+            "Die Sprache der Men\xC3\xBCs, die diese Fassung mitbringt, wie dieses hier.\n"
+            "Automatisch: die Sprache des Spiels.",
+            {{"auto", "Automatic", "Automatisch"}}};
+  for (const std::string& name : texts::Languages()) {
+    s.options.push_back({name, texts::OwnName(name), texts::OwnName(name)});
+  }
+  return s;
 }
 
 Setting MonitorSetting() {

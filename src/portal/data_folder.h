@@ -36,6 +36,8 @@ std::filesystem::path DataFolderPointer();
 // Not portable.txt: that one marks Core of Light's ZIP (#46), whose data stays in Documents.
 inline constexpr const char* kPortableMarker = "portable-data.txt";
 std::filesystem::path PortableFolder();
+// The folder the program itself is in; empty when it can't be told.
+std::filesystem::path ProgramFolder();
 // The data folder: the portable one, else the pointer's, else Documents\Skylanders.
 std::filesystem::path DataFolder();
 // Writes the pointer (or removes it for the default folder); false if it couldn't.

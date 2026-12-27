@@ -16,13 +16,14 @@
 #include <vector>
 
 #include "portal/run_logic.h"
+#include "portal/texts.h"
 
 namespace skylanders::run_way_text {
 
 struct Line {
   const char* english;
   const char* german;
-  constexpr const char* In(bool in_german) const { return in_german ? german : english; }
+  const char* In(bool in_german) const { return texts::Pick(in_german, english, german); }
 };
 
 // `line` with each "%s" replaced by the next of `values`.

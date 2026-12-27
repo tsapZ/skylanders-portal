@@ -40,6 +40,7 @@
 #endif
 
 #include "dev/where.h"
+#include "portal/texts.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/portal_look.h"
 #include "portal_rex/pc_facts.h"
@@ -55,7 +56,7 @@ namespace {
 using namespace menu_draw;
 using Clock = std::chrono::steady_clock;
 
-const char* Tr(const char* en, const char* de) { return GermanText() ? de : en; }
+const char* Tr(const char* en, const char* de) { return texts::Pick(GermanText(), en, de); }
 
 // How evenly the pictures came up to this moment: the FPS lines of the log may be ten minutes old.
 void LogSession() {
