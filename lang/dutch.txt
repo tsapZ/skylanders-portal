@@ -115,7 +115,7 @@ nl: Dit spel heeft er geen, de andere vijf wel
 en: The shop has one, after the story all are open
 nl: In de winkel is er een, na het verhaal is alles open
 en: Every third new level opens the next one
-nl: Elk derde nieuwe level opent het volgende
+nl: Na elke drie nieuwe levels gaat het volgende open
 en: All open once the story is finished
 nl: Alles open zodra het verhaal voltooid is
 en: You can play them from the start
@@ -125,7 +125,7 @@ nl: Geen limiet
 en: at most
 nl: hoogstens
 en: Not used: you choose the one of each level
-nl: Geen effect: je kiest zelf wie elk level brengt
+nl: Geen effect: je kiest zelf wie er per level bij komt
 en: You choose first, the rest come at random
 nl: Eerst kies jij, de rest komt willekeurig
 en: Each new level brings one
@@ -209,7 +209,7 @@ nl: Nieuwe komen via
 en: Random Skylander in a Soul Gem
 nl: Willekeurige Skylander in een zieljuweel
 en: Replays: gem counts at the end
-nl: Opnieuw gespeeld: juweel telt pas aan het eind
+nl: Herhaling: juweel telt pas aan het eind
 en: Random Skylander after a level
 nl: Willekeurige Skylander na een level
 en: All stars bring one more
@@ -285,9 +285,9 @@ nl: Je kiest wie erbij komt, of neemt lichtscherven
 en: You choose who joins
 nl: Je kiest wie erbij komt
 en: From your next run on, you have your first one
-nl: Vanaf je volgende run, je hebt je eerste al
+nl: Vanaf je volgende run: je eerste heb je al
 en: At the start, three others to choose from
-nl: Aan het begin, drie andere om uit te kiezen
+nl: Aan het begin drie andere om uit te kiezen
 en: New levels bring Light Shards to buy Skylanders
 nl: Nieuwe levels geven lichtscherven om Skylanders te kopen
 en: New offers after every new level
@@ -453,7 +453,7 @@ nl: Te weinig lichtscherven.
 en: The shop opens after your first finished level.
 nl: De winkel gaat open na je eerste voltooide level.
 en: Three elements, one Skylander in each. You start with this one alone.
-nl: Drie elementen, in elk één Skylander. Je begint met alleen deze.
+nl: Drie elementen, elk met één Skylander. Je begint met alleen deze.
 en: Draw again (%s left)
 nl: Opnieuw trekken (nog %s)
 en: Later
@@ -469,11 +469,11 @@ nl: Niemand in je run kan hier spelen. Ga verder in een later spel of begin een 
 en: All out of health? Start the level again.
 nl: Iedereen uitgeschakeld? Begin het level opnieuw.
 en: %s fell and stays: second chance used. Rest until this level starts again or the next one.
-nl: %s is gevallen en blijft: tweede kans gebruikt. Rust tot dit level opnieuw begint of tot het volgende.
+nl: %s is gevallen en blijft: tweede kans gebruikt. Doet weer mee als dit level opnieuw begint, of in het volgende.
 en: %s fell and is out in this game.
 nl: %s is gevallen en doet in dit spel niet meer mee.
 en: Nobody is left. Get someone in the portal menu: your choice or the shop is waiting.
-nl: Er is niemand over. Haal iemand in het portalmenu: je keuze of de winkel wacht.
+nl: Er is niemand over. Haal iemand erbij in het portalmenu: je keuze of de winkel wacht.
 en: Everyone fell in this game. The others are still there.
 nl: In dit spel is iedereen gevallen. De anderen zijn er nog.
 en: Start again: Options > Game mode > New run.
@@ -527,7 +527,7 @@ nl: %zu van %zu  -  %uG van %uG
 en: Up / Down
 nl: Omhoog / omlaag
 en: Scroll
-nl: Bladeren
+nl: Scrollen
 en: Page
 nl: Pagina
 en: Save
@@ -547,7 +547,7 @@ nl: een van de twee
 en: This game lists no achievements.
 nl: Dit spel heeft geen prestaties.
 en: Locked
-nl: Niet vrijgespeeld
+nl: Op slot
 en: Every achievement of the game, the unlocked ones first (also with F7). In most games, Y there also shows the Soul Gems in your saves.
 nl: Alle prestaties van het spel, de vrijgespeelde eerst (ook met F7). In de meeste spellen zie je daar met Y ook de zieljuwelen in je opslagbestanden.
 en: While this is on, achievements don't unlock (unless "No achievements with cheats" is off).
@@ -827,7 +827,7 @@ nl: Het spel ziet de knop die je hier kiest niet meer. In SuperChargers en Imagi
 en: Swap wheel position
 nl: Plaats van het wisselwiel
 en: Above your Skylander, or at your health bar. If the game doesn't say where your Skylander is, the health bar is used.
-nl: Boven je Skylander of bij je gezondheidsbalk. Als het spel niet laat weten waar je Skylander is, wordt het de gezondheidsbalk.
+nl: Boven je Skylander of bij je gezondheidsbalk. Als het spel niet laat weten waar je Skylander is, komt het wiel bij de gezondheidsbalk.
 en: Above the Skylander
 nl: Boven de Skylander
 en: Health bar
@@ -853,13 +853,13 @@ nl: Wiel: hulpjes
 en: Pages of the swap wheel with your sidekicks.
 nl: Pagina's van het wisselwiel met je hulpjes.
 en: Swap preview
-nl: Wisselvoorbeeld
+nl: Wisselpreview
 en: Three Skylanders you can swap to, small above your health bar.
 nl: Drie Skylanders waarnaar je kunt wisselen, klein boven je gezondheidsbalk.
 en: After a swap
 nl: Na een wissel
 en: Preview shows
-nl: Voorbeeld toont
+nl: Preview toont
 en: The ones you played last, or the ones you pinned yourself: R3 under Recent in the portal menu.
 nl: Die waarmee je het laatst speelde, of die je zelf hebt vastgezet: R3 onder Recent in het portalmenu.
 en: Recently played
@@ -879,7 +879,7 @@ nl: Favorieten
 en: Favourite
 nl: Favoriet
 en: Unfavourite
-nl: Geen favoriet
+nl: Uit favorieten
 en: Summon
 nl: Oproepen
 en: Element
@@ -945,7 +945,7 @@ nl: Avonturenpakketten
 en: Battle Packs
 nl: Strijdpakketten
 en: Toggle
-nl: Omzetten
+nl: Aan/uit
 en: No figures of your own here. Start: options
 nl: Hier zijn geen figuren van jezelf. Start: opties
 en: Magic item recalled
@@ -1195,7 +1195,7 @@ nl: Iedereen is gevallen: de run is voorbij.
 en: New run: choose your first Skylander.
 nl: Nieuwe run: kies je eerste Skylander.
 en: Players 2 to 4 ask for real figures
-nl: Spelers 2 tot 4 vragen om echte figuren
+nl: Spelers 2-4 vragen om echte poppetjes
 en: Ask for it
 nl: Erom vragen
 en: Don't ask any more
@@ -1205,7 +1205,7 @@ nl: Speler %u wil graag %s
 en: Another player already asks for %s
 nl: Een andere speler vraagt al om %s
 en: No Skylander has been on the real portal yet. Put each one on once, then it shows here.
-nl: Er heeft nog geen Skylander op de echte portal gestaan. Zet ze er één keer op, dan verschijnen ze hier.
+nl: Er heeft nog geen Skylander op de echte portal gestaan. Zet ze er allemaal één keer op, dan verschijnen ze hier.
 en: %s has never been on the real portal
 nl: %s heeft nog nooit op de echte portal gestaan
 en: The game mode couldn't be saved.
@@ -1213,7 +1213,7 @@ nl: De spelmodus kon niet worden opgeslagen.
 en: The game mode has since changed. Nothing was deleted.
 nl: De spelmodus is intussen veranderd. Er is niets gewist.
 en: Hold to close
-nl: Ingedrukt houden: sluiten
+nl: Vasthouden: sluiten
 en: Restored the backup from %s. The figure keeps it for itself (see Backups).
 nl: Back-up van %s teruggezet. De figuur houdt die voortgang voor zichzelf (zie Back-ups).
 en: Restored the backup from %s. If you turn Shared progress on again, the figure keeps it for itself (see Backups).
@@ -1249,7 +1249,7 @@ nl: Oudere Skylanders zijn hier zwakker
 en: In Imaginators, Skylanders from the earlier games deal 0.65 times the damage and take 1.5 times as much, as on the console.
 nl: In Imaginators richten Skylanders uit de eerdere spellen 0,65 keer de schade aan en krijgen ze zelf 1,5 keer zoveel, net als op de console.
 en: A switch takes that off: "Older Skylanders at full strength", also in the settings (F4) under Extras.
-nl: Een schakelaar neemt dat weg: "Oudere Skylanders op volle kracht", ook in de instellingen (F4) onder Extra's.
+nl: Met een schakelaar zet je dat uit: "Oudere Skylanders op volle kracht", ook in de instellingen (F4) onder Extra's.
 en: Turn the switch on
 nl: Zet de schakelaar aan
 en: Leave it as it is
@@ -1279,7 +1279,7 @@ nl: : wat het laatst is opgeslagen, staat nog niet op het poppetje.
 en: Leave it on the portal, or put it back.
 nl: Laat het op de portal staan of zet het terug.
 en: " was also changed outside this game. Is a second game using it?
-nl: " is ook buiten dit spel veranderd. Gebruikt een tweede spel het?
+nl: " is ook buiten dit spel veranderd. Is er nog een spel mee bezig?
 en: Nothing is lost: the other version is in the figure's backups (portal menu > Details > Y).
 nl: Er is niets verloren: de andere versie staat in de back-ups van de figuur (portalmenu > Details > Y).
 en: " is saved now.
@@ -1343,7 +1343,7 @@ nl: Probleem genoteerd.
 en: "Report a problem" in Core of Light includes it.
 nl: "Probleem melden" in Core of Light neemt het mee.
 en: Picture kept for your next report.
-nl: Afbeelding bewaard voor je volgende melding.
+nl: Screenshot bewaard voor je volgende melding.
 en: To send it: F4, Game, Report a problem.
 nl: Versturen: F4, Spel, Probleem melden.
 en: REPORT A PROBLEM
@@ -1353,25 +1353,25 @@ nl: Sinds wanneer?
 en: Does it come back after you restart the game?
 nl: Komt het terug als je het spel opnieuw start?
 en: The picture of this moment is kept. What's wrong?
-nl: De afbeelding van dit moment is bewaard. Wat is er mis?
+nl: Er is een screenshot van dit moment bewaard. Wat is er mis?
 en: What's wrong?
 nl: Wat is er mis?
 en: A few words (keyboard, optional)
-nl: Een paar woorden (toetsenbord, mag ook leeg)
+nl: Een paar woorden (toetsenbord, hoeft niet)
 en: Next
 nl: Volgende
 en: Cancel
 nl: Annuleren
 en: Report saved on your desktop, the pictures follow.
-nl: Melding op je bureaublad opgeslagen, de afbeeldingen volgen.
+nl: Melding op je bureaublad opgeslagen, de screenshots volgen.
 en: Report saved on your desktop, the picture follows.
-nl: Melding op je bureaublad opgeslagen, de afbeelding volgt.
+nl: Melding op je bureaublad opgeslagen, de screenshot volgt.
 en: Report saved on your desktop.
 nl: Melding op je bureaublad opgeslagen.
 en: Report saved in your Documents folder, the pictures follow.
-nl: Melding in je map Documenten opgeslagen, de afbeeldingen volgen.
+nl: Melding in je map Documenten opgeslagen, de screenshots volgen.
 en: Report saved in your Documents folder, the picture follows.
-nl: Melding in je map Documenten opgeslagen, de afbeelding volgt.
+nl: Melding in je map Documenten opgeslagen, de screenshot volgt.
 en: Report saved in your Documents folder.
 nl: Melding in je map Documenten opgeslagen.
 en: Drop it into your Discord post or GitHub issue.
@@ -1395,13 +1395,13 @@ nl: {} is nog niet vrijgespeeld: voltooi nieuwe levels.
 en: {} fell in this run.
 nl: {} is in deze run gevallen.
 en: This Imaginator is still locked: unlock a {} Sensei first.
-nl: Deze Imaginator is nog niet vrijgespeeld: speel eerst een Sensei van {} vrij.
+nl: Deze Imaginator is nog niet vrijgespeeld: speel eerst een Sensei van de klasse {} vrij.
 
 [run_shop_look.cpp]
 en: Sold
 nl: Verkocht
 en: Soul Gem Run Shop
-nl: Winkel van de zieljuwelenrun
+nl: Zieljuwelenrun: winkel
 en: That didn't work, please try again.
 nl: Dat is niet gelukt, probeer het nog eens.
 en: Not enough Light Shards: one more needed.
@@ -1449,7 +1449,7 @@ nl: D-pad links
 en: D-pad right
 nl: D-pad rechts
 en: hold
-nl: houd ingedrukt
+nl: vasthouden:
 en: B
 nl: B
 en: X
@@ -1505,7 +1505,7 @@ nl: De toets voor deze controllerknop.
 en: Press A (or click), then the key you want.
 nl: Druk op A (of klik) en dan op de toets die je wilt.
 en: Esc: keeps the old one.
-nl: Esc: houdt de oude.
+nl: Esc: laat de oude staan.
 en: Delete: puts the default back.
 nl: Delete: zet de standaard terug.
 en: Y saves.
@@ -1637,11 +1637,11 @@ nl: Stereo
 en: Report a problem
 nl: Probleem melden
 en: Keeps the picture of this moment and what kind of problem it is (and a few words typed on the keyboard if you like).
-nl: Bewaart de afbeelding van dit moment en wat voor probleem het is (en een paar woorden via het toetsenbord, als je wilt).
+nl: Bewaart een screenshot van dit moment en wat voor probleem het is (en een paar woorden die je op het toetsenbord typt, als je wilt).
 en: in the game keeps the picture of that very moment, without this menu. Your next report takes the last three along.
-nl: in het spel bewaart de afbeelding van precies dat moment, zonder dit menu. Je volgende melding neemt de laatste drie mee.
+nl: in het spel bewaart een screenshot van precies dat moment, zonder dit menu. Je volgende melding neemt de laatste drie mee.
 en: It puts a report file (this game's settings and logs) and the pictures on your desktop. Nothing is sent by itself: attach them to your Discord post or GitHub issue.
-nl: Dit zet een meldingsbestand (instellingen en logs van dit spel) en de afbeeldingen op je bureaublad. Er wordt niets vanzelf verstuurd: voeg ze toe aan je Discord-bericht of GitHub-issue.
+nl: Dit zet een meldingsbestand (instellingen en logs van dit spel) en de screenshots op je bureaublad. Er wordt niets vanzelf verstuurd: voeg ze toe aan je Discord-bericht of GitHub-issue.
 en: Quit the game
 nl: Spel afsluiten
 en: Closes the game, like the X of its window. What the game saved stays saved.
@@ -1661,7 +1661,7 @@ nl: Deze keer heeft het spel het eenvoudige beeld. Start het spel opnieuw met je
 en: Is the picture still wrong here? Then report it from here.
 nl: Klopt het beeld hier nog steeds niet? Meld het dan vanaf hier.
 en: Try the plain picture
-nl: Probeer het eenvoudige beeld
+nl: Eenvoudig beeld proberen
 en: For a picture that looks wrong. Restarts the game once without everything that makes it look better than on the Xbox 360. Go back to the place: does it look right there?
 nl: Voor een beeld dat er verkeerd uitziet. Start het spel één keer opnieuw zonder alles wat het mooier maakt dan op de Xbox 360. Ga terug naar de plek: ziet het er daar goed uit?
 en: Write that into your report, it tells me where to look. Your settings stay as they are, and the next start is as usual.
@@ -1787,7 +1787,7 @@ nl: Origineel: zoals op de Xbox 360, een beetje zacht.
 en: Full: sharper at every step of "Resolution".
 nl: Volledig: scherper bij elke stap van "Resolutie".
 en: Full costs about 12 % of the frame rate at 2x, and up to a third on graphics inside the processor. It doesn't work with Vulkan (the picture is then Original), New Vulkan can do it.
-nl: Volledig kost ongeveer 12 % van de framerate bij 2x, en tot een derde als de graphics in de processor zitten. Werkt niet met Vulkan (het beeld is dan Origineel), wel met Nieuw Vulkan.
+nl: Volledig kost ongeveer 12 % van de framerate bij 2x, en tot een derde met een grafische chip in de processor. Werkt niet met Vulkan (het beeld is dan Origineel), wel met Nieuw Vulkan.
 en: Low (1024x576)
 nl: Laag (1024x576)
 en: Original (1120x704)
@@ -1797,7 +1797,7 @@ nl: Volledig (720p)
 en: Sharpening
 nl: Verscherping
 en: Makes the finished picture crisper.
-nl: Maakt het kant-en-klare beeld scherper.
+nl: Maakt het uiteindelijke beeld scherper.
 en: Off: a softer picture.
 nl: Uit: een zachter beeld.
 en: On: sharper.
@@ -2059,7 +2059,7 @@ nl: Figuren uit latere spellen
 en: Also shows the tabs of later games, with figures of the Skylanders this game knows.
 nl: Toont ook de tabbladen van latere spellen, met figuren van de Skylanders die dit spel kent.
 en: The game plays them as its own.
-nl: Het spel speelt ze als zijn eigen.
+nl: Het spel behandelt ze als zijn eigen figuren.
 en: Off: a Skylander's card has the versions up to this game, and a later one only if you have a figure file for it.
 nl: Uit: de kaart van een Skylander heeft de versies tot en met dit spel, en een latere alleen als je er een figuurbestand van hebt.
 en: Button overview
@@ -2125,9 +2125,9 @@ nl: Elke treffer van je Skylanders is een voltreffer.
 en: Elemental power everywhere
 nl: Elementkracht overal
 en: Your Skylanders get their element's bonus in every area, as if each area were theirs.
-nl: Je Skylanders krijgen de bonus van hun element in elk gebied, alsof elk gebied het hunne is.
+nl: Je Skylanders krijgen de bonus van hun element in elk gebied, alsof het overal hun eigen gebied is.
 en: Unused voice lines
-nl: Ongebruikte stemregels
+nl: Ongebruikte stemopnamen
 en: Gill Grunt's hose starts with an animation, a valve sound and a voice line that are in the game's files but never used. Takes effect from the next level on.
 nl: De slang van Gill Grunt begint met een animatie, een ventielgeluid en een zin die in de bestanden van het spel zitten, maar nooit worden gebruikt. Geldt vanaf het volgende level.
 en: Advanced
@@ -2137,7 +2137,7 @@ nl: Alle instellingen (voor ontwikkelaars)
 en: The full list of every setting there is, made for developers (F11). Its "Save to config" button rewrites the whole settings file and drops the comments in it; this menu saves only what you change.
 nl: De volledige lijst van alle instellingen die er zijn, gemaakt voor ontwikkelaars (F11). De knop "Save to config" daar herschrijft het hele instellingenbestand en gooit de opmerkingen erin weg; dit menu slaat alleen op wat jij verandert.
 en: Full costs about 5 % of the frame rate at 2x, and up to a third on graphics inside the processor. It doesn't work with Vulkan (the picture is then Original), New Vulkan can do it.
-nl: Volledig kost ongeveer 5 % van de framerate bij 2x, en tot een derde als de graphics in de processor zitten. Werkt niet met Vulkan (het beeld is dan Origineel), wel met Nieuw Vulkan.
+nl: Volledig kost ongeveer 5 % van de framerate bij 2x, en tot een derde met een grafische chip in de processor. Werkt niet met Vulkan (het beeld is dan Origineel), wel met Nieuw Vulkan.
 en: Low (960x544)
 nl: Laag (960x544)
 en: Original (1000x600)
@@ -2197,7 +2197,7 @@ nl: Je opslagbestand blijft zoals het is: als dit uitstaat, zit Nachtmerrie weer
 en: Your Skylanders don't lose health when they get hit.
 nl: Je Skylanders verliezen geen gezondheid als ze worden geraakt.
 en: Full costs about a fifth of the frame rate at 2x, and up to a third on graphics inside the processor. It doesn't work with Vulkan (the picture is then Original), New Vulkan can do it.
-nl: Volledig kost ongeveer een vijfde van de framerate bij 2x, en tot een derde als de graphics in de processor zitten. Werkt niet met Vulkan (het beeld is dan Origineel), wel met Nieuw Vulkan.
+nl: Volledig kost ongeveer een vijfde van de framerate bij 2x, en tot een derde met een grafische chip in de processor. Werkt niet met Vulkan (het beeld is dan Origineel), wel met Nieuw Vulkan.
 en: Original (1040x620)
 nl: Origineel (1040x620)
 en: Crisp edges
@@ -2221,7 +2221,7 @@ nl: Origineel: zoals op de console, laat 30 FPS vloeiender ogen.
 en: Reduced
 nl: Verminderd
 en: On (experimental): health bars and menus keep their normal shape, at the edges of the picture. In the pause menu a strip at the right stays bright.
-nl: Aan (experimenteel): gezondheidsbalken en menu's houden hun normale vorm, aan de randen van het beeld. In het pauzemenu blijft rechts een strook licht.
+nl: Aan (experimenteel): gezondheidsbalken en menu's houden hun normale vorm, aan de randen van het beeld. In het pauzemenu wordt rechts een strook niet donker.
 en: Text and voices, in the languages your disc has.
 nl: Tekst en stemmen, in de talen van je disc.
 en: Automatic: the language of Windows if the disc has it, else English.
@@ -2263,7 +2263,7 @@ nl: Uit: stil.
 en: PC speakers
 nl: Pc-speakers
 en: Portal speaker volume
-nl: Volume van de portal
+nl: Volume portalspeaker
 en: How loud the portal speaker plays: on the PC's speakers, and on a real PS3/Wii U portal's own speaker (lower it if the portal's sound distorts).
 nl: Hoe hard de portalspeaker klinkt: via de speakers van de pc, en via de speaker van een echte PS3/Wii U-portal (zet hem zachter als het geluid van de portal vervormt).
 en: Show who talks
@@ -2271,13 +2271,13 @@ nl: Tonen wie er praat
 en: While a trapped villain talks through the PC's speakers, its picture shows at the bottom left with a ring that pulses to its voice.
 nl: Terwijl een gevangen schurk via de speakers van de pc praat, staat linksonder zijn afbeelding met een ring die op zijn stem meebeweegt.
 en: Trap light
-nl: Vallicht
+nl: Licht van de val
 en: The trap light of a real Trap Team portal (Automatic mode).
 nl: Het licht van de val op een echte Trap Team-portal (modus Automatisch).
 en: Xbox 360: on while your villain talks, as on an Xbox 360.
 nl: Xbox 360: aan terwijl je schurk praat, zoals op een Xbox 360.
 en: Wii U: fades in and out with its voice, and flashes when it is summoned, as on the Wii U and Xbox One.
-nl: Wii U: gaat met zijn stem aan en uit, en flitst als hij wordt opgeroepen, zoals op de Wii U en Xbox One.
+nl: Wii U: gaat aan en uit met de stem van de schurk, en flitst als je hem oproept, zoals op de Wii U en Xbox One.
 en: Xbox 360
 nl: Xbox 360
 en: Wii U

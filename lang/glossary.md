@@ -64,4 +64,6 @@ are "Aan" and "Uit". "gevallen" fits every name. A "poppetje" is the real toy, a
 it. A compound is one word ("zieljuwelenrun"), with a hyphen after a name or a short form ("Skylander-info", "HD-textures").
 Element names have a capital, as in the game ("Vuur-Skylander"); the other words here only at the start of a text.
 To set up (a disc, a game) is "klaarzetten", an achievement is a "prestatie", to delete is "wissen", a Skylander out of health for now
-is "uitgeschakeld". "alle zes de spellen", not "alle zes spellen".
+is "uitgeschakeld". "alle zes de spellen", not "alle zes spellen". A file the player deletes by hand is "verwijderen". The picture in a
+problem report is a "screenshot", one of the photo mode a "foto", any other picture file an "afbeelding". The third-person camera is the
+"volgcamera", a cutscene a "tussenfilmpje".
