@@ -829,7 +829,7 @@ it: Una ruota con un tasto tutto suo per ciò che sta accanto al tuo Skylander: 
 en: The game no longer sees the button you choose here. In SuperChargers and Imaginators RB is also the button to talk to somebody.
 it: Il gioco non vede più il tasto che scegli qui. In SuperChargers e Imaginators, RB serve anche per parlare con qualcuno.
 en: Swap wheel position
-it: Posizione della ruota di scambio
+it: Posizione della ruota
 en: Above your Skylander, or at your health bar. If the game doesn't say where your Skylander is, the health bar is used.
 it: Sopra il tuo Skylander o vicino alla barra dell'energia. Se il gioco non dice dove si trova il tuo Skylander, si usa la barra dell'energia.
 en: Above the Skylander
@@ -995,7 +995,7 @@ it: Acquistato
 en: Price: %u gold
 it: Prezzo: %u oro
 en: No upgrades bought yet
-it: Ancora nessun potenziamento acquistato
+it: Ancora nessun potenziamento
 en: MAX
 it: MAX
 en: No progress saved yet: the game writes it to the figure once you have played with it.
@@ -1879,7 +1879,7 @@ it: Il gioco riempie tutto lo schermo.
 en: Off: it runs in a window.
 it: No: resta in una finestra.
 en: Window size
-it: Dimensione della finestra
+it: Dimensioni finestra
 en: How large the window is when fullscreen is off.
 it: Quanto è grande la finestra quando lo schermo intero è disattivato.
 en: Automatic (recommended): in fullscreen the game takes the shape of your screen.
@@ -2267,7 +2267,7 @@ it: No: muto.
 en: PC speakers
 it: Altoparlanti del PC
 en: Portal speaker volume
-it: Volume dell'altoparlante del portale
+it: Volume del portale
 en: How loud the portal speaker plays: on the PC's speakers, and on a real PS3/Wii U portal's own speaker (lower it if the portal's sound distorts).
 it: Quanto è alto l'altoparlante del portale: sugli altoparlanti del PC, e sull'altoparlante di un vero portale PS3/Wii U (abbassalo se il suono del portale è distorto).
 en: Show who talks
