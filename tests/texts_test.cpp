@@ -89,7 +89,7 @@ int main() {
   CHECK(texts::LanguageOfMenus("auto", "italian", "polish") == "polish");      // a disc without English
   CHECK(texts::LanguageOfMenus("auto", "german", "german") == "german");
   CHECK(texts::LanguageOfMenus("auto", "spanish", "english") == "spanish");    // the disc's language
-  CHECK(texts::LanguageOfMenus("auto", "english", "spanish_latam") == "english");    // no texts for it
+  CHECK(texts::LanguageOfMenus("auto", "english", "japanese") == "english");   // no texts for it
   CHECK(texts::LanguageOfMenus("auto", "english", "finnish") == "finnish");
   CHECK(texts::LanguageOfMenus("auto", "english", "") == "english");
   CHECK(texts::LanguageOfMenus("english", "english", "polish") == "english");  // chosen by hand
