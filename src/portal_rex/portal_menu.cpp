@@ -3117,14 +3117,21 @@ ImTextureID LargeFace(const SkylanderInfo& sky, ImTextureID plain, float size) {
 std::string FigureName(const SkylanderInfo& sky) {
   // The game knows a chase twin only as its base figure (same id and variant); its own name is the catalog's.
   if (portal::IsChaseTwin(&sky)) return portal::DisplayName(sky.name);
+  // Swap Force's two Adventure Packs have a German name only on that game's own disc; SuperChargers and Imaginators
+  // showed the English one between the German others.
+  const char* german_pack = !menu_draw::GermanText() ? nullptr
+                            : sky.id == 3300         ? "Schafbruchinsel"
+                            : sky.id == 3301         ? "Turm der Zeit"
+                                                     : nullptr;
   FigureNameProvider provider;
   {
     std::lock_guard lock(g_provider_mutex);
     provider = g_name_provider;
   }
   if (provider) {
-    if (auto name = provider(sky.id, sky.variant)) return *name;
+    if (auto name = provider(sky.id, sky.variant); name && !(german_pack && *name == sky.name)) return *name;
   }
+  if (german_pack) return german_pack;
   return portal::DisplayName(sky.name);
 }
 
