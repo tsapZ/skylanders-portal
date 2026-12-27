@@ -271,7 +271,11 @@ void AutoOpenPortalMenuForCompanion(uint32_t user, portal::Element element);
 // numbers them; 0: any): the vehicles' tab opens on that terrain's row, on its first card of
 // `element` if one is asked for too (an elemental gate), e.g. at SuperChargers' "place a land
 // vehicle" or its "wrong vehicle type" screen. Callable from any thread.
+// When each player has their own (a race), the first one without a vehicle gets it instead of `user`.
 void AutoOpenPortalMenuForVehicle(uint32_t user, int terrain, portal::Element element);
+// While the game still asks: opens the menu for the next player without a vehicle, once the one asked before has theirs.
+// Does nothing while a menu is open. Callable from any thread, any number of times.
+void AskNextPlayerForVehicle(int terrain, portal::Element element);
 // The same request from its first moment, before its element or terrain is known (Trap Team's comes up to 1.2 s after
 // it): opens nothing yet, but a menu the player opens meanwhile leaves the Skylander on, presses nothing (the menu's
 // pause, PauseGameWhileMenuOpen, is Start and then B) and puts the chosen figure on at once instead of waiting up to

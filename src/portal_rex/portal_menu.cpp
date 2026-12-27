@@ -4085,12 +4085,13 @@ void PutExtraFigure(int& slot, uint32_t user, const std::optional<std::filesyste
   const int old_slot = slot;
   if (slot >= 0 && software->HasFigure(slot)) RemoveFigureFromSlot(slot);
   slot = -1;
+  std::vector<int> left{old_slot};
   for (int* other : VehiclesBeside(slot)) {
     if (software->HasFigure(*other)) RemoveFigureFromSlot(*other);
-    *other = -1;
+    left.push_back(std::exchange(*other, -1));
   }
   if (!path) return;
-  const int free = FreeSlot(user, {}, {old_slot});
+  const int free = FreeSlot(user, {}, left);
   if (free >= 0 && PlaceFigureFromFile(free, *path)) slot = free;
   REXLOG_INFO("Portal menu: {} {} slot {}", portal::FigureLogName(*path),
               slot >= 0 ? "placed in" : "could not be placed in", free);
@@ -4103,6 +4104,47 @@ void SetExtraFigure(int& slot, uint32_t user, const std::optional<std::filesyste
   for (const int* other : VehiclesBeside(slot)) before.push_back(*other);
   AfterSave(before, "the figure before it",
             [&slot, user, path] { PutExtraFigure(slot, user, path); });
+}
+
+// One vehicle for all: the first one on is everybody's, in the first place, also when player 1's was taken off and another
+// player's is left. True if there is one.
+bool FirstVehicleForAll() {
+  portal::SoftwarePortal* software = GetSoftwarePortal();
+  if (!software || GameCompanionKind() != CompanionKind::kVehicle || OwnVehicles()) return false;
+  for (uint32_t user = 0; user < g_vehicle_slots.size(); ++user) {
+    if (g_vehicle_slots[user] < 0 || !software->HasFigure(g_vehicle_slots[user])) continue;
+    if (user) {
+      std::swap(g_vehicle_slots[0], g_vehicle_slots[user]);
+      g_sidekick_user = user;
+    }
+    return true;
+  }
+  return false;
+}
+
+// The game went from its story to a race or back (SetOneVehicleForAll). To the story: player 1's vehicle stays for all, the
+// others' go off, else the game stops with "too many vehicles". To a race: the shared one is its picker's.
+void VehiclesFollowTheMode() {
+  if (GameCompanionKind() != CompanionKind::kVehicle) return;
+  if (OwnVehicles()) {
+    const uint32_t user = g_sidekick_user % uint32_t(g_vehicle_slots.size());
+    if (user && g_vehicle_slots[user] < 0) std::swap(g_vehicle_slots[0], g_vehicle_slots[user]);
+    return;
+  }
+  if (g_vehicle_slots[0] >= 0) g_sidekick_user = 0;
+  if (!FirstVehicleForAll()) return;
+  std::vector<int> others;
+  for (const int* other : VehiclesBeside(g_vehicle_slots[0])) others.push_back(*other);
+  if (others.empty()) return;
+  REXLOG_INFO("Portal menu: back in the story, one vehicle stays for all players");
+  AfterSave(others, "the other players' vehicles", [] {
+    portal::SoftwarePortal* software = GetSoftwarePortal();
+    if (!software || OwnVehicles()) return;
+    for (int* other : VehiclesBeside(g_vehicle_slots[0])) {
+      if (software->HasFigure(*other)) RemoveFigureFromSlot(*other);
+      *other = -1;
+    }
+  });
 }
 
 void SetPortalItem(uint32_t user, const std::optional<std::filesystem::path>& path) {
@@ -11147,6 +11189,7 @@ class PortalCheckDialog final : public rex::ui::ImGuiDialog {
       }
       REXLOG_INFO("Portal check: took off {}", EntryName(e, true));
     }
+    FirstVehicleForAll();
     Close();
   }
 
@@ -11429,6 +11472,7 @@ class PortalOverviewDialog final : public rex::ui::ImGuiDialog {
         slots.erase(std::remove(slots.begin(), slots.end(), slot), slots.end());
       }
     }
+    FirstVehicleForAll();
     const std::string name = EntryName(e);
     REXLOG_INFO("Portal overview: took off {}", EntryName(e, true));
     char text[160];
@@ -11968,6 +12012,20 @@ bool PlayerHasFreshSkylander(uint32_t user) {
   return false;
 }
 
+// The first player with a Skylander on and no vehicle, when each has their own (a race); nobody when all have one.
+std::optional<uint32_t> PlayerWithoutVehicle() {
+  portal::SoftwarePortal* software = GetSoftwarePortal();
+  if (!software || !OwnVehicles()) return std::nullopt;
+  for (uint32_t user = 0; user < g_vehicle_slots.size(); ++user) {
+    const int slot = g_vehicle_slots[user];
+    if ((slot < 0 || !software->HasFigure(slot)) && PlayerHasFreshSkylander(user)) return user;
+  }
+  return std::nullopt;
+}
+
+// Whom the menu was opened for at the game's last request for a vehicle. UI thread only.
+uint32_t g_asked_for_vehicle = 0;
+
 // How long the game must keep asking although the player's Skylander is on the portal.
 constexpr auto kAutoOpenWithFigureDelay = std::chrono::milliseconds(1500);
 
@@ -12039,10 +12097,35 @@ void AutoOpenPortalMenuForVehicle(uint32_t user, int terrain, portal::Element el
     g_companion_request = element;
     g_companion_terrain = terrain == 1 ? "vehicle:land" : terrain == 2 ? "vehicle:sky" : terrain == 3 ? "vehicle:sea" : "";
   }
-  AutoOpenPortalMenu(user);
+  if (!g_app_context) return;
+  g_app_context->CallInUIThread([user] {
+    // Always player 1's until 2026-12-27: in a race of two the pick for player 2 took player 1's vehicle off.
+    g_asked_for_vehicle = PlayerWithoutVehicle().value_or(user);
+    AutoOpenPortalMenu(g_asked_for_vehicle);
+  });
 }
 
-void SetOneVehicleForAll(bool one) { g_one_vehicle.store(one); }
+void AskNextPlayerForVehicle(int terrain, portal::Element element) {
+  if (!g_app_context) return;
+  g_app_context->CallInUIThread([terrain, element] {
+    if (g_menu) return;
+    const auto next = PlayerWithoutVehicle();
+    // The same player again: closed the menu without one, or their vehicle is still on its way.
+    if (!next || *next == g_asked_for_vehicle) return;
+    REXLOG_INFO("Portal menu: player {} still needs a vehicle", PlayerIndexOfUser(*next) + 1);
+    AutoOpenPortalMenuForVehicle(*next, terrain, element);
+  });
+}
+
+void SetOneVehicleForAll(bool one) {
+  if (!g_app_context) {
+    g_one_vehicle.store(one);
+    return;
+  }
+  g_app_context->CallInUIThread([one] {
+    if (g_one_vehicle.exchange(one) != one) VehiclesFollowTheMode();
+  });
+}
 
 void PlayerSkylanderTired(uint32_t user, std::chrono::milliseconds on_for) {
   if (!g_app_context || user >= rex::input::kMaxGuestUsers) return;
