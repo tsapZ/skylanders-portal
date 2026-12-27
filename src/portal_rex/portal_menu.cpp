@@ -61,6 +61,7 @@
 #include "portal/late_news.h"
 #include "portal/menu_favourites.h"
 #include "portal/older_hint.h"
+#include "portal/own_beside_toy.h"
 #include "portal/software/software_portal.h"
 #include "portal/swap_wheel.h"
 #include "portal/toast_text.h"
@@ -287,6 +288,7 @@ enum class Text {
   kRealSkylander,
   kRealOtherHalf,
   kPillRealPortal,
+  kRealToy,
   kAdventurePack,
   kAdventurePackInfo,
   kCheckTitleToys,
@@ -497,6 +499,7 @@ constexpr const char* kEnglish[] = {
     "%s is on the real portal: lift it off there first.",
     "%s stays on the real portal: only %s goes on next to it.",
     "Real portal",
+    "real toy",
     "Adventure pack",
     "Opens a level of its own when it comes onto the portal.",
     "Too many toys on the portal",
@@ -715,6 +718,7 @@ constexpr const char* kGerman[] = {
     "%s steht auf dem echten Portal: Nimm die Figur dort zuerst runter.",
     "%s bleibt auf dem echten Portal: Nur %s kommt dazu.",
     "Echtes Portal",
+    "echte Figur",
     "Abenteuer-Paket",
     "\xC3\x96"
     "ffnet ein eigenes Level, wenn es aufs Portal kommt.",
@@ -1661,6 +1665,44 @@ const SkylanderInfo* CrystalEntry(const SkylanderInfo* sky, uint32_t uid) {
   return other->second;
 }
 
+// The copy of a real toy beside the player's own figure of the same kind (own_beside_toy.h, Core of Light #342): an entry
+// of its own, one per figure for all the toys of it, a version on the same card. The own file keeps the catalog's. Made
+// once and kept for the menu's life, as the split ones; made on the UI thread, read on any, with g_file_skies_mutex.
+std::unordered_map<const SkylanderInfo*, const SkylanderInfo*> g_toy_entries;  // the figure's entry -> its toy's
+std::unordered_map<const SkylanderInfo*, const SkylanderInfo*> g_toy_bases;    // and back
+
+const SkylanderInfo* ToyEntry(const SkylanderInfo& sky) {
+  std::lock_guard lock(g_file_skies_mutex);
+  auto [made, is_new] = g_toy_entries.try_emplace(&sky, nullptr);
+  if (is_new) {
+    made->second = &g_split_entries.emplace_back(sky);
+    g_split_set.insert(made->second);
+    g_toy_bases.emplace(made->second, &sky);
+  }
+  return made->second;
+}
+// The figure whose toy's entry this is; nullptr for every other entry.
+const SkylanderInfo* ToyBase(const SkylanderInfo* sky) {
+  std::lock_guard lock(g_file_skies_mutex);
+  const auto it = g_toy_bases.find(sky);
+  return it == g_toy_bases.end() ? nullptr : it->second;
+}
+// For the log, behind the figure's name.
+const char* ToyLogNote(const SkylanderInfo* sky) { return ToyBase(sky) ? " (the real toy's copy)" : ""; }
+// For the screen: "Spyro (real toy)", "Spyro (Series 2, real toy)".
+std::string WithToyNote(std::string name, const SkylanderInfo& sky) {
+  if (!ToyBase(&sky)) return name;
+  if (!name.ends_with(')')) return name + " (" + T(Text::kRealToy) + ")";
+  name.pop_back();
+  return name + ", " + T(Text::kRealToy) + ")";
+}
+
+// A Swapper's own bottom, from the player's file or the toy's, not another Swapper's.
+bool IsOwnBottom(const SkylanderInfo& top, const SkylanderInfo* bottom) {
+  const SkylanderInfo* own = portal::SwapperPartner(top);
+  return own && bottom && Key(*own) == Key(*bottom);
+}
+
 // The entry of a co-op guest's figure: the catalog's, but one of its own for the second and further files of one kind (each
 // is a figure with its own progress) and for every creation crystal (the catalog's entry stands for the host's, with its
 // name and picture). Kept for the menu's life, as the other split entries. UI thread.
@@ -1709,6 +1751,14 @@ const SkylanderInfo* SkyOfFile(const portal::FigureData& data,
   if (!sky || sky->category != "Creation Crystals") return sky;
   return CrystalEntry(sky, portal::RealPortalBridge::UidOf(data));
 }
+
+// Items and sidekicks keep nothing on the figure (the details view's small panel, no backups).
+bool HoldsNoProgress(const SkylanderInfo* sky) {
+  return IsItem(sky) || (IsCompanion(sky) && GameCompanionKind() == CompanionKind::kSidekick);
+}
+// Whether an own file of it and a real toy's copy are two versions. Not where nothing is on the figure to choose between,
+// and a creation crystal is told apart by its number already (Library::SplitToys).
+bool KeepsSidesApart(const SkylanderInfo& sky) { return !HoldsNoProgress(&sky) && sky.category != "Creation Crystals"; }
 
 // The figures the menu shows, as characters, versions and tabs: those of this PC's folder, or a co-op guest's own ones from
 // the list and the data their side sent (SetGuest).
@@ -1779,14 +1829,21 @@ class Library {
     // that entry's card.
     std::unordered_map<const SkylanderInfo*, const SkylanderInfo*> split_from;
     std::unordered_map<const SkylanderInfo*, size_t> item_cards;
+    const auto add_toy = [&](const SkylanderInfo* sky) {
+      if (auto it = beside_.find(sky); it != beside_.end()) entries.push_back(it->second);
+    };
     for (const SkylanderInfo& sky : portal::AllSkylanders()) {
       entries.push_back(&sky);
+      add_toy(&sky);
       if (auto it = splits_.find(&sky); it != splits_.end()) {
         entries.insert(entries.end(), it->second.begin(), it->second.end());
         for (const SkylanderInfo* split : it->second) split_from.emplace(split, &sky);
       }
       if (auto it = twins.find(&sky); it != twins.end()) {
-        entries.insert(entries.end(), it->second.begin(), it->second.end());
+        for (const SkylanderInfo* twin : it->second) {
+          entries.push_back(twin);
+          add_toy(twin);
+        }
       }
     }
     for (const SkylanderInfo* entry : entries) {
@@ -1851,6 +1908,10 @@ class Library {
       Version version{&sky, nullptr};
       if (!guest && portal::GetSwapperHalf(sky) == SwapperHalf::kTop) {
         version.bottom = portal::SwapperPartner(sky);
+        // The toy's top with the toy's bottom, if that has an entry of its own.
+        if (SideOf(&sky) == portal::FileSide::kToy) {
+          if (auto it = beside_.find(version.bottom); it != beside_.end()) version.bottom = it->second;
+        }
       }
       // A Nuzlocke run draws from everyone the menu can put on, and whoever is in it is listed, also with "only my
       // figures": a Skylander out of a pack without a file of it was in the run and nowhere to be found.
@@ -1873,6 +1934,12 @@ class Library {
         characters_.push_back(std::move(character));
       }
       characters_[it->second].versions.push_back(version);
+      // Only the bottom is there twice: the same top with the toy's.
+      if (version.bottom && SideOf(version.sky) == portal::FileSide::kOnly) {
+        if (auto toy = beside_.find(version.bottom); toy != beside_.end()) {
+          characters_[it->second].versions.push_back({version.sky, toy->second});
+        }
+      }
     }
 
     // Whoever is in a Nuzlocke run came in with every version above. "Only my figures" goes for them too: a player read
@@ -2469,6 +2536,13 @@ class Library {
     return it == owned_.end() ? nullptr : &it->second;
   }
 
+  // Whether this entry is the player's own file, the copy of a real toy beside it (SplitToys), or the only one.
+  portal::FileSide SideOf(const SkylanderInfo* sky) const {
+    if (beside_.contains(sky)) return portal::FileSide::kOwn;
+    const auto base = beside_.find(ToyBase(sky));
+    return base != beside_.end() && base->second == sky ? portal::FileSide::kToy : portal::FileSide::kOnly;
+  }
+
   // The player's trap file, of any shape of the villain's element, that holds `villain`: the one played last, or
   // nullptr (Core of Light discussion #79: the villain list places the player's own catch, as the game left it). By
   // the file's own id (the trap ids 210-220 are only traps'), so a shape the catalog doesn't know counts too (review).
@@ -2504,7 +2578,8 @@ class Library {
   // For a toy that has others of its kind (SplitToys): its file's name, to tell them apart
   // ("Fire Acorn 1"); empty for every other figure. The same for two files of one kind in a guest's list.
   std::string SplitNote(const SkylanderInfo* sky) const {
-    if (!sky || !(g_split_set.contains(sky) || splits_.contains(sky))) return {};
+    // A real toy's copy beside the own file has its note already (ShownName).
+    if (!sky || ToyBase(sky) || !(g_split_set.contains(sky) || splits_.contains(sky))) return {};
     const OwnedFigure* owned = Owned(sky);
     if (owned && owned->guest) return owned->guest->name;
     return owned ? PathUtf8(owned->path.stem()) : std::string();
@@ -2612,6 +2687,7 @@ class Library {
   void ScanGuest() {
     std::vector<OwnedFigure> all;
     splits_.clear();
+    beside_.clear();
     for (const portal::GuestLibraryFigure& listed : portal::GuestLibraryOf(guest_list_)) {
       OwnedFigure figure;
       figure.id = listed.figure.id;
@@ -2774,6 +2850,24 @@ class Library {
       if (std::find(split.begin(), split.end(), figure->sky) == split.end()) split.push_back(figure->sky);
       file_skies[PathUtf8(figure->path.lexically_normal())] = figure->sky;
     }
+    // Where there is a file of the player's own and the copy of a real toy of the same figure, the copy is an entry of its
+    // own: the one played last stood for both, so after the toy had been on the portal the own one was nowhere to be
+    // found (Core of Light #342).
+    beside_.clear();
+    std::vector<portal::SideFile> files;
+    for (const OwnedFigure& figure : storage_) {
+      const bool apart = figure.sky && KeepsSidesApart(*figure.sky);
+      files.push_back({apart ? figure.sky : nullptr, portal::IsToyCopy(figure.path, figure.uid, FiguresDir())});
+    }
+    const std::vector<portal::FileSide> sides = portal::SidesOf(files);
+    for (size_t i = 0; i < storage_.size(); ++i) {
+      if (sides[i] != portal::FileSide::kToy) continue;
+      OwnedFigure& figure = storage_[i];
+      const SkylanderInfo* toy = ToyEntry(*figure.sky);
+      beside_[figure.sky] = toy;
+      figure.sky = toy;
+      file_skies[PathUtf8(figure.path.lexically_normal())] = toy;
+    }
     std::lock_guard lock(g_file_skies_mutex);
     g_file_skies = std::move(file_skies);
     g_own_crystals.clear();
@@ -2794,6 +2888,8 @@ class Library {
   std::unordered_map<const SkylanderInfo*, OwnedFigure> split_owned_;  // the split-off toys' files
   // The toys split off each catalog entry in this scan, in file order (SplitToys).
   std::unordered_map<const SkylanderInfo*, std::vector<const SkylanderInfo*>> splits_;
+  // The figures with an own file and a real toy's copy in this scan -> the copy's entry (SplitToys).
+  std::unordered_map<const SkylanderInfo*, const SkylanderInfo*> beside_;
   std::unordered_map<std::string, const OwnedFigure*> by_path_;
   std::vector<Character> characters_;
   std::vector<Tab> tabs_;
@@ -3118,7 +3214,7 @@ ImTextureID LargeFace(const SkylanderInfo& sky, ImTextureID plain, float size) {
 // The name the game shows for the figure in its language, else the catalog's.
 std::string FigureName(const SkylanderInfo& sky) {
   // The game knows a chase twin only as its base figure (same id and variant); its own name is the catalog's.
-  if (portal::IsChaseTwin(&sky)) return portal::DisplayName(sky.name);
+  if (portal::IsChaseTwin(&sky) || portal::IsChaseTwin(ToyBase(&sky))) return portal::DisplayName(sky.name);
   // Swap Force's two Adventure Packs have a German name only on that game's own disc; SuperChargers and Imaginators
   // showed the English one between the German others.
   const char* german_pack = !menu_draw::GermanText() ? nullptr
@@ -4432,7 +4528,7 @@ struct Choice {
 std::string ComboName(const std::vector<const SkylanderInfo*>& figures) {
   if (figures.empty()) return {};
   if (figures.size() == 2) {
-    if (portal::SwapperPartner(*figures[0]) == figures[1]) {
+    if (IsOwnBottom(*figures[0], figures[1])) {
       return portal::DisplayName(portal::SwapperBaseName(*figures[0]));
     }
     const std::string top(portal::CharacterName(*figures[0]));
@@ -4447,13 +4543,15 @@ std::string ComboName(const std::vector<const SkylanderInfo*>& figures) {
 }
 
 // The same for the screen: a creation crystal goes by its Imaginator's own name, as on its card (under the portal stood the
-// catalog's "Fire Knight 0", auraoflucario991 on Discord, 2026-12-22). Not for the log (g_imaginator_names).
+// catalog's "Fire Knight 0", auraoflucario991 on Discord, 2026-12-22). Not for the log (g_imaginator_names). And a real
+// toy's copy beside the player's own figure says so.
 std::string ShownName(const SkylanderInfo& sky) {
   const auto it = g_imaginator_names.find(&sky);
-  return it == g_imaginator_names.end() ? FigureName(sky) : it->second;
+  return it == g_imaginator_names.end() ? WithToyNote(FigureName(sky), sky) : it->second;
 }
 std::string ShownComboName(const std::vector<const SkylanderInfo*>& figures) {
-  return figures.size() == 1 ? ShownName(*figures[0]) : ComboName(figures);
+  if (figures.size() == 1) return ShownName(*figures[0]);
+  return figures.empty() ? std::string() : WithToyNote(ComboName(figures), *figures[0]);  // a Swapper's level is its top's
 }
 
 // A small rounded label; returns its width.
@@ -5299,6 +5397,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // creation crystals (no normal one among them), the one played last. A file never played counts by its place, not its date: with a
   // folder of new figures the last one copied stood on the card, Dark Spyro for Spyro (auraoflucario991, 2026-12-22).
   // Without portal_menu_ask_version: OwnVersion.
+  // Of an own figure with a real toy's copy beside it the card stands for the one played last, as when only that one could
+  // be reached, until the player chose (portal_menu_ask_version = false keeps that, OwnVersion).
   const Version& ShownVersion(const Character& character) const {
     if (GoesOnAtOnce(character)) {
       if (const Version* own = OwnVersion(character)) return *own;
@@ -5329,13 +5429,32 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         }
       }
     }
-    if (best) return *best;
+    if (best) return LastPlayedSide(character, *best);
     if (first) return *first;
     // The tab's own game has none left: a version from another game.
     for (const Version& v : character.versions) {
       if (!all_taken && !TakenBy(v)) return v;
     }
     return character.versions.front();
+  }
+
+  // This version from the player's own file or from the real toy's copy, whichever was played last; itself where there is
+  // only one of the two. A Swapper goes by its tops, or by its bottoms where the top is the same. Traps and vehicles by
+  // their files' times alone (MarkTrapPlayedLast).
+  const Version& LastPlayedSide(const Character& character, const Version& version) const {
+    const auto play = [&](const SkylanderInfo* sky) {
+      const OwnedFigure* owned = library_.Owned(sky);
+      if (!owned) return portal::SidePlay{};
+      return portal::SidePlay{character.sidekick || EverPlayed(*owned), int64_t(owned->mtime.time_since_epoch().count())};
+    };
+    const Version* last = &version;
+    for (const Version& other : character.versions) {
+      if (&other == &version || !SameVersion(other.sky, version.sky)) continue;
+      const bool tops = other.sky != version.sky;
+      if (library_.SideOf(tops ? other.sky : other.bottom) == portal::FileSide::kOnly) continue;
+      if (portal::PlayedLater(play(tops ? last->sky : last->bottom), play(tops ? other.sky : other.bottom))) last = &other;
+    }
+    return *last;
   }
 
   // Whether A puts the card's version on without asking. Not for what has no normal version (see ShownVersion), nor for
@@ -5361,7 +5480,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     VersionPlace place{SIZE_MAX, 0};
     for (const Version& v : character.versions) {
       if (!game.empty() && v.sky->game != game) continue;
-      if (v.sky == sky) place.at = place.count;
+      if (v.sky == sky && place.at == SIZE_MAX) place.at = place.count;
       ++place.count;
     }
     place.at = std::min(place.at, place.count);
@@ -5378,6 +5497,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     return free > 1;
   }
+
+  // What is kept of a chosen version: its name, and which of the two files where there are both.
+  std::string PickedNameOf(const SkylanderInfo& sky) const { return portal::PickedName(sky.name, library_.SideOf(&sky)); }
 
   // The name a card's version is kept under. One per tab where each tab counts its own versions.
   std::string VersionKey(const Character& character) const {
@@ -5397,8 +5519,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     for (size_t i = 1; i < versions.size(); ++i) {
       const Version& v = versions[(from + i) % versions.size()];
       if ((!game.empty() && v.sky->game != game) || TakenBy(v)) continue;
-      library_.PickVersion(user_, VersionKey(*character), v.sky->name);
-      REXLOG_INFO("Portal menu: player {}: the card shows {}", player_ + 1, v.sky->name);
+      library_.PickVersion(user_, VersionKey(*character), PickedNameOf(*v.sky));
+      REXLOG_INFO("Portal menu: player {}: the card shows {}{}", player_ + 1, v.sky->name, ToyLogNote(v.sky));
       return;
     }
   }
@@ -5412,11 +5534,14 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const std::string& game = CurrentTab().game;
     const Version* highest = nullptr;
     const Version* any = nullptr;
+    const Version* undecided = nullptr;  // chosen before there was an own file and a toy's copy of it
     bool own_game = false;
     int series = 1;
     for (const Version& v : character.versions) {
       if ((!only.empty() && v.sky->game != only) || TakenBy(v)) continue;
-      if (!picked.empty() && v.sky->name == picked) return &v;
+      const portal::PickFit fits = portal::FitsPick(picked, v.sky->name, library_.SideOf(v.sky));
+      if (fits == portal::PickFit::kExact) return &v;
+      if (fits == portal::PickFit::kVersion && !undecided) undecided = &v;
       if (!library_.Owned(v.sky)) continue;
       if (!any) any = &v;
       own_game |= game.empty() || v.sky->game == game;
@@ -5425,7 +5550,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         highest = &v;
       }
     }
-    return highest ? highest : own_game ? nullptr : any;
+    const Version* stands = undecided ? undecided : highest ? highest : own_game ? nullptr : any;
+    return stands ? &LastPlayedSide(character, *stands) : nullptr;
   }
 
   // "Version 2 of 4" for the figure information; empty with one version only, and for what isn't a card's version (a
@@ -5726,7 +5852,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       choices_ = on_portal ? std::vector<Choice>{} : ChoicesFor(*character);
       if (choices_.size() > 1) {
         choosing_companion_ = true;
-        choice_ = 0;
+        choice_ = FirstChoice(*character);
         choice_scroll_ = 0;
         followed_choice_ = SIZE_MAX;  // follow the choice again
         choices_frame_ = ImGui::GetFrameCount();
@@ -5749,11 +5875,11 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     if (GoesOnAtOnce(*character)) {
       const SkylanderInfo* shown = ShownVersion(*character).sky;
-      const std::string key = VersionKey(*character);
+      const std::string key = VersionKey(*character), name = PickedNameOf(*shown);
       Confirm({shown});
       // The card stays on it, unless it was refused (out of health, the team is full).
-      if (state_ == State::kWaiting) library_.PickVersion(user_, key, shown->name);
-      if (state_ == State::kOlderHint) older_version_ = {key, std::string(shown->name)};
+      if (state_ == State::kWaiting) library_.PickVersion(user_, key, name);
+      if (state_ == State::kOlderHint) older_version_ = {key, name};
       return;
     }
     OpenVersions(*character);
@@ -5785,6 +5911,18 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                : TakenBy(choice.figures.front());
   }
 
+  // The line of choices_ the list opens on: the first, the normal version. With the player's own file and a real toy's
+  // copy of it, the one the card shows: A, A puts on what it always did.
+  size_t FirstChoice(const Character& character) const {
+    const SkylanderInfo* first = choices_.empty() || choices_[0].figures.empty() ? nullptr : choices_[0].figures.front();
+    if (!first || library_.SideOf(first) == portal::FileSide::kOnly) return 0;
+    const SkylanderInfo* shown = ShownVersion(character).sky;
+    if (!SameVersion(first, shown)) return 0;
+    const auto at = std::find_if(choices_.begin(), choices_.end(),
+                                 [&](const Choice& c) { return !c.figures.empty() && c.figures.front() == shown; });
+    return at == choices_.end() ? 0 : size_t(at - choices_.begin());
+  }
+
   // "Which version?", or the only one goes on.
   void OpenVersions(const Character& character) {
     choosing_companion_ = false;
@@ -5793,7 +5931,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       Confirm(choices_[0].figures);
       return;
     }
-    choice_ = 0;
+    choice_ = FirstChoice(character);
     if (library_.FromGuest()) {
       const SkylanderInfo* shown = ShownVersion(character).sky;
       const auto at = std::find_if(choices_.begin(), choices_.end(),
@@ -5838,6 +5976,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         for (const Version& v : c.versions) {
           if (!v.bottom) continue;
           const SkylanderInfo* sky = half == 0 ? v.sky : v.bottom;
+          // One half from the player's own file and a real toy's copy, the other only once.
+          if (std::ranges::find(tile.versions, sky) != tile.versions.end()) continue;
           // A tile starts on the version of this half played last.
           const OwnedFigure* owned = library_.Owned(sky);
           if (owned && (!latest || owned->mtime > latest->mtime)) {
@@ -6907,7 +7047,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         return;
       }
       std::optional<std::filesystem::path> path;
-      if (const OwnedFigure* owned = library_.Owned(&sidekick)) {
+      const OwnedFigure* owned = library_.Owned(&sidekick);
+      if (!owned) owned = library_.Owned(ToyBase(&sidekick));  // its file went away, the own one is left
+      if (owned) {
         path = owned->path;
       } else {
         path = CreateFigureFile(sidekick);
@@ -6928,7 +7070,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       }
       sidekick_path_ = path;
       if (sidekick.category == "Traps") MarkTrapPlayedLast(*path);
-      REXLOG_INFO("Portal menu: player {} brings companion {}", player_ + 1, sidekick.name);
+      REXLOG_INFO("Portal menu: player {} brings companion {}{}", player_ + 1, sidekick.name, ToyLogNote(&sidekick));
     }
     sidekick_change_ = true;
     if (GameWaitsForSkylander() && (sidekick_path_ || held_extra_)) {
@@ -7015,6 +7157,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       }
       if (!path && asks_ && !library_.Owned(sky)) return;  // its file went away meanwhile; nothing is made for a wish
       if (!path) {
+        // The real toy's copy or the own file went away since the list was built: what is left of the two, no new one.
+        if (const SkylanderInfo* base = ToyBase(sky); base && !library_.Owned(sky)) sky = base;
         // A toy known only by a file's name is never made: when its file went away after the list was built
         // (renamed or deleted outside the game), the base figure goes on instead (review).
         const auto name_twins = portal::FileNameTwins();
@@ -7157,8 +7301,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     // still on: off now, and the new one follows after the usual wait.
     if (stays_on_ && lifted_.empty()) TakeOff();
     state_ = State::kWaiting;
-    REXLOG_INFO("Portal menu: player {} places {}", player_ + 1,
-                figures.empty() ? std::string("?") : ComboName(figures));
+    REXLOG_INFO("Portal menu: player {} places {}{}", player_ + 1, figures.empty() ? std::string("?") : ComboName(figures),
+                figures.empty() ? "" : ToyLogNote(figures.front()));
   }
 
   // --- older Skylanders are weaker in this game (SetOlderSkylanderHint) ---
@@ -7922,7 +8066,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       if (tab.recent && i >= extras_.size()) {
         const RecentEntry& entry = library_.recent()[i - extras_.size()];
         DrawFace(dl, c, r, entry.figures[0], ElementOf(*entry.figures[0]), chosen);
-        if (entry.figures.size() == 2 && portal::SwapperPartner(*entry.figures[0]) != entry.figures[1]) {
+        if (entry.figures.size() == 2 && !IsOwnBottom(*entry.figures[0], entry.figures[1])) {
           const ImVec2 half{c.x + r * 0.62f, c.y + r * 0.62f};
           dl->AddCircleFilled(half, r * 0.46f + S(3), Rgba(12, 18, 44), 48);
           DrawFace(dl, half, r * 0.46f, entry.figures[1], ElementOf(*entry.figures[1]), false);
@@ -8033,7 +8177,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         dl->AddCircleFilled(face, big + S(6) * float(i), ImGui::ColorConvertFloat4ToU32({l.x, l.y, l.z, 0.05f}), 64);
       }
       DrawFace(dl, face, big, figures[0], element, false);
-      if (figures.size() == 2 && portal::SwapperPartner(*figures[0]) != figures[1]) {
+      if (figures.size() == 2 && !IsOwnBottom(*figures[0], figures[1])) {
         const ImVec2 half{face.x + big * 0.86f, face.y + big * 0.5f};
         dl->AddCircleFilled(half, big * 0.5f + S(4), Rgba(12, 18, 44), 64);
         DrawFace(dl, half, big * 0.5f, figures[1], ElementOf(*figures[1]), false);
@@ -8598,7 +8742,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const auto [p0, p1] =
         DrawTile(dl, a, b, element, selected, entry.figures[0], ShownComboName(entry.figures));
     // A swapper combination: the bottom's character small in the corner.
-    if (entry.figures.size() == 2 && portal::SwapperPartner(*entry.figures[0]) != entry.figures[1]) {
+    if (entry.figures.size() == 2 && !IsOwnBottom(*entry.figures[0], entry.figures[1])) {
       const float s = (p1.x - p0.x) * 0.42f;
       dl->AddRectFilled({p1.x - s - S(7), p1.y - s - S(7)}, {p1.x - S(3), p1.y - S(3)},
                         Rgba(10, 12, 30, 220), S(10));
@@ -8608,7 +8752,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     Pill(dl, {p0.x + S(6), p0.y + S(6)}, GameShortName(entry.figures[0]->game),
          Rgba(10, 12, 30, 200), kWhite);
     DrawElementBadge(dl, {p0.x + S(19), p1.y - S(19)}, S(15), element);
-    if (entry.figures.size() == 1 || portal::SwapperPartner(*entry.figures[0]) == entry.figures[1]) {
+    if (entry.figures.size() == 1 || IsOwnBottom(*entry.figures[0], entry.figures[1])) {
       // (a mixed swapper combination shows its bottom's picture in that corner instead)
       if (auto trait = TraitOf(entry.figures.back(), OwnedStats(entry.figures.back()))) {
         DrawTraitSymbol(dl, {p1.x - S(21), p1.y - S(21)}, S(16), *trait);
@@ -8775,7 +8919,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const float portal_bottom =
         DrawPortalOfPower(dl, {cx, portal_y}, pic * 1.5f,
                           item ? IM_COL32(120, 210, 255, 255) : ElementColor(element));
-    const bool combo = figures.size() == 2 && portal::SwapperPartner(*figures[0]) != figures[1];
+    const bool combo = figures.size() == 2 && !IsOwnBottom(*figures[0], figures[1]);
     if (combo) {
       const float s = pic * 0.58f;
       DrawFigurePicture(dl, {cx - s - S(5), y + pic - s - S(8)}, {cx - S(5), y + pic - S(8)},
@@ -8969,7 +9113,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       if (const BuildTile* tile = BuildTileAt(half)) {
         const float tx = a.x + S(6) + TextSize(BoldFont(), S(25), title).x + S(18);
         Label(dl, BoldFont(), S(25), {tx, y + S(6)}, focused ? kWhite : kDim,
-              portal::DisplayName(portal::SwapperBaseName(*tile->sky())));
+              WithToyNote(portal::DisplayName(portal::SwapperBaseName(*tile->sky())), *tile->sky()));
       }
       y += title_h;
       if (focused && grid.col < grid.columns.size()) {
@@ -9056,7 +9200,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       if (const BuildTile* tile = BuildTileAt(half)) {
         const float tx = x0 + TextSize(BoldFont(), S(23), title).x + S(18);
         Label(dl, BoldFont(), S(20), {tx, y + S(6)}, focused ? kWhite : kDim,
-              portal::DisplayName(portal::SwapperBaseName(*tile->sky())));
+              WithToyNote(portal::DisplayName(portal::SwapperBaseName(*tile->sky())), *tile->sky()));
       }
       y += label_h;
       for (size_t c = 0; c < grid.columns.size(); ++c) {
@@ -9135,11 +9279,6 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     return owned->guest ? owned->guest->name : PathUtf8(owned->path.filename());
   }
 
-  // Items and sidekicks keep nothing on the figure (the details view's small panel, no backups).
-  static bool KeepsNothing(const SkylanderInfo* sky) {
-    return IsItem(sky) || (IsCompanion(sky) && GameCompanionKind() == CompanionKind::kSidekick);
-  }
-
   // The details view, for one figure at a time (a swapper's halves with LB / RB): level, hat and
   // the other facts on the left, the upgrades as the game's upgrade screen shows them on the right,
   // with the one the cursor is on described below them.
@@ -9153,7 +9292,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const portal::FigureStats* stats = owned && owned->stats && !IsItem(sky) ? &*owned->stats : nullptr;
     // Items and sidekicks keep nothing on the figure: a smaller panel with what they do. Traps
     // (their villain) and vehicles (their mods) do, and get the usual one.
-    const bool simple = KeepsNothing(sky);
+    const bool simple = HoldsNoProgress(sky);
     const auto upgrades = !simple ? UpgradesFor(*sky) : nullptr;
 
     const float avail_w = area1.x - area0.x - S(24), avail_h = area1.y - area0.y - S(24);
@@ -9389,7 +9528,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       Label(dl, BoldFont(), size, {a.x, y}, colour, text, width * 0.92f);
       y += TextSize(BoldFont(), size, text, width * 0.92f).y + S(18);
     };
-    if (KeepsNothing(sky)) {
+    if (HoldsNoProgress(sky)) {
       paragraph(S(27), kWhite, T(IsAdventurePack(sky) ? Text::kAdventurePackInfo
                                  : IsItem(sky)          ? Text::kItemInfo
                                                         : Text::kSidekickInfo));
@@ -9557,7 +9696,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const std::vector<const SkylanderInfo*> figures = PreviewFigures();
     if (figures.empty()) return nullptr;
     const SkylanderInfo* sky = figures[std::min(detail_half_, figures.size() - 1)];
-    return KeepsNothing(sky) ? nullptr : library_.Owned(sky);
+    return HoldsNoProgress(sky) ? nullptr : library_.Owned(sky);
   }
 
   void OpenBackups() {
@@ -10445,10 +10584,32 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     const auto is_toy = [&](const std::filesystem::path& path) { return !toys_only || portal::IsRealToyFile(path, FiguresDir()); };
     // A swapper's bottom half goes with its own top: the one played last that nobody else has on.
     std::vector<const SkylanderInfo*> skies;
+    // An own figure and a real toy's copy of it, as in the menu's library (Library::SplitToys): asked of the files anew,
+    // the menu may not have been open yet.
+    std::vector<portal::SideFile> kinds;
+    for (const WheelRead::File& file : files) {
+      const SkylanderInfo* sky = SkyOfFile(file.data, file.path);
+      if (const SkylanderInfo* base = ToyBase(sky)) sky = base;
+      skies.push_back(sky);
+      const bool apart = sky && KeepsSidesApart(*sky) && is_toy(file.path);
+      kinds.push_back({apart ? sky : nullptr, portal::IsToyCopy(file.path, portal::RealPortalBridge::UidOf(file.data), FiguresDir())});
+    }
+    const std::vector<portal::FileSide> sides = portal::SidesOf(kinds);
+    std::unordered_map<std::string, const SkylanderInfo*> by_path;
+    for (size_t i = 0; i < files.size(); ++i) {
+      if (sides[i] == portal::FileSide::kToy) skies[i] = ToyEntry(*skies[i]);
+      by_path.emplace(PathUtf8(files[i].path.lexically_normal()), skies[i]);
+    }
+    // The first page was made before the files were read: the same names there.
+    for (Place& place : pages_.front().places) {
+      for (size_t i = 0; i < place.paths.size() && i < place.figures.size(); ++i) {
+        const auto it = by_path.find(PathUtf8(place.paths[i].lexically_normal()));
+        if (it != by_path.end() && it->second) place.figures[i] = it->second;
+      }
+    }
     std::map<const SkylanderInfo*, size_t> bottoms;
     for (size_t i = 0; i < files.size(); ++i) {
-      const SkylanderInfo* sky = SkyOfFile(files[i].data, files[i].path);
-      skies.push_back(sky);
+      const SkylanderInfo* sky = skies[i];
       if (!sky || portal::GetSwapperHalf(*sky) != SwapperHalf::kBottom || !is_toy(files[i].path)) continue;
       const auto [best, first] = bottoms.emplace(sky, i);
       const auto rank = [&](size_t at) { return std::make_pair(is_free(files[at].path), files[at].changed); };
@@ -10489,7 +10650,10 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
       } else {
         if (!is_toy(file.path)) continue;
         if (portal::GetSwapperHalf(*sky) == SwapperHalf::kTop) {
-          const auto bottom = bottoms.find(portal::SwapperPartner(*sky));
+          const SkylanderInfo* partner = portal::SwapperPartner(*sky);
+          // A real toy's top with a real toy's bottom, where the player has one of their own too.
+          auto bottom = kinds[i].toy && partner ? bottoms.find(ToyEntry(*partner)) : bottoms.end();
+          if (bottom == bottoms.end()) bottom = bottoms.find(partner);
           if (bottom == bottoms.end()) continue;  // half a Skylander
           const std::filesystem::path& other_half = files[bottom->second].path;
           place.paths.push_back(other_half);
@@ -10502,7 +10666,8 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
           figure.character = "crystal " + std::to_string(portal::RealPortalBridge::UidOf(file.data));
         } else {
           figure.character = portal::FavouriteName(*sky);
-          figure.picked = !ask_version && portal::PickedVersion(picked, figure.character) == sky->name;
+          figure.picked = !ask_version && portal::FitsPick(portal::PickedVersion(picked, figure.character), sky->name,
+                                                           sides[i]) != portal::PickFit::kNo;
         }
         figure.used = file.stats ? file.stats->play_seconds : 0;
         if (RunKeepsOff(user_, place.figures, file.stats ? &*file.stats : nullptr)) continue;
@@ -10572,7 +10737,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     }
     std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), NameOf(place).c_str());
     ShowToast(text);
-    REXLOG_INFO("Swap wheel: player {} puts on {}", PlayerIndexOfUser(user_) + 1, sky.name);
+    REXLOG_INFO("Swap wheel: player {} puts on {}{}", PlayerIndexOfUser(user_) + 1, sky.name, ToyLogNote(&sky));
     if (item) return ScheduleItemChange(user_, place.paths.front());
     if (sky.category == "Traps") MarkTrapPlayedLast(place.paths.front());
     ScheduleSidekickChange(user_, place.paths.front());
@@ -10601,8 +10766,8 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     }
     std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), NameOf(place).c_str());
     if (!AsksForToys(user_)) ShowToast(text);
-    REXLOG_INFO("Swap wheel: player {} takes place {} of page {} ({})", PlayerIndexOfUser(user_) + 1, *chosen_ + 1,
-                page_ + 1, ComboName(place.figures));
+    REXLOG_INFO("Swap wheel: player {} takes place {} of page {} ({}{})", PlayerIndexOfUser(user_) + 1, *chosen_ + 1,
+                page_ + 1, ComboName(place.figures), ToyLogNote(place.figures.front()));
     OpenMenu(device_, user_, false, false, place.paths, place.figures);
     Close();
   }
@@ -10925,7 +11090,7 @@ class SwapRowOverlay final : public rex::ui::ImGuiDialog {
       dl->AddCircleFilled({x, y}, r + S(3), Rgba(214, 206, 186), 32);
       dl->AddCircleFilled({x, y}, r, ElementColor(element, 0.8f, 255), 32);
       DrawFigurePicture(dl, {x - r, y - r}, {x + r, y + r}, place.top, r);
-      if (place.bottom && portal::SwapperPartner(*place.top) != place.bottom) {
+      if (place.bottom && !IsOwnBottom(*place.top, place.bottom)) {
         const float s = r * 0.45f;
         const ImVec2 q{x + r * 0.62f, y + r * 0.62f};
         dl->AddCircleFilled(q, s + S(2), Rgba(214, 206, 186), 24);

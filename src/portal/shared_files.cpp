@@ -21,6 +21,7 @@
 #include "portal/figure_catalog.h"
 #include "portal/figure_file.h"
 #include "portal/figure_wish.h"
+#include "portal/own_beside_toy.h"
 
 namespace skylanders::portal {
 
@@ -387,11 +388,7 @@ std::string SharedNotesText(const SharedNotes& notes) {
 bool IsSharedFile(const std::filesystem::path& file, const FigureData& data, const std::filesystem::path& figures_dir) {
   const std::string key = KeyOf(file, figures_dir);
   if (key.empty() || key.find('\n') != std::string::npos || !IsFigureFileName(file)) return false;
-  if (Lower(key.substr(0, key.find('/'))) == "real" || IsRealToyFile(file, figures_dir) || !IsWholeTag(data)) return false;
-  char uid[16];
-  std::snprintf(uid, sizeof(uid), "%08x", unsigned(Uid(data)));
-  // Also "<name> <uid> before.dump" and "<name> <uid> (2).dump".
-  return Lower(Utf8(file.stem())).find(uid) == std::string::npos;
+  return IsWholeTag(data) && !IsToyCopy(file, Uid(data), figures_dir);
 }
 
 std::filesystem::path SharedFirstCopyDir(const std::filesystem::path& file, const std::filesystem::path& figures_dir) {
