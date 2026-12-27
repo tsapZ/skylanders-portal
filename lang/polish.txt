@@ -297,7 +297,7 @@ pl: Wybierasz, kto dołączy, albo bierzesz odłamki światła
 en: You choose who joins
 pl: Wybierasz, kto dołączy
 en: From your next run on, you have your first one
-pl: Dopiero od następnej rozgrywki, pierwszy już jest
+pl: Od następnej rozgrywki, pierwszego już masz
 en: At the start, three others to choose from
 pl: Na początku: trzech innych do wyboru
 en: New levels bring Light Shards to buy Skylanders
@@ -863,7 +863,7 @@ pl: Strony koła wymiany z twoimi pojazdami.
 en: Wheel: traps
 pl: Koło: pułapki
 en: Pages of the swap wheel with your traps, the villain's name in the middle.
-pl: Strony koła wymiany z twoimi pułapkami, nazwa złoczyńcy jest na środku.
+pl: Strony koła wymiany z twoimi pułapkami, z imieniem złoczyńcy na środku.
 en: Wheel: sidekicks
 pl: Koło: pomocnicy
 en: Pages of the swap wheel with your sidekicks.
@@ -1217,7 +1217,7 @@ pl: Gracze 2-4 proszą o prawdziwe figurki
 en: Ask for it
 pl: Poproś
 en: Don't ask any more
-pl: Nie pytaj więcej
+pl: Nie proś więcej
 en: Player %u would like %s
 pl: Gracz %u prosi o figurkę: %s
 en: Another player already asks for %s
@@ -1317,7 +1317,7 @@ pl: " się nie zapisuje:
 en: Shared progress is paused: shared_progress.txt in the figures folder is damaged. Delete it and sharing starts again, also for figures you restored from a backup.
 pl: Wspólne postępy są wstrzymane: plik shared_progress.txt w folderze figurek jest uszkodzony. Usuń go, a postępy znów będą wspólne, także dla figurek przywróconych z kopii.
 en: This Soul Gem counts once you finish the level again.
-pl: Ten Soul Gem liczy się, gdy znów ukończysz etap.
+pl: Ten Soul Gem zaliczy się, gdy znów ukończysz etap.
 en: Magic
 pl: Magia
 en: Earth
@@ -1363,7 +1363,7 @@ pl: Trafi do "Zgłoś problem" w Core of Light.
 en: Picture kept for your next report.
 pl: Zrzut ekranu zachowany do następnego zgłoszenia.
 en: To send it: F4, Game, Report a problem.
-pl: Aby je wysłać: F4, Gra, Zgłoś problem.
+pl: Aby go wysłać: F4, Gra, Zgłoś problem.
 en: REPORT A PROBLEM
 pl: ZGŁOŚ PROBLEM
 en: Since when?
@@ -1627,7 +1627,7 @@ pl: Działa od następnego uruchomienia
 en: no key
 pl: brak klawisza
 en: In the game: the controller button each key presses
-pl: W grze: który przycisk pada naciska dany klawisz
+pl: W grze: któremu przyciskowi pada odpowiada klawisz
 en: Mouse:
 pl: Mysz:
 en: Playing with the keyboard is off (Keyboard and mouse)
@@ -1727,7 +1727,7 @@ pl: niepodłączony
 en: Automatic (Vulkan)
 pl: Automatycznie (Vulkan)
 en: Two ways for the game to use your graphics card. If all is well, leave it on Automatic.
-pl: Dwa sposoby, w jakie gra może korzystać z karty graficznej. Jeśli wszystko działa, zostaw Automatycznie.
+pl: Dwa sposoby, w jakie gra może korzystać z karty graficznej. Jeśli wszystko działa, zostaw "Automatycznie".
 en: Vulkan: tested the most.
 pl: Vulkan: najlepiej sprawdzony.
 en: New Vulkan (experimental, was called Native Vulkan): faster on weak graphics cards and handhelds. Some effects may look wrong.
@@ -1779,9 +1779,9 @@ pl: Ustawia za ciebie najważniejsze opcje obrazu, wszystkie naraz.
 en: Performance: for weaker PCs.
 pl: Wydajność: dla słabszych komputerów.
 en: Full HD: for 1080p screens and older graphics cards, about one and a half times the frame rate of Quality.
-pl: Full HD: dla ekranów 1080p i starszych kart graficznych, około półtora raza tyle klatek na sekundę co Jakość.
+pl: Full HD: dla ekranów 1080p i starszych kart graficznych, około półtora raza tyle klatek na sekundę co "Jakość".
 en: Quality (recommended): for most gaming PCs. Sharp on screens up to 1440p, and much faster than Best on a 4K screen.
-pl: Jakość (zalecane): dla większości komputerów do gier. Ostry obraz na ekranach do 1440p, a na ekranie 4K dużo szybciej niż Najlepiej.
+pl: Jakość (zalecane): dla większości komputerów do gier. Ostry obraz na ekranach do 1440p, a na ekranie 4K dużo szybciej niż "Najlepiej".
 en: Best: for 4K screens and a strong graphics card.
 pl: Najlepiej: dla ekranów 4K i mocnej karty graficznej.
 en: Fastest
@@ -1847,7 +1847,7 @@ pl: Wył.: łagodniejszy obraz.
 en: On: sharper.
 pl: Wł.: ostrzejszy.
 en: Automatic (recommended): sharper too, and better than On when your screen is larger than the picture.
-pl: Automatycznie (zalecane): też ostrzejszy, a gdy ekran jest większy niż obraz, wygląda lepiej niż przy Wł.
+pl: Automatycznie (zalecane): też ostrzejszy, a gdy ekran jest większy niż obraz, wygląda lepiej niż przy "Wł.".
 en: Costs almost nothing. The methods behind it are called CAS and FSR.
 pl: Prawie nie spowalnia gry. Te metody nazywają się CAS i FSR.
 en: Sharpening strength
@@ -1981,7 +1981,7 @@ pl: GPU 2
 en: DirectX or Vulkan
 pl: DirectX lub Vulkan
 en: Ways for the game to use your graphics card. If all is well, leave it on Automatic.
-pl: Sposoby, w jakie gra może korzystać z karty graficznej. Jeśli wszystko działa, zostaw Automatycznie.
+pl: Sposoby, w jakie gra może korzystać z karty graficznej. Jeśli wszystko działa, zostaw "Automatycznie".
 en: DirectX 12: tested the most.
 pl: DirectX 12: najlepiej sprawdzony.
 en: Vulkan: about as fast. Worth a try when the game crashes or the picture looks wrong.
@@ -2037,7 +2037,7 @@ pl: Pomijanie logo
 en: Skips the Activision, XPEC and Toys for Bob logo videos and the legal notice at start-up.
 pl: Pomija przy uruchomieniu filmy z logo Activision, XPEC i Toys for Bob oraz informację prawną.
 en: Skip intro movie
-pl: Pomijanie filmu na start
+pl: Pomijanie intro
 en: Skips the movie at the start of a new game (Eon, about a minute).
 pl: Pomija film na początku nowej gry (Eon, około minuty).
 en: Skip dialogue with B
@@ -2343,7 +2343,7 @@ pl: Tylko prawdziwy portal: bez menu. Działają też portale z Spyro's Adventur
 en: Your Skylanders don't lose health when they get hit. Enemies still do.
 pl: Twoi Skylanderzy nie tracą zdrowia, gdy ktoś ich trafi. Wrogowie nadal je tracą.
 en: In Midnight Museum it stays at 60: only then do the balls there roll right.
-pl: W Midnight Museum zostaje 60: tylko wtedy kule toczą się tam jak trzeba.
+pl: W Midnight Museum limit zostaje na 60: tylko wtedy kule toczą się tam jak trzeba.
 en: Text and voices: the ones your disc has.
 pl: Teksty i głosy: te, które są na twojej płycie.
 en: Automatic: the language of Windows, if the disc has it.
