@@ -384,7 +384,7 @@ std::string RowLabel(PageRow row, const ModeValues& values, bool german) {
     case PageRow::kRunCode: return tr("Run code", "Durchlauf-Code");
     case PageRow::kNewRun: return kNewRun.In(german);
     case PageRow::kRules: return tr("Rules", "Regeln");
-    case PageRow::kStartRun: return tr("Start", "Start");
+    case PageRow::kStartRun: return german ? "Start" : texts::T("Start", "Starten");  // not the button Start
     case PageRow::kWay: return tr("New ones by", "Neue kommen durch");
     case PageRow::kGemRandom: return tr("Random Skylander in a Soul Gem", "Zuf\xC3\xA4lliger Skylander im Seelenstein");
     case PageRow::kGemFinish: return tr("Replays: gem counts at the end", "Wiederholt: Stein erst am Ende");
