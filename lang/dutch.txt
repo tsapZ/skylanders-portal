@@ -378,8 +378,6 @@ en: finish new levels
 nl: voltooi nieuwe levels
 en: look in the shop
 nl: kijk in de winkel
-en: turn on a way in Options > Game mode
-nl: zet een manier aan in Opties > Spelmodus
 en: or
 nl: of
 en: %s is still locked: %s.
@@ -418,8 +416,6 @@ en: Finished levels
 nl: Voltooide levels
 en: Soul Gems
 nl: Zieljuwelen
-en: From your next run on; this one stays as it is
-nl: Vanaf je volgende run; deze blijft zoals hij is
 en: New run
 nl: Nieuwe run
 en: Share the rules as a code
@@ -2411,3 +2407,113 @@ nl: Geen
 en: Move
 de: Laufen
 nl: Lopen
+
+[run_way_text.cpp]
+en: Fixed
+nl: Vast
+en: Nobody new joins. For other rules start a new run
+nl: Er komt niemand bij. Andere regels? Begin een nieuwe run
+en: Rules
+nl: Regels
+en: To look at. A new run can have others
+nl: Ter info. Een nieuwe run kan andere regels hebben
+en: A new run begins with these rules
+nl: Met deze regels begint een nieuwe run
+en: your rules bring nobody here (Options > Game mode)
+nl: met je regels komt hier niemand bij (Opties > Spelmodus)
+
+[run_way_text.h]
+en: Fixed until you start a new run.
+nl: Ligt vast tot je een nieuwe run begint.
+en: Counts once you choose Start, for all players and all six games.
+nl: Geldt zodra je Start kiest, voor alle spelers en alle zes de spellen.
+
+[problem_note.cpp]
+en: Picture or graphics
+nl: Beeld of graphics
+en: Portal or figures
+nl: Portal of figuren
+en: Freezes or crashes
+nl: Loopt vast of crasht
+en: Saves
+nl: Opslagbestanden
+en: Something else
+nl: Iets anders
+en: Not sure
+nl: Weet ik niet
+en: Just now
+nl: Zojuist
+en: Since the level began
+nl: Sinds het begin van het level
+en: Since an update
+nl: Sinds een update
+en: Not tried
+nl: Niet geprobeerd
+en: Yes, it comes back every time
+nl: Ja, elke keer weer
+en: No, it was gone
+nl: Nee, toen was het weg
+
+[settings_menu.cpp]
+en: not connected
+nl: niet aangesloten
+
+[settings_pages.cpp]
+en: What opens the portal menu on a controller (keyboard: F6). Applies to every controller.
+nl: Waarmee je het portalmenu op een controller opent (toetsenbord: F6). Geldt voor elke controller.
+en: If the Xbox button also opens the Xbox Game Bar, turn the Game Bar off in Windows.
+nl: Als de Xbox-knop ook de Xbox Game Bar opent, zet de Game Bar dan uit in Windows.
+en: Portal overview
+nl: Portaloverzicht
+en: Opens the portal overview: see what is on the portal and take each figure or the magic item off on its own (keyboard: F5).
+nl: Opent het portaloverzicht: je ziet wat er op de portal staat en kunt elke figuur en het magische voorwerp apart terugroepen (toetsenbord: F5).
+en: Quick swap
+nl: Snel wisselen
+en: Puts the Skylander you played before back on the portal without opening the portal menu; press it again to swap back (keyboard: F2).
+nl: Zet de Skylander waarmee je hiervoor speelde weer op de portal, zonder het portalmenu te openen; nog eens drukken wisselt terug (toetsenbord: F2).
+en: Player menu
+nl: Spelersmenu
+en: Opens the player menu: which controller plays as which player (keyboard: F9).
+nl: Opent het spelersmenu: welke controller bij welke speler hoort (toetsenbord: F9).
+en: Gather players
+nl: Spelers verzamelen
+en: Brings the other players to the one who presses it, e.g. when player 3 got left behind. Only with a third player.
+nl: Haalt de andere spelers naar degene die drukt, bijvoorbeeld als speler 3 is achtergebleven. Alleen met een derde speler.
+en: Settings menu
+nl: Instellingenmenu
+en: Opens this menu (keyboard: F4). With Back+X, Quick swap has no button.
+nl: Opent dit menu (toetsenbord: F4). Met Back+X heeft Snel wisselen geen knop.
+en: Free camera
+nl: Vrije camera
+en: Two more cameras besides the game's own: a third-person camera behind your Skylander and one you turn yourself. LT + R3 switches between the three; LT + right stick (or the right mouse button) turns the camera. During dialogue and cutscenes the game uses its own camera.
+nl: Twee extra camera's naast die van het spel: een volgcamera achter je Skylander en een die je zelf draait. LT + R3 wisselt tussen de drie; LT + rechterstick (of de rechtermuisknop) draait de camera. Tijdens dialogen en tussenfilmpjes gebruikt het spel zijn eigen camera.
+en: Field of view
+nl: Gezichtsveld
+en: How much you see at once with the third-person camera and the one you turn yourself. Higher shows more to the sides.
+nl: Hoeveel je in één keer ziet met de volgcamera en de camera die je zelf draait. Hoger toont meer aan de zijkanten.
+en: The game's own camera stays as it is.
+nl: De camera van het spel zelf blijft zoals hij is.
+en: Turning speed
+nl: Draaisnelheid
+en: How fast the right stick turns the camera.
+nl: Hoe snel de rechterstick de camera draait.
+en: Invert left / right
+nl: Links / rechts omkeren
+en: Right on the right stick (or the mouse) turns the camera the other way.
+nl: Naar rechts met de rechterstick (of de muis) draait de camera de andere kant op.
+en: Invert up / down
+nl: Omhoog / omlaag omkeren
+en: Up on the right stick (or the mouse) turns the camera the other way.
+nl: Omhoog met de rechterstick (of de muis) draait de camera de andere kant op.
+en: Mouse look
+nl: Rondkijken met de muis
+en: Hold the right mouse button and move the mouse to turn the camera.
+nl: Houd de rechtermuisknop ingedrukt en beweeg de muis om de camera te draaien.
+en: Third person: distance
+nl: Volgcamera: afstand
+en: How far the third-person camera stays behind your Skylander.
+nl: Hoe ver de volgcamera achter je Skylander blijft.
+en: Third person: camera angle
+nl: Volgcamera: hoek
+en: How far the third-person camera looks down at your Skylander, in degrees.
+nl: Hoe schuin de volgcamera van boven naar je Skylander kijkt, in graden.
