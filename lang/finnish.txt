@@ -173,7 +173,7 @@ fi: ei parantumista
 en: None
 fi: Ei mitään
 en: Fixed
-fi: Lukittu valinta
+fi: Kiinteät
 en: and
 fi: ja
 en: level finished
@@ -243,7 +243,7 @@ fi: Seikkailupaketit
 en: Gone only in this game
 fi: Poissa vain tästä pelistä
 en: One second chance
-fi: Yksi toinen mahdollisuus
+fi: Toinen mahdollisuus (kerran)
 en: Versions fall one by one
 fi: Versiot kaatuvat yksitellen
 en: Different Skylanders per level
@@ -261,7 +261,7 @@ fi: Ei koskaan
 en: Opens after your next new level
 fi: Avautuu seuraavan uuden kentän jälkeen
 en: Opens after %s more new levels
-fi: Avautuu vielä %s uuden kentän jälkeen
+fi: Avautuu %s uuden kentän jälkeen
 en: You have
 fi: Sinulla on
 en: How new ones join your run
@@ -285,7 +285,7 @@ fi: Uusi kierros alkaa näillä säännöillä
 en: On: the Soul Gems are mixed up. The gem of %s may bring %s, in every run somebody else. Off: each gem brings its own Skylander.
 fi: Päällä: sielukivet on sekoitettu. Hahmon %s kivi voi tuoda mukaan Skylanderin %s, joka kierroksella jonkun muun. Pois: jokainen kivi tuo oman Skylanderinsa.
 en: In a finished level: finish it again for its gem
-fi: Jo läpäisty kenttä: kivi lasketaan vasta, kun läpäiset sen taas
+fi: Jo läpäisty kenttä: läpäise se taas, niin kivi lasketaan
 en: All stars of a level: the last fallen one is back
 fi: Kentän kaikki tähdet: viimeksi kaatunut palaa
 en: All stars of a level: you choose one more
@@ -323,7 +323,7 @@ fi: Kuinka montaa eri Skylanderia kukin pelaaja saa käyttää kentässä
 en: Food heals nobody; a new level gives a quarter
 fi: Ruoka ei paranna ketään; uusi kenttä antaa neljänneksen
 en: Gone: who joined, the levels that counted, Light Shards and unlocked items, in all six games. Your saves and figures stay.
-fi: Poistuu: mukaan liittyneet, lasketut kentät, valonsirut ja avatut esineet, kaikissa kuudessa pelissä. Tallennukset ja figuurit säilyvät.
+fi: Poistetaan: mukaan liittyneet, lasketut kentät, valonsirut ja avatut esineet, kaikista kuudesta pelistä. Tallennukset ja figuurit säilyvät.
 en: Soul Gems already found in a save don't come back, so it's best to start a new save.
 fi: Tallennuksesta jo löydetyt sielukivet eivät palaa, joten kannattaa aloittaa uusi tallennus.
 en: Soul Gems you already have don't come back.
@@ -357,7 +357,7 @@ fi: Elementti: %s. Liittyy kierroksellesi, hinta %s.
 en: The shop opens after your next new level.
 fi: Kauppa avautuu seuraavan uuden kentän jälkeen.
 en: The shop opens after %s more new levels.
-fi: Kauppa avautuu vielä %s uuden kentän jälkeen.
+fi: Kauppa avautuu %s uuden kentän jälkeen.
 en: Level finished: %s for you, now you have %s.
 fi: Kenttä läpäisty: sait %s, nyt sinulla on %s.
 en: One new star
@@ -377,7 +377,7 @@ fi: %s avautuu, kun tarina on läpäisty.
 en: %s opens after your next new level.
 fi: %s avautuu seuraavan uuden kentän jälkeen.
 en: %s opens after %s more new levels.
-fi: %s avautuu vielä %s uuden kentän jälkeen.
+fi: %s avautuu %s uuden kentän jälkeen.
 en: %s is still locked: one of the Soul Gems brings this Skylander.
 fi: %s on vielä lukossa: jokin sielukivistä tuo tämän Skylanderin.
 en: Or look in the shop.
@@ -391,7 +391,7 @@ fi: läpäise uusia kenttiä
 en: look in the shop
 fi: katso kaupasta
 en: your rules bring nobody here (Options > Game mode)
-fi: sääntösi eivät tuo tähän ketään (Valinnat > Pelitila)
+fi: sääntösi eivät tuo ketään tähän peliin (Valinnat > Pelitila)
 en: or
 fi: tai
 en: %s is still locked: %s.
@@ -415,7 +415,7 @@ fi: Aluksi vain aloitushahmot, muut avaat itse
 en: Nuzlocke
 fi: Nuzlocke
 en: Start with one. Out of health means gone
-fi: Aloitat yhdellä. Kun terveys loppuu, hahmo on poissa
+fi: Aloitat yhdellä. Uupunut hahmo on poissa
 en: Next mode
 fi: Seuraava tila
 en: Change
@@ -439,7 +439,7 @@ fi: Uusi kierros
 en: Share the rules as a code
 fi: Jaa säännöt koodina
 en: Whoever pastes this code plays by the same rules. Your run and your figures are not in it.
-fi: Kuka tahansa tämän koodin liittävä pelaa samoilla säännöillä. Kierroksesi ja figuurisi eivät ole siinä mukana.
+fi: Jokainen, joka liittää tämän koodin, pelaa samoilla säännöillä. Kierroksesi ja figuurisi eivät ole siinä mukana.
 en: The normal game has no rules to share. If you copied a friend's code, paste it here.
 fi: Tavallisessa pelissä ei ole jaettavia sääntöjä. Jos kopioit kaverin koodin, liitä se tähän.
 en: Copy the code
@@ -561,7 +561,7 @@ fi: %s  -  %d/%zu
 en: No save yet: the Soul Gems show up once the game has one.
 fi: Ei vielä tallennusta: sielukivet näkyvät, kun pelissä on sellainen.
 en: one of two
-fi: toinen näistä kahdesta
+fi: toinen kahdesta
 en: This game lists no achievements.
 fi: Tässä pelissä ei ole saavutuksia.
 en: Locked
@@ -593,17 +593,17 @@ fi: x5
 en: x10
 fi: x10
 en: Gold multiplier
-fi: Kullan kerroin
+fi: Kultakerroin
 en: Gold your Skylanders pick up counts this many times. The game saves it to the figure like any gold it earns, up to its limit of 65000.
-fi: Skylanderiesi keräämä kulta lasketaan näin moninkertaisena. Peli tallentaa sen figuuriin kuten muunkin ansaitun kullan, enintään 65000.
+fi: Skylanderiesi keräämä kulta kerrotaan tällä luvulla. Peli tallentaa sen figuuriin kuten muunkin ansaitun kullan, enintään 65000.
 en: XP multiplier
 fi: XP-kerroin
 en: XP your Skylanders pick up counts this many times, so they level up faster. The game saves the levels to the figure.
-fi: Skylanderiesi keräämä XP lasketaan näin moninkertaisena, joten tasot nousevat nopeammin. Peli tallentaa tasot figuuriin.
+fi: Skylanderiesi keräämä XP kerrotaan tällä luvulla, joten tasot nousevat nopeammin. Peli tallentaa tasot figuuriin.
 en: Gearbit multiplier
 fi: Gearbits-kerroin
 en: Gearbits you pick up count this many times. What you win, buy or get back stays as it is. The game keeps them in its save. In a Soul Gem or Nuzlocke run this stays off.
-fi: Keräämäsi Gearbitsit (rattaanpalat) lasketaan näin moninkertaisina. Voitetut, ostetut ja takaisin saadut pysyvät ennallaan. Peli säilyttää ne tallennuksessaan. Sielukivikierroksella ja Nuzlockessa tämä on aina pois päältä.
+fi: Keräämäsi Gearbitsit (rattaanpalat) kerrotaan tällä luvulla. Voitetut, ostetut ja takaisin saadut pysyvät ennallaan. Peli säilyttää ne tallennuksessaan. Sielukivikierroksella ja Nuzlockessa tämä on aina pois päältä.
 en: Max gold
 fi: Täysi kultamäärä
 en: Every Skylander you put on the portal comes with full gold (65000) and keeps it like gold it earned. Its backups (portal menu > details > Y) still have the old amount.
@@ -687,11 +687,11 @@ fi: PS
 en: Esc
 fi: Esc
 en: Left click
-fi: Vasen klikkaus
+fi: Hiiren vasen
 en: Right click
-fi: Oikea klikkaus
+fi: Hiiren oikea
 en: Middle click
-fi: Keskiklikkaus
+fi: Rullan painallus
 en: Bksp
 fi: Bksp
 en: Tab
@@ -1257,7 +1257,7 @@ fi: Kaikki versiot saavat tämän figuurin edistymisen, kun seuraavan kerran ase
 en: Next version
 fi: Seuraava versio
 en: P / right click
-fi: P / oikea klikkaus
+fi: P / hiiren oikea
 en: Version %u of %u
 fi: Versio %u/%u
 en: Off: the card shows one version, "Next version" changes it
@@ -1687,7 +1687,7 @@ fi: Työpöydällesi tulee ilmoitustiedosto (tämän pelin asetukset ja lokit) s
 en: Quit the game
 fi: Lopeta peli
 en: Closes the game, like the X of its window. What the game saved stays saved.
-fi: Sulkee pelin kuten sen ikkunan X. Pelin jo tallentama säilyy.
+fi: Sulkee pelin kuten sen ikkunan X. Se, minkä peli on jo tallentanut, säilyy.
 en: Quit the game?
 fi: Lopetetaanko peli?
 en: Restart the game
@@ -1731,7 +1731,7 @@ fi: Kaksi tapaa, joilla peli voi käyttää näytönohjaintasi. Jos kaikki toimi
 en: Vulkan: tested the most.
 fi: Vulkan: eniten testattu.
 en: New Vulkan (experimental, was called Native Vulkan): faster on weak graphics cards and handhelds. Some effects may look wrong.
-fi: Uusi Vulkan (kokeellinen, nimeltään aiemmin Native Vulkan): nopeampi heikoilla näytönohjaimilla ja käsikonsoleilla. Jotkin tehosteet voivat näyttää vääriltä.
+fi: Uusi Vulkan (kokeellinen, aiemmin nimeltään Native Vulkan): nopeampi heikoilla näytönohjaimilla ja käsikonsoleilla. Jotkin tehosteet voivat näyttää vääriltä.
 
 [shared_progress_play.cpp]
 en: Shared progress
@@ -1831,7 +1831,7 @@ fi: Alkuperäinen: kuten Xbox 360:lla, hieman pehmeä.
 en: Full: sharper at every step of "Resolution".
 fi: Täysi: terävämpi jokaisella "Resoluutio"-asetuksen arvolla.
 en: Full costs about 12 % of the frame rate at 2x, and up to a third on graphics inside the processor. It doesn't work with Vulkan (the picture is then Original), New Vulkan can do it.
-fi: Täysi vie noin 12 % kuvataajuudesta arvolla 2x ja jopa kolmanneksen, kun grafiikka on suorittimen sisällä. Se ei toimi Vulkanilla (kuva on silloin Alkuperäinen), Uudella Vulkanilla se toimii.
+fi: Täysi vie noin 12 % kuvataajuudesta arvolla 2x ja jopa kolmanneksen suorittimen sisäisellä grafiikalla. Se ei toimi Vulkanilla (kuva on silloin Alkuperäinen), Uudella Vulkanilla se toimii.
 en: Low (1024x576)
 fi: Matala (1024x576)
 en: Original (1120x704)
@@ -2239,7 +2239,7 @@ fi: Kaikki asetukset (kehittäjille)
 en: The full list of every setting there is, made for developers (F11). Its "Save to config" button rewrites the whole settings file and drops the comments in it; this menu saves only what you change.
 fi: Täydellinen luettelo kaikista asetuksista, tehty kehittäjille (F11). Sen painike "Save to config" kirjoittaa koko asetustiedoston uudelleen ja poistaa siinä olevat kommentit; tämä valikko tallentaa vain muuttamasi asetukset.
 en: Full costs about 5 % of the frame rate at 2x, and up to a third on graphics inside the processor. It doesn't work with Vulkan (the picture is then Original), New Vulkan can do it.
-fi: Täysi vie noin 5 % kuvataajuudesta arvolla 2x ja jopa kolmanneksen, kun grafiikka on suorittimen sisällä. Se ei toimi Vulkanilla (kuva on silloin Alkuperäinen), Uudella Vulkanilla se toimii.
+fi: Täysi vie noin 5 % kuvataajuudesta arvolla 2x ja jopa kolmanneksen suorittimen sisäisellä grafiikalla. Se ei toimi Vulkanilla (kuva on silloin Alkuperäinen), Uudella Vulkanilla se toimii.
 en: Low (960x544)
 fi: Matala (960x544)
 en: Original (1000x600)
@@ -2299,7 +2299,7 @@ fi: Tallennuksesi pysyy ennallaan: kun tämä on pois päältä, Painajainen on 
 en: Your Skylanders don't lose health when they get hit.
 fi: Skylanderisi eivät menetä terveyttä, kun niihin osuu.
 en: Full costs about a fifth of the frame rate at 2x, and up to a third on graphics inside the processor. It doesn't work with Vulkan (the picture is then Original), New Vulkan can do it.
-fi: Täysi vie noin viidenneksen kuvataajuudesta arvolla 2x ja jopa kolmanneksen, kun grafiikka on suorittimen sisällä. Se ei toimi Vulkanilla (kuva on silloin Alkuperäinen), Uudella Vulkanilla se toimii.
+fi: Täysi vie noin viidenneksen kuvataajuudesta arvolla 2x ja jopa kolmanneksen suorittimen sisäisellä grafiikalla. Se ei toimi Vulkanilla (kuva on silloin Alkuperäinen), Uudella Vulkanilla se toimii.
 en: Original (1040x620)
 fi: Alkuperäinen (1040x620)
 en: Crisp edges
@@ -2361,7 +2361,7 @@ fi: Päällä: oikean portaalisi omasta kaiuttimesta, jos siinä on sellainen (P
 en: PC speakers: always on the PC, also with Real portal only.
 fi: PC-kaiuttimet: aina tietokoneesta, myös asetuksella Vain oikea portaali.
 en: Off: silent.
-fi: Pois: hiljaa.
+fi: Pois: ei ääntä.
 en: PC speakers
 fi: PC-kaiuttimet
 en: Portal speaker volume
@@ -2373,7 +2373,7 @@ fi: Näytä, kuka puhuu
 en: While a trapped villain talks through the PC's speakers, its picture shows at the bottom left with a ring that pulses to its voice.
 fi: Kun vangittu pahis puhuu tietokoneen kaiuttimista, sen kuva näkyy alhaalla vasemmalla ja kuvan ympärillä rengas sykkii äänen tahtiin.
 en: Trap light
-fi: Ansan valo
+fi: Ansavalo
 en: The trap light of a real Trap Team portal (Automatic mode).
 fi: Oikean Trap Team -portaalin ansavalo (tila Automaattinen).
 en: Xbox 360: on while your villain talks, as on an Xbox 360.
@@ -2389,7 +2389,7 @@ fi: Skylanderisi eivät menetä terveyttä, kun niihin osuu. Vain ensimmäinen o
 en: Traptanium boost always on
 fi: Traptanium-tehostus aina päällä
 en: Trap Masters always have their Traptanium boost: their weapon glows and grows, and their hits do 1.5 times the damage, not only in the fights where the game turns it on.
-fi: Trap Mastereilla on aina Traptanium-tehostus: ase hehkuu ja kasvaa, ja osumat tekevät 1,5-kertaista vahinkoa, eivätkä vain niissä taisteluissa, joissa peli laittaa sen päälle.
+fi: Trap Mastereilla on aina Traptanium-tehostus: ase hehkuu ja kasvaa, ja osumat tekevät 1,5-kertaista vahinkoa, ei vain niissä taisteluissa, joissa peli laittaa sen päälle.
 en: Villain time only drops on hits
 fi: Pahiksen aika kuluu vain osumista
 en: A villain you play from a trap no longer runs out of time by itself: its bar only goes down when it gets hit, like a health bar.
