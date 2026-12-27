@@ -11218,6 +11218,16 @@ void ShowPortalOverview(DeviceId device, uint32_t user, bool keyboard) {
       g_drawer, [] { g_app_context->CallInUIThreadDeferred([] { g_overview.reset(); }); }, device, user, keyboard);
 }
 
+// `toast` goes, unless another one is there already, and the next that waits comes. UI thread, not inside a drawing.
+void EndToast(const Toast* toast) {
+  if (!toast || g_toast.get() != toast) return;
+  g_toast.reset();
+  if (g_toasts_waiting.empty()) return;
+  WaitingToast next = std::move(g_toasts_waiting.front());
+  g_toasts_waiting.erase(g_toasts_waiting.begin());
+  ShowToast(std::move(next.text), next.seconds, next.whole, next.edge);
+}
+
 void ShowToast(std::string text, float seconds, bool whole, bool edge) {
   if (!g_drawer || !g_app_context) return;
   if (g_toast && g_toast_whole) {
@@ -11228,14 +11238,7 @@ void ShowToast(std::string text, float seconds, bool whole, bool edge) {
   }
   g_toast_whole = whole;
   g_toast = std::make_unique<Toast>(g_drawer, std::move(text), [] {
-    g_app_context->CallInUIThreadDeferred([toast = g_toast.get()] {
-      if (g_toast.get() != toast) return;  // another one is there already
-      g_toast.reset();
-      if (g_toasts_waiting.empty()) return;
-      WaitingToast next = std::move(g_toasts_waiting.front());
-      g_toasts_waiting.erase(g_toasts_waiting.begin());
-      ShowToast(std::move(next.text), next.seconds, next.whole, next.edge);
-    });
+    g_app_context->CallInUIThreadDeferred([toast = g_toast.get()] { EndToast(toast); });
   }, seconds, edge);
 }
 
@@ -12386,11 +12389,25 @@ uint32_t WantedBackCount() { return g_wanted_back_count.load(); }
 static std::mutex g_gem_box_mutex;
 static std::string g_gem_box_name;
 static std::chrono::steady_clock::time_point g_gem_box_until{};
+// The menu's own line about who joined, while it is up, and whom it names. UI thread only.
+static const Toast* g_gem_toast = nullptr;
+static std::string g_gem_toast_name;
+static std::chrono::steady_clock::time_point g_gem_toast_until{};  // a later line can have the same address
 
 void GemBoxNames(std::string_view skylander) {
-  std::lock_guard lock(g_gem_box_mutex);
-  g_gem_box_name = skylander;
-  g_gem_box_until = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+  {
+    std::lock_guard lock(g_gem_box_mutex);
+    g_gem_box_name = skylander;
+    g_gem_box_until = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+  }
+  if (!g_app_context) return;
+  // Trap Team's message comes up a moment after the find was saved: the line is there already and would cover its heading.
+  g_app_context->CallInUIThreadDeferred([name = std::string(skylander)] {
+    if (!g_gem_toast || g_toast.get() != g_gem_toast || std::chrono::steady_clock::now() >= g_gem_toast_until || (name != g_gem_toast_name && name != kGemBoxAnyone)) return;
+    EndToast(std::exchange(g_gem_toast, nullptr));
+    std::lock_guard lock(g_gem_box_mutex);
+    g_gem_box_name.clear();  // said: the next gem has its own line again
+  });
 }
 
 // What a run is told once and couldn't take, as its file couldn't be read (portal/late_news.h), and the look at it in every frame
@@ -12456,7 +12473,11 @@ static void RunSoulGemFound(const std::string& skylander, bool from_save) {
     }
     char line[256];
     std::snprintf(line, sizeof(line), T(Text::kSoulGemFound), joins.c_str());
+    const Toast* before = g_toast.get();
     ShowToast(line, 4.5f);
+    g_gem_toast = g_toast.get() != before ? g_toast.get() : nullptr;  // behind another one it waits
+    g_gem_toast_name = joins;
+    g_gem_toast_until = std::chrono::steady_clock::now() + std::chrono::milliseconds(4500);
   };
   g_app_context->CallInUIThread([tell = std::move(tell)]() mutable { TellRun(std::move(tell)); });
 }
