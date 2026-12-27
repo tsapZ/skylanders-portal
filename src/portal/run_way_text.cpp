@@ -559,6 +559,21 @@ std::string ShardsText(uint32_t shards, bool german) {
   return With({"You have %s.", "Du hast %s."}, german, {ShardsWord(shards, german)});
 }
 
+std::string ShardsLeftText(uint32_t shards, bool german) {
+  return With({"You have %s left.", "Du hast noch %s."}, german, {ShardsWord(shards, german)});
+}
+
+std::string ShardsMissingText(uint32_t missing, bool german) {
+  constexpr Line kOne{"Not enough Light Shards: %s more needed.", "Zu wenig Lichtsplitter: Es fehlt noch %s."};
+  constexpr Line kMore{"Not enough Light Shards: %s more needed.", "Zu wenig Lichtsplitter: Es fehlen noch %s."};
+  return With(missing == 1 ? kOne : kMore, german, {std::to_string(missing)});
+}
+
+std::string WareText(std::string_view element, uint32_t price, bool german) {
+  return With({"%s Skylander. Joins your run for %s.", "Element %s. Schlie\xC3\x9Ft sich f\xC3\xBCr %s deinem Durchlauf an."}, german,
+              {std::string(element), ShardsWord(price, german)});
+}
+
 std::string ShopClosedText(uint32_t levels, bool german) {
   if (levels == 1) {
     return german ? "Der Shop \xC3\xB6" "ffnet nach deinem n\xC3\xA4" "chsten neuen Level." : "The shop opens after your next new level.";

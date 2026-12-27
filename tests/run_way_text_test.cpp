@@ -259,6 +259,15 @@ void TestMessages() {
   CHECK(NewStarsText(2, 0, 0, {"Eruptor"}, true) == "2 neue Sterne. Eruptor ist wieder da.");
   CHECK(NewStarsText(3, 0, 40, {}, true).empty());
   CHECK(ShardsText(1, false) == "You have 1 Light Shard." && ShardsText(50, true) == "Du hast 50 Lichtsplitter.");
+  // The seller in the games' own shops.
+  CHECK(ShardsLeftText(0, false) == "You have 0 Light Shards left." && ShardsLeftText(1, false) == "You have 1 Light Shard left.");
+  CHECK(ShardsLeftText(170, true) == "Du hast noch 170 Lichtsplitter.");
+  CHECK(ShardsMissingText(25, false) == "Not enough Light Shards: 25 more needed.");
+  CHECK(ShardsMissingText(25, true) == "Zu wenig Lichtsplitter: Es fehlen noch 25.");
+  CHECK(ShardsMissingText(1, true) == "Zu wenig Lichtsplitter: Es fehlt noch 1.");
+  CHECK(WareText("Magic", 100, false) == "Magic Skylander. Joins your run for 100 Light Shards.");
+  CHECK(WareText("Magie", 100, true) == "Element Magie. Schlie\xC3\x9Ft sich f\xC3\xBCr 100 Lichtsplitter deinem Durchlauf an.");
+  CHECK(WareText("Undead", 1, false) == "Undead Skylander. Joins your run for 1 Light Shard.");
 
   LockedWays ways;
   ways.game = "Spyro's Adventure";
