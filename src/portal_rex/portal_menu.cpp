@@ -4361,6 +4361,15 @@ float PillWidth(std::string_view text, float size = 14) {
   return TextSize(BoldFont(), S(size), text).x + S(14);
 }
 
+// A trap put on is the one played last from now on, also when the game doesn't write to it: with two traps of one
+// shape the card stands for the newer file (IndexOwned), and it kept bringing the other one (Core of Light #252).
+// Only the file's time changes. Other companions are one file per kind; their time stays the game's.
+void MarkTrapPlayedLast(const std::filesystem::path& path) {
+  std::error_code ec;
+  std::filesystem::last_write_time(path, std::filesystem::file_time_type::clock::now(), ec);
+  if (ec) REXLOG_WARN("Portal menu: could not set a trap file's time: {}", ec.message());
+}
+
 class PortalMenuDialog final : public rex::ui::ImGuiDialog {
  public:
   PortalMenuDialog(rex::ui::ImGuiDrawer* drawer, std::function<void()> on_done, DeviceId device,
@@ -6769,15 +6778,6 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       return;
     }
     StartCancel();
-  }
-
-  // A trap put on is the one played last from now on, also when the game doesn't write to it: with two traps of one
-  // shape the card stands for the newer file (IndexOwned), and it kept bringing the other one (Core of Light #252).
-  // Only the file's time changes. Other companions are one file per kind; their time stays the game's.
-  static void MarkTrapPlayedLast(const std::filesystem::path& path) {
-    std::error_code ec;
-    std::filesystem::last_write_time(path, std::filesystem::file_time_type::clock::now(), ec);
-    if (ec) REXLOG_WARN("Portal menu: could not set a trap file's time: {}", ec.message());
   }
 
   // A sidekick goes on next to the Skylanders in place of the one there, or off again if it is
@@ -10092,23 +10092,67 @@ std::filesystem::path WheelFile(uint32_t user) {
 
 std::function<std::optional<ScreenPoint>(uint32_t)> g_player_point;  // SetPlayerScreenPoint; UI thread only
 
+// The player's figure files, read on a thread of its own when a wheel opens: a folder can hold hundreds of them, and the
+// game's picture would stand still meanwhile.
+struct WheelRead {
+  struct File {
+    std::filesystem::path path;
+    portal::FigureData data{};
+    std::filesystem::file_time_type changed{};
+    std::optional<portal::FigureStats> stats;
+    std::optional<portal::TrapContents> trap;
+  };
+  std::vector<File> files;       // the thread's until `done`
+  std::atomic<bool> done{false};
+
+  static std::shared_ptr<WheelRead> Start() {
+    auto read = std::make_shared<WheelRead>();
+    std::thread([read, dir = FiguresDir()] {
+      for (const portal::FigureCatalogEntry& entry : portal::ScanFigureCatalog(dir)) {
+        const std::optional<portal::FigureData> data = portal::LoadFigureFileKept(entry.path, entry.mtime, entry.size);
+        if (!data) continue;
+        read->files.push_back({entry.path, *data, entry.mtime, portal::ParseFigureStats(*data), portal::ReadTrapVillain(*data)});
+      }
+      read->done.store(true, std::memory_order_release);
+    }).detach();
+    return read;
+  }
+};
+
+// Whether the run's rules keep these figures off now: what PortalMenuDialog::ConfirmFiles refuses with a message.
+bool RunKeepsOff(uint32_t user, const std::vector<const SkylanderInfo*>& figures, const portal::FigureStats* stats) {
+  for (const SkylanderInfo* sky : figures) {
+    if (run::Hidden(*sky) || run::Locked(*sky)) return true;
+    if (run::Active() && sky->category == "Creation Crystals" && run::CrystalLocked(*sky, stats)) return true;
+    if (run::KeepsTiredOut() && run::InPlay() && IsTired(sky)) return true;
+  }
+  std::string why;
+  return !figures.empty() && run::TeamRefuses(user, *figures.front(), German(), why);
+}
+
 // Open while the player holds portal_swap_wheel_buttons: eight Skylanders in a ring over the player's Skylander or
 // at the player's health bar, the right stick points, and letting go puts that one on the portal in place of the player's own. The game
-// goes on, for this player too: only the right stick and the buttons held are kept from it. UI thread.
+// goes on, for this player too: only the right stick and the buttons held are kept from it. Left and right on the d-pad
+// turn to more pages (portal/swap_wheel.h WheelPages), and only while there are some are they kept from it too. UI thread.
 class SwapWheelDialog final : public rex::ui::ImGuiDialog {
  public:
   SwapWheelDialog(rex::ui::ImGuiDrawer* drawer, DeviceId device, uint32_t user, std::function<void()> on_done)
       : ImGuiDialog(drawer), device_(device), user_(user), on_done_(std::move(on_done)) {
+    pages_.emplace_back();
     Fill();
     menu_input::SetRightStickHidden(user_, true);
+    // The files on this PC aren't a co-op guest's own: theirs is the first page, as before.
+    if (!empty() && !menu_input::IsDeviceGuest(device_)) read_ = WheelRead::Start();
   }
   ~SwapWheelDialog() override {
     menu_input::SetRightStickHidden(user_, false);
+    menu_input::SetPageButtonsHidden(user_, false);
     if (user_ < open_at_.size()) open_at_[user_].reset();
   }
 
   bool empty() const {
-    return std::none_of(places_.begin(), places_.end(), [](const Place& p) { return !p.figures.empty(); });
+    const Places& first = pages_.front().places;
+    return std::none_of(first.begin(), first.end(), [](const Place& p) { return !p.figures.empty(); });
   }
 
  protected:
@@ -10127,12 +10171,14 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     if (!pad || menu_input::MenuOpen()) return Close();
     if (!menu_input::IsActionChord(menu_input::ButtonAction::kSwapWheel, pad->buttons)) {
       let_go_ = Clock::now();
-      if (chosen_ && !places_[*chosen_].figures.empty() && !places_[*chosen_].on) {
+      if (chosen_ && !Shown()[*chosen_].figures.empty() && !Shown()[*chosen_].on) {
         waiting_ = true;
         return;
       }
       return Close();
     }
+    if (read_ && read_->done.load(std::memory_order_acquire)) AddPages();
+    TurnPages(uint16_t(pad->buttons));
     chosen_ = portal::PointAt(float(int16_t(pad->thumb_rx)) / 32767.0f, float(int16_t(pad->thumb_ry)) / 32767.0f, chosen_);
     SetScale(io.DisplaySize.y / 1080.0f);
     if (!middle_) {
@@ -10149,7 +10195,19 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     bool pinned = false;
     bool on = false;  // the player's Skylander now
     bool taken = false;  // another player's
+    std::string name;    // when it isn't the figures' own: an Imaginator's, the villain in a trap
   };
+  using Places = std::array<Place, portal::kWheelSlots>;
+  static constexpr int kItems = portal::kWheelExtras, kCompanions = portal::kWheelExtras + 1;
+  struct Page {
+    int group = -1;  // portal::WheelPage::group; -1: the first page, pinned and played last
+    Places places;
+    bool Extra() const { return group >= portal::kWheelExtras; }
+  };
+  const Page& Open() const { return pages_[size_t(page_)]; }
+  const Places& Shown() const { return Open().places; }
+
+  static std::string NameOf(const Place& place) { return place.name.empty() ? ShownComboName(place.figures) : place.name; }
 
   static std::string KeyOf(const std::vector<std::filesystem::path>& paths) {
     std::string key;
@@ -10205,12 +10263,174 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
       for (const std::string& slot : slots) out << slot << "\n";
     }
     for (int i = 0; i < portal::kWheelSlots; ++i) {
-      if (auto it = known.find(slots[i]); it != known.end()) places_[i] = it->second;
+      if (auto it = known.find(slots[i]); it != known.end()) pages_.front().places[i] = it->second;
     }
   }
 
+  // The page a figure belongs on, or none: what this game has no use for, a game the player hid, a mystery chest (opening
+  // one is no swap) and the adventure and battle packs (they lead into a level of their own).
+  static std::optional<int> GroupOf(const SkylanderInfo& sky, const std::vector<std::string>& games,
+                                    const std::vector<std::string>& shown, const std::string& running_game) {
+    if (Contains(games, sky.game) && !Contains(shown, sky.game)) return std::nullopt;
+    if (IsItem(&sky)) {
+      if (!Contains(games, sky.game) || ItemSection(sky.id) != 0 || sky.id == portal::kChestId) return std::nullopt;
+      return kItems;
+    }
+    if (!GameTakes(sky) || (IsNintendoOnly(sky) && !REXCVAR_GET(portal_menu_nintendo))) return std::nullopt;
+    if (IsCompanion(&sky)) {
+      // Imaginators' story stops over a vehicle until it is off again (kReasonVehicle).
+      if (running_game == "Imaginators") return std::nullopt;
+      return kCompanions;
+    }
+    const Element element = ElementOf(sky);
+    if (StandsBeside(sky) || element == Element::kNone) return std::nullopt;
+    return ElementRank(element);
+  }
+
+  // The pages behind the first, once the files are read.
+  void AddPages() {
+    const auto start = Clock::now();
+    const std::vector<WheelRead::File> files = std::move(read_->files);
+    read_.reset();
+    portal::SoftwarePortal* software = GetSoftwarePortal();
+    if (!software) return;
+    const std::vector<std::string> games = AllowedGames(), shown = ShownGames(games);
+    const std::string running_game = RunningGame();
+    const bool ask_version = REXCVAR_GET(portal_menu_ask_version);
+    const std::vector<std::string> picked = ask_version ? std::vector<std::string>() : portal::LoadFavourites(VersionsFile(user_));
+    const bool toys_only = AsksForToys(user_);
+    std::set<std::filesystem::path> others;
+    for (const OtherFigure& other : OtherPlayersFigures(user_)) {
+      if (const auto source = software->Source(other.slot)) others.insert(source->lexically_normal());
+    }
+    const auto is_free = [&](const std::filesystem::path& path) { return !others.contains(path.lexically_normal()); };
+    const auto is_toy = [&](const std::filesystem::path& path) { return !toys_only || portal::IsRealToyFile(path, FiguresDir()); };
+    // A swapper's bottom half goes with its own top: the one played last that nobody else has on.
+    std::vector<const SkylanderInfo*> skies;
+    std::map<const SkylanderInfo*, size_t> bottoms;
+    for (size_t i = 0; i < files.size(); ++i) {
+      const SkylanderInfo* sky = SkyOfFile(files[i].data, files[i].path);
+      skies.push_back(sky);
+      if (!sky || portal::GetSwapperHalf(*sky) != SwapperHalf::kBottom || !is_toy(files[i].path)) continue;
+      const auto [best, first] = bottoms.emplace(sky, i);
+      const auto rank = [&](size_t at) { return std::make_pair(is_free(files[at].path), files[at].changed); };
+      if (!first && rank(i) > rank(best->second)) best->second = i;
+    }
+    std::map<std::string, Place> known;
+    std::vector<portal::WheelFigure> figures;
+    for (size_t i = 0; i < files.size(); ++i) {
+      const WheelRead::File& file = files[i];
+      const SkylanderInfo* sky = skies[i];
+      if (!sky || portal::GetSwapperHalf(*sky) == SwapperHalf::kBottom) continue;
+      const std::optional<int> group = GroupOf(*sky, games, shown, running_game);
+      if (!group) continue;
+      Place place;
+      place.paths = {file.path};
+      place.figures = {sky};
+      portal::WheelFigure figure;
+      figure.group = *group;
+      figure.changed = int64_t(file.changed.time_since_epoch().count());
+      figure.free = is_free(file.path);
+      if (*group >= portal::kWheelExtras) {
+        if (run::Hidden(*sky) || run::Locked(*sky)) continue;
+        const bool villain = file.trap && file.trap->villain_id != 0;
+        if (villain) place.name = TrapVillainText(*file.trap);
+        // A trap by its shape and who is in it, a vehicle or sidekick with its versions.
+        figure.character = IsItem(sky) || GameCompanionKind() == CompanionKind::kTrap
+                               ? std::to_string(Key(*sky)) + "/" + (villain ? place.name : std::string())
+                               : portal::FavouriteName(*sky);
+        // They don't count their time: the ones a game kept something on, the last used first.
+        if (villain || HoldsProgress(file.stats)) {
+          constexpr int64_t kLong = int64_t(100) * 365 * 24 * 3600;
+          const auto age = std::filesystem::file_time_type::clock::now() - file.changed;
+          const int64_t seconds = std::chrono::duration_cast<std::chrono::seconds>(age).count();
+          figure.used = uint64_t(kLong - std::clamp<int64_t>(seconds, 0, kLong - 1));
+        }
+      } else {
+        if (!is_toy(file.path)) continue;
+        if (portal::GetSwapperHalf(*sky) == SwapperHalf::kTop) {
+          const auto bottom = bottoms.find(portal::SwapperPartner(*sky));
+          if (bottom == bottoms.end()) continue;  // half a Skylander
+          const std::filesystem::path& other_half = files[bottom->second].path;
+          place.paths.push_back(other_half);
+          place.figures.push_back(bottom->first);
+          figure.free = figure.free && is_free(other_half);
+        }
+        if (sky->category == "Creation Crystals") {
+          if (!file.stats || file.stats->nickname.empty()) continue;  // nobody was made on it yet
+          place.name = file.stats->nickname;
+          figure.character = "crystal " + std::to_string(portal::RealPortalBridge::UidOf(file.data));
+        } else {
+          figure.character = portal::FavouriteName(*sky);
+          figure.picked = !ask_version && portal::PickedVersion(picked, figure.character) == sky->name;
+        }
+        figure.used = file.stats ? file.stats->play_seconds : 0;
+        if (RunKeepsOff(user_, place.figures, file.stats ? &*file.stats : nullptr)) continue;
+      }
+      figure.name = NameOf(place);
+      for (const auto& path : place.paths) figure.key += (figure.key.empty() ? "" : "|") + PathUtf8(path);
+      known.emplace(figure.key, std::move(place));
+      figures.push_back(std::move(figure));
+    }
+    // What this player has on: their Skylander, the item, their trap or vehicle.
+    std::set<std::filesystem::path> on;
+    std::vector<int> slots = PlayerSkylanderSlots(user_);
+    if (PortalItem()) slots.push_back(g_item_slot);
+    if (PortalSidekick(user_)) slots.push_back(CompanionSlot(user_));
+    for (const int slot : slots) {
+      if (const auto source = software->Source(slot)) on.insert(source->lexically_normal());
+    }
+    for (const portal::WheelPage& page : portal::WheelPages(figures)) {
+      Page made;
+      made.group = page.group;
+      for (int i = 0; i < portal::kWheelSlots; ++i) {
+        const auto it = known.find(page.slots[i]);
+        if (it == known.end()) continue;
+        Place& place = made.places[i] = it->second;
+        place.on = std::any_of(place.paths.begin(), place.paths.end(),
+                               [&](const std::filesystem::path& path) { return on.contains(path.lexically_normal()); });
+        place.taken = !made.Extra() && OtherPlayerWith(user_, place.paths, place.figures).has_value();
+      }
+      pages_.push_back(std::move(made));
+    }
+    menu_input::SetPageButtonsHidden(user_, pages_.size() > 1);
+    REXLOG_DEBUG("Swap wheel: player {}: {} pages of {} files in {:.1f} ms", PlayerIndexOfUser(user_) + 1, pages_.size(),
+                 files.size(), std::chrono::duration<double, std::milli>(Clock::now() - start).count());
+  }
+
+  void TurnPages(uint16_t buttons) {
+    const uint16_t pressed = uint16_t(buttons & ~buttons_.value_or(buttons));  // held since before the wheel: no press
+    buttons_ = buttons;
+    const int by = ((pressed & rex::input::X_INPUT_GAMEPAD_DPAD_RIGHT) ? 1 : 0) -
+                   ((pressed & rex::input::X_INPUT_GAMEPAD_DPAD_LEFT) ? 1 : 0);
+    const int page = portal::TurnPage(page_, by, int(pages_.size()));
+    if (page == page_) return;
+    page_ = page;
+    chosen_.reset();  // with the stick at rest nobody is chosen on the new page
+    REXLOG_INFO("Swap wheel: player {} turns to page {} of {}", PlayerIndexOfUser(user_) + 1, page_ + 1, pages_.size());
+  }
+
+  // A magic item, trap or vehicle goes on beside the Skylander, in place of the one there. As the menu does it.
+  void PutBeside(const Place& place, bool item) {
+    const SkylanderInfo& sky = *place.figures.front();
+    if (RealPortalHas(item ? IsItem : IsCompanion)) return ShowToast(T(item ? Text::kRealItem : Text::kRealSidekick));
+    if (OnRealPortal(place.paths.front())) return ShowToast(T(Text::kOnRealPortal));
+    if (std::string why; run::LockedMessage(sky, German(), why)) return ShowToast(why, 3.5f);
+    char text[160];
+    std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), NameOf(place).c_str());
+    ShowToast(text);
+    REXLOG_INFO("Swap wheel: player {} puts on {}", PlayerIndexOfUser(user_) + 1, sky.name);
+    if (item) return ScheduleItemChange(user_, place.paths.front());
+    if (sky.category == "Traps") MarkTrapPlayedLast(place.paths.front());
+    ScheduleSidekickChange(user_, place.paths.front());
+  }
+
   void Swap() {
-    const Place place = places_[*chosen_];
+    const Place place = Shown()[*chosen_];
+    if (Open().Extra()) {
+      PutBeside(place, Open().group == kItems);
+      return Close();
+    }
     char text[160];
     // Looked up again: the other player may have taken it while the wheel was open.
     if (const auto other = OtherPlayerWith(user_, place.paths, place.figures)) {
@@ -10226,10 +10446,10 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
       ShowToast(T(Text::kOnRealPortal));
       return Close();
     }
-    std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), ShownComboName(place.figures).c_str());
+    std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), NameOf(place).c_str());
     if (!AsksForToys(user_)) ShowToast(text);
-    REXLOG_INFO("Swap wheel: player {} takes place {} ({})", PlayerIndexOfUser(user_) + 1, *chosen_ + 1,
-                ComboName(place.figures));
+    REXLOG_INFO("Swap wheel: player {} takes place {} of page {} ({})", PlayerIndexOfUser(user_) + 1, *chosen_ + 1,
+                page_ + 1, ComboName(place.figures));
     OpenMenu(device_, user_, false, false, place.paths, place.figures);
     Close();
   }
@@ -10317,7 +10537,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
       dl->PathStroke(Rgba(255, 203, 61, 107), 0, band - S(4));
     }
     for (int i = 0; i < portal::kWheelSlots; ++i) {
-      const Place& place = places_[i];
+      const Place& place = Shown()[i];
       const bool chosen = chosen_ == i;
       const float angle = float(i) * kTurn - 1.5707963f;
       const ImVec2 p{c.x + std::cos(angle) * ring, c.y + std::sin(angle) * ring};
@@ -10344,13 +10564,59 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
         dl->AddLine({q.x, q.y}, {q.x, q.y + S(8)}, Rgba(22, 38, 74, 255), S(2));
       }
     }
-    if (chosen_ && !places_[*chosen_].figures.empty()) {
-      const Element element = ElementOf(*places_[*chosen_].figures.front());
-      DrawElementIcon(dl, {c.x, c.y - S(34)}, S(17), element, ElementColor(element, 1.0f, 255), true);
-      DrawName(dl, {c.x, c.y + S(16)}, ShownComboName(places_[*chosen_].figures));
+    if (chosen_ && !Shown()[*chosen_].figures.empty()) {
+      const Place& place = Shown()[*chosen_];
+      const Element element = ElementOf(*place.figures.front());
+      if (element != Element::kNone || !Open().Extra() ||
+          !DrawSymbol(dl, {c.x, c.y - S(34)}, S(17), ExtraSymbol(), Rgba(255, 255, 255, 255))) {
+        DrawElementIcon(dl, {c.x, c.y - S(34)}, S(17), element, ElementColor(element, 1.0f, 255), true);
+      }
+      DrawName(dl, {c.x, c.y + S(16)}, NameOf(place));
+    } else if (Open().Extra()) {
+      DrawSymbolBadge(dl, c, S(26), ExtraSymbol());
+    } else if (page_ > 0) {
+      DrawElementBadge(dl, c, S(26), kElementOrder[Open().group]);
     }
+    if (pages_.size() > 1) DrawPageDots(dl, c);
     const float age = std::chrono::duration<float>(Clock::now() - opened_).count();
     if (age < 0.1f) FadeVertices(dl, first_vertex, age / 0.1f);
+  }
+
+  // The menu's symbol for what this page has.
+  Symbol ExtraSymbol() const {
+    if (Open().group == kItems) return Symbol::kMagicItem;
+    switch (GameCompanionKind()) {
+      case CompanionKind::kTrap: return Symbol::kTrap;
+      case CompanionKind::kVehicle: return Symbol::kVehicle;
+      default: return Symbol::kSidekick;
+    }
+  }
+
+  // A dot per page along the wheel's lower rim, the open one's larger, with a small arrow at each end.
+  void DrawPageDots(ImDrawList* dl, ImVec2 c) const {
+    const float ring = Outer() + S(11), step = S(13) / ring;
+    const int count = int(pages_.size());
+    const auto at = [&](float i) { return 1.5707963f + step * (float(count - 1) / 2 - i); };  // from left to right
+    const ImU32 shade = Rgba(8, 14, 36, 150), quiet = Rgba(214, 226, 245, 170);
+    for (int i = 0; i < count; ++i) {
+      const ImVec2 p{c.x + std::cos(at(float(i))) * ring, c.y + std::sin(at(float(i))) * ring};
+      const float r = i == page_ ? S(4) : S(2.5f);
+      dl->AddCircleFilled(p, r + S(1.5f), shade, 16);
+      dl->AddCircleFilled(p, r, i == page_ ? kGold : quiet, 16);
+    }
+    for (const float side : {-1.0f, 1.0f}) {
+      const float a = at(side < 0 ? -1.2f : float(count) + 0.2f);
+      const ImVec2 p{c.x + std::cos(a) * ring, c.y + std::sin(a) * ring};
+      // Both turned by `side`, so the two arrows have their corners in the same order.
+      const ImVec2 out{std::cos(a) * side, std::sin(a) * side}, along{std::sin(a) * side, -std::cos(a) * side};
+      const auto arrow = [&](float s, ImU32 colour) {
+        dl->AddTriangleFilled({p.x + along.x * s, p.y + along.y * s},
+                              {p.x - along.x * s * 0.6f + out.x * s, p.y - along.y * s * 0.6f + out.y * s},
+                              {p.x - along.x * s * 0.6f - out.x * s, p.y - along.y * s * 0.6f - out.y * s}, colour);
+      };
+      arrow(S(6.5f), shade);
+      arrow(S(4), quiet);
+    }
   }
 
   // The name in the middle, a word per line when it is too long for one.
@@ -10372,7 +10638,10 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
   DeviceId device_;
   uint32_t user_;
   std::function<void()> on_done_;
-  std::array<Place, portal::kWheelSlots> places_;
+  std::vector<Page> pages_;  // the first one always; the others once the files are read
+  int page_ = 0;
+  std::shared_ptr<WheelRead> read_;  // until its pages are in
+  std::optional<uint16_t> buttons_;  // in the last frame
   std::optional<int> chosen_;
   std::optional<ImVec2> middle_;
   static inline std::array<std::optional<ImVec2>, rex::input::kMaxGuestUsers> open_at_;  // UI thread only

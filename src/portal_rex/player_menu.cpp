@@ -389,10 +389,15 @@ void AddSwapWheelSettings(SettingsPage& page) {
       "it takes the place of yours. The others play on. Pinned Skylanders (R3 under Recent in the portal menu) keep "
       "their place, the rest are the ones you played last.\n"
       "\n"
+      "Left and right on the D-pad turn the page: your own Skylanders by element, then magic items, traps or vehicles.\n"
+      "\n"
       "The game no longer sees the button you choose here.",
       "Halte die Taste, und ein Rad mit acht Skylandern erscheint: Zeig mit dem rechten Stick auf einen und lass "
       "los, dann kommt er anstelle von deinem aufs Portal. Die anderen spielen weiter. Angepinnte Skylander (R3 "
       "unter Zuletzt im Portal-Men\xC3\xBC) behalten ihren Platz, der Rest sind die zuletzt gespielten.\n"
+      "\n"
+      "Links und rechts auf dem Steuerkreuz bl\xC3\xA4ttern um: deine eigenen Skylander nach Element, dann magische "
+      "Gegenst\xC3\xA4nde, Fallen oder Fahrzeuge.\n"
       "\n"
       "Das Spiel sieht die Taste, die du hier w\xC3\xA4hlst, nicht mehr.",
       {{"", "Off", "Aus"},

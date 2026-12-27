@@ -223,6 +223,7 @@ std::atomic<uint32_t> g_menu_users{~0u};  // whose controllers the open menu kee
 std::atomic<bool> g_game_stopped{false};  // SetGameStopped
 std::atomic<uint32_t> g_hidden_users{0};  // SetUserHidden: bit n, guest user n
 std::atomic<uint32_t> g_stick_users{0};   // SetRightStickHidden, the same way
+std::atomic<uint32_t> g_page_users{0};    // SetPageButtonsHidden, the same way
 // The controller that pressed a button last (a DeviceId), for the hints' button pictures.
 std::atomic<uint64_t> g_last_pad{0};
 bool g_player_one_pressed = false;  // a real pad of player 1 pressed something (guarded by g_mutex)
@@ -1137,6 +1138,13 @@ class MenuInputDriver final : public InputDriver {
                *action != ButtonAction::kQuickSwap && *action != ButtonAction::kSwapWheel;
       }
       record.swallowed |= fired_buttons;
+      if (const uint32_t pages = g_page_users.load(std::memory_order_relaxed); pages && !record.keyboard) {
+        const uint32_t player = UserOfLocked(record);
+        if (player < 32 && ((pages >> player) & 1u)) {
+          record.swallowed |= uint16_t(uint16_t(pad.buttons) & ~previous &
+                                       (rex::input::X_INPUT_GAMEPAD_DPAD_LEFT | rex::input::X_INPUT_GAMEPAD_DPAD_RIGHT));
+        }
+      }
       record.withheld &= uint16_t(~fired_buttons);
       uint16_t shown = VisibleButtonsLocked(record, pad.buttons, previous, Clock::now());
       // A press made in a menu stays there. A short Enter that picks a figure is also the
@@ -1713,6 +1721,15 @@ void SetRightStickHidden(uint32_t user, bool hidden) {
     g_stick_users.fetch_or(1u << user, std::memory_order_relaxed);
   } else {
     g_stick_users.fetch_and(~(1u << user), std::memory_order_relaxed);
+  }
+}
+
+void SetPageButtonsHidden(uint32_t user, bool hidden) {
+  if (user >= 32) return;
+  if (hidden) {
+    g_page_users.fetch_or(1u << user, std::memory_order_relaxed);
+  } else {
+    g_page_users.fetch_and(~(1u << user), std::memory_order_relaxed);
   }
 }
 

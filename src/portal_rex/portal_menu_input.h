@@ -124,6 +124,9 @@ uint32_t KeyboardUser();
 void SetUserHidden(uint32_t user, bool hidden);
 // Only this player's right stick is kept from the game: it points in the swap wheel while the player walks on.
 void SetRightStickHidden(uint32_t user, bool hidden);
+// Left and right on this player's d-pad turn the swap wheel's pages: a press made meanwhile never reaches the game, also
+// when it is let go only after the wheel closed. One that was down before stays the game's.
+void SetPageButtonsHidden(uint32_t user, bool hidden);
 
 // The open menu (the portal or the player menu) can be asked to close like with its Back button,
 // so that the settings menu can come up instead. Set right after SetMenuOpen(true); SetMenuOpen
