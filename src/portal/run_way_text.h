@@ -180,6 +180,13 @@ std::string ShardsText(uint32_t shards, bool german);
 std::string ShardsWord(uint32_t shards, bool german);
 inline constexpr Line kNobodyChosen{"Nobody joins this time.", "Diesmal kommt niemand dazu."};
 inline constexpr Line kShopOpenNow{"The shop is open now.", "Der Shop hat jetzt offen."};
+// "You have 75 Light Shards left."
+std::string ShardsLeftText(uint32_t shards, bool german);
+// "Not enough Light Shards: 25 more needed."
+std::string ShardsMissingText(uint32_t missing, bool german);
+// What the run's seller says about a Skylander in the game's own shop: "Magic Skylander. Joins your run for 100 Light Shards."
+// `element` in the language of the menus.
+std::string WareText(std::string_view element, uint32_t price, bool german);
 inline constexpr Line kTooFewShards{"Not enough Light Shards.", "Zu wenig Lichtsplitter."};
 inline constexpr Line kShopBeforeFirst{"The shop opens after your first finished level.",
                                        "Der Shop \xC3\xB6" "ffnet nach deinem ersten geschafften Level."};

@@ -72,6 +72,12 @@ std::vector<std::string> Lines(std::string_view text, float width, const Measure
   }
 }
 
+// Where the message begins, in lines of a screen of 1080. Usually under the players' wishes (`under`, 60 without any). `edge`: at
+// the very top, for what the player reads in a menu of the game: with one line it ends above the heading of the pause menu in all
+// six (the highest one, SuperChargers' quest, begins at 84; Spyro's heading at 115). With wishes there it stays under them.
+inline constexpr float kEdgeTop = 4.0f;
+inline float Top(bool edge, bool wishes, float under) { return edge && !wishes ? kEdgeTop : under; }
+
 // The seconds a text stays: 2.4 for up to 50 letters, longer ones more, up to 7. `least` is what the caller asks for.
 inline float Seconds(std::string_view text, float least) {
   const float over = static_cast<float>(Letters(text)) - 50.0f;

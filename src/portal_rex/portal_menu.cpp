@@ -3544,7 +3544,7 @@ std::string BackupTime(const std::filesystem::path& backup) {
 }
 
 // `whole`: stays its whole time, the next message waits for it; any other one goes when the next comes.
-void ShowToast(std::string text, float seconds = 2.4f, bool whole = false);
+void ShowToast(std::string text, float seconds = 2.4f, bool whole = false, bool edge = false);
 
 // The player whose figure is in a slot. Figures placed some other way (start-up figure, the
 // developer tools) belong to player 1.
@@ -9911,9 +9911,9 @@ void ShowWishes() {
 // by its length (portal/toast_text.h).
 class Toast final : public rex::ui::ImGuiDialog {
  public:
-  Toast(rex::ui::ImGuiDrawer* drawer, std::string text, std::function<void()> on_done, float seconds = 2.4f)
+  Toast(rex::ui::ImGuiDrawer* drawer, std::string text, std::function<void()> on_done, float seconds, bool edge)
       : ImGuiDialog(drawer), text_(std::move(text)), on_done_(std::move(on_done)),
-        seconds_(toast_text::Seconds(text_, seconds)) {}
+        seconds_(toast_text::Seconds(text_, seconds)), edge_(edge) {}
 
  protected:
   void OnDraw(ImGuiIO& io) override {
@@ -9941,7 +9941,9 @@ class Toast final : public rex::ui::ImGuiDialog {
     const ImVec2 ts{widest, line_height + step * float(lines_.size() - 1)};
     const bool stone = NewLook();
     const float pad = S(stone ? 52 : 30);
-    const float top = WishBarsTop() + (WishesShown() ? WishBarsHeight(g_wishes.All().size()) : 0);
+    const bool wishes = WishesShown();
+    const float under = WishBarsTop() + (wishes ? WishBarsHeight(g_wishes.All().size()) : 0);
+    const float top = S(toast_text::Top(edge_, wishes, under / S(1)));
     const ImVec2 a{(io.DisplaySize.x - ts.x) / 2 - pad, top};
     const ImVec2 b{a.x + ts.x + 2 * pad, a.y + ts.y + S(stone ? 32 : 24)};
     if (stone) {
@@ -9963,6 +9965,7 @@ class Toast final : public rex::ui::ImGuiDialog {
   std::string text_;
   std::function<void()> on_done_;
   float seconds_;
+  bool edge_;  // at the screen's very top (toast_text::Top)
   Clock::time_point start_ = Clock::now();
   // The lines for the font, letter size and screen width of the last frame.
   std::vector<std::string> lines_;
@@ -10536,6 +10539,7 @@ struct WaitingToast {
   std::string text;
   float seconds;
   bool whole;
+  bool edge;
 };
 std::vector<WaitingToast> g_toasts_waiting;  // UI thread only
 
@@ -11214,12 +11218,12 @@ void ShowPortalOverview(DeviceId device, uint32_t user, bool keyboard) {
       g_drawer, [] { g_app_context->CallInUIThreadDeferred([] { g_overview.reset(); }); }, device, user, keyboard);
 }
 
-void ShowToast(std::string text, float seconds, bool whole) {
+void ShowToast(std::string text, float seconds, bool whole, bool edge) {
   if (!g_drawer || !g_app_context) return;
   if (g_toast && g_toast_whole) {
     // Behind it only the newest of the others, as on the screen.
     std::erase_if(g_toasts_waiting, [](const WaitingToast& waiting) { return !waiting.whole; });
-    g_toasts_waiting.push_back({std::move(text), seconds, whole});
+    g_toasts_waiting.push_back({std::move(text), seconds, whole, edge});
     return;
   }
   g_toast_whole = whole;
@@ -11230,9 +11234,9 @@ void ShowToast(std::string text, float seconds, bool whole) {
       if (g_toasts_waiting.empty()) return;
       WaitingToast next = std::move(g_toasts_waiting.front());
       g_toasts_waiting.erase(g_toasts_waiting.begin());
-      ShowToast(std::move(next.text), next.seconds, next.whole);
+      ShowToast(std::move(next.text), next.seconds, next.whole, next.edge);
     });
-  }, seconds);
+  }, seconds, edge);
 }
 
 }  // namespace
@@ -11276,7 +11280,7 @@ std::string PortalFiguresText() {
   return text;
 }
 
-void ShowPortalToast(std::string text) { ShowToast(std::move(text)); }
+void ShowPortalToast(std::string text, bool edge) { ShowToast(std::move(text), 2.4f, false, edge); }
 
 void PostPortalToast(const char* en, const char* de, float seconds, bool whole) {
   if (!g_app_context || !en || !de) return;
