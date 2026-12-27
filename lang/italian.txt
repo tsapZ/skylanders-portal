@@ -309,7 +309,7 @@ it: Spyro cade, Legendary Spyro c'è ancora
 en: How many different ones each player may use in a level
 it: Quanti Skylander diversi può usare ogni giocatore in un livello
 en: Food heals nobody; a new level gives a quarter
-it: Il cibo non cura nessuno; un nuovo livello ridà un quarto
+it: Il cibo non cura; un nuovo livello ridà un quarto di energia
 en: Gone: who joined, the levels that counted, Light Shards and unlocked items, in all six games. Your saves and figures stay.
 it: Si cancellano: chi è arrivato, i livelli contati, le Schegge di luce e gli oggetti sbloccati, in tutti e sei i giochi. Salvataggi e statuine restano.
 en: Soul Gems already found in a save don't come back, so it's best to start a new save.
@@ -323,7 +323,7 @@ it: Così inizi una nuova partita.
 en: Counts from the next level on.
 it: Vale dal prossimo livello.
 en: the starters
-it: gli Skylander iniziali
+it: gli Skylander di partenza
 en: Soul Gem run: you start with %s.
 it: Partita Gemme dell'anima: inizi con %s.
 en: Soul Gems and new levels bring the others.
@@ -399,7 +399,7 @@ it: Tutte le statuine, ma con le tue regole
 en: Soul Gem run
 it: Partita Gemme dell'anima
 en: Only the starters at first, you unlock the others
-it: All'inizio solo gli Skylander iniziali, gli altri li sblocchi tu
+it: All'inizio solo gli Skylander di partenza, gli altri li sblocchi tu
 en: Nuzlocke
 it: Nuzlocke
 en: Start with one. Out of health means gone
@@ -883,7 +883,7 @@ it: Preferiti
 en: Favourite
 it: Preferito
 en: Unfavourite
-it: Non preferito
+it: Togli preferito
 en: Summon
 it: Evoca
 en: Element
@@ -1133,7 +1133,7 @@ it: I Sensei, i Cristalli creazione e gli altri giocattoli di Imaginators sono p
 en: Pin
 it: Fissa
 en: Unpin
-it: Non fissare
+it: Stacca
 en: Remove
 it: Rimuovi
 en: SOUL GEM
@@ -1143,7 +1143,7 @@ it: Gemma dell'anima trovata: %s entra nella partita!
 en: Start a new run?
 it: Iniziare una nuova partita?
 en: New run: only the starters are unlocked.
-it: Nuova partita: sono sbloccati solo gli Skylander iniziali.
+it: Nuova partita: sono sbloccati solo gli Skylander di partenza.
 en: %s is out of health: back in the next level.
 it: %s non ha più energia: torna nel prossimo livello.
 en: Level finished, new in the run: %s
