@@ -605,7 +605,7 @@ fi: Gearbits-kerroin
 en: Gearbits you pick up count this many times. What you win, buy or get back stays as it is. The game keeps them in its save. In a Soul Gem or Nuzlocke run this stays off.
 fi: Keräämäsi Gearbitsit (rattaanpalat) lasketaan näin moninkertaisina. Voitetut, ostetut ja takaisin saadut pysyvät ennallaan. Peli säilyttää ne tallennuksessaan. Sielukivikierroksella ja Nuzlockessa tämä on aina pois päältä.
 en: Max gold
-fi: Kultaa täysi määrä
+fi: Täysi kultamäärä
 en: Every Skylander you put on the portal comes with full gold (65000) and keeps it like gold it earned. Its backups (portal menu > details > Y) still have the old amount.
 fi: Jokainen portaalille asettamasi Skylander saa täyden määrän kultaa (65000) ja pitää sen kuin itse ansaitun. Vanha määrä on yhä sen varmuuskopioissa (portaalivalikko > tiedot > Y).
 
@@ -687,11 +687,11 @@ fi: PS
 en: Esc
 fi: Esc
 en: Left click
-fi: Ykköspainike
+fi: Vasen klikkaus
 en: Right click
-fi: Kakkospainike
+fi: Oikea klikkaus
 en: Middle click
-fi: Keskipainike
+fi: Keskiklikkaus
 en: Bksp
 fi: Bksp
 en: Tab
@@ -1029,7 +1029,7 @@ fi: Portaalilla on liikaa apureita
 en: The game has a problem with the figures on the portal
 fi: Pelillä on ongelma portaalilla olevien figuurien kanssa
 en: Choose what to take off, then Continue. This is on the portal:
-fi: Valitse poistettavat ja sitten Jatka. Portaalilla ovat:
+fi: Valitse, mitkä otat pois, ja sitten Jatka. Portaalilla ovat:
 en: %u sidekicks: the game takes only one.
 fi: Apureita %u: peli ottaa vain yhden.
 en: %u magic items: the game takes only one.
@@ -1061,7 +1061,7 @@ fi: Oikealla portaalilla on apuri: nosta se ensin siltä pois.
 en: A magic item is on the real portal: lift it off there first.
 fi: Oikealla portaalilla on taikaesine: nosta se ensin siltä pois.
 en: This figure stands on the real portal: lift it off there to take it off.
-fi: Tämä figuuri on oikealla portaalilla: poista se nostamalla se siltä pois.
+fi: Tämä figuuri on oikealla portaalilla: ota se pois nostamalla se siltä.
 en: %s is on the real portal: lift it off there first.
 fi: %s on oikealla portaalilla: nosta figuuri ensin siltä pois.
 en: %s stays on the real portal: only %s goes on next to it.
@@ -1257,7 +1257,7 @@ fi: Kaikki versiot saavat tämän figuurin edistymisen, kun seuraavan kerran ase
 en: Next version
 fi: Seuraava versio
 en: P / right click
-fi: P / kakkospainike
+fi: P / oikea klikkaus
 en: Version %u of %u
 fi: Versio %u/%u
 en: Off: the card shows one version, "Next version" changes it
@@ -1275,7 +1275,7 @@ fi: Jätä ennalleen
 en: Leave it, and don't show this again
 fi: Jätä ennalleen äläkä näytä tätä enää
 en: The last gold and experience may be missing on the figure that just came off:
-fi: Viimeisin kulta ja kokemus voivat puuttua figuurista, joka juuri poistettiin portaalilta:
+fi: Viimeisin kulta ja kokemus voivat puuttua figuurista, joka juuri otettiin pois portaalilta:
 en: the game didn't write them in time.
 fi: peli ei ehtinyt kirjoittaa niitä ajoissa.
 en: Level %u
@@ -1289,7 +1289,7 @@ fi: Valitse Zadigissa portaalille WinUSB.
 en: is already on the portal through the menu.
 fi: on jo portaalilla valikon kautta.
 en: Take it off there, then put the toy on again.
-fi: Poista figuuri siellä ja aseta sitten lelu uudelleen.
+fi: Ota figuuri siellä pois ja aseta sitten lelu uudelleen.
 en: : the last save is on the toy now.
 fi: : viimeisin tallennus on nyt lelussa.
 en: : the last save isn't on the toy yet.
@@ -1303,7 +1303,7 @@ fi: Mitään ei ole menetetty: toinen versio on figuurin varmuuskopioissa (porta
 en: " is saved now.
 fi: " on nyt tallennettu.
 en: the disk is full
-fi: levy on täynnä
+fi: asema on täynnä
 en: the file is read-only
 fi: tiedosto on kirjoitussuojattu
 en: another program is using the file
@@ -1429,7 +1429,7 @@ fi: Skylanderiesi terveys on nyt tallennettu.
 en: Your run isn't being saved: its file next to your figures can't be written.
 fi: Kierroksesi ei tallennu: sen tiedostoon figuuriesi vieressä ei voida kirjoittaa.
 en: Is the drive full, or does an antivirus block the folder? The game keeps trying.
-fi: Onko levy täynnä, tai estääkö virustorjunta kansion käytön? Peli yrittää koko ajan uudelleen.
+fi: Onko asema täynnä, tai estääkö virustorjunta kansion käytön? Peli yrittää koko ajan uudelleen.
 en: No healing: your Skylanders' health isn't being saved, its file next to your figures can't be written.
 fi: Ei parantumista: Skylanderiesi terveys ei tallennu, sen tiedostoon figuuriesi vieressä ei voida kirjoittaa.
 
@@ -1471,7 +1471,7 @@ fi: Yhä sama? F4, Peli, Ilmoita ongelmasta.
 en: The game can't save right now.
 fi: Peli ei voi tallentaa juuri nyt.
 en: Is the drive full, or does an antivirus block the folder with your saves?
-fi: Onko levy täynnä, tai estääkö virustorjunta tallennuskansion käytön?
+fi: Onko asema täynnä, tai estääkö virustorjunta tallennuskansion käytön?
 en: Still the same after a restart? F4, Game, Report a problem.
 fi: Yhä sama uudelleenkäynnistyksen jälkeen? F4, Peli, Ilmoita ongelmasta.
 
@@ -2069,7 +2069,7 @@ fi: Avaa valikko automaattisesti
 en: When the game asks for a Skylander, the portal menu comes up for that player.
 fi: Kun peli pyytää Skylanderia, portaalivalikko avautuu kyseiselle pelaajalle.
 en: Menu takes Skylander off
-fi: Valikko poistaa Skylanderin
+fi: Valikko ottaa Skylanderin pois
 en: What happens when you open the portal menu while playing.
 fi: Mitä tapahtuu, kun avaat portaalivalikon kesken pelin.
 en: Off: your Skylander stays on and the game pauses.
@@ -2097,7 +2097,7 @@ fi: Skylanderille, jolla on useita versioita (Sarja 2, LightCore ja niin edellee
 en: On: the portal menu asks which one goes on.
 fi: Päällä: portaalivalikko kysyy, mikä niistä tulee portaalille.
 en: Off: the card shows one version, and that one goes on at once. Y (P or a right click) changes it to the next one, and the card keeps it. Before that it is the highest series you have a figure file for.
-fi: Pois: kortissa näkyy yksi versio, ja se tulee portaalille heti. Y (P tai kakkospainike) vaihtaa seuraavaan, ja kortti muistaa sen. Aluksi se on uusin sarja, josta sinulla on figuuritiedosto.
+fi: Pois: kortissa näkyy yksi versio, ja se tulee portaalille heti. Y (P tai hiiren oikea painike) vaihtaa seuraavaan, ja kortti muistaa sen. Aluksi se on uusin sarja, josta sinulla on figuuritiedosto.
 en: Figures from later games
 fi: Myöhempien pelien figuurit
 en: Also shows the tabs of later games, with figures of the Skylanders this game knows.
@@ -2125,7 +2125,7 @@ fi: Vain Back+Start
 en: Portal overview
 fi: Portaalin yleiskuva
 en: Opens the portal overview: see what is on the portal and take each figure or the magic item off on its own (keyboard: F5).
-fi: Avaa portaalin yleiskuvan: näet, mitä portaalilla on, ja voit poistaa jokaisen figuurin tai taikaesineen erikseen (näppäimistöllä F5).
+fi: Avaa portaalin yleiskuvan: näet, mitä portaalilla on, ja voit ottaa jokaisen figuurin tai taikaesineen pois erikseen (näppäimistöllä F5).
 en: Back+Y
 fi: Back+Y
 en: Back+B
