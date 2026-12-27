@@ -1227,14 +1227,14 @@ Choices CurrentChoices() {
 
 bool TakeOffer(std::string_view skylander) {
   const std::string game = ThisGame();
-  return Change([&](logic::RunState& state) { return logic::TakeOffer(state, game, skylander, Luck(state, "chosen" + Now(state, game))); },
+  return Change([&](logic::RunState& state) { return logic::TakeOffer(state, game, skylander, Luck(state, "chosen" + Now(state, game) + "/" + state.offer)); },
                 "chosen after a level", skylander);
 }
 
 bool DeclineOffer() {
   const std::string game = ThisGame();
   const bool shop = REXCVAR_GET(run_shop);
-  return Change([&](logic::RunState& state) { return logic::DeclineOffer(state, game, Luck(state, "chosen" + Now(state, game)), shop); },
+  return Change([&](logic::RunState& state) { return logic::DeclineOffer(state, game, Luck(state, "chosen" + Now(state, game) + "/" + state.offer), shop); },
                 shop ? "coins instead of a Skylander" : "nobody chosen after a level", {});
 }
 

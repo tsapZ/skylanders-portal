@@ -121,7 +121,18 @@ std::string PickReward(const std::vector<std::string>& candidates, std::string_v
     }
     left.push_back(&name);
   }
-  return left.empty() ? std::string() : *left[random % left.size()];
+  // The number gives each name a place of its own and the first one wins: with somebody more or less in the list (a
+  // figure only one of two players has) the same number still brings the same Skylander, unless it is that one's.
+  const auto place = [&](const std::string* name) {
+    uint64_t x = 0xCBF29CE484222325ull ^ random;
+    for (const char c : NameKey(*name)) x = (x ^ uint8_t(c)) * 0x100000001B3ull;
+    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
+    x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
+    return x ^ (x >> 31);
+  };
+  const auto first = std::min_element(left.begin(), left.end(),
+                                      [&](const std::string* a, const std::string* b) { return place(a) < place(b); });
+  return first == left.end() ? std::string() : **first;
 }
 
 size_t RewardCount(size_t left, size_t levels_left) {
