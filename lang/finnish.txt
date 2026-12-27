@@ -1,0 +1,2520 @@
+# Our texts in Finnish. How this file works: README.md
+# A first version by somebody who is not a native speaker: corrections are welcome.
+
+[mod_words.cpp]
+en: It has to look like this: name = "My mod"
+fi: Sen pitää näyttää tältä: name = "Oma modi"
+en: %s is there already further up. Delete one of the two lines.
+fi: %s on jo ylempänä. Poista toinen riveistä.
+en: %s needs a list, all on one line: %s
+fi: %s tarvitsee luettelon, kaikki yhdellä rivillä: %s
+en: The text of %s has to be in quotes, at its start and its end.
+fi: Kohdan %s tekstin pitää olla lainausmerkeissä, sekä alussa että lopussa.
+en: A \\ in the text needs another \\ before it.
+fi: Tekstissä oleva \\ tarvitsee eteensä toisen \\-merkin.
+en: There is something after the value. Delete it or put a # before it.
+fi: Arvon jälkeen on jotain ylimääräistä. Poista se tai laita sen eteen #.
+en: Rename its folder. Only the letters a to z, digits, dots, - and _ are allowed.
+fi: Anna kansiolle uusi nimi. Vain kirjaimet a–z, numerot, pisteet, - ja _ kelpaavat.
+en: The file mod.toml is missing from its folder. Download the mod again and unpack all of it.
+fi: Kansiosta puuttuu tiedosto mod.toml. Lataa modi uudelleen ja pura kaikki tiedostot.
+en: Its file mod.toml is too large (64 KB at most).
+fi: Tiedosto mod.toml on liian suuri (enintään 64 kt).
+en: Its folder has the wrong name. Rename it to:
+fi: Kansion nimi on väärä. Vaihda nimeksi:
+en: Its mod.toml doesn't say which game it is for. It needs a line like game = "giants"
+fi: Tiedosto mod.toml ei kerro, mille pelille modi on. Siihen tarvitaan rivi kuten game = "giants"
+en: Mistake in line %s of its mod.toml.
+fi: Virhe rivillä %s tiedostossa mod.toml.
+en: It isn't in the mods folder any more.
+fi: Se ei ole enää modikansiossa.
+en: It is made for another game:
+fi: Se on tehty toiselle pelille:
+en: It is made for another disc of this game.
+fi: Se on tehty tämän pelin toiselle levylle.
+en: The folder files is missing from its folder. Download the mod again and unpack all of it.
+fi: Modin kansiosta puuttuu kansio files. Lataa modi uudelleen ja pura kaikki tiedostot.
+en: It needs another mod: %s. Switch that one on too.
+fi: Se tarvitsee toisen modin: %s. Laita sekin päälle.
+en: It doesn't work together with %s. Switch one of the two off.
+fi: Se ei toimi yhdessä tämän kanssa: %s. Laita toinen niistä pois päältä.
+
+[run_logic.cpp]
+en: Change it: Options > Game mode.
+fi: Muuta tästä: Valinnat > Pelitila.
+en: At most %s Skylander per level.
+fi: Enintään %s Skylander kenttää kohden.
+en: At most %s different Skylanders per level.
+fi: Enintään %s eri Skylanderia kenttää kohden.
+en: Challenge is on: at most %s Skylander per level.
+fi: Haaste on päällä: enintään %s Skylander kenttää kohden.
+en: Challenge is on: at most %s Skylanders per level.
+fi: Haaste on päällä: enintään %s Skylanderia kenttää kohden.
+en: creation crystals
+fi: luomiskristallit
+en: traps
+fi: ansat
+en: magic items
+fi: taikaesineet
+en: Magic Trap
+fi: Taikuusansa
+en: Magic Creation Crystal
+fi: Taikuuskristalli
+en: Water Trap
+fi: Vesiansa
+en: Water Creation Crystal
+fi: Vesikristalli
+en: Air Trap
+fi: Ilma-ansa
+en: Air Creation Crystal
+fi: Ilmakristalli
+en: Undead Trap
+fi: Epäkuolema-ansa
+en: Undead Creation Crystal
+fi: Epäkuolemakristalli
+en: Tech Trap
+fi: Tekniikka-ansa
+en: Tech Creation Crystal
+fi: Tekniikkakristalli
+en: Fire Trap
+fi: Tuliansa
+en: Fire Creation Crystal
+fi: Tulikristalli
+en: Earth Trap
+fi: Maa-ansa
+en: Earth Creation Crystal
+fi: Maakristalli
+en: Life Trap
+fi: Eloansa
+en: Life Creation Crystal
+fi: Elokristalli
+en: Dark Trap
+fi: Pimeysansa
+en: Dark Creation Crystal
+fi: Pimeyskristalli
+en: Light Trap
+fi: Valoansa
+en: Light Creation Crystal
+fi: Valokristalli
+en: Kaos Trap
+fi: Kaos-ansa
+
+[run_way_text.cpp]
+en: On
+fi: Päällä
+en: Off
+fi: Pois
+en: Always
+fi: Aina
+en: Every 2nd level
+fi: Joka 2. kenttä
+en: Every 3rd level
+fi: Joka 3. kenttä
+en: This game has none, the other five do
+fi: Tässä pelissä niitä ei ole, muissa viidessä on
+en: The shop has one, after the story all are open
+fi: Yksi on kaupassa, tarinan jälkeen kaikki ovat auki
+en: Every third new level opens the next one
+fi: Joka kolmas uusi kenttä avaa seuraavan
+en: All open once the story is finished
+fi: Kaikki avautuvat, kun tarina on läpäisty
+en: You can play them from the start
+fi: Voit pelata niitä alusta asti
+en: No limit
+fi: Ei rajaa
+en: at most
+fi: enintään
+en: Not used: you choose the one of each level
+fi: Ei käytössä: valitset itse yhden joka kentästä
+en: You choose first, the rest come at random
+fi: Ensin valitset itse, loput tulevat arpomalla
+en: Each new level brings one
+fi: Jokainen uusi kenttä tuo yhden
+en: New levels bring those without a Soul Gem
+fi: Uudet kentät tuovat ne, joilla ei ole sielukiveä
+en: Levels bring them, Soul Gems don't
+fi: Kentät tuovat niitä, sielukivet eivät
+en: Soul Gems bring theirs, new levels the others
+fi: Sielukivet tuovat omansa, uudet kentät muut
+en: Soul Gems bring theirs, new levels nobody
+fi: Sielukivet tuovat omansa, uudet kentät eivät ketään
+en: Traps too, but never Water and Life
+fi: Ansat myös, mutta Vesi ja Elo ovat aina auki
+en: Crystals too, but your first one always works
+fi: Kristallit myös, mutta ensimmäisesi toimii aina
+en: New levels unlock them bit by bit
+fi: Uudet kentät avaavat niitä vähitellen
+en: Soul Gems, levels
+fi: Sielukivet, kentät
+en: Only the shop
+fi: Vain kauppa
+en: Nobody
+fi: Ei kukaan
+en: Shop every 2nd level
+fi: Kauppa joka 2. kentän jälkeen
+en: Shop every 3rd level
+fi: Kauppa joka 3. kentän jälkeen
+en: On, seller in the hub
+fi: Päällä, myyjä tukikohdassa
+en: adventure packs
+fi: seikkailupaketit
+en: Nothing
+fi: Ei mitään
+en: only this game
+fi: vain tämä peli
+en: second chance
+fi: toinen mahdollisuus
+en: one version
+fi: yksi versio
+en: Gone in all six games
+fi: Poissa kaikista kuudesta pelistä
+en: no healing
+fi: ei parantumista
+en: None
+fi: Ei mitään
+en: Fixed
+fi: Lukittu valinta
+en: and
+fi: ja
+en: level finished
+fi: kenttä läpäisty
+en: levels finished
+fi: kenttää läpäisty
+en: in the run,
+fi: mukana,
+en: fallen
+fi: poissa
+en: Run over: everyone fell. Start a new run
+fi: Kierros on ohi: kaikki kaatuivat. Aloita uusi kierros
+en: Run over in this game. Start a new run
+fi: Kierros on ohi tässä pelissä. Aloita uusi kierros
+en: Nobody new joins: turn on levels or the shop
+fi: Uusia ei tule: laita kentät tai kauppa päälle
+en: Nobody new joins. For other rules start a new run
+fi: Uusia ei tule. Muut säännöt saat uudella kierroksella
+en: Only Soul Gems bring new Skylanders now
+fi: Nyt uusia Skylandereita tuovat vain sielukivet
+en: Mode:
+fi: Tila:
+en: New Skylanders
+fi: Uudet Skylanderit
+en: Light Shards and shop
+fi: Valonsirut ja kauppa
+en: Locked at first
+fi: Aluksi lukossa
+en: When one falls
+fi: Kun joku kaatuu
+en: Extra rules
+fi: Lisäsäännöt
+en: Run code
+fi: Kierroksen koodi
+en: Rules
+fi: Säännöt
+en: Start
+fi: Start
+en: New ones by
+fi: Uusia tuovat
+en: Random Skylander in a Soul Gem
+fi: Sielukivessä satunnainen Skylander
+en: Replays: gem counts at the end
+fi: Uusintapeli: kivi lasketaan lopussa
+en: Random Skylander after a level
+fi: Kentän jälkeen satunnainen Skylander
+en: All stars bring one more
+fi: Kaikki tähdet tuovat yhden lisää
+en: Light Shards for new stars
+fi: Uusista tähdistä valonsiruja
+en: Pick one of three after a level
+fi: Valitse kentän jälkeen yksi kolmesta
+en: Draw the elements again
+fi: Arvo elementit uudelleen
+en: Light Shards and a shop
+fi: Valonsirut ja kauppa
+en: How often the shop is there
+fi: Kuinka usein kauppa on auki
+en: Missed Soul Gems first
+fi: Löytämättömät sielukivet ensin
+en: Seller in the hub
+fi: Myyjä tukikohdassa
+en: Magic items locked at first
+fi: Taikaesineet aluksi lukossa
+en: Adventure packs
+fi: Seikkailupaketit
+en: Gone only in this game
+fi: Poissa vain tästä pelistä
+en: One second chance
+fi: Yksi toinen mahdollisuus
+en: Versions fall one by one
+fi: Versiot kaatuvat yksitellen
+en: Different Skylanders per level
+fi: Eri Skylandereita kentässä
+en: No healing
+fi: Ei parantumista
+en: In the shop
+fi: Kaupassa
+en: After the story
+fi: Tarinan jälkeen
+en: Open
+fi: Auki
+en: Never
+fi: Ei koskaan
+en: Opens after your next new level
+fi: Avautuu seuraavan uuden kentän jälkeen
+en: Opens after %s more new levels
+fi: Avautuu vielä %s uuden kentän jälkeen
+en: You have
+fi: Sinulla on
+en: How new ones join your run
+fi: Näin uudet liittyvät kierroksellesi
+en: What new levels bring, and where you spend it
+fi: Mitä uudet kentät tuovat ja mihin sen käytät
+en: What you have to unlock first
+fi: Mitä pitää ensin avata
+en: When one is out of health: what happens then
+fi: Mitä tapahtuu, kun jonkun terveys loppuu
+en: Make it harder, if you like
+fi: Tee pelistä vaikeampi, jos haluat
+en: Your rules as a code for friends
+fi: Sääntösi koodina kavereille
+en: Your run starts again, in all six games
+fi: Kierroksesi alkaa alusta kaikissa kuudessa pelissä
+en: To look at. A new run can have others
+fi: Vain katsottavaksi. Uudella kierroksella voi olla muut säännöt
+en: A new run begins with these rules
+fi: Uusi kierros alkaa näillä säännöillä
+en: On: the Soul Gems are mixed up. The gem of %s may bring %s, in every run somebody else. Off: each gem brings its own Skylander.
+fi: Päällä: sielukivet on sekoitettu. Hahmon %s kivi voi tuoda mukaan Skylanderin %s, joka kierroksella jonkun muun. Pois: jokainen kivi tuo oman Skylanderinsa.
+en: In a finished level: finish it again for its gem
+fi: Jo läpäisty kenttä: kivi lasketaan vasta, kun läpäiset sen taas
+en: All stars of a level: the last fallen one is back
+fi: Kentän kaikki tähdet: viimeksi kaatunut palaa
+en: All stars of a level: you choose one more
+fi: Kentän kaikki tähdet: valitset yhden lisää
+en: 10 for each new star, 20 more for all of a level
+fi: 10 jokaisesta uudesta tähdestä, 20 lisää kentän kaikista
+en: You choose who joins, or take Light Shards
+fi: Valitset, kuka liittyy, tai otat valonsiruja
+en: You choose who joins
+fi: Valitset, kuka liittyy
+en: From your next run on, you have your first one
+fi: Vasta seuraavasta kierroksesta, ensimmäinen on jo valittu
+en: At the start, three others to choose from
+fi: Alussa kolme muuta, joista valita
+en: New levels bring Light Shards to buy Skylanders
+fi: Uudet kentät tuovat valonsiruja, joilla ostat Skylandereita
+en: New offers after every new level
+fi: Uudet tarjoukset jokaisen uuden kentän jälkeen
+en: It goes again when you finish the next new level
+fi: Se sulkeutuu, kun läpäiset seuraavan uuden kentän
+en: The shop has gems of finished levels first
+fi: Kaupassa on ensin läpäistyjen kenttien sielukiviä
+en: Talk to them there; the shop here stays open too
+fi: Juttele myyjälle siellä; tämäkin kauppa pysyy auki
+en: Who falls from now on stays in the other five
+fi: Tästä lähtien kaatuva jää muihin viiteen peliin
+en: Already used in this run
+fi: Käytetty jo tällä kierroksella
+en: The next one to fall stays, only once per run
+fi: Seuraava kaatuva jää mukaan, vain kerran kierroksella
+en: Spyro falls, Legendary Spyro is still there
+fi: Spyro kaatuu, Legendary Spyro on yhä mukana
+en: How many different ones each player may use in a level
+fi: Kuinka montaa eri Skylanderia kukin pelaaja saa käyttää kentässä
+en: Food heals nobody; a new level gives a quarter
+fi: Ruoka ei paranna ketään; uusi kenttä antaa neljänneksen
+en: Gone: who joined, the levels that counted, Light Shards and unlocked items, in all six games. Your saves and figures stay.
+fi: Poistuu: mukaan liittyneet, lasketut kentät, valonsirut ja avatut esineet, kaikissa kuudessa pelissä. Tallennukset ja figuurit säilyvät.
+en: Soul Gems already found in a save don't come back, so it's best to start a new save.
+fi: Tallennuksesta jo löydetyt sielukivet eivät palaa, joten kannattaa aloittaa uusi tallennus.
+en: Soul Gems you already have don't come back.
+fi: Sielukivet, jotka sinulla jo on, eivät palaa.
+en: You start again with it: the run you have is deleted, for all six games. Saves and figures stay.
+fi: Aloitat sillä alusta: nykyinen kierroksesi poistetaan kaikista kuudesta pelistä. Tallennukset ja figuurit säilyvät.
+en: You start a new run with it.
+fi: Aloitat sillä uuden kierroksen.
+en: Counts from the next level on.
+fi: Voimassa seuraavasta kentästä alkaen.
+en: the starters
+fi: aloitushahmot
+en: Soul Gem run: you start with %s.
+fi: Sielukivikierros: aluksi käytössäsi on %s.
+en: Soul Gems and new levels bring the others.
+fi: Sielukivet ja uudet kentät tuovat muut.
+en: Soul Gems bring the others.
+fi: Sielukivet tuovat muut.
+en: Light Shard
+fi: valonsiru
+en: Light Shards
+fi: valonsirua
+en: You have %s.
+fi: Sinulla on %s.
+en: You have %s left.
+fi: Sinulla on jäljellä %s.
+en: Not enough Light Shards: %s more needed.
+fi: Valonsirut eivät riitä: puuttuu vielä %s.
+en: %s Skylander. Joins your run for %s.
+fi: Elementti: %s. Liittyy kierroksellesi, hinta %s.
+en: The shop opens after your next new level.
+fi: Kauppa avautuu seuraavan uuden kentän jälkeen.
+en: The shop opens after %s more new levels.
+fi: Kauppa avautuu vielä %s uuden kentän jälkeen.
+en: Level finished: %s for you, now you have %s.
+fi: Kenttä läpäisty: sait %s, nyt sinulla on %s.
+en: One new star
+fi: Yksi uusi tähti
+en: new stars
+fi: uutta tähteä
+en: : %s for you, now you have %s.
+fi: : sait %s, nyt sinulla on %s.
+en: %s is back.
+fi: %s on taas mukana.
+en: %s are back.
+fi: %s ovat taas mukana.
+en: %s is still locked: buy it in the shop or finish the story.
+fi: %s on vielä lukossa: osta se kaupasta tai läpäise tarina.
+en: %s opens once the story is finished.
+fi: %s avautuu, kun tarina on läpäisty.
+en: %s opens after your next new level.
+fi: %s avautuu seuraavan uuden kentän jälkeen.
+en: %s opens after %s more new levels.
+fi: %s avautuu vielä %s uuden kentän jälkeen.
+en: %s is still locked: one of the Soul Gems brings this Skylander.
+fi: %s on vielä lukossa: jokin sielukivistä tuo tämän Skylanderin.
+en: Or look in the shop.
+fi: Tai katso kaupasta.
+en: buy the Soul Gem in the Academy
+fi: osta sielukivi akatemiasta
+en: find the Soul Gem
+fi: etsi sielukivi
+en: finish new levels
+fi: läpäise uusia kenttiä
+en: look in the shop
+fi: katso kaupasta
+en: your rules bring nobody here (Options > Game mode)
+fi: sääntösi eivät tuo tähän ketään (Valinnat > Pelitila)
+en: or
+fi: tai
+en: %s is still locked: %s.
+fi: %s on vielä lukossa: %s.
+
+[run_way_text.h]
+en: Normal game
+fi: Tavallinen peli
+en: Every figure is there from the start
+fi: Kaikki figuurit ovat käytössä alusta asti
+en: Challenge
+fi: Haaste
+en: Every figure, but only a few per level
+fi: Kaikki figuurit, mutta vain muutama kentässä
+en: Every figure, but with your own rules
+fi: Kaikki figuurit, mutta omilla säännöilläsi
+en: Soul Gem run
+fi: Sielukivikierros
+en: Only the starters at first, you unlock the others
+fi: Aluksi vain aloitushahmot, muut avaat itse
+en: Nuzlocke
+fi: Nuzlocke
+en: Start with one. Out of health means gone
+fi: Aloitat yhdellä. Kun terveys loppuu, hahmo on poissa
+en: Next mode
+fi: Seuraava tila
+en: Change
+fi: Muuta
+en: Counts when you close this page, for all players and all six games.
+fi: Tulee voimaan, kun suljet tämän sivun: kaikille pelaajille ja kaikkiin kuuteen peliin.
+en: Fixed until you start a new run.
+fi: Ei muutu ennen kuin aloitat uuden kierroksen.
+en: Counts once you choose Start, for all players and all six games.
+fi: Tulee voimaan, kun valitset Aloita: kaikille pelaajille ja kaikkiin kuuteen peliin.
+en: The running game takes this over when you open its portal menu.
+fi: Käynnissä oleva peli ottaa tämän käyttöön, kun avaat sen portaalivalikon.
+en: Now on: %s
+fi: Nyt päällä: %s
+en: Finished levels
+fi: Läpäistyt kentät
+en: Soul Gems
+fi: Sielukivet
+en: New run
+fi: Uusi kierros
+en: Share the rules as a code
+fi: Jaa säännöt koodina
+en: Whoever pastes this code plays by the same rules. Your run and your figures are not in it.
+fi: Kuka tahansa tämän koodin liittävä pelaa samoilla säännöillä. Kierroksesi ja figuurisi eivät ole siinä mukana.
+en: The normal game has no rules to share. If you copied a friend's code, paste it here.
+fi: Tavallisessa pelissä ei ole jaettavia sääntöjä. Jos kopioit kaverin koodin, liitä se tähän.
+en: Copy the code
+fi: Kopioi koodi
+en: Paste a code
+fi: Liitä koodi
+en: Copied. Paste it on Discord, for example.
+fi: Kopioitu. Liitä se vaikka Discordiin.
+en: There is no valid code on the clipboard. Copy the whole code again.
+fi: Leikepöydällä ei ole kelvollista koodia. Kopioi koko koodi uudelleen.
+en: This code has rules this version doesn't know yet. Get the update first.
+fi: Koodissa on sääntöjä, joita tämä versio ei vielä tunne. Hanki ensin päivitys.
+en: The same luck as your friend
+fi: Sama onni kuin kaverillasi
+en: Your run's luck is in it too: whoever plays as you do gets the same Skylanders and the same shop.
+fi: Mukana on myös kierroksesi onni: sama pelitapa tuo samat Skylanderit ja saman kaupan.
+en: Yes, play with it
+fi: Kyllä, pelaan tällä
+en: Close the game first, then you can start with it.
+fi: Sulje ensin peli, sitten voit aloittaa tällä.
+en: Your run waits. Choose its mode again to go on.
+fi: Kierroksesi odottaa. Jatka sitä valitsemalla sen tila uudelleen.
+en: Nobody joins this time.
+fi: Tällä kertaa kukaan ei liity.
+en: The shop is open now.
+fi: Kauppa on nyt auki.
+en: Not enough Light Shards.
+fi: Valonsirut eivät riitä.
+en: The shop opens after your first finished level.
+fi: Kauppa avautuu ensimmäisen läpäisemäsi kentän jälkeen.
+en: Three elements, one Skylander in each. You start with this one alone.
+fi: Kolme elementtiä, jokaisessa yksi Skylander. Aloitat vain valitsemallasi.
+en: Draw again (%s left)
+fi: Arvo uudelleen (%s jäljellä)
+en: Later
+fi: Myöhemmin
+en: %s is open now.
+fi: %s on nyt auki.
+en: %s isn't in your run yet.
+fi: %s ei ole vielä mukana kierroksellasi.
+en: Choose your first Skylander in the portal menu, then put it on the portal.
+fi: Valitse ensimmäinen Skylanderisi portaalivalikosta ja aseta se sitten portaalille.
+en: Nobody in your run can play here. Go on in a later game or start a new run.
+fi: Kukaan kierrokseltasi ei voi pelata tässä. Jatka uudemmassa pelissä tai aloita uusi kierros.
+en: All out of health? Start the level again.
+fi: Kaikki uupuneet? Aloita kenttä uudelleen.
+en: %s fell and stays: second chance used. Rest until this level starts again or the next one.
+fi: %s kaatui mutta jää mukaan: toinen mahdollisuus on käytetty. Lepo kestää, kunnes tämä kenttä alkaa alusta tai seuraava alkaa.
+en: %s fell and is out in this game.
+fi: %s kaatui ja on poissa tästä pelistä.
+en: Nobody is left. Get someone in the portal menu: your choice or the shop is waiting.
+fi: Ketään ei ole jäljellä. Hae joku portaalivalikosta: valintasi tai kauppa odottaa.
+en: Everyone fell in this game. The others are still there.
+fi: Tässä pelissä kaikki kaatuivat. Muissa he ovat vielä mukana.
+en: Start again: Options > Game mode > New run.
+fi: Aloita alusta: Valinnat > Pelitila > Uusi kierros.
+en: Only in this game, still there in the others.
+fi: Vain tässä pelissä, muissa vielä mukana.
+
+[setting_look.h]
+en: Picture
+fi: Kuva
+en: Effects
+fi: Tehosteet
+en: Window
+fi: Ikkuna
+en: Speed
+fi: Nopeus
+en: Graphics card
+fi: Näytönohjain
+en: Playing
+fi: Pelaaminen
+en: More players
+fi: Lisää pelaajia
+en: Sound
+fi: Ääni
+en: On the screen
+fi: Näytöllä
+en: Portal
+fi: Portaali
+en: Portal menu
+fi: Portaalivalikko
+en: Swapping
+fi: Vaihtaminen
+en: Buttons
+fi: Painikkeet
+en: Keyboard and mouse
+fi: Näppäimistö ja hiiri
+en: Controller
+fi: Ohjain
+en: Cheats
+fi: Huijaukset
+en: Help
+fi: Ohje
+
+[achievements_ui.cpp]
+en: Achievement unlocked
+fi: Saavutus avattu
+en: Achievements
+fi: Saavutukset
+en: %zu of %zu  -  %uG of %uG
+fi: %zu/%zu  -  %uG/%uG
+en: Up / Down
+fi: Ylös / alas
+en: Scroll
+fi: Vieritä
+en: Page
+fi: Sivu
+en: Save
+fi: Tallennus
+en: Close
+fi: Sulje
+en: %zu Soul Gems
+fi: Sielukiviä: %zu
+en: All saves
+fi: Kaikki tallennukset
+en: %s  -  %d of %zu
+fi: %s  -  %d/%zu
+en: No save yet: the Soul Gems show up once the game has one.
+fi: Ei vielä tallennusta: sielukivet näkyvät, kun pelissä on sellainen.
+en: one of two
+fi: toinen näistä kahdesta
+en: This game lists no achievements.
+fi: Tässä pelissä ei ole saavutuksia.
+en: Locked
+fi: Lukittu
+en: Every achievement of the game, the unlocked ones first (also with F7). In most games, Y there also shows the Soul Gems in your saves.
+fi: Kaikki pelin saavutukset, avatut ensin (myös näppäimellä F7). Useimmissa peleissä Y näyttää siellä myös tallennustesi sielukivet.
+en: While this is on, achievements don't unlock (unless "No achievements with cheats" is off).
+fi: Kun tämä on päällä, saavutukset eivät avaudu (paitsi jos "Ei saavutuksia huijauksilla" on pois päältä).
+en: No achievements with cheats
+fi: Ei saavutuksia huijauksilla
+en: On: while a cheat is on, achievements don't unlock.
+fi: Päällä: kun jokin huijaus on päällä, saavutukset eivät avaudu.
+en: Off: they unlock with cheats too.
+fi: Pois: ne avautuvat huijauksillakin.
+en: An edited figure on the portal counts as a cheat too (hat and nickname don't).
+fi: Myös muokattu figuuri portaalilla lasketaan huijaukseksi (hattua ja lempinimeä ei).
+en: Your achievements are only on this PC either way.
+fi: Saavutuksesi ovat joka tapauksessa vain tällä tietokoneella.
+en: Show cheats
+fi: Näytä huijaukset
+en: Off takes every cheat off this page and switches them off; achievements unlock as usual again.
+fi: Pois: kaikki huijaukset katoavat tältä sivulta ja menevät pois päältä. Saavutukset avautuvat taas tavalliseen tapaan.
+en: x2
+fi: x2
+en: x3
+fi: x3
+en: x5
+fi: x5
+en: x10
+fi: x10
+en: Gold multiplier
+fi: Kullan kerroin
+en: Gold your Skylanders pick up counts this many times. The game saves it to the figure like any gold it earns, up to its limit of 65000.
+fi: Skylanderiesi keräämä kulta lasketaan näin moninkertaisena. Peli tallentaa sen figuuriin kuten muunkin ansaitun kullan, enintään 65000.
+en: XP multiplier
+fi: XP-kerroin
+en: XP your Skylanders pick up counts this many times, so they level up faster. The game saves the levels to the figure.
+fi: Skylanderiesi keräämä XP lasketaan näin moninkertaisena, joten tasot nousevat nopeammin. Peli tallentaa tasot figuuriin.
+en: Gearbit multiplier
+fi: Gearbits-kerroin
+en: Gearbits you pick up count this many times. What you win, buy or get back stays as it is. The game keeps them in its save. In a Soul Gem or Nuzlocke run this stays off.
+fi: Keräämäsi Gearbitsit (rattaanpalat) lasketaan näin moninkertaisina. Voitetut, ostetut ja takaisin saadut pysyvät ennallaan. Peli säilyttää ne tallennuksessaan. Sielukivikierroksella ja Nuzlockessa tämä on aina pois päältä.
+en: Max gold
+fi: Kultaa täysi määrä
+en: Every Skylander you put on the portal comes with full gold (65000) and keeps it like gold it earned. Its backups (portal menu > details > Y) still have the old amount.
+fi: Jokainen portaalille asettamasi Skylander saa täyden määrän kultaa (65000) ja pitää sen kuin itse ansaitun. Vanha määrä on yhä sen varmuuskopioissa (portaalivalikko > tiedot > Y).
+
+[button_prompts.cpp]
+en: Button icons
+fi: Painikkeiden kuvakkeet
+en: Which buttons the game shows in its hints.
+fi: Mitkä painikkeet peli näyttää vihjeissään.
+en: Automatic: those of the controller you used last. PlayStation and Nintendo controllers get their own icons. All others, and any through Steam Input, show Xbox.
+fi: Automaattinen: viimeksi käyttämäsi ohjaimen painikkeet. PlayStation- ja Nintendo-ohjaimilla on omat kuvakkeensa. Kaikilla muilla ja aina Steam Inputin kautta näkyvät Xboxin kuvakkeet.
+en: Nintendo: by position, the bottom button is B.
+fi: Nintendo: sijainnin mukaan, alin painike on B.
+en: With Vulkan the game keeps its own icons. The PlayStation icons are by Laytonator2.
+fi: Vulkanilla peli pitää omat kuvakkeensa. PlayStation-kuvakkeet on tehnyt Laytonator2.
+en: Automatic
+fi: Automaattinen
+en: Xbox
+fi: Xbox
+en: PlayStation
+fi: PlayStation
+en: Nintendo
+fi: Nintendo
+
+[discord_presence.cpp]
+en: Playing as
+fi: Pelissä:
+en: with
+fi: ja
+en: Online co-op
+fi: Co-op verkossa
+en: Co-op
+fi: Co-op
+en: Unofficial PC port (recomp)
+fi: Epävirallinen PC-versio (recomp)
+en: Discord status
+fi: Discord-tila
+en: Shows on your Discord profile which Skylanders game you play, with which Skylander and where, while the Discord app runs on this PC.
+fi: Näyttää Discord-profiilissasi, mitä Skylanders-peliä pelaat, millä Skylanderilla ja missä, kun Discord-sovellus on käynnissä tällä tietokoneella.
+en: Your Discord friends see it. Switch it off here if you don't want that.
+fi: Discord-kaverisi näkevät sen. Jos et halua sitä, laita tämä pois päältä.
+
+[extra_player_hud.cpp]
+en: Player
+fi: Pelaaja
+en: Press to join
+fi: Liity painamalla
+en: Choose a Skylander
+fi: Valitse Skylander
+en: Put a Skylander on the portal
+fi: Aseta Skylander portaalille
+
+[input_pictures.cpp]
+en: Cross
+fi: Risti
+en: Circle
+fi: Ympyrä
+en: Square
+fi: Neliö
+en: Triangle
+fi: Kolmio
+en: L1
+fi: L1
+en: R1
+fi: R1
+en: L2
+fi: L2
+en: R2
+fi: R2
+en: L3
+fi: L3
+en: R3
+fi: R3
+en: Share
+fi: Share
+en: Options
+fi: Options
+en: PS
+fi: PS
+en: Esc
+fi: Esc
+en: Left click
+fi: Ykköspainike
+en: Right click
+fi: Kakkospainike
+en: Middle click
+fi: Keskipainike
+en: Bksp
+fi: Bksp
+en: Tab
+fi: Sarkain
+en: Caps
+fi: Caps
+en: Enter
+fi: Enter
+en: Shift
+fi: Shift
+en: Ctrl
+fi: Ctrl
+en: Alt
+fi: Alt
+en: Space
+fi: Väli
+en: Ins
+fi: Ins
+en: Del
+fi: Del
+en: Home
+fi: Home
+en: End
+fi: End
+en: PgUp
+fi: PgUp
+en: PgDn
+fi: PgDn
+
+[mods.cpp]
+en: Mods
+fi: Modit
+en: Can't be used:
+fi: Ei voi käyttää:
+en: Takes effect at the next start.
+fi: Tulee voimaan seuraavassa käynnistyksessä.
+en: Open the mods folder
+fi: Avaa modikansio
+en: A mod is a folder in here with a mod.toml and a files folder whose files take
+fi: Modi on tässä kansiossa oleva kansio, jossa on mod.toml ja kansio files. Sen tiedostot korvaavat
+en: the place of the disc's at the same path (as under rom).
+fi: levyn tiedostot samassa polussa (kuten kansiossa rom).
+en: Mods come from players, not from this project: use the ones you trust.
+fi: Modit tekevät pelaajat, eivät tämän projektin tekijät: käytä vain modeja, joihin luotat.
+
+[movie_skip.cpp]
+en: Skip movies with a button
+fi: Ohita elokuvat painikkeella
+en: Ends the movie that is playing when you press this button, as if it had played out. Scenes the game draws itself are not movies and play as usual. B does it too while the setting for skipping dialogue with B is on.
+fi: Tämä painike lopettaa käynnissä olevan elokuvan, aivan kuin se olisi katsottu loppuun. Pelin itse piirtämät kohtaukset eivät ole elokuvia ja näkyvät tavalliseen tapaan. Myös B tekee sen, kun keskustelujen ohittaminen B:llä on päällä.
+en: A
+fi: A
+en: Start or A
+fi: Start tai A
+
+[photo_mode.cpp]
+en: The photo mode works in a level or the hub, not in dialogues or menus
+fi: Kuvaustila toimii kentässä tai tukikohdassa, ei keskusteluissa tai valikoissa
+en: The photo mode doesn't work here
+fi: Kuvaustila ei toimi tässä
+en: Zoom
+fi: Zoomaa
+en: Move
+fi: Liikuta
+en: Mouse
+fi: Hiiri
+en: Turn
+fi: Käännä
+en: Wheel
+fi: Rulla
+en: Tilt
+fi: Kallista
+en: D-pad
+fi: Suuntapainikkeet
+en: Space / C
+fi: Väli / C
+en: Up and down
+fi: Ylös ja alas
+en: Take a picture
+fi: Ota kuva
+en: Hide this
+fi: Piilota tämä
+en: Reset
+fi: Palauta
+en: Back
+fi: Takaisin
+en: One moment, the last pictures are still being saved
+fi: Hetki, viimeisiä kuvia tallennetaan vielä
+en: The photo mode doesn't work while you play together online
+fi: Kuvaustila ei toimi, kun pelaatte yhdessä verkossa
+en: Photo mode
+fi: Kuvaustila
+en: The game stands still for everyone and the camera flies freely, for a picture or just to look around. F1 on the keyboard opens it too. The pictures are in your Pictures folder, under Skylanders.
+fi: Peli pysähtyy kaikilta ja kamera lentää vapaasti: ota kuva tai vain katsele ympärillesi. Myös näppäin F1 avaa sen. Kuvat ovat Kuvat-kansiossasi kohdassa Skylanders.
+en: Not while you play together online.
+fi: Ei toimi, kun pelaatte yhdessä verkossa.
+en: The picture couldn't be saved
+fi: Kuvan tallentaminen epäonnistui
+en: Picture saved
+fi: Kuva tallennettu
+en: Picture saved in the game's data folder
+fi: Kuva tallennettu pelin datakansioon
+
+[player_menu.cpp]
+en: Players
+fi: Pelaajat
+en: Each controller picks its player with left / right.
+fi: Jokainen ohjain valitsee pelaajansa: vasen / oikea.
+en: Change player
+fi: Vaihda pelaajaa
+en: Connection order
+fi: Kytkemisjärjestys
+en: Done
+fi: Valmis
+en: Player %u
+fi: Pelaaja %u
+en: Not playing
+fi: Ei pelissä
+en: Keyboard
+fi: Näppäimistö
+en: No controller
+fi: Ei ohjainta
+en: Open the player menu
+fi: Avaa pelaajavalikko
+en: Which controller plays as which player (also with its button combination, F9 on the keyboard).
+fi: Mikä ohjain ohjaa mitäkin pelaajaa (myös omalla painikeyhdistelmällään, näppäimistöllä F9).
+en: Swap wheel
+fi: Vaihtopyörä
+en: Hold the button and a wheel with eight Skylanders comes up: point at one with the right stick and let go, and it takes the place of yours. The others play on. Pinned Skylanders (R3 under Recent in the portal menu) keep their place, the rest are the ones you played last.
+fi: Pidä painiketta painettuna, niin näkyviin tulee pyörä, jossa on kahdeksan Skylanderia: osoita yhtä oikealla sauvalla ja päästä irti, niin se tulee omasi tilalle. Muut pelaavat koko ajan. Kiinnitetyt Skylanderit (R3 portaalivalikon kohdassa Viimeisimmät) pysyvät paikallaan, loput ovat viimeksi pelaamiasi.
+en: Left and right on the D-pad turn the page. The rows below say which pages there are, and one without anything on it doesn't show up.
+fi: Vasen ja oikea suuntapainike vaihtavat sivua. Alla olevat rivit kertovat, mitä sivuja on. Tyhjä sivu ei näy.
+en: The game no longer sees the button you choose here.
+fi: Peli ei enää näe painiketta, jonka valitset tässä.
+en: LB
+fi: LB
+en: RB
+fi: RB
+en: L3 (press the left stick)
+fi: L3 (paina vasenta sauvaa)
+en: R3 (press the right stick and tilt it)
+fi: R3 (paina oikeaa sauvaa ja kallista)
+en: Second wheel
+fi: Toinen pyörä
+en: A wheel with a button of its own for what stands beside your Skylander: magic items, and traps, vehicles or sidekicks in the games that have them. The first wheel then only has Skylanders.
+fi: Oma pyörä omalla painikkeellaan niille, jotka ovat Skylanderisi rinnalla: taikaesineet sekä ansat, kulkuneuvot tai apurit, jos pelissä on niitä. Ensimmäisessä pyörässä on silloin vain Skylandereita.
+en: The game no longer sees the button you choose here. In SuperChargers and Imaginators RB is also the button to talk to somebody.
+fi: Peli ei enää näe painiketta, jonka valitset tässä. SuperChargersissa ja Imaginatorsissa RB on myös puhumisen painike.
+en: Swap wheel position
+fi: Vaihtopyörän paikka
+en: Above your Skylander, or at your health bar. If the game doesn't say where your Skylander is, the health bar is used.
+fi: Skylanderisi yläpuolella tai terveyspalkkisi luona. Jos peli ei kerro, missä Skylanderisi on, käytetään terveyspalkkia.
+en: Above the Skylander
+fi: Skylanderin yläpuolella
+en: Health bar
+fi: Terveyspalkki
+en: Wheel: elements
+fi: Pyörä: elementit
+en: A page of the swap wheel for every element, with the eight Skylanders you have played the longest.
+fi: Vaihtopyörään sivu joka elementille, sivulla kahdeksan pisimpään pelaamaasi Skylanderia.
+en: Wheel: magic items
+fi: Pyörä: taikaesineet
+en: Pages of the swap wheel with your magic items.
+fi: Vaihtopyörään sivut taikaesineillesi.
+en: Wheel: vehicles
+fi: Pyörä: kulkuneuvot
+en: Pages of the swap wheel with your vehicles.
+fi: Vaihtopyörään sivut kulkuneuvoillesi.
+en: Wheel: traps
+fi: Pyörä: ansat
+en: Pages of the swap wheel with your traps, the villain's name in the middle.
+fi: Vaihtopyörään sivut ansoillesi, pahiksen nimi keskellä.
+en: Wheel: sidekicks
+fi: Pyörä: apurit
+en: Pages of the swap wheel with your sidekicks.
+fi: Vaihtopyörään sivut apureillesi.
+en: Swap preview
+fi: Vaihdon esikatselu
+en: Three Skylanders you can swap to, small above your health bar.
+fi: Kolme Skylanderia, joihin voit vaihtaa, pieninä terveyspalkkisi yläpuolella.
+en: After a swap
+fi: Vaihdon jälkeen
+en: Preview shows
+fi: Esikatselussa
+en: The ones you played last, or the ones you pinned yourself: R3 under Recent in the portal menu.
+fi: Viimeksi pelaamasi tai itse kiinnittämäsi: R3 portaalivalikon kohdassa Viimeisimmät.
+en: Recently played
+fi: Viimeksi pelatut
+en: Pinned
+fi: Kiinnitetyt
+
+[portal_menu.cpp]
+en: PORTAL OF POWER
+fi: PORTAL OF POWER
+en: Recent
+fi: Viimeisimmät
+en: All
+fi: Kaikki
+en: Favourites
+fi: Suosikit
+en: Favourite
+fi: Lisää suosikiksi
+en: Unfavourite
+fi: Poista suosikeista
+en: Summon
+fi: Kutsu
+en: Element
+fi: Elementti
+en: Game
+fi: Peli
+en: Details
+fi: Tiedot
+en: Top
+fi: Yläosa
+en: Bottom
+fi: Alaosa
+en: New figure, created when summoned
+fi: Uusi figuuri, luodaan kutsuttaessa
+en: The real USB portal is active. Put your figures on it.
+fi: Oikea USB-portaali on käytössä. Aseta figuurisi sille.
+en: No real portal found. Plug it in; the game keeps looking for it.
+fi: Oikeaa portaalia ei löytynyt. Kytke se; peli etsii sitä koko ajan.
+en: No portal is active (Portal on "None").
+fi: Portaalia ei ole käytössä (Portaali on asennossa "Ei mitään").
+en: Nothing summoned yet. Choose a game with LT / RT.
+fi: Mitään ei ole vielä kutsuttu. Valitse peli: LT / RT.
+en: Which version?
+fi: Mikä versio?
+en: versions
+fi: versiota
+en: Nickname
+fi: Lempinimi
+en: File
+fi: Tiedosto
+en: Magic Items
+fi: Taikaesineet
+en: Build your Swapper
+fi: Kokoa Swapperisi
+en: Top / Bottom
+fi: Yläosa / alaosa
+en: Taken · P%u
+fi: Varattu · P%u
+en: On the portal
+fi: Portaalilla
+en: Recall
+fi: Kutsu takaisin
+en: Category
+fi: Luokka
+en: Recall item
+fi: Kutsu esine takaisin
+en: Leave the game
+fi: Poistu pelistä
+en: Player %u recalls their Skylander and leaves the game
+fi: Pelaaja %u kutsuu Skylanderinsa takaisin ja poistuu pelistä
+en: Show games
+fi: Näytä pelit
+en: Show only my figures
+fi: Näytä vain omat figuurini
+en: My figures first
+fi: Omat figuurini ensin
+en: Ask which version
+fi: Kysy, mikä versio
+en: Classic menus
+fi: Klassiset valikot
+en: Adventure Packs
+fi: Seikkailupaketit
+en: Battle Packs
+fi: Taistelupaketit
+en: Toggle
+fi: Päälle / pois
+en: No figures of your own here. Start: options
+fi: Täällä ei ole omia figuurejasi. Start: valinnat
+en: Magic item recalled
+fi: Taikaesine kutsuttu takaisin
+en: It goes on with your Skylander. Now choose the Skylander.
+fi: Se tulee portaalille Skylanderisi kanssa. Valitse nyt Skylander.
+en: Level %u · %u XP · %u more to level %u
+fi: Taso %u · %u XP · vielä %u, seuraava taso %u
+en: Level %u · %u XP · top level
+fi: Taso %u · %u XP · ylin taso
+en: Play time
+fi: Peliaika
+en: %u h %02u min
+fi: %u h %02u min
+en: %u min
+fi: %u min
+en: Hero points
+fi: Sankaripisteet
+en: Upgrades
+fi: Päivitykset
+en: no path chosen yet
+fi: polkua ei ole vielä valittu
+en: path %d
+fi: polku %d
+en: Hat
+fi: Hattu
+en: hat no. %u
+fi: hattu nro %u
+en: Last played
+fi: Viimeksi pelattu
+en: on
+fi: laitteella
+en: Bring along
+fi: Ota mukaan
+en: XP
+fi: XP
+en: Starting attacks
+fi: Aloitushyökkäykset
+en: Soul Gem
+fi: Sielukivi
+en: Bought
+fi: Ostettu
+en: Price: %u gold
+fi: Hinta: %u kultaa
+en: No upgrades bought yet
+fi: Ei vielä ostettuja päivityksiä
+en: MAX
+fi: MAX
+en: No progress saved yet: the game writes it to the figure once you have played with it.
+fi: Edistymistä ei ole vielä tallennettu: peli kirjoittaa sen figuuriin, kun olet pelannut sillä.
+en: A sidekick goes on the portal next to the Skylanders and tags along. The game takes one at a time: a new one replaces the one there. It earns no experience and saves nothing on the figure.
+fi: Apuri tulee portaalille Skylanderien viereen ja kulkee mukana. Peli ottaa vain yhden kerrallaan: uusi tulee edellisen tilalle. Se ei saa kokemusta eikä tallenna figuuriin mitään.
+en: A magic item takes effect as soon as it goes on the portal.
+fi: Taikaesine vaikuttaa heti, kun se tulee portaalille.
+en: Lasts %d seconds
+fi: Kesto: %d sekuntia
+en: Too many Skylanders on the portal
+fi: Portaalilla on liikaa Skylandereita
+en: Too many magic items or sidekicks on the portal
+fi: Portaalilla on liikaa taikaesineitä tai apureita
+en: Too many magic items on the portal
+fi: Portaalilla on liikaa taikaesineitä
+en: Too many sidekicks on the portal
+fi: Portaalilla on liikaa apureita
+en: The game has a problem with the figures on the portal
+fi: Pelillä on ongelma portaalilla olevien figuurien kanssa
+en: Choose what to take off, then Continue. This is on the portal:
+fi: Valitse poistettavat ja sitten Jatka. Portaalilla ovat:
+en: %u sidekicks: the game takes only one.
+fi: Apureita %u: peli ottaa vain yhden.
+en: %u magic items: the game takes only one.
+fi: Taikaesineitä %u: peli ottaa vain yhden.
+en: %u Skylanders: one per player.
+fi: Skylandereita %u: yksi pelaajaa kohden.
+en: Player %u's Skylander
+fi: Pelaajan %u Skylander
+en: Skylander without a player
+fi: Skylander ilman pelaajaa
+en: Magic item
+fi: Taikaesine
+en: Sidekick
+fi: Apuri
+en: Too many
+fi: Liikaa
+en: Stays
+fi: Jää
+en: Continue
+fi: Jatka
+en: Off / stays
+fi: Pois / jää
+en: on the real portal
+fi: oikealla portaalilla
+en: This figure is on the real portal.
+fi: Tämä figuuri on oikealla portaalilla.
+en: A sidekick is on the real portal: lift it off there first.
+fi: Oikealla portaalilla on apuri: nosta se ensin siltä pois.
+en: A magic item is on the real portal: lift it off there first.
+fi: Oikealla portaalilla on taikaesine: nosta se ensin siltä pois.
+en: This figure stands on the real portal: lift it off there to take it off.
+fi: Tämä figuuri on oikealla portaalilla: poista se nostamalla se siltä pois.
+en: %s is on the real portal: lift it off there first.
+fi: %s on oikealla portaalilla: nosta figuuri ensin siltä pois.
+en: %s stays on the real portal: only %s goes on next to it.
+fi: %s jää oikealle portaalille: viereen tulee vain %s.
+en: Real portal
+fi: Oikea portaali
+en: real toy
+fi: oikea lelu
+en: Adventure pack
+fi: Seikkailupaketti
+en: Opens a level of its own when it comes onto the portal.
+fi: Avaa oman kentän, kun se tulee portaalille.
+en: Too many toys on the portal
+fi: Portaalilla on liikaa leluja
+en: %u toys: the game takes only one.
+fi: Leluja %u: peli ottaa vain yhden.
+en: Change top / bottom
+fi: Vaihda ylä- / alaosa
+en: Version
+fi: Versio
+en: Traps
+fi: Ansat
+en: Vehicles
+fi: Kulkuneuvot
+en: Skylanders
+fi: Skylanderit
+en: Crystals
+fi: Kristallit
+en: Terrain
+fi: Maasto
+en: Recall figures one by one without the portal menu: your Skylander stays where it is.
+fi: Kutsu figuureja takaisin yksitellen ilman portaalivalikkoa: Skylanderisi pysyy paikallaan.
+en: Nothing is on the portal.
+fi: Portaalilla ei ole mitään.
+en: %s recalled
+fi: Kutsuttu takaisin: %s
+en: Trap
+fi: Ansa
+en: Vehicle
+fi: Kulkuneuvo
+en: Needs a break
+fi: Tarvitsee tauon
+en: Empty
+fi: Tyhjä
+en: Holds %s
+fi: Vankina %s
+en: The game wants %s back on the portal first: it is in the middle of something with that Skylander (a shop, a dialogue). Swap after that.
+fi: Peli haluaa ensin takaisin portaalille: %s. Jokin asia on sen kanssa kesken (kauppa, keskustelu). Vaihda vasta sitten.
+en: The game wants the Skylander you just recalled back on the portal first: it is in the middle of something with it (a shop, a dialogue). Swap after that.
+fi: Peli haluaa äsken takaisin kutsutun Skylanderin ensin portaalille: jokin asia on sen kanssa kesken (kauppa, keskustelu). Vaihda vasta sitten.
+en: Put back
+fi: Laita takaisin
+en: Backups
+fi: Varmuuskopiot
+en: No backups of this figure yet: the first one is made when the game first saves it.
+fi: Tästä figuurista ei ole vielä varmuuskopioita: ensimmäinen syntyy, kun peli tallentaa sen ensimmäisen kerran.
+en: Restore
+fi: Palauta
+en: Restore this backup?
+fi: Palautetaanko tämä varmuuskopio?
+en: The figure gets back what it held then. What it holds now is backed up first, so this can be undone.
+fi: Figuuri saa takaisin sen, mitä siinä silloin oli. Nykyinen sisältö varmuuskopioidaan ensin, joten voit perua tämän.
+en: Yes
+fi: Kyllä
+en: No
+fi: Ei
+en: Choose
+fi: Valitse
+en: %s is on the portal: recall it first.
+fi: %s on portaalilla: kutsu se ensin takaisin.
+en: Restored the backup from %s
+fi: Palautettu varmuuskopio, joka tehtiin %s
+en: The backup could not be restored.
+fi: Varmuuskopion palauttaminen epäonnistui.
+en: No progress saved
+fi: Ei tallennettua edistymistä
+en: Quick swap: %s
+fi: Pikavaihto: %s
+en: No other Skylander played yet
+fi: Et ole vielä pelannut toisella Skylanderilla
+en: Senseis, creation crystals and Imaginators' other toys are protected, so the menu can't make them. They show up here once there's a file of the real toy in the figures folder, for example read from a real portal (Portal on "Automatic").
+fi: Senseit, luomiskristallit ja muut Imaginatorsin lelut on suojattu, joten valikko ei voi luoda niitä. Ne näkyvät täällä, kun figuurikansiossa on oikean lelun tiedosto, esimerkiksi oikealta portaalilta luettu (Portaali asennossa "Automaattinen").
+en: Pin
+fi: Kiinnitä
+en: Unpin
+fi: Irrota
+en: Remove
+fi: Poista
+en: SOUL GEM
+fi: SIELUKIVI
+en: Soul Gem found: %s joins the run!
+fi: Sielukivi löytyi: %s liittyy kierrokselle!
+en: Start a new run?
+fi: Aloitetaanko uusi kierros?
+en: New run: only the starters are unlocked.
+fi: Uusi kierros: vain aloitushahmot ovat auki.
+en: %s is out of health: back in the next level.
+fi: %s on uupunut: taas mukana seuraavassa kentässä.
+en: Level finished, new in the run: %s
+fi: Kenttä läpäisty, uusi kierroksella: %s
+en: Villain in your trap
+fi: Pahis ansassasi
+en: Villain in a new trap
+fi: Pahis uudessa ansassa
+en: Which trap?
+fi: Mihin ansaan?
+en: Your figures
+fi: Sinun figuurisi
+en: Your friend's figures
+fi: Kaverisi figuurit
+en: These belong to your friend. What you earn stays on them.
+fi: Nämä ovat kaverisi. Ansaitsemasi jää niihin.
+en: No level and gold from your PC (yet)
+fi: Ei (vielä) tasoa ja kultaa tietokoneeltasi
+en: None of your own figures can play here.
+fi: Yhdelläkään omista figuureistasi ei voi pelata tässä.
+en: Game mode
+fi: Pelitila
+en: Shop
+fi: Kauppa
+en: Who joins your run?
+fi: Kuka liittyy kierroksellesi?
+en: %s joins your run.
+fi: %s liittyy kierroksellesi.
+en: Sold out until the next new level.
+fi: Loppuunmyyty seuraavaan uuteen kenttään asti.
+en: Level finished: choose a Skylander in the portal menu.
+fi: Kenttä läpäisty: valitse Skylander portaalivalikosta.
+en: Level finished. Now only Soul Gems bring new Skylanders.
+fi: Kenttä läpäisty. Nyt uusia Skylandereita tuovat vain sielukivet.
+en: Sidekicks
+fi: Apurit
+en: Your first Skylander
+fi: Ensimmäinen Skylanderisi
+en: Play
+fi: Pelaa
+en: %s fell and is out of the run.
+fi: %s kaatui ja on poissa kierrokselta.
+en: Fallen
+fi: Kaatuneet
+en: Gone until you start a new run.
+fi: Poissa, kunnes aloitat uuden kierroksen.
+en: In %s. Gone for this run.
+fi: Missä: %s. Poissa tältä kierrokselta.
+en: In %s, at level %u. Gone for this run.
+fi: Missä: %s, tasolla %u. Poissa tältä kierrokselta.
+en: Everyone fell: the run is over.
+fi: Kaikki kaatuivat: kierros on ohi.
+en: New run: choose your first Skylander.
+fi: Uusi kierros: valitse ensimmäinen Skylanderisi.
+en: Players 2 to 4 ask for real figures
+fi: Pelaajat 2–4 pyytävät oikeita figuureja
+en: Ask for it
+fi: Pyydä sitä
+en: Don't ask any more
+fi: Älä pyydä enää
+en: Player %u would like %s
+fi: Pelaajan %u toive: %s
+en: Another player already asks for %s
+fi: Toinen pelaaja pyytää jo tätä: %s
+en: No Skylander has been on the real portal yet. Put each one on once, then it shows here.
+fi: Yksikään Skylander ei ole vielä ollut oikealla portaalilla. Aseta jokainen sille kerran, niin se näkyy täällä.
+en: %s has never been on the real portal
+fi: %s ei ole koskaan ollut oikealla portaalilla
+en: The game mode couldn't be saved.
+fi: Pelitilan tallentaminen epäonnistui.
+en: The game mode has since changed. Nothing was deleted.
+fi: Pelitila on sillä välin muuttunut. Mitään ei poistettu.
+en: Hold to close
+fi: Sulje pitämällä painettuna
+en: Restored the backup from %s. The figure keeps it for itself (see Backups).
+fi: Palautettu varmuuskopio, joka tehtiin %s. Figuuri pitää sen omanaan (katso Varmuuskopiot).
+en: Restored the backup from %s. If you turn Shared progress on again, the figure keeps it for itself (see Backups).
+fi: Palautettu varmuuskopio, joka tehtiin %s. Jos laitat yhteisen edistymisen taas päälle, figuuri pitää sen omanaan (katso Varmuuskopiot).
+en: Share progress again
+fi: Jaa edistyminen taas
+en: This figure shares its progress again, from the next time you put it on.
+fi: Tämä figuuri jakaa taas edistymisensä, kun seuraavan kerran asetat sen portaalille.
+en: (before sharing)
+fi: (ennen jakamista)
+en: Restored the backup from %s, but the figure gets the shared progress again: shared_progress.txt in the figures folder could not be written.
+fi: Palautettu varmuuskopio, joka tehtiin %s, mutta figuuri saa taas yhteisen edistymisen: figuurikansion tiedostoon shared_progress.txt ei voitu kirjoittaa.
+en: That didn't work: shared_progress.txt in the figures folder could not be written.
+fi: Se ei onnistunut: figuurikansion tiedostoon shared_progress.txt ei voitu kirjoittaa.
+en: Use this progress for all versions
+fi: Käytä tätä edistymistä kaikille versioille
+en: Use this progress for all?
+fi: Käytetäänkö tätä kaikille?
+en: Every version of this Skylander gets exactly this level, gold and upgrades the next time you put it on, even if it has more now. Each is backed up first. Versions restored from a backup keep theirs.
+fi: Tämän Skylanderin jokainen versio saa täsmälleen tämän tason, kullan ja päivitykset, kun seuraavan kerran asetat sen portaalille, vaikka sillä olisi nyt enemmän. Jokaisesta tehdään ensin varmuuskopio. Varmuuskopiosta palautetut versiot pitävät omansa.
+en: All versions get this figure's progress, from the next time you put them on.
+fi: Kaikki versiot saavat tämän figuurin edistymisen, kun seuraavan kerran asetat ne portaalille.
+en: Next version
+fi: Seuraava versio
+en: P / right click
+fi: P / kakkospainike
+en: Version %u of %u
+fi: Versio %u/%u
+en: Off: the card shows one version, "Next version" changes it
+fi: Pois: kortissa näkyy yksi versio, "Seuraava versio" vaihtaa sitä
+en: Older Skylanders are weaker here
+fi: Vanhemmat Skylanderit ovat tässä heikompia
+en: In Imaginators, Skylanders from the earlier games deal 0.65 times the damage and take 1.5 times as much, as on the console.
+fi: Imaginatorsissa aiempien pelien Skylanderit tekevät vain 0,65-kertaista vahinkoa ja ottavat 1,5-kertaista, kuten konsolilla.
+en: A switch takes that off: "Older Skylanders at full strength", also in the settings (F4) under Extras.
+fi: Sen voi poistaa valinnalla "Vanhemmat Skylanderit täydessä voimassa", myös asetuksissa (F4) kohdassa Lisät.
+en: Turn the switch on
+fi: Laita valinta päälle
+en: Leave it as it is
+fi: Jätä ennalleen
+en: Leave it, and don't show this again
+fi: Jätä ennalleen äläkä näytä tätä enää
+en: The last gold and experience may be missing on the figure that just came off:
+fi: Viimeisin kulta ja kokemus voivat puuttua figuurista, joka juuri poistettiin portaalilta:
+en: the game didn't write them in time.
+fi: peli ei ehtinyt kirjoittaa niitä ajoissa.
+en: Level %u
+fi: Taso %u
+en: There is nothing for this wheel here yet
+fi: Tälle pyörälle ei ole täällä vielä mitään
+en: The game can't use the portal's driver (
+fi: Peli ei voi käyttää portaalin ajuria (
+en: In Zadig, choose WinUSB for the portal.
+fi: Valitse Zadigissa portaalille WinUSB.
+en: is already on the portal through the menu.
+fi: on jo portaalilla valikon kautta.
+en: Take it off there, then put the toy on again.
+fi: Poista figuuri siellä ja aseta sitten lelu uudelleen.
+en: : the last save is on the toy now.
+fi: : viimeisin tallennus on nyt lelussa.
+en: : the last save isn't on the toy yet.
+fi: : viimeisin tallennus ei ole vielä lelussa.
+en: Leave it on the portal, or put it back.
+fi: Jätä se portaalille tai aseta se takaisin.
+en: " was also changed outside this game. Is a second game using it?
+fi: " muuttui myös tämän pelin ulkopuolella. Käyttääkö toinen peli sitä?
+en: Nothing is lost: the other version is in the figure's backups (portal menu > Details > Y).
+fi: Mitään ei ole menetetty: toinen versio on figuurin varmuuskopioissa (portaalivalikko > Tiedot > Y).
+en: " is saved now.
+fi: " on nyt tallennettu.
+en: the disk is full
+fi: levy on täynnä
+en: the file is read-only
+fi: tiedosto on kirjoitussuojattu
+en: another program is using the file
+fi: toinen ohjelma käyttää tiedostoa
+en: Windows blocks the folder (ransomware protection?)
+fi: Windows estää kansion käytön (suojaus kiristysohjelmilta?)
+en: the game isn't allowed to write into its folder
+fi: peli ei saa kirjoittaa kansioonsa
+en: " isn't saved:
+fi: " ei tallennu:
+en: Shared progress is paused: shared_progress.txt in the figures folder is damaged. Delete it and sharing starts again, also for figures you restored from a backup.
+fi: Yhteinen edistyminen on tauolla: figuurikansion tiedosto shared_progress.txt on vioittunut. Poista se, niin jakaminen alkaa taas, myös varmuuskopiosta palauttamillesi figuureille.
+en: This Soul Gem counts once you finish the level again.
+fi: Tämä sielukivi lasketaan, kun läpäiset kentän uudelleen.
+en: Magic
+fi: Taikuus
+en: Earth
+fi: Maa
+en: Water
+fi: Vesi
+en: Fire
+fi: Tuli
+en: Tech
+fi: Tekniikka
+en: Undead
+fi: Epäkuolema
+en: Life
+fi: Elo
+en: Air
+fi: Ilma
+en: Light
+fi: Valo
+en: Dark
+fi: Pimeys
+en: Series
+fi: Sarja
+en: Variant
+fi: Erikoisversio
+en: Chase
+fi: Harvinainen
+en: Giant
+fi: Jättiläinen
+en: Swapper
+fi: Swapper
+en: Eon's Elite
+fi: Eon's Elite
+en: Mini
+fi: Mini
+en: Item
+fi: Esine
+
+[problem_note.cpp]
+en: Problem noted.
+fi: Ongelma merkitty muistiin.
+en: "Report a problem" in Core of Light includes it.
+fi: Core of Lightin "Ilmoita ongelmasta" ottaa sen mukaan.
+en: Picture kept for your next report.
+fi: Kuva säilytetään seuraavaa ilmoitustasi varten.
+en: To send it: F4, Game, Report a problem.
+fi: Lähetä se näin: F4, Peli, Ilmoita ongelmasta.
+en: REPORT A PROBLEM
+fi: ILMOITA ONGELMASTA
+en: Since when?
+fi: Mistä lähtien?
+en: Does it come back after you restart the game?
+fi: Tuleeko se takaisin, kun käynnistät pelin uudelleen?
+en: The picture of this moment is kept. What's wrong?
+fi: Tämän hetken kuva säilytetään. Mikä on vialla?
+en: What's wrong?
+fi: Mikä on vialla?
+en: A few words (keyboard, optional)
+fi: Muutama sana (näppäimistöllä, vapaaehtoinen)
+en: Next
+fi: Seuraava
+en: Cancel
+fi: Peruuta
+en: Report saved on your desktop, the pictures follow.
+fi: Ilmoitus on tallennettu työpöydällesi, kuvat tulevat perässä.
+en: Report saved on your desktop, the picture follows.
+fi: Ilmoitus on tallennettu työpöydällesi, kuva tulee perässä.
+en: Report saved on your desktop.
+fi: Ilmoitus on tallennettu työpöydällesi.
+en: Report saved in your Documents folder, the pictures follow.
+fi: Ilmoitus on tallennettu Tiedostot-kansioosi, kuvat tulevat perässä.
+en: Report saved in your Documents folder, the picture follows.
+fi: Ilmoitus on tallennettu Tiedostot-kansioosi, kuva tulee perässä.
+en: Report saved in your Documents folder.
+fi: Ilmoitus on tallennettu Tiedostot-kansioosi.
+en: Drop it into your Discord post or GitHub issue.
+fi: Liitä se Discord-viestiisi tai GitHub-ilmoitukseesi.
+en: Picture or graphics
+fi: Kuva tai grafiikka
+en: Controls
+fi: Ohjaus
+en: Portal or figures
+fi: Portaali tai figuurit
+en: Freezes or crashes
+fi: Jumittuu tai kaatuu
+en: Saves
+fi: Tallennukset
+en: Something else
+fi: Jotain muuta
+en: Not sure
+fi: En ole varma
+en: Just now
+fi: Juuri äsken
+en: Since the level began
+fi: Kentän alusta asti
+en: Since an update
+fi: Päivityksestä lähtien
+en: Not tried
+fi: Ei kokeiltu
+en: Yes, it comes back every time
+fi: Kyllä, se tulee joka kerta takaisin
+en: No, it was gone
+fi: Ei, se katosi
+
+[run_files.cpp]
+en: Your run is saved now.
+fi: Kierroksesi on nyt tallennettu.
+en: Your Skylanders' health is saved now.
+fi: Skylanderiesi terveys on nyt tallennettu.
+en: Your run isn't being saved: its file next to your figures can't be written.
+fi: Kierroksesi ei tallennu: sen tiedostoon figuuriesi vieressä ei voida kirjoittaa.
+en: Is the drive full, or does an antivirus block the folder? The game keeps trying.
+fi: Onko levy täynnä, tai estääkö virustorjunta kansion käytön? Peli yrittää koko ajan uudelleen.
+en: No healing: your Skylanders' health isn't being saved, its file next to your figures can't be written.
+fi: Ei parantumista: Skylanderiesi terveys ei tallennu, sen tiedostoon figuuriesi vieressä ei voida kirjoittaa.
+
+[run_rules.cpp]
+en: {} is still locked: finish new levels.
+fi: {} on vielä lukossa: läpäise uusia kenttiä.
+en: {} fell in this run.
+fi: {} kaatui tällä kierroksella.
+en: This Imaginator is still locked: unlock a {} Sensei first.
+fi: Tämä Imaginator on vielä lukossa: avaa ensin Sensei, jonka elementti on {}.
+
+[run_shop_look.cpp]
+en: Sold
+fi: Myyty
+en: Soul Gem Run Shop
+fi: Sielukivikierroksen kauppa
+en: That didn't work, please try again.
+fi: Se ei onnistunut, yritä uudelleen.
+en: Not enough Light Shards: one more needed.
+fi: Valonsirut eivät riitä: puuttuu vielä yksi.
+en: Not enough Light Shards: %u more needed.
+fi: Valonsirut eivät riitä: puuttuu vielä %u.
+en: Buy %s for your run.
+fi: Osta kierroksellesi %s.
+en: Light Shards and offers belong to this run. A new level brings other Skylanders.
+fi: Valonsirut ja tarjoukset kuuluvat tähän kierrokseen. Uusi kenttä tuo muita Skylandereita.
+en: Select
+fi: Valitse
+en: Buy
+fi: Osta
+
+[save_net.cpp]
+en: The game hasn't saved anything since you started it.
+fi: Peli ei ole tallentanut mitään sen jälkeen, kun käynnistit sen.
+en: Close it and start it again before you play on, or this progress may be lost.
+fi: Sulje se ja käynnistä se uudelleen ennen kuin jatkat, muuten tämä edistyminen voi kadota.
+en: Still the same? F4, Game, Report a problem.
+fi: Yhä sama? F4, Peli, Ilmoita ongelmasta.
+en: The game can't save right now.
+fi: Peli ei voi tallentaa juuri nyt.
+en: Is the drive full, or does an antivirus block the folder with your saves?
+fi: Onko levy täynnä, tai estääkö virustorjunta tallennuskansion käytön?
+en: Still the same after a restart? F4, Game, Report a problem.
+fi: Yhä sama uudelleenkäynnistyksen jälkeen? F4, Peli, Ilmoita ongelmasta.
+
+[settings_menu.cpp]
+en: Xbox button
+fi: Xbox-painike
+en: PS button
+fi: PS-painike
+en: Home button
+fi: Home-painike
+en: Guide button
+fi: Guide-painike
+en: D-pad up
+fi: Suuntapainike ylös
+en: D-pad down
+fi: Suuntapainike alas
+en: D-pad left
+fi: Suuntapainike vasen
+en: D-pad right
+fi: Suuntapainike oikea
+en: hold
+fi: pidä
+en: B
+fi: B
+en: X
+fi: X
+en: Y
+fi: Y
+en: LT
+fi: LT
+en: RT
+fi: RT
+en: Camera
+fi: Camera
+en: Guide
+fi: Guide
+en: A button
+fi: A-painike
+en: B button
+fi: B-painike
+en: X button
+fi: X-painike
+en: Y button
+fi: Y-painike
+en: Move up
+fi: Liiku ylös
+en: Move down
+fi: Liiku alas
+en: Move left
+fi: Liiku vasemmalle
+en: Move right
+fi: Liiku oikealle
+en: Camera up
+fi: Kamera ylös
+en: Camera down
+fi: Kamera alas
+en: Camera left
+fi: Kamera vasemmalle
+en: Camera right
+fi: Kamera oikealle
+en: Left trigger (LT)
+fi: Vasen liipaisin (LT)
+en: Right trigger (RT)
+fi: Oikea liipaisin (RT)
+en: Left shoulder (LB)
+fi: Vasen olkapainike (LB)
+en: Right shoulder (RB)
+fi: Oikea olkapainike (RB)
+en: Left stick press (L3)
+fi: Vasemman sauvan painallus (L3)
+en: Right stick press (R3)
+fi: Oikean sauvan painallus (R3)
+en: The key for this controller button.
+fi: Tämän ohjaimen painikkeen näppäin.
+en: Press A (or click), then the key you want.
+fi: Paina A (tai napsauta) ja sitten haluamaasi näppäintä.
+en: Esc: keeps the old one.
+fi: Esc: vanha säilyy.
+en: Delete: puts the default back.
+fi: Delete: oletus palaa.
+en: Y saves.
+fi: Y tallentaa.
+en: Reset all keys
+fi: Palauta kaikki näppäimet
+en: Puts every key on this page back to its default. Y saves, B leaves them as they were.
+fi: Palauttaa tämän sivun kaikki näppäimet oletuksiin. Y tallentaa, B jättää ne ennalleen.
+en: Button layout
+fi: Painikkeiden asettelu
+en: Xbox: buttons by position, the bottom one confirms (as on an Xbox controller).
+fi: Xbox: painikkeet sijainnin mukaan, alin vahvistaa (kuten Xbox-ohjaimessa).
+en: Nintendo: on a Nintendo controller, buttons by their labels: the right one (A) confirms, the bottom one (B) goes back, in the game and in these menus. Other controllers stay as they are.
+fi: Nintendo: Nintendo-ohjaimessa painikkeet merkintöjensä mukaan: oikea (A) vahvistaa, alin (B) palaa takaisin, pelissä ja näissä valikoissa. Muut ohjaimet pysyvät ennallaan.
+en: The Nintendo button icons follow when the game starts again.
+fi: Nintendon painikekuvakkeet tulevat mukaan, kun peli käynnistyy uudelleen.
+en: What this button does in the game.
+fi: Mitä tämä painike tekee pelissä.
+en: Normal: its own job.
+fi: Tavallinen: sen oma tehtävä.
+en: Another button: that button's job, e.g. RB on B for the ability; B keeps its own.
+fi: Toinen painike: kyseisen painikkeen tehtävä, esim. RB:n kyky B:llä; B pitää omansa.
+en: Nothing: the button does nothing.
+fi: Ei mitään: painike ei tee mitään.
+en: Normal
+fi: Tavallinen
+en: Vibration, player
+fi: Tärinä, pelaaja
+en: How strongly this player's controller vibrates.
+fi: Kuinka voimakkaasti tämän pelaajan ohjain tärisee.
+en: It buzzes briefly at each change, so you feel the new strength.
+fi: Se värähtää lyhyesti jokaisella muutoksella, joten tunnet uuden voimakkuuden.
+en: Controller in the background
+fi: Ohjain taustalla
+en: The controller keeps working while another window or screen is in front of the game.
+fi: Ohjain toimii, vaikka toinen ikkuna tai näyttö olisi pelin edessä.
+en: The keyboard only works with the game in front.
+fi: Näppäimistö toimii vain, kun peli on edessä.
+en: Backspace
+fi: Askelpalautin
+en: Delete
+fi: Delete
+en: Up
+fi: Nuoli ylös
+en: Down
+fi: Nuoli alas
+en: Left
+fi: Nuoli vasemmalle
+en: Right
+fi: Nuoli oikealle
+en: none
+fi: ei mitään
+en: Settings
+fi: Asetukset
+en: Save changes?
+fi: Tallennetaanko muutokset?
+en: You changed settings that are not saved yet.
+fi: Muutit asetuksia, joita ei ole vielä tallennettu.
+en: Don't save
+fi: Älä tallenna
+en: Back to the settings
+fi: Takaisin asetuksiin
+en: Press a key ...
+fi: Paina näppäintä ...
+en: Custom
+fi: Oma
+en: Changed in Core of Light: the game's settings, before it starts.
+fi: Muutettavissa Core of Lightissa: pelin asetukset, ennen kuin peli käynnistyy.
+en: Only with "%s" on.
+fi: Vain kun "%s" on päällä.
+en: Changed: applies at the next start
+fi: Muutettu: voimassa seuraavasta käynnistyksestä
+en: Applies at the next start
+fi: Voimassa seuraavasta käynnistyksestä
+en: no key
+fi: ei näppäintä
+en: In the game: the controller button each key presses
+fi: Pelissä: mitä ohjaimen painiketta kukin näppäin painaa
+en: Mouse:
+fi: Hiiri:
+en: Playing with the keyboard is off (Keyboard and mouse)
+fi: Näppäimistöllä pelaaminen on pois päältä (Näppäimistö ja hiiri)
+en: off
+fi: pois
+en: Off: no controller button
+fi: Pois: ei ohjaimen painiketta
+en: Saved
+fi: Tallennettu
+en: Not saved yet: Y saves
+fi: Ei vielä tallennettu: Y tallentaa
+en: Not saved yet
+fi: Ei vielä tallennettu
+en: Graphics and start-up settings are in Core of Light, before the game starts
+fi: Grafiikka- ja käynnistysasetukset ovat Core of Lightissa, ennen pelin käynnistystä
+en: Graphics settings: in Core of Light
+fi: Grafiikka-asetukset: Core of Lightissa
+en: Gold dot beside the name: applies at the next start
+fi: Kultainen piste nimen vieressä: voimassa seuraavasta käynnistyksestä
+en: Gold dot: from the next start
+fi: Kultainen piste: seuraavasta käynnistyksestä
+en: Menu buttons
+fi: Valikon painikkeet
+en: Graphics
+fi: Grafiikka
+en: Show FPS
+fi: Näytä FPS
+en: Shows the game's frame rate in the top left corner. F3 switches it in the game too.
+fi: Näyttää pelin kuvataajuuden vasemmassa yläkulmassa. F3 vaihtaa sen myös pelissä.
+en: Show FPS details
+fi: Näytä FPS-tiedot
+en: Under the frame rate: the lowest, average and highest of the last five seconds.
+fi: Kuvataajuuden alla: viiden viime sekunnin pienin, keskimääräinen ja suurin.
+en: Volume
+fi: Äänenvoimakkuus
+en: How loud the game is. You hear the change right away.
+fi: Kuinka kovalla peli soi. Kuulet muutoksen heti.
+en: Windows' own volume stays as it is.
+fi: Windowsin oma äänenvoimakkuus ei muutu.
+en: Sound output
+fi: Äänilähtö
+en: Stereo (recommended): you hear every voice with headphones or two speakers, whatever Windows is set to.
+fi: Stereo (suositus): kuulet jokaisen äänen kuulokkeilla tai kahdella kaiuttimella, olipa Windowsin asetus mikä tahansa.
+en: Automatic: surround sound, for real surround speakers that are set up in Windows.
+fi: Automaattinen: tilaääni, jos Windowsiin on asetettu oikeat tilaäänikaiuttimet.
+en: Stereo
+fi: Stereo
+en: Report a problem
+fi: Ilmoita ongelmasta
+en: Keeps the picture of this moment and what kind of problem it is (and a few words typed on the keyboard if you like).
+fi: Säilyttää tämän hetken kuvan ja sen, millainen ongelma on (halutessasi myös muutaman näppäimistöllä kirjoitetun sanan).
+en: in the game keeps the picture of that very moment, without this menu. Your next report takes the last three along.
+fi: pelissä säilyttää juuri sen hetken kuvan ilman tätä valikkoa. Seuraava ilmoituksesi ottaa mukaan kolme viimeisintä.
+en: It puts a report file (this game's settings and logs) and the pictures on your desktop. Nothing is sent by itself: attach them to your Discord post or GitHub issue.
+fi: Työpöydällesi tulee ilmoitustiedosto (tämän pelin asetukset ja lokit) sekä kuvat. Mitään ei lähetetä itsestään: liitä ne Discord-viestiisi tai GitHub-ilmoitukseesi.
+en: Quit the game
+fi: Lopeta peli
+en: Closes the game, like the X of its window. What the game saved stays saved.
+fi: Sulkee pelin kuten sen ikkunan X. Pelin jo tallentama säilyy.
+en: Quit the game?
+fi: Lopetetaanko peli?
+en: Restart the game
+fi: Käynnistä peli uudelleen
+en: Closes the game and starts it again, for the settings that apply only from the next start.
+fi: Sulkee pelin ja käynnistää sen uudelleen niitä asetuksia varten, jotka tulevat voimaan vasta käynnistyksessä.
+en: Restart the game?
+fi: Käynnistetäänkö peli uudelleen?
+en: Back to your own picture
+fi: Takaisin omaan kuvaasi
+en: This start has the plain picture. Restarts the game with your own picture settings.
+fi: Nyt käytössä on yksinkertainen kuva. Käynnistää pelin uudelleen omilla kuva-asetuksillasi.
+en: Is the picture still wrong here? Then report it from here.
+fi: Onko kuva täälläkin väärin? Tee sitten ilmoitus täältä.
+en: Try the plain picture
+fi: Kokeile yksinkertaista kuvaa
+en: For a picture that looks wrong. Restarts the game once without everything that makes it look better than on the Xbox 360. Go back to the place: does it look right there?
+fi: Kun kuva näyttää väärältä. Käynnistää pelin kerran uudelleen ilman mitään, mikä parantaa kuvaa Xbox 360:een verrattuna. Mene takaisin samaan paikkaan: näyttääkö se siellä oikealta?
+en: Write that into your report, it tells me where to look. Your settings stay as they are, and the next start is as usual.
+fi: Kirjoita se ilmoitukseesi, niin tiedän, mistä etsiä. Asetuksesi pysyvät ennallaan, ja seuraava käynnistys on taas tavallinen.
+en: Menu language
+fi: Valikkojen kieli
+en: Only for the menus this version adds, like this one: the language of the game itself comes from its disc.
+fi: Vain tämän version lisäämille valikoille, kuten tälle: pelin oma kieli tulee levyltä.
+en: Automatic: the language of the game, or that of Windows if your disc doesn't have it.
+fi: Automaattinen: pelin kieli, tai Windowsin kieli, jos sitä ei ole levylläsi.
+en: Monitor
+fi: Näyttö
+en: Which screen the game opens on, from the next start.
+fi: Mille näytölle peli avautuu seuraavasta käynnistyksestä alkaen.
+en: Automatic: the one Windows picks, usually the main screen (1).
+fi: Automaattinen: Windowsin valitsema, yleensä päänäyttö (1).
+en: not connected
+fi: ei kytketty
+
+[settings_schema.cpp]
+en: Automatic (Vulkan)
+fi: Automaattinen (Vulkan)
+en: Two ways for the game to use your graphics card. If all is well, leave it on Automatic.
+fi: Kaksi tapaa, joilla peli voi käyttää näytönohjaintasi. Jos kaikki toimii, jätä asetukseksi Automaattinen.
+en: Vulkan: tested the most.
+fi: Vulkan: eniten testattu.
+en: New Vulkan (experimental, was called Native Vulkan): faster on weak graphics cards and handhelds. Some effects may look wrong.
+fi: Uusi Vulkan (kokeellinen, nimeltään aiemmin Native Vulkan): nopeampi heikoilla näytönohjaimilla ja käsikonsoleilla. Jotkin tehosteet voivat näyttää vääriltä.
+
+[shared_progress_play.cpp]
+en: Shared progress
+fi: Yhteinen edistyminen
+en: On: all versions of a Skylander (Series 1 and 2, LightCore, Legendary and so on) have the same level, gold, basic upgrades and finished Heroic Challenges. A figure gets them when you put it on.
+fi: Päällä: Skylanderin kaikilla versioilla (Sarja 1 ja 2, LightCore, Legendary ja niin edelleen) on sama taso, kulta, peruspäivitykset ja suoritetut sankarihaasteet. Figuuri saa ne, kun asetat sen portaalille.
+en: Each version picks its own path and buys its upgrades with the shared gold. The first time, the highest gold counts. Each figure keeps its hat and nickname, and each series its own Wow Pow. SuperChargers' remakes such as Super Shot Stealth Elf fight differently and count as Skylanders of their own.
+fi: Jokainen versio valitsee oman polkunsa ja ostaa sen päivitykset yhteisellä kullalla. Ensimmäisellä kerralla lasketaan suurin kultamäärä. Jokainen figuuri pitää hattunsa ja lempinimensä ja jokainen sarja oman Wow Pow'nsa. SuperChargersin uudet versiot, kuten Super Shot Stealth Elf, taistelevat eri tavalla ja lasketaan omiksi Skylandereikseen.
+en: If you reset a figure in the game, it gets the progress back. If you restore one from a backup or reset it in Core of Light, it keeps that until you choose "Share progress again" in its list of backups. To start a Skylander over, choose "Use this progress for all versions" there, on the figure that should count.
+fi: Jos nollaat figuurin pelissä, se saa edistymisen takaisin. Jos palautat sen varmuuskopiosta tai nollaat sen Core of Lightissa, se pitää sen tilan, kunnes valitset sen varmuuskopioluettelosta "Jaa edistyminen taas". Jos haluat aloittaa Skylanderin alusta, valitse siellä "Käytä tätä edistymistä kaikille versioille" siinä figuurissa, jonka pitää olla voimassa.
+en: While this is on, don't swap or sync these figure files by hand. Restoring a backup in this menu or in Core of Light is safe.
+fi: Kun tämä on päällä, älä vaihda tai synkronoi näitä figuuritiedostoja käsin. Varmuuskopion palauttaminen tässä valikossa tai Core of Lightissa on turvallista.
+en: Real toys, Senseis and creation crystals never change. Pauses in a Soul Gem run, in Nuzlocke and while another Skylanders game is open.
+fi: Oikeat lelut, Senseit ja luomiskristallit eivät koskaan muutu. Tauolla sielukivikierroksella, Nuzlockessa ja kun toinen Skylanders-peli on auki.
+en: A copy from before the first change stays in Backups\\Shared progress, the last ten later ones in Backups\\Shared progress changes.
+fi: Ensimmäistä muutosta edeltävä kopio jää kansioon Backups\\Shared progress, kymmenen viimeisintä myöhempää kansioon Backups\\Shared progress changes.
+
+[upgrades.cpp]
+en: Attack 1
+fi: Hyökkäys 1
+en: Attack 2
+fi: Hyökkäys 2
+en: Attack 3
+fi: Hyökkäys 3
+
+[extra_players_hook.cpp]
+en: Player {}: put a Skylander on the portal, or press B to leave.
+fi: Pelaaja {}: aseta Skylander portaalille tai poistu painamalla B.
+en: Player {} left the game.
+fi: Pelaaja {} poistui pelistä.
+en: Player {}: press A to join.
+fi: Pelaaja {}: liity painamalla A.
+en: Player {}: your Skylander needs a rest. Put another one on the portal.
+fi: Pelaaja {}: Skylanderisi tarvitsee lepoa. Aseta portaalille toinen.
+en: Player {}'s Skylander is off the portal.
+fi: Pelaajan {} Skylander ei ole portaalilla.
+en: Put it back, or what it earns is lost.
+fi: Aseta se takaisin, muuten sen ansaitsema menetetään.
+
+[settings_pages.cpp]
+en: Preset
+fi: Valmis asetus
+en: Sets the most important picture settings for you, all at once.
+fi: Säätää tärkeimmät kuva-asetukset puolestasi yhdellä kertaa.
+en: Performance: for weaker PCs.
+fi: Suorituskyky: heikommille tietokoneille.
+en: Full HD: for 1080p screens and older graphics cards, about one and a half times the frame rate of Quality.
+fi: Full HD: 1080p-näytöille ja vanhemmille näytönohjaimille, noin puolitoistakertainen kuvataajuus Laatuun verrattuna.
+en: Quality (recommended): for most gaming PCs. Sharp on screens up to 1440p, and much faster than Best on a 4K screen.
+fi: Laatu (suositus): useimmille pelitietokoneille. Terävä enintään 1440p-näytöillä ja 4K-näytöllä paljon nopeampi kuin Paras.
+en: Best: for 4K screens and a strong graphics card.
+fi: Paras: 4K-näytöille ja tehokkaalle näytönohjaimelle.
+en: Fastest
+fi: Nopein
+en: Performance
+fi: Suorituskyky
+en: Full HD
+fi: Full HD
+en: Quality
+fi: Laatu
+en: Best
+fi: Paras
+en: Fastest: for laptops and PCs without a graphics card of their own. A bit softer than on the Xbox 360.
+fi: Nopein: kannettaville ja tietokoneille ilman omaa näytönohjainta. Hieman pehmeämpi kuin Xbox 360:lla.
+en: As on the console
+fi: Kuten konsolilla
+en: As on the console: the picture of the Xbox 360, at 30 FPS.
+fi: Kuten konsolilla: Xbox 360:n kuva, 30 FPS.
+en: From Performance to Quality to Best, each step roughly halves the frame rate.
+fi: Suorituskyvystä Laatuun ja siitä Parhaaseen: jokainen askel suunnilleen puolittaa kuvataajuuden.
+en: Resolution
+fi: Resoluutio
+en: How finely the game draws its picture. 1x is close to the console.
+fi: Kuinka tarkasti peli piirtää kuvansa. 1x on lähellä konsolia.
+en: 2x: sharp on screens up to 1440p.
+fi: 2x: terävä enintään 1440p-näytöillä.
+en: 3x: for 4K screens.
+fi: 3x: 4K-näytöille.
+en: Higher is sharper but slower: each step roughly halves the frame rate.
+fi: Suurempi on terävämpi mutta hitaampi: jokainen askel suunnilleen puolittaa kuvataajuuden.
+en: 1x (720p)
+fi: 1x (720p)
+en: 2x (1440p)
+fi: 2x (1440p)
+en: 3x (4K)
+fi: 3x (4K)
+en: 4x
+fi: 4x
+en: Base resolution
+fi: Perusresoluutio
+en: How large the game draws its 3D world, before "Resolution" makes it larger.
+fi: Kuinka suurena peli piirtää 3D-maailmansa, ennen kuin "Resoluutio" suurentaa sitä.
+en: Low: softer, for weak PCs.
+fi: Matala: pehmeämpi, heikoille tietokoneille.
+en: Original: as on the Xbox 360, a bit soft.
+fi: Alkuperäinen: kuten Xbox 360:lla, hieman pehmeä.
+en: Full: sharper at every step of "Resolution".
+fi: Täysi: terävämpi jokaisella "Resoluutio"-asetuksen arvolla.
+en: Full costs about 12 % of the frame rate at 2x, and up to a third on graphics inside the processor. It doesn't work with Vulkan (the picture is then Original), New Vulkan can do it.
+fi: Täysi vie noin 12 % kuvataajuudesta arvolla 2x ja jopa kolmanneksen, kun grafiikka on suorittimen sisällä. Se ei toimi Vulkanilla (kuva on silloin Alkuperäinen), Uudella Vulkanilla se toimii.
+en: Low (1024x576)
+fi: Matala (1024x576)
+en: Original (1120x704)
+fi: Alkuperäinen (1120x704)
+en: Full (720p)
+fi: Täysi (720p)
+en: Sharpening
+fi: Terävöinti
+en: Makes the finished picture crisper.
+fi: Tekee valmiista kuvasta terävämmän.
+en: Off: a softer picture.
+fi: Pois: pehmeämpi kuva.
+en: On: sharper.
+fi: Päällä: terävämpi.
+en: Automatic (recommended): sharper too, and better than On when your screen is larger than the picture.
+fi: Automaattinen (suositus): myös terävämpi, ja parempi kuin Päällä, kun näyttösi on kuvaa suurempi.
+en: Costs almost nothing. The methods behind it are called CAS and FSR.
+fi: Ei hidasta juuri lainkaan. Taustalla olevien menetelmien nimet ovat CAS ja FSR.
+en: Sharpening strength
+fi: Terävöinnin voimakkuus
+en: How strongly "Sharpening" works.
+fi: Kuinka voimakkaasti "Terävöinti" vaikuttaa.
+en: Normal: gentle.
+fi: Tavallinen: hellävarainen.
+en: High: shows more fine detail.
+fi: Suuri: tuo esiin enemmän pieniä yksityiskohtia.
+en: Maximum: can look grainy.
+fi: Suurin: voi näyttää rakeiselta.
+en: Changes nothing while "Sharpening" is off, or while Automatic enlarges the picture (for example 2x on a 4K screen).
+fi: Ei muuta mitään, kun "Terävöinti" on pois päältä tai kun Automaattinen suurentaa kuvaa (esimerkiksi 2x 4K-näytöllä).
+en: High
+fi: Suuri
+en: Maximum
+fi: Suurin
+en: Smooth sky and fog
+fi: Pehmeä taivas ja sumu
+en: The colours of skies and fog fade softly into each other.
+fi: Taivaan ja sumun värit liukuvat pehmeästi toisiinsa.
+en: Off: you may see stripes in them.
+fi: Pois: niissä voi näkyä raitoja.
+en: Distance sharpness
+fi: Terävyys kaukana
+en: Keeps floors and walls sharp, also far away from you.
+fi: Pitää lattiat ja seinät terävinä myös kaukana sinusta.
+en: Off: they blur in the distance.
+fi: Pois: ne sumentuvat kaukana.
+en: 16x (recommended): sharp all the way.
+fi: 16x (suositus): terävä loppuun asti.
+en: Costs about 1 % of the frame rate. Many games call this texture filtering.
+fi: Vie noin 1 % kuvataajuudesta. Monissa peleissä tämän nimi on tekstuurien suodatus.
+en: 8x
+fi: 8x
+en: 16x
+fi: 16x
+en: Extra smooth edges
+fi: Erityisen tasaiset reunat
+en: Smooths jagged edges once more, over the whole picture.
+fi: Tasoittaa rosoiset reunat vielä kerran koko kuvasta.
+en: Off (recommended).
+fi: Suositus: Pois.
+en: On, Strong: smoother edges, but for now the picture also gets darker and paler (a known bug).
+fi: Päällä, Voimakas: tasaisemmat reunat, mutta toistaiseksi kuva myös tummuu ja haalistuu (tunnettu virhe).
+en: Strong
+fi: Voimakas
+en: Glow
+fi: Hehku
+en: A soft shine around bright places and lights.
+fi: Pehmeä loiste kirkkaiden kohtien ja valojen ympärillä.
+en: Off: as on the console. The game has this effect but never uses it.
+fi: Pois: kuten konsolilla. Pelissä on tämä tehoste, mutta se ei koskaan käytä sitä.
+en: Weak to Strong: the shine is on. The game was never tuned for it.
+fi: Heikosta Voimakkaaseen: loiste on päällä. Peliä ei ole koskaan säädetty sitä varten.
+en: Costs nothing. Many games call this bloom.
+fi: Ei hidasta peliä. Monissa peleissä tämän nimi on bloom.
+en: Off (original)
+fi: Pois (alkuperäinen)
+en: Weak
+fi: Heikko
+en: Medium
+fi: Keskitaso
+en: Fullscreen
+fi: Koko näyttö
+en: The game fills the whole screen.
+fi: Peli täyttää koko näytön.
+en: Off: it runs in a window.
+fi: Pois: se toimii ikkunassa.
+en: Window size
+fi: Ikkunan koko
+en: How large the window is when fullscreen is off.
+fi: Kuinka suuri ikkuna on, kun koko näyttö on pois päältä.
+en: Automatic (recommended): in fullscreen the game takes the shape of your screen.
+fi: Automaattinen (suositus): koko näytön tilassa peli käyttää näyttösi kuvasuhdetta.
+en: Wider than 16:9 (ultrawide): shows more to the sides, in fullscreen too.
+fi: Leveämpi kuin 16:9 (ultraleveä): näyttää enemmän sivuilta, myös koko näytön tilassa.
+en: A larger window doesn't make the picture finer, "Resolution" does that.
+fi: Suurempi ikkuna ei tee kuvasta tarkempaa, sen tekee "Resoluutio".
+en: 1280x720
+fi: 1280x720
+en: 1920x1080
+fi: 1920x1080
+en: 2560x1080 (21:9)
+fi: 2560x1080 (21:9)
+en: 2560x1440
+fi: 2560x1440
+en: 3440x1440 (21:9)
+fi: 3440x1440 (21:9)
+en: 3840x1600 (24:10)
+fi: 3840x1600 (24:10)
+en: 3840x2160
+fi: 3840x2160
+en: 5120x1440 (32:9)
+fi: 5120x1440 (32:9)
+en: Ultrawide: menus not stretched
+fi: Ultraleveä: valikot venymättä
+en: Only for screens and windows wider than 16:9 (ultrawide).
+fi: Vain näytöille ja ikkunoille, jotka ovat leveämpiä kuin 16:9 (ultraleveä).
+en: On: in the levels, health bars, the dialogue box and the pause menu keep their normal shape, in the middle of the picture. The title and the loading screens stay stretched.
+fi: Päällä: kentissä terveyspalkit, keskusteluruutu ja taukovalikko pitävät tavallisen muotonsa kuvan keskellä. Aloitusnäyttö ja latausnäytöt venyvät yhä.
+en: Off: they are stretched to the full width.
+fi: Pois: ne venytetään koko leveydelle.
+en: Graphics accuracy
+fi: Grafiikan tarkkuus
+en: How exactly your PC copies the graphics of the Xbox 360.
+fi: Kuinka tarkasti tietokoneesi jäljittelee Xbox 360:n grafiikkaa.
+en: Automatic (recommended): picks what suits your graphics card.
+fi: Automaattinen (suositus): valitsee näytönohjaimellesi sopivan.
+en: Fast: the highest frame rate.
+fi: Nopea: suurin kuvataajuus.
+en: Exact: worth a try when surfaces look wrong. Costs about a third of the frame rate, much more on Intel graphics.
+fi: Tarkka: kokeile, jos pinnat näyttävät vääriltä. Vie noin kolmanneksen kuvataajuudesta, Intelin grafiikalla paljon enemmän.
+en: Only works with DirectX 12.
+fi: Toimii vain DirectX 12:lla.
+en: Fast
+fi: Nopea
+en: Exact
+fi: Tarkka
+en: Which graphics card draws the game, for PCs with more than one.
+fi: Mikä näytönohjain piirtää pelin, jos tietokoneessa on useampi.
+en: Automatic: the fastest one.
+fi: Automaattinen: nopein.
+en: GPU 1 is usually the one your screen is plugged into, on laptops often the slow one.
+fi: GPU 1 on yleensä se, johon näyttösi on kytketty, kannettavissa usein se hitaampi.
+en: GPU 1
+fi: GPU 1
+en: GPU 2
+fi: GPU 2
+en: DirectX or Vulkan
+fi: DirectX tai Vulkan
+en: Ways for the game to use your graphics card. If all is well, leave it on Automatic.
+fi: Tapoja, joilla peli voi käyttää näytönohjaintasi. Jos kaikki toimii, jätä asetukseksi Automaattinen.
+en: DirectX 12: tested the most.
+fi: DirectX 12: eniten testattu.
+en: Vulkan: about as fast. Worth a try when the game crashes or the picture looks wrong.
+fi: Vulkan: suunnilleen yhtä nopea. Kokeile, jos peli kaatuu tai kuva näyttää väärältä.
+en: With both Vulkans the game keeps its Xbox button icons.
+fi: Molemmilla Vulkaneilla peli pitää Xbox-painikkeiden kuvakkeet.
+en: Automatic (DirectX 12)
+fi: Automaattinen (DirectX 12)
+en: DirectX 12
+fi: DirectX 12
+en: Vulkan
+fi: Vulkan
+en: New Vulkan (experimental)
+fi: Uusi Vulkan (kokeellinen)
+en: Frame rate
+fi: Kuvataajuus
+en: Frame rate limit
+fi: Kuvataajuuden raja
+en: How many pictures a second the game shows at most: more looks smoother. The game was made for 30 and keeps its normal speed above that.
+fi: Kuinka monta kuvaa sekunnissa peli näyttää enintään: mitä enemmän, sitä sulavammalta se näyttää. Peli tehtiin 30 kuvalle ja säilyttää tavallisen nopeutensa sen yläpuolellakin.
+en: Best: as many as your screen can show (60, 144 ...). If your PC can't reach that, the game runs as fast as it can.
+fi: Paras: niin monta kuin näyttösi pystyy näyttämään (60, 144 ...). Jos tietokoneesi ei yllä siihen, peli toimii niin nopeasti kuin pystyy.
+en: A few effects run faster above 30: the shine over "Press Start" and the light on the portal screen.
+fi: Muutama tehoste toimii nopeammin yli 30 kuvalla: loiste tekstin "Press Start" päällä ja valo portaalinäytössä.
+en: 30 (original)
+fi: 30 (alkuperäinen)
+en: VSync
+fi: VSync
+en: Keeps the picture from tearing.
+fi: Estää kuvaa repeytymästä.
+en: On: the picture never splits in two when the camera moves.
+fi: Päällä: kuva ei koskaan jakaudu kahtia, kun kamera liikkuu.
+en: Off: reacts a tiny bit faster, but the picture can tear. Good with a FreeSync or G-Sync screen.
+fi: Pois: reagoi hitusen nopeammin, mutta kuva voi repeytyä. Hyvä FreeSync- tai G-Sync-näytöllä.
+en: Language
+fi: Kieli
+en: Text and voices.
+fi: Teksti ja puhe.
+en: Automatic: the language of Windows, if the game has it.
+fi: Automaattinen: Windowsin kieli, jos se on pelissä.
+en: English
+fi: English
+en: Deutsch
+fi: Deutsch
+en: Français
+fi: Français
+en: Español
+fi: Español
+en: Italiano
+fi: Italiano
+en: Skip logos
+fi: Ohita logot
+en: Skips the Activision, XPEC and Toys for Bob logo videos and the legal notice at start-up.
+fi: Ohittaa käynnistyksessä Activisionin, XPECin ja Toys for Bobin logovideot sekä oikeudellisen huomautuksen.
+en: Skip intro movie
+fi: Ohita alkuelokuva
+en: Skips the movie at the start of a new game (Eon, about a minute).
+fi: Ohittaa uuden pelin alussa näkyvän elokuvan (Eon, noin minuutti).
+en: Skip dialogue with B
+fi: Ohita keskustelut B:llä
+en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip. Takes effect from the next level on.
+fi: B ohittaa kaikki kenttien keskustelut ja välinäytökset, myös ne, joita peli ei anna ohittaa. Voimassa seuraavasta kentästä alkaen.
+en: Where the figures come from.
+fi: Mistä figuurit tulevat.
+en: Automatic: the portal menu (Xbox button) has every figure, and a real Portal of Power works too as soon as it's plugged in.
+fi: Automaattinen: portaalivalikossa (Xbox-painike) ovat kaikki figuurit, ja myös oikea Portal of Power toimii heti, kun se on kytketty.
+en: Virtual: only the menu; a real portal is ignored.
+fi: Virtuaalinen: vain valikko; oikeaa portaalia ei käytetä.
+en: Real portal only: no menu.
+fi: Vain oikea portaali: ei valikkoa.
+en: None: no portal at all.
+fi: Ei mitään: ei portaalia lainkaan.
+en: Automatic keeps a copy of each real figure in Documents\\Skylanders\\Figures\\real before the game writes to it. Real portal only makes no copies.
+fi: Automaattinen tekee jokaisesta oikeasta figuurista kopion kansioon Documents\\Skylanders\\Figures\\real, ennen kuin peli kirjoittaa siihen. Vain oikea portaali ei tee kopioita.
+en: Changes when you close this menu: your Skylanders come off the portal for a moment.
+fi: Vaihtuu, kun suljet tämän valikon: Skylanderisi poistuvat hetkeksi portaalilta.
+en: Automatic (menu + real portal)
+fi: Automaattinen (valikko + oikea portaali)
+en: Virtual (menu only)
+fi: Virtuaalinen (vain valikko)
+en: Real portal only
+fi: Vain oikea portaali
+en: Open menu automatically
+fi: Avaa valikko automaattisesti
+en: When the game asks for a Skylander, the portal menu comes up for that player.
+fi: Kun peli pyytää Skylanderia, portaalivalikko avautuu kyseiselle pelaajalle.
+en: Menu takes Skylander off
+fi: Valikko poistaa Skylanderin
+en: What happens when you open the portal menu while playing.
+fi: Mitä tapahtuu, kun avaat portaalivalikon kesken pelin.
+en: Off: your Skylander stays on and the game pauses.
+fi: Pois: Skylanderisi jää portaalille ja peli pysähtyy tauolle.
+en: On: your Skylander comes off, as if you lifted the toy, and the game shows its own portal screen. Closing the menu puts it back on.
+fi: Päällä: Skylanderisi poistuu, kuin nostaisit lelun, ja peli näyttää oman portaalinäyttönsä. Valikon sulkeminen palauttaa sen.
+en: How the portal menu, these settings and the other menus look.
+fi: Miltä portaalivalikko, nämä asetukset ja muut valikot näyttävät.
+en: Off: the new look. The portal menu has a column per element, and the chosen Skylander stands in a stone portal.
+fi: Pois: uusi ulkoasu. Portaalivalikossa on sarake joka elementille, ja valittu Skylander seisoo kivisessä portaalissa.
+en: On: the earlier look, framed cards with names, one element at a time.
+fi: Päällä: aiempi ulkoasu, kehystetyt kortit nimineen, yksi elementti kerrallaan.
+en: Menu animations
+fi: Valikon animaatiot
+en: The moving light of the portal in the portal menu.
+fi: Portaalin liikkuva valo portaalivalikossa.
+en: Off: it stands still. The menu costs next to no speed either way.
+fi: Pois: se on paikallaan. Kummassakaan tapauksessa valikko ei hidasta peliä juuri lainkaan.
+en: The portal menu lists only the figures you have a figure file for, in Documents\\Skylanders\\Figures (for example copies of your own toys).
+fi: Portaalivalikko näyttää vain figuurit, joista sinulla on figuuritiedosto kansiossa Documents\\Skylanders\\Figures (esimerkiksi kopiot omista leluistasi).
+en: Off: every Skylander of the game.
+fi: Pois: pelin jokainen Skylander.
+en: For a Skylander with several versions (Series 2, LightCore and so on).
+fi: Skylanderille, jolla on useita versioita (Sarja 2, LightCore ja niin edelleen).
+en: On: the portal menu asks which one goes on.
+fi: Päällä: portaalivalikko kysyy, mikä niistä tulee portaalille.
+en: Off: the card shows one version, and that one goes on at once. Y (P or a right click) changes it to the next one, and the card keeps it. Before that it is the highest series you have a figure file for.
+fi: Pois: kortissa näkyy yksi versio, ja se tulee portaalille heti. Y (P tai kakkospainike) vaihtaa seuraavaan, ja kortti muistaa sen. Aluksi se on uusin sarja, josta sinulla on figuuritiedosto.
+en: Figures from later games
+fi: Myöhempien pelien figuurit
+en: Also shows the tabs of later games, with figures of the Skylanders this game knows.
+fi: Näyttää myös myöhempien pelien välilehdet, joissa ovat tämän pelin tuntemien Skylanderien figuurit.
+en: The game plays them as its own.
+fi: Peli käyttää niitä kuin omiaan.
+en: Off: a Skylander's card has the versions up to this game, and a later one only if you have a figure file for it.
+fi: Pois: Skylanderin kortissa ovat versiot tähän peliin asti ja myöhempi vain, jos sinulla on siitä figuuritiedosto.
+en: Button overview
+fi: Painikkeiden yleiskuva
+en: Every menu button on the controller. The game's own buttons (jump, attacks) are shown by the game: Pause > Options > Controls.
+fi: Ohjaimen kaikki valikkopainikkeet. Pelin omat painikkeet (hyppy, hyökkäykset) näyttää peli itse: Pause > Options > Controls.
+en: What opens the portal menu on a controller (keyboard: F6). Applies to every controller.
+fi: Mikä avaa portaalivalikon ohjaimella (näppäimistöllä F6). Koskee kaikkia ohjaimia.
+en: If the Xbox button also opens the Xbox Game Bar, turn the Game Bar off in Windows.
+fi: Jos Xbox-painike avaa myös Xbox Game Barin, laita Game Bar pois päältä Windowsissa.
+en: Xbox, Back+Start, hold Back
+fi: Xbox, Back+Start, pidä Back
+en: Xbox button only
+fi: Vain Xbox-painike
+en: Back+Start, hold Back
+fi: Back+Start, pidä Back
+en: Back+Start only
+fi: Vain Back+Start
+en: Portal overview
+fi: Portaalin yleiskuva
+en: Opens the portal overview: see what is on the portal and take each figure or the magic item off on its own (keyboard: F5).
+fi: Avaa portaalin yleiskuvan: näet, mitä portaalilla on, ja voit poistaa jokaisen figuurin tai taikaesineen erikseen (näppäimistöllä F5).
+en: Back+Y
+fi: Back+Y
+en: Back+B
+fi: Back+B
+en: Quick swap
+fi: Pikavaihto
+en: Puts the Skylander you played before back on the portal without opening the portal menu; press it again to swap back (keyboard: F2).
+fi: Palauttaa edellisen Skylanderisi portaalille avaamatta portaalivalikkoa; toinen painallus vaihtaa takaisin (näppäimistöllä F2).
+en: Back+X
+fi: Back+X
+en: Player menu
+fi: Pelaajavalikko
+en: Opens the player menu: which controller plays as which player (keyboard: F9).
+fi: Avaa pelaajavalikon: mikä ohjain ohjaa mitäkin pelaajaa (näppäimistöllä F9).
+en: L3+R3 (press both sticks)
+fi: L3+R3 (paina molempia sauvoja)
+en: Back+LB
+fi: Back+LB
+en: Gather players
+fi: Kokoa pelaajat
+en: Brings the other players to the one who presses it, e.g. when player 3 got left behind. Only with a third player.
+fi: Tuo muut pelaajat painajan luo, esim. kun pelaaja 3 on jäänyt jälkeen. Vain kolmannen pelaajan kanssa.
+en: Back+L3
+fi: Back+L3
+en: Settings menu
+fi: Asetusvalikko
+en: Opens this menu (keyboard: F4). With Back+X, Quick swap has no button.
+fi: Avaa tämän valikon (näppäimistöllä F4). Jos valitset Back+X, Pikavaihdolla ei ole painiketta.
+en: Back+RB
+fi: Back+RB
+en: Play with keyboard and mouse as a controller. The left mouse button is X, the right one Y (the attacks).
+fi: Pelaa näppäimistöllä ja hiirellä kuin ohjaimella. Hiiren vasen painike on X, oikea Y (hyökkäykset).
+en: Keyboard plays as
+fi: Näppäimistön pelaaja
+en: Which player the keyboard controls. Controllers are assigned in the player menu (L3 + R3).
+fi: Mitä pelaajaa näppäimistö ohjaa. Ohjaimet jaetaan pelaajavalikossa (L3 + R3).
+en: Player 1
+fi: Pelaaja 1
+en: Player 2
+fi: Pelaaja 2
+en: Free camera
+fi: Vapaa kamera
+en: Two more cameras besides the game's own: a third-person camera behind your Skylander and one you turn yourself. LT + R3 switches between the three; LT + right stick (or the right mouse button) turns the camera. During dialogue and cutscenes the game uses its own camera.
+fi: Kaksi lisäkameraa pelin oman kameran rinnalle: seurantakamera Skylanderisi takana ja kamera, jota käännät itse. LT + R3 vaihtaa näiden kolmen välillä; LT + oikea sauva (tai hiiren oikea painike) kääntää kameraa. Keskusteluissa ja välinäytöksissä peli käyttää omaa kameraansa.
+en: Original
+fi: Alkuperäinen
+en: Field of view
+fi: Näkökenttä
+en: How much you see at once with the third-person camera and the one you turn yourself. Higher shows more to the sides.
+fi: Kuinka paljon näet kerralla seurantakameralla ja itse käännettävällä kameralla. Suurempi näyttää enemmän sivuilta.
+en: The game's own camera stays as it is.
+fi: Pelin oma kamera pysyy ennallaan.
+en: Turning speed
+fi: Kääntönopeus
+en: How fast the right stick turns the camera.
+fi: Kuinka nopeasti oikea sauva kääntää kameraa.
+en: Invert left / right
+fi: Vasen / oikea käänteisesti
+en: Right on the right stick (or the mouse) turns the camera the other way.
+fi: Oikean sauvan (tai hiiren) liike oikealle kääntää kameraa toiseen suuntaan.
+en: Invert up / down
+fi: Ylös / alas käänteisesti
+en: Up on the right stick (or the mouse) turns the camera the other way.
+fi: Oikean sauvan (tai hiiren) liike ylös kääntää kameraa toiseen suuntaan.
+en: Mouse look
+fi: Katselu hiirellä
+en: Hold the right mouse button and move the mouse to turn the camera.
+fi: Käännä kameraa pitämällä hiiren oikeaa painiketta painettuna ja liikuttamalla hiirtä.
+en: Third person: distance
+fi: Seurantakamera: etäisyys
+en: How far the third-person camera stays behind your Skylander.
+fi: Kuinka kaukana Skylanderisi takana seurantakamera pysyy.
+en: Third person: camera angle
+fi: Seurantakamera: kulma
+en: How far the third-person camera looks down at your Skylander, in degrees.
+fi: Kuinka jyrkästi seurantakamera katsoo Skylanderiasi ylhäältä, asteina.
+en: Extras
+fi: Lisät
+en: Third player (experimental)
+fi: Kolmas pelaaja (kokeellinen)
+en: A third Skylander on the portal plays as player 3, with the third controller: press A on it once players 1 and 2 are in. Experimental: the parts made for two players (cannons, minigames) aren't all checked yet.
+fi: Portaalin kolmas Skylander on pelaaja 3 ja käyttää kolmatta ohjainta: paina siinä A, kun pelaajat 1 ja 2 ovat mukana. Kokeellinen: kahdelle pelaajalle tehtyjä kohtia (tykit, minipelit) ei ole vielä kaikkia tarkistettu.
+en: Off: a third figure is 'too many', as in the original.
+fi: Pois: kolmas figuuri on "liikaa", kuten alkuperäisessä.
+en: Fourth player (experimental)
+fi: Neljäs pelaaja (kokeellinen)
+en: A fourth Skylander on the portal plays as player 4, with the fourth controller. Needs "Third player" on, and is just as experimental. A magic item or an adventure pack still fits beside four players.
+fi: Portaalin neljäs Skylander on pelaaja 4 ja käyttää neljättä ohjainta. Vaatii, että "Kolmas pelaaja" on päällä, ja on yhtä kokeellinen. Taikaesine tai seikkailupaketti mahtuu yhä neljän pelaajan rinnalle.
+en: Off: a fourth figure is 'too many'.
+fi: Pois: neljäs figuuri on "liikaa".
+en: Invincible
+fi: Haavoittumaton
+en: Your Skylanders' health keeps refilling to full.
+fi: Skylanderiesi terveys täyttyy koko ajan uudelleen.
+en: Always critical hits
+fi: Aina kriittiset osumat
+en: Every hit of your Skylanders is a critical hit.
+fi: Jokainen Skylanderiesi osuma on kriittinen osuma.
+en: Elemental power everywhere
+fi: Elementin voima kaikkialla
+en: Your Skylanders get their element's bonus in every area, as if each area were theirs.
+fi: Skylanderisi saavat elementtinsä bonuksen joka alueella, kuin alue olisi heidän omansa.
+en: Unused voice lines
+fi: Käyttämättömät repliikit
+en: Gill Grunt's hose starts with an animation, a valve sound and a voice line that are in the game's files but never used. Takes effect from the next level on.
+fi: Gill Gruntin letku käynnistyy animaatiolla, venttiilin äänellä ja repliikillä, jotka ovat pelin tiedostoissa mutta joita ei koskaan käytetä. Voimassa seuraavasta kentästä alkaen.
+en: Advanced
+fi: Lisäasetukset
+en: All settings (for developers)
+fi: Kaikki asetukset (kehittäjille)
+en: The full list of every setting there is, made for developers (F11). Its "Save to config" button rewrites the whole settings file and drops the comments in it; this menu saves only what you change.
+fi: Täydellinen luettelo kaikista asetuksista, tehty kehittäjille (F11). Sen painike "Save to config" kirjoittaa koko asetustiedoston uudelleen ja poistaa siinä olevat kommentit; tämä valikko tallentaa vain muuttamasi asetukset.
+en: Full costs about 5 % of the frame rate at 2x, and up to a third on graphics inside the processor. It doesn't work with Vulkan (the picture is then Original), New Vulkan can do it.
+fi: Täysi vie noin 5 % kuvataajuudesta arvolla 2x ja jopa kolmanneksen, kun grafiikka on suorittimen sisällä. Se ei toimi Vulkanilla (kuva on silloin Alkuperäinen), Uudella Vulkanilla se toimii.
+en: Low (960x544)
+fi: Matala (960x544)
+en: Original (1000x600)
+fi: Alkuperäinen (1000x600)
+en: The soft shine around bright places and lights.
+fi: Pehmeä loiste kirkkaiden kohtien ja valojen ympärillä.
+en: Off: a clearer, slightly darker picture.
+fi: Pois: selkeämpi, hieman tummempi kuva.
+en: Original: as on the console.
+fi: Alkuperäinen: kuten konsolilla.
+en: Strong: more shine.
+fi: Voimakas: enemmän loistetta.
+en: On: health bars and menus keep their normal shape, at the edges of the picture.
+fi: Päällä: terveyspalkit ja valikot pitävät tavallisen muotonsa kuvan reunoilla.
+en: Best: as many as your screen can show (60, 144 ...). If your PC can't reach that, the game may run a little slow.
+fi: Paras: niin monta kuin näyttösi pystyy näyttämään (60, 144 ...). Jos tietokoneesi ei yllä siihen, peli voi toimia hieman hitaasti.
+en: Español (España)
+fi: Español (España)
+en: Español (Latinoamérica)
+fi: Español (Latinoamérica)
+en: Português
+fi: Português
+en: Nederlands
+fi: Nederlands
+en: Svenska
+fi: Svenska
+en: Norsk
+fi: Norsk
+en: Dansk
+fi: Dansk
+en: Suomi
+fi: Suomi
+en: Skips the Activision and Toys for Bob logo videos at start-up.
+fi: Ohittaa käynnistyksessä Activisionin ja Toys for Bobin logovideot.
+en: Skips the long movie at the start of a new game.
+fi: Ohittaa uuden pelin alussa näkyvän pitkän elokuvan.
+en: The skip button skips all cutscenes and dialogue in the levels, even those the game only lets you skip when you play a level again. Nothing is skipped without a press.
+fi: Ohituspainike ohittaa kenttien kaikki välinäytökset ja keskustelut, myös ne, jotka peli antaa ohittaa vasta, kun pelaat kentän uudelleen. Mitään ei ohiteta ilman painallusta.
+en: Skylander intro
+fi: Skylanderin esittely
+en: When a Skylander comes onto the portal, the game shows it with its name before you can play.
+fi: Kun Skylander tulee portaalille, peli näyttää sen nimineen, ennen kuin voit pelata.
+en: Original: about 3 seconds.
+fi: Alkuperäinen: noin 3 sekuntia.
+en: Short: 1.5 seconds. Changing figures is about 1.5 seconds quicker.
+fi: Lyhyt: 1,5 sekuntia. Figuurin vaihto on noin 1,5 sekuntia nopeampi.
+en: Off: no intro. Your Skylander only jumps into the level.
+fi: Pois: ei esittelyä. Skylanderisi vain hyppää kenttään.
+en: Short
+fi: Lyhyt
+en: Unlock Nightmare mode
+fi: Avaa Painajainen-vaikeustaso
+en: The hardest difficulty can be picked right away, without finishing Story Mode first.
+fi: Vaikeimman tason voi valita heti ilman, että tarina on ensin läpäisty.
+en: Your save stays as it is: with this off, Nightmare is locked again until you unlock it.
+fi: Tallennuksesi pysyy ennallaan: kun tämä on pois päältä, Painajainen on taas lukossa, kunnes avaat sen pelissä.
+en: Your Skylanders don't lose health when they get hit.
+fi: Skylanderisi eivät menetä terveyttä, kun niihin osuu.
+en: Full costs about a fifth of the frame rate at 2x, and up to a third on graphics inside the processor. It doesn't work with Vulkan (the picture is then Original), New Vulkan can do it.
+fi: Täysi vie noin viidenneksen kuvataajuudesta arvolla 2x ja jopa kolmanneksen, kun grafiikka on suorittimen sisällä. Se ei toimi Vulkanilla (kuva on silloin Alkuperäinen), Uudella Vulkanilla se toimii.
+en: Original (1040x620)
+fi: Alkuperäinen (1040x620)
+en: Crisp edges
+fi: Terävät reunat
+en: The game smooths jagged edges by itself.
+fi: Peli tasoittaa rosoiset reunat itse.
+en: On (recommended): the picture stays sharp while it does, also at a resolution of 2x and more.
+fi: Päällä (suositus): kuva pysyy silloinkin terävänä, myös resoluutiolla 2x ja siitä ylöspäin.
+en: Off: as on the console, but blurry from 2x on.
+fi: Pois: kuten konsolilla, mutta sumea arvosta 2x alkaen.
+en: Costs nothing.
+fi: Ei hidasta peliä.
+en: Motion blur
+fi: Liike-epäterävyys
+en: Smears the picture when something moves fast or the camera turns quickly.
+fi: Sumentaa kuvaa, kun jokin liikkuu nopeasti tai kamera kääntyy nopeasti.
+en: Off (default): best above 30 FPS.
+fi: Pois (oletus): paras yli 30 FPS:llä.
+en: Original: as on the console, makes 30 FPS look smoother.
+fi: Alkuperäinen: kuten konsolilla, saa 30 FPS:n näyttämään sulavammalta.
+en: Reduced
+fi: Vähennetty
+en: On (experimental): health bars and menus keep their normal shape, at the edges of the picture. In the pause menu a strip at the right stays bright.
+fi: Päällä (kokeellinen): terveyspalkit ja valikot pitävät tavallisen muotonsa kuvan reunoilla. Taukovalikossa oikeassa reunassa oleva kaista jää kirkkaaksi.
+en: Text and voices, in the languages your disc has.
+fi: Teksti ja puhe niillä kielillä, jotka levylläsi on.
+en: Automatic: the language of Windows if the disc has it, else English.
+fi: Automaattinen: Windowsin kieli, jos se on levyllä, muuten englanti.
+en: Skips the Activision and Vicarious Visions logo videos at start-up.
+fi: Ohittaa käynnistyksessä Activisionin ja Vicarious Visionsin logovideot.
+en: B or Y skips every cutscene in the levels, even those the game only lets you skip when you play a level again, and B skips all dialogue. Nothing is skipped without a press.
+fi: B tai Y ohittaa kenttien jokaisen välinäytöksen, myös ne, jotka peli antaa ohittaa vasta, kun pelaat kentän uudelleen, ja B ohittaa kaikki keskustelut. Mitään ei ohiteta ilman painallusta.
+en: When a Skylander comes onto the portal, the game shows it with its name and catchphrase before you can play.
+fi: Kun Skylander tulee portaalille, peli näyttää sen nimineen ja iskulauseineen, ennen kuin voit pelata.
+en: Original: about 4 seconds.
+fi: Alkuperäinen: noin 4 sekuntia.
+en: Short: 1.5 seconds. Changing figures is about 2.5 seconds quicker.
+fi: Lyhyt: 1,5 sekuntia. Figuurin vaihto on noin 2,5 sekuntia nopeampi.
+en: Real portal only: no menu. Portals from Spyro's Adventure and Giants work too.
+fi: Vain oikea portaali: ei valikkoa. Myös Spyro's Adventuren ja Giantsin portaalit toimivat.
+en: Your Skylanders don't lose health when they get hit. Enemies still do.
+fi: Skylanderisi eivät menetä terveyttä, kun niihin osuu. Viholliset menettävät yhä.
+en: In Midnight Museum it stays at 60: only then do the balls there roll right.
+fi: Kentässä Midnight Museum raja pysyy arvossa 60: vain silloin sen pallot vierivät oikein.
+en: Text and voices: the ones your disc has.
+fi: Teksti ja puhe: ne, jotka levylläsi on.
+en: Automatic: the language of Windows, if the disc has it.
+fi: Automaattinen: Windowsin kieli, jos se on levyllä.
+en: Original: about 4.5 seconds.
+fi: Alkuperäinen: noin 4,5 sekuntia.
+en: Short: 1.5 seconds. Changing figures is about 3 seconds quicker.
+fi: Lyhyt: 1,5 sekuntia. Figuurin vaihto on noin 3 sekuntia nopeampi.
+en: Portal speaker
+fi: Portaalin kaiutin
+en: Trapped villains talk through the portal's speaker.
+fi: Vangitut pahikset puhuvat portaalin kaiuttimesta.
+en: On: on your real portal's own speaker when it has one (Portal on Real portal only, or on Automatic with a Trap Team portal), else on the PC's speakers.
+fi: Päällä: oikean portaalisi omasta kaiuttimesta, jos siinä on sellainen (Portaali asennossa Vain oikea portaali tai Automaattinen ja Trap Team -portaali), muuten tietokoneen kaiuttimista.
+en: PC speakers: always on the PC, also with Real portal only.
+fi: PC-kaiuttimet: aina tietokoneesta, myös asetuksella Vain oikea portaali.
+en: Off: silent.
+fi: Pois: hiljaa.
+en: PC speakers
+fi: PC-kaiuttimet
+en: Portal speaker volume
+fi: Portaalin kaiuttimen voimakkuus
+en: How loud the portal speaker plays: on the PC's speakers, and on a real PS3/Wii U portal's own speaker (lower it if the portal's sound distorts).
+fi: Kuinka kovalla portaalin kaiutin soi: tietokoneen kaiuttimista ja oikean PS3/Wii U -portaalin omasta kaiuttimesta (pienennä, jos portaalin ääni särisee).
+en: Show who talks
+fi: Näytä, kuka puhuu
+en: While a trapped villain talks through the PC's speakers, its picture shows at the bottom left with a ring that pulses to its voice.
+fi: Kun vangittu pahis puhuu tietokoneen kaiuttimista, sen kuva näkyy alhaalla vasemmalla ja kuvan ympärillä rengas sykkii äänen tahtiin.
+en: Trap light
+fi: Ansan valo
+en: The trap light of a real Trap Team portal (Automatic mode).
+fi: Oikean Trap Team -portaalin ansavalo (tila Automaattinen).
+en: Xbox 360: on while your villain talks, as on an Xbox 360.
+fi: Xbox 360: palaa, kun pahiksesi puhuu, kuten Xbox 360:lla.
+en: Wii U: fades in and out with its voice, and flashes when it is summoned, as on the Wii U and Xbox One.
+fi: Wii U: voimistuu ja himmenee äänen mukana ja välähtää, kun pahis kutsutaan, kuten Wii U:lla ja Xbox Onella.
+en: Xbox 360
+fi: Xbox 360
+en: Wii U
+fi: Wii U
+en: Your Skylanders don't lose health when they get hit. Only the first hit after a Skylander comes in still counts: that's how the game tells your Skylander from the enemies.
+fi: Skylanderisi eivät menetä terveyttä, kun niihin osuu. Vain ensimmäinen osuma Skylanderin tultua peliin lasketaan yhä: siitä peli erottaa Skylanderisi vihollisista.
+en: Traptanium boost always on
+fi: Traptanium-tehostus aina päällä
+en: Trap Masters always have their Traptanium boost: their weapon glows and grows, and their hits do 1.5 times the damage, not only in the fights where the game turns it on.
+fi: Trap Mastereilla on aina Traptanium-tehostus: ase hehkuu ja kasvaa, ja osumat tekevät 1,5-kertaista vahinkoa, eivätkä vain niissä taisteluissa, joissa peli laittaa sen päälle.
+en: Villain time only drops on hits
+fi: Pahiksen aika kuluu vain osumista
+en: A villain you play from a trap no longer runs out of time by itself: its bar only goes down when it gets hit, like a health bar.
+fi: Ansasta pelaamasi pahiksen aika ei enää lopu itsestään: sen palkki pienenee vain osumista, kuten terveyspalkki.
+en: The European discs have English and German, Spanish and Italian, French and Dutch, or Swedish, Norwegian, Danish and Finnish. If you pick one your disc doesn't have, you get the disc's first language.
+fi: Eurooppalaisilla levyillä on englanti ja saksa, espanja ja italia, ranska ja hollanti tai ruotsi, norja, tanska ja suomi. Jos valitset kielen, jota levylläsi ei ole, saat levyn ensimmäisen kielen.
+en: Original: about 3 to 4 seconds.
+fi: Alkuperäinen: noin 3–4 sekuntia.
+en: Short: 1.5 seconds. Changing figures is about twice as quick.
+fi: Lyhyt: 1,5 sekuntia. Figuurin vaihto on noin kaksi kertaa nopeampi.
+en: Boom 5000 packs
+fi: Boom 5000 -paketit
+en: With the game's title update, the Boom 5000 in the Academy sells its packs for Gearbits again, without Xbox Live. What is in a pack is drawn by this port's own rule. The parts are kept beside your save, for each save slot.
+fi: Pelin virallisella päivityksellä akatemian Boom 5000 myy taas pakettejaan Gearbitseillä, ilman Xbox Livea. Paketin sisällön arpoo tämän version oma sääntö. Osat säilytetään tallennuksesi vieressä, jokaiselle tallennuspaikalle erikseen.
+en: The texts at the machine are in English or French only.
+fi: Koneen tekstit ovat vain englanniksi tai ranskaksi.
+en: In a few spots (the duck game in Golden Arcade, for one) it drops to 30 for a moment: they only work that way.
+fi: Muutamassa kohdassa (esimerkiksi Golden Arcaden ankkapelissä) se laskee hetkeksi arvoon 30: ne toimivat vain niin.
+en: Each disc has two or four of these. If you pick one your disc doesn't have, you get the disc's first language.
+fi: Jokaisella levyllä on näistä kaksi tai neljä. Jos valitset kielen, jota levylläsi ei ole, saat levyn ensimmäisen kielen.
+en: Short: 1.5 seconds. Changing figures is about 2 seconds quicker.
+fi: Lyhyt: 1,5 sekuntia. Figuurin vaihto on noin 2 sekuntia nopeampi.
+en: Older Skylanders at full strength
+fi: Vanhemmat Skylanderit täydessä voimassa
+en: Imaginators weakens the Skylanders from the earlier games: they deal 0.65 times the damage and take 1.5 times as much.
+fi: Imaginators heikentää aiempien pelien Skylandereita: ne tekevät vain 0,65-kertaista vahinkoa ja ottavat 1,5-kertaista.
+en: With this on, they deal and take damage like Imaginators' own Skylanders.
+fi: Kun tämä on päällä, ne tekevät ja ottavat vahinkoa kuin Imaginatorsin omat Skylanderit.
+en: Gong for everyone
+fi: Gongi kaikille
+en: Every Skylander can ring the battle gong in the story levels, not only Senseis.
+fi: Jokainen Skylander voi soittaa taistelugongia tarinan kentissä, eivät vain Senseit.
+
+[game_art.cpp]
+en: Rocket
+fi: Raketti
+en: Spin
+fi: Pyörintä
+en: Dig
+fi: Kaivuu
+en: Bounce
+fi: Pomppu
+en: Sneak
+fi: Hiipiminen
+en: Teleport
+fi: Kaukosiirto
+en: Climb
+fi: Kiipeily
+
+[toy_images.cpp]
+en: Land Vehicle
+fi: Ajoneuvo
+en: Sky Vehicle
+fi: Lentoalus
+en: Sea Vehicle
+fi: Merialus
+en: Knight
+fi: Ritari
+en: Ninja
+fi: Ninja
+en: Bazooker
+fi: Sinkoampuja
+en: Quickshot
+fi: Pikapyssy
+en: Sorcerer
+fi: Velho
+en: Brawler
+fi: Nyrkkisankari
+en: Sentinel
+fi: Vartija
+en: Swashbuckler
+fi: Miekkailija
+en: Bowslinger
+fi: Jousiampuja
+en: Smasher
+fi: Murskaaja
+
+[online_party_hook.cpp]
+en: Waiting for your friend to finish loading
+fi: Odotetaan, että kaverisi peli latautuu
+
+[shop_dialog_hook.cpp]
+en: That's not enough, you only have %c.
+fi: Se ei riitä, sinulla on vain %c.
+en: Next one
+fi: Seuraava
+en: No, thanks
+fi: Ei kiitos
+en: %n joins your run!
+fi: %n liittyy kierroksellesi!
+en: Who else is there?
+fi: Keitä muita on?
+en: That's all
+fi: Siinä kaikki
+en: Sold out
+fi: Loppuunmyyty
+en: Everybody I had is already with you.
+fi: Kaikki, jotka minulla oli, ovat jo sinulla.
+
+# One English word, two meanings: the German line says which.
+[two meanings]
+en: Save
+de: Speichern
+fi: Tallenna
+en: Off
+de: Runter
+fi: Ota pois
+en: Back
+de: Back
+fi: Back
+en: Open
+de: Öffnen
+fi: Avaa
+en: Start
+de: Starten
+fi: Aloita
+en: Options
+de: Optionen
+fi: Valinnat
+en: Always
+de: Schon immer
+fi: Alusta asti
+en: None
+de: Keins
+fi: Ei mitään
+en: Move
+de: Laufen
+fi: Liiku
