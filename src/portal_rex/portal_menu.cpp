@@ -12494,13 +12494,27 @@ void PortalScreenComing(uint32_t user) {
 
 std::atomic<bool> g_picture_cache_stop{false};
 
-void FinishFigureSaves(bool hurry) {
-  portal::SoftwarePortal* software = GetSoftwarePortal();
-  if (!software) return;
+namespace {
+std::vector<int> SlotsWithFigure() {
   std::vector<int> slots;
-  for (int slot = 0; slot < portal::kMaxFigures; ++slot) {
+  portal::SoftwarePortal* software = GetSoftwarePortal();
+  for (int slot = 0; software && slot < portal::kMaxFigures; ++slot) {
     if (software->HasFigure(slot)) slots.push_back(slot);
   }
+  return slots;
+}
+}  // namespace
+
+void AfterFigureSaves(std::string what, std::function<void()> then) {
+  if (!g_app_context) return then();  // before there is a menu nothing is on the portal
+  g_app_context->CallInUIThread([what = std::move(what), then = std::move(then)]() mutable {
+    AfterSave(SlotsWithFigure(), std::move(what), std::move(then));
+  });
+}
+
+void FinishFigureSaves(bool hurry) {
+  if (!GetSoftwarePortal()) return;
+  const std::vector<int> slots = SlotsWithFigure();
   // Held by a menu (HoldGame), the game would never get to it. Nothing holds it again: the program ends after this.
   g_game_time.Go(Clock::now());
   rex::system::SetGuestFramesHeld(false);

@@ -39,6 +39,7 @@
 #include "portal_rex/network_figures.h"
 #include "portal_rex/shared_progress_play.h"
 #include "portal_rex/one_copy_guard.h"
+#include "portal_rex/portal_menu.h"
 #include "portal_rex/settings_menu.h"
 #include "portal_rex/settings_schema.h"
 #include "portal/hybrid/real_portal_bridge.h"
@@ -1524,10 +1525,19 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path, bool share
 void SaveFigureFilesNow() { WorkOnFigureFiles(true); }
 
 void ApplyPortalMode() {
-  const std::string mode = REXCVAR_GET(portal_mode);
-  if (mode == g_running_mode) return;
-  SaveFigureFilesNow();  // the menu's figures go with the portal they are on
-  SwitchPortalMode(mode);
+  if (REXCVAR_GET(portal_mode) == g_running_mode) return;
+  static std::atomic<bool> waits{false};
+  if (waits.exchange(true)) return;  // chosen anew meanwhile: the one that waits takes the mode as it is then
+  // The menu's figures go with the portal they are on, so the game writes the gold and experience it still has for them first,
+  // up to 30 seconds' worth. Until then the old portal stays as it is. A toy on the real portal isn't asked for, as everywhere;
+  // what it was sent so far gets through in SwitchPortalMode.
+  AfterFigureSaves("the portal mode changes, every figure from the menu", [] {
+    waits.store(false);
+    const std::string mode = REXCVAR_GET(portal_mode);
+    if (mode == g_running_mode) return;
+    SaveFigureFilesNow();
+    SwitchPortalMode(mode);
+  });
 }
 
 void FinishRealToySaves(bool hurry) {
