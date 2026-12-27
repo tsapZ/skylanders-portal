@@ -311,11 +311,11 @@ no: Butikken har steiner fra fullførte baner først
 en: Talk to them there; the shop here stays open too
 no: Snakk med selgeren der; butikken her er også åpen
 en: Who falls from now on stays in the other five
-no: Den som faller fra nå av, blir i de fem andre
+no: Den som faller nå, er fortsatt med i de fem andre
 en: Already used in this run
 no: Allerede brukt i denne runden
 en: The next one to fall stays, only once per run
-no: Den neste som faller, blir, bare én gang per runde
+no: Den neste som faller, får bli, én gang per runde
 en: Spyro falls, Legendary Spyro is still there
 no: Spyro faller, Legendary Spyro er der fortsatt
 en: How many different ones each player may use in a level
@@ -323,13 +323,13 @@ no: Hvor mange forskjellige hver spiller kan bruke i en bane
 en: Food heals nobody; a new level gives a quarter
 no: Mat helbreder ingen; en ny bane gir en fjerdedel
 en: Gone: who joined, the levels that counted, Light Shards and unlocked items, in all six games. Your saves and figures stay.
-no: Dette forsvinner: hvem som ble med, banene som talte, lysskår og opplåste gjenstander, i alle seks spillene. Lagringene og figurene dine blir.
+no: Dette forsvinner: hvem som ble med, banene som talte, lysskår og opplåste gjenstander, i alle seks spillene. Lagringene og figurene dine beholder du.
 en: Soul Gems already found in a save don't come back, so it's best to start a new save.
-no: Sjelesteiner som alt er funnet i en lagring, kommer ikke tilbake, så det er best å begynne på en ny.
+no: Sjelesteiner som allerede er funnet i en lagring, kommer ikke tilbake, så det er best å begynne på en ny.
 en: Soul Gems you already have don't come back.
-no: Sjelesteiner du alt har, kommer ikke tilbake.
+no: Sjelesteiner du allerede har, kommer ikke tilbake.
 en: You start again with it: the run you have is deleted, for all six games. Saves and figures stay.
-no: Du begynner på nytt med den: runden du har nå, blir slettet i alle seks spillene. Lagringer og figurer blir.
+no: Du begynner på nytt med den: runden du har nå, blir slettet i alle seks spillene. Lagringer og figurer beholder du.
 en: You start a new run with it.
 no: Du starter en ny runde med den.
 en: Counts from the next level on.
@@ -487,7 +487,7 @@ no: Ingen i runden din kan spille her. Fortsett i et senere spill, eller start e
 en: All out of health? Start the level again.
 no: Er alle tomme for helse? Start banen på nytt.
 en: %s fell and stays: second chance used. Rest until this level starts again or the next one.
-no: %s falt, men blir: den ekstra sjansen er brukt. Må hvile til banen starter på nytt eller neste bane begynner.
+no: %s falt, men er fortsatt med: den ekstra sjansen er brukt. Må hvile til banen starter på nytt eller neste bane begynner.
 en: %s fell and is out in this game.
 no: %s falt og er ute i dette spillet.
 en: Nobody is left. Get someone in the portal menu: your choice or the shop is waiting.
@@ -583,7 +583,7 @@ no: Prestasjonene dine finnes uansett bare på denne PC-en.
 en: Show cheats
 no: Vis juks
 en: Off takes every cheat off this page and switches them off; achievements unlock as usual again.
-no: Av fjerner alt juks fra denne siden og slår det av; prestasjoner låses opp som vanlig igjen.
+no: Slår du dette av, forsvinner alt juks fra denne siden og blir slått av; prestasjoner låses opp som vanlig igjen.
 en: x2
 no: x2
 en: x3
@@ -1047,11 +1047,11 @@ no: Medhjelper
 en: Too many
 no: For mange
 en: Stays
-no: Blir
+no: Blir stående
 en: Continue
 no: Fortsett
 en: Off / stays
-no: Ta av / blir
+no: Ta av / la stå
 en: on the real portal
 no: på den ekte portalen
 en: This figure is on the real portal.
@@ -1065,7 +1065,7 @@ no: Denne figuren står på den ekte portalen: løft den av der for å fjerne de
 en: %s is on the real portal: lift it off there first.
 no: %s står på den ekte portalen: løft figuren av der først.
 en: %s stays on the real portal: only %s goes on next to it.
-no: %s blir på den ekte portalen: bare %s kan stå ved siden av.
+no: %s blir stående på den ekte portalen: bare %s kan stå ved siden av.
 en: Real portal
 no: Ekte portal
 en: real toy
@@ -1173,7 +1173,7 @@ no: Figurene dine
 en: Your friend's figures
 no: Figurene til vennen din
 en: These belong to your friend. What you earn stays on them.
-no: Disse tilhører vennen din. Det du tjener, blir på dem.
+no: Disse tilhører vennen din. Det du tjener, blir værende på dem.
 en: No level and gold from your PC (yet)
 no: Ikke noe nivå og gull fra PC-en din (ennå)
 en: None of your own figures can play here.
@@ -1223,7 +1223,7 @@ no: Spiller %u vil gjerne ha %s
 en: Another player already asks for %s
 no: En annen spiller ber allerede om %s
 en: No Skylander has been on the real portal yet. Put each one on once, then it shows here.
-no: Ingen skylander har stått på den ekte portalen ennå. Sett hver av dem på én gang, så vises de her.
+no: Ingen skylander har stått på den ekte portalen ennå. Sett hver av dem på portalen én gang, så vises de her.
 en: %s has never been on the real portal
 no: %s har aldri stått på den ekte portalen
 en: The game mode couldn't be saved.
@@ -1551,7 +1551,7 @@ no: Trykk på A (eller klikk), og så på tasten du vil ha.
 en: Esc: keeps the old one.
 no: Esc: beholder den gamle.
 en: Delete: puts the default back.
-no: Delete: setter tilbake standarden.
+no: Delete: går tilbake til standard.
 en: Y saves.
 no: Y lagrer.
 en: Reset all keys
@@ -1727,11 +1727,11 @@ no: ikke tilkoblet
 en: Automatic (Vulkan)
 no: Automatisk (Vulkan)
 en: Two ways for the game to use your graphics card. If all is well, leave it on Automatic.
-no: To måter spillet kan bruke skjermkortet ditt på. Hvis alt er i orden, la det stå på Automatisk.
+no: To måter spillet kan bruke skjermkortet ditt på. Hvis alt er i orden, kan det stå på Automatisk.
 en: Vulkan: tested the most.
 no: Vulkan: den som er testet mest.
 en: New Vulkan (experimental, was called Native Vulkan): faster on weak graphics cards and handhelds. Some effects may look wrong.
-no: Ny Vulkan (eksperimentell, het før Native Vulkan): raskere på svake skjermkort og håndholdte. Noen effekter kan se feil ut.
+no: Ny Vulkan (eksperimentell, het før Native Vulkan): raskere på svake skjermkort og håndholdte PC-er. Noen effekter kan se feil ut.
 
 [shared_progress_play.cpp]
 en: Shared progress
@@ -1739,13 +1739,13 @@ no: Delt fremgang
 en: On: all versions of a Skylander (Series 1 and 2, LightCore, Legendary and so on) have the same level, gold, basic upgrades and finished Heroic Challenges. A figure gets them when you put it on.
 no: På: alle versjoner av en skylander (Series 1 og 2, LightCore, Legendary og så videre) har samme nivå, gull, grunnoppgraderinger og fullførte helteutfordringer. En figur får dem når du setter den på.
 en: Each version picks its own path and buys its upgrades with the shared gold. The first time, the highest gold counts. Each figure keeps its hat and nickname, and each series its own Wow Pow. SuperChargers' remakes such as Super Shot Stealth Elf fight differently and count as Skylanders of their own.
-no: Hver versjon velger sin egen vei og kjøper oppgraderingene til den med det delte gullet. Den første gangen gjelder det høyeste gullet. Hver figur beholder hatten og kallenavnet sitt, og hver serie sin egen Wow Pow. Nyversjoner i SuperChargers, som Super Shot Stealth Elf, kjemper annerledes og regnes som egne skylandere.
+no: Hver versjon velger sin egen vei og kjøper oppgraderingene sine for det delte gullet. Den første gangen gjelder den høyeste gullmengden. Hver figur beholder hatten og kallenavnet sitt, og hver serie sin egen Wow Pow. Nyversjoner i SuperChargers, som Super Shot Stealth Elf, kjemper annerledes og regnes som egne skylandere.
 en: If you reset a figure in the game, it gets the progress back. If you restore one from a backup or reset it in Core of Light, it keeps that until you choose "Share progress again" in its list of backups. To start a Skylander over, choose "Use this progress for all versions" there, on the figure that should count.
-no: Hvis du nullstiller en figur i spillet, får den fremgangen tilbake. Hvis du gjenoppretter en fra en kopi eller nullstiller den i Core of Light, blir det slik til du velger "Del fremgang igjen" i listen over kopiene. For å begynne på nytt med en skylander velger du "Bruk denne fremgangen for alle versjoner" der, på figuren som skal gjelde.
+no: Hvis du nullstiller en figur i spillet, får den fremgangen tilbake. Hvis du gjenoppretter en fra en kopi eller nullstiller den i Core of Light, beholder den det til du velger "Del fremgang igjen" i listen over kopiene. For å begynne på nytt med en skylander velger du "Bruk denne fremgangen for alle versjoner" der, på figuren som skal gjelde.
 en: While this is on, don't swap or sync these figure files by hand. Restoring a backup in this menu or in Core of Light is safe.
 no: Mens dette er på, må du ikke bytte ut eller synkronisere disse figurfilene for hånd. Det er trygt å gjenopprette en kopi i denne menyen eller i Core of Light.
 en: Real toys, Senseis and creation crystals never change. Pauses in a Soul Gem run, in Nuzlocke and while another Skylanders game is open.
-no: Ekte leker, Senseier og skaperkrystaller endres aldri. Settes på pause i en sjelesteinrunde, i Nuzlocke og mens et annet Skylanders-spill er åpent.
+no: Ekte leker, Senseier og skaperkrystaller endres aldri. Delingen settes på pause i en sjelesteinrunde, i Nuzlocke og mens et annet Skylanders-spill er åpent.
 en: A copy from before the first change stays in Backups\\Shared progress, the last ten later ones in Backups\\Shared progress changes.
 no: En kopi fra før den første endringen blir liggende i Backups\\Shared progress, de ti siste senere i Backups\\Shared progress changes.
 
@@ -1981,7 +1981,7 @@ no: GPU 2
 en: DirectX or Vulkan
 no: DirectX eller Vulkan
 en: Ways for the game to use your graphics card. If all is well, leave it on Automatic.
-no: Ulike måter spillet kan bruke skjermkortet ditt på. Hvis alt er i orden, la det stå på Automatisk.
+no: Ulike måter spillet kan bruke skjermkortet ditt på. Hvis alt er i orden, kan det stå på Automatisk.
 en: DirectX 12: tested the most.
 no: DirectX 12: den som er testet mest.
 en: Vulkan: about as fast. Worth a try when the game crashes or the picture looks wrong.
@@ -2057,7 +2057,7 @@ no: Ingen: ingen portal i det hele tatt.
 en: Automatic keeps a copy of each real figure in Documents\\Skylanders\\Figures\\real before the game writes to it. Real portal only makes no copies.
 no: Automatisk tar en kopi av hver ekte figur i Dokumenter\\Skylanders\\Figures\\real før spillet skriver til den. Bare ekte portal tar ingen kopier.
 en: Changes when you close this menu: your Skylanders come off the portal for a moment.
-no: Endres når du lukker denne menyen: skylanderne dine går av portalen et øyeblikk.
+no: Endres når du lukker denne menyen: skylanderne dine tas av portalen et øyeblikk.
 en: Automatic (menu + real portal)
 no: Automatisk (meny + ekte portal)
 en: Virtual (menu only)
@@ -2075,7 +2075,7 @@ no: Hva som skjer når du åpner portalmenyen mens du spiller.
 en: Off: your Skylander stays on and the game pauses.
 no: Av: skylanderen din blir stående, og spillet settes på pause.
 en: On: your Skylander comes off, as if you lifted the toy, and the game shows its own portal screen. Closing the menu puts it back on.
-no: På: skylanderen din går av, som om du løftet leken, og spillet viser sin egen portalskjerm. Når du lukker menyen, kommer den på igjen.
+no: På: skylanderen din tas av, som om du løftet leken, og spillet viser sin egen portalskjerm. Når du lukker menyen, kommer den på igjen.
 en: How the portal menu, these settings and the other menus look.
 no: Hvordan portalmenyen, disse innstillingene og de andre menyene ser ut.
 en: Off: the new look. The portal menu has a column per element, and the chosen Skylander stands in a stone portal.
