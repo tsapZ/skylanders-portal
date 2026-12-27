@@ -36,6 +36,10 @@ inline const char* Pick(bool german, const char* english, const char* german_tex
 // instead of fmt::format, which wants its text at compile time.
 std::string Fill(std::string_view text, std::initializer_list<std::string> values);
 
+// `text` with plain spaces for non-breaking ones (French has them before : ! ?), for a text a game draws with its own font:
+// Spyro's Adventure's has no such letter, and its French texts don't use it.
+std::string PlainSpaces(std::string text);
+
 // --- languages ---
 
 // The languages there is a file for in the program (their names as the `language` setting has them: "french"), and English and

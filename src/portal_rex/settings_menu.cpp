@@ -2383,9 +2383,10 @@ void ResolutionFromScreenIfAutomatic() {
 
 Setting MenuLanguageSetting() {
   Setting s{"menu_language", "Menu language", "Men\xC3\xBCsprache",
-            "The language of the menus this version adds, like this one.\n"
+            "Only for the menus this version adds, like this one: the language of the game itself comes from its disc.\n"
             "Automatic: the language of the game.",
-            "Die Sprache der Men\xC3\xBCs, die diese Fassung mitbringt, wie dieses hier.\n"
+            "Nur f\xC3\xBCr die Men\xC3\xBCs, die diese Fassung mitbringt, wie dieses hier: Die Sprache des Spiels selbst kommt "
+            "von der Disc.\n"
             "Automatisch: die Sprache des Spiels.",
             {{"auto", "Automatic", "Automatisch"}}};
   for (const std::string& name : texts::Languages()) {

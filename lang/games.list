@@ -1,0 +1,524 @@
+# The texts of the six games' own code, English and German, for check.py. Written by
+# python lang/check.py --collect <SSARecomp>/src <GiantsRecomp>/src ... (all six), not by hand.
+
+[upgrades.cpp]
+en: Attack 1
+de: Angriff 1
+en: Attack 2
+de: Angriff 2
+en: Attack 3
+de: Angriff 3
+
+[extra_players_hook.cpp]
+en: Player {}: put a Skylander on the portal, or press B to leave.
+de: Spieler {}: Setze einen Skylander auf das Portal oder drücke B zum Verlassen.
+en: Player {} left the game.
+de: Spieler {} hat das Spiel verlassen.
+en: Player {}: press A to join.
+de: Spieler {}: Drücke A zum Mitspielen.
+en: Player {}: your Skylander needs a rest. Put another one on the portal.
+de: Spieler {}: Dein Skylander braucht eine Pause. Stell einen anderen aufs Portal.
+en: Player {}'s Skylander is off the portal.\nPut it back, or what it earns is lost.
+de: Der Skylander von Spieler {} steht nicht auf dem Portal.\nStell ihn zurück, sonst geht verloren, was er verdient.
+
+[shop_cards_hook.cpp]
+en: %s joins your run.
+de: %s ist jetzt dabei.
+en: Soul Gem Run Shop
+de: Shop im Seelenstein-Durchlauf
+
+[settings_pages.cpp]
+en: Preset
+en: Sets the most important picture settings for you, all at once.\nPerformance: for weaker PCs.\nFull HD: for 1080p screens and older graphics cards, about one and a half times the frame rate of Quality.\nQuality (recommended): for most gaming PCs. Sharp on screens up to 1440p, and much faster than Best on a 4K screen.\nBest: for 4K screens and a strong graphics card.
+en: Fastest
+de: Schnellste
+en: Performance
+de: Leistung
+en: Full HD
+de: Full HD
+en: Quality
+de: Qualität
+en: Best
+de: Beste
+en: Fastest: for laptops and PCs without a graphics card of their own. A bit softer than on the Xbox 360.
+en: As on the console
+de: Wie auf der Konsole
+en: As on the console: the picture of the Xbox 360, at 30 FPS.\n\nFrom Performance to Quality to Best, each step roughly halves the frame rate.
+en: Graphics
+de: Grafik
+en: Resolution
+de: Auflösung
+en: How finely the game draws its picture. 1x is close to the console.\n2x: sharp on screens up to 1440p.\n3x: for 4K screens.\n\nHigher is sharper but slower: each step roughly halves the frame rate.
+de: Wie fein das Spiel sein Bild zeichnet. 1x ist fast wie auf der Konsole.\n2x: scharf auf Bildschirmen bis 1440p.\n3x: für 4K-Bildschirme.\n\nHöher ist schärfer, aber langsamer: Jede Stufe halbiert ungefähr die Bildrate.
+en: 1x (720p)
+de: 1x (720p)
+en: 2x (1440p)
+de: 2x (1440p)
+en: 3x (4K)
+de: 3x (4K)
+en: 4x
+de: 4x
+en: Base resolution
+de: Grundauflösung
+en: How large the game draws its 3D world, before "Resolution" makes it larger.\nLow: softer, for weak PCs.\nOriginal: as on the Xbox 360, a bit soft.\nFull: sharper at every step of "Resolution".\n\nFull costs about 12 % of the frame rate at 2x, and up to a third on graphics inside the processor. It doesn't work with Vulkan (the picture is then Original), New Vulkan can do it.
+de: Wie groß das Spiel seine 3D-Welt zeichnet, bevor „Auflösung“ sie vergrößert.\nNiedrig: weicher, für schwache PCs.\nOriginal: wie auf der Xbox 360, etwas weich.\nVoll: schärfer, bei jeder Stufe von „Auflösung“.\n\nVoll kostet bei 2x etwa 12 % der Bildrate, auf Grafik im Prozessor bis zu einem Drittel. Mit Vulkan geht es nicht (das Bild ist dann Original), mit Neues Vulkan schon.
+en: Low (1024x576)
+de: Niedrig (1024x576)
+en: Original (1120x704)
+de: Original (1120x704)
+en: Full (720p)
+de: Voll (720p)
+en: Sharpening
+de: Nachschärfen
+en: Makes the finished picture crisper.\nOff: a softer picture.\nOn: sharper.\nAutomatic (recommended): sharper too, and better than On when your screen is larger than the picture.\n\nCosts almost nothing. The methods behind it are called CAS and FSR.
+de: Macht das fertige Bild knackiger.\nAus: ein weicheres Bild.\nAn: schärfer.\nAutomatisch (empfohlen): auch schärfer, und besser als An, wenn dein Bildschirm größer ist als das Bild.\n\nKostet fast nichts. Die Verfahren dahinter heißen CAS und FSR.
+en: Off
+de: Aus
+en: On
+de: An
+en: Automatic
+de: Automatisch
+en: Sharpening strength
+de: Schärfegrad
+en: How strongly "Sharpening" works.\nNormal: gentle.\nHigh: shows more fine detail.\nMaximum: can look grainy.\n\nChanges nothing while "Sharpening" is off, or while Automatic enlarges the picture (for example 2x on a 4K screen).
+de: Wie stark „Nachschärfen“ wirkt.\nNormal: sanft.\nHoch: zeigt mehr feine Details.\nMaximal: kann körnig wirken.\n\nÄndert nichts, solange „Nachschärfen“ aus ist oder Automatisch das Bild vergrößert (zum Beispiel 2x auf einem 4K-Bildschirm).
+en: Normal
+de: Normal
+en: High
+de: Hoch
+en: Maximum
+de: Maximal
+en: Smooth sky and fog
+de: Himmel und Nebel glätten
+en: The colours of skies and fog fade softly into each other.\nOff: you may see stripes in them.
+de: Die Farben von Himmel und Nebel gehen weich ineinander über.\nAus: Du siehst darin vielleicht Streifen.
+en: Distance sharpness
+de: Schärfe in der Ferne
+en: Keeps floors and walls sharp, also far away from you.\nOff: they blur in the distance.\n16x (recommended): sharp all the way.\n\nCosts about 1 % of the frame rate. Many games call this texture filtering.
+de: Hält Böden und Wände auch weit weg von dir scharf.\nAus: Sie verschwimmen in der Ferne.\n16x (empfohlen): scharf bis ganz hinten.\n\nKostet etwa 1 % der Bildrate. In vielen Spielen heißt das Texturfilter.
+en: 8x
+de: 8x
+en: 16x
+de: 16x
+en: Extra smooth edges
+de: Kanten extra glätten
+en: Smooths jagged edges once more, over the whole picture.\nOff (recommended).\nOn, Strong: smoother edges, but for now the picture also gets darker and paler (a known bug).
+de: Glättet Treppenkanten noch einmal, über das ganze Bild.\nAus (empfohlen).\nAn, Stark: glattere Kanten, aber zurzeit wird das Bild auch dunkler und blasser (bekannter Fehler).
+en: Strong
+de: Stark
+en: Glow
+de: Leuchten
+en: A soft shine around bright places and lights.\nOff: as on the console. The game has this effect but never uses it.\nWeak to Strong: the shine is on. The game was never tuned for it.\n\nCosts nothing. Many games call this bloom.
+de: Ein weicher Schein um helle Stellen und Lichter.\nAus: wie auf der Konsole. Das Spiel hat diesen Effekt, benutzt ihn aber nie.\nSchwach bis Stark: Der Schein ist an. Das Spiel wurde nie darauf abgestimmt.\n\nKostet nichts. In vielen Spielen heißt das Bloom.
+en: Off (original)
+de: Aus (original)
+en: Weak
+de: Schwach
+en: Medium
+de: Mittel
+en: Fullscreen
+de: Vollbild
+en: The game fills the whole screen.\nOff: it runs in a window.
+de: Das Spiel füllt den ganzen Bildschirm.\nAus: Es läuft in einem Fenster.
+en: Window size
+de: Fenstergröße
+en: How large the window is when fullscreen is off.\nAutomatic (recommended): in fullscreen the game takes the shape of your screen.\nWider than 16:9 (ultrawide): shows more to the sides, in fullscreen too.\n\nA larger window doesn't make the picture finer, "Resolution" does that.
+de: Wie groß das Fenster ist, wenn Vollbild aus ist.\nAutomatisch (empfohlen): Im Vollbild richtet sich das Spiel nach der Form deines Bildschirms.\nBreiter als 16:9 (Ultrawide): zeigt an den Seiten mehr, auch im Vollbild.\n\nEin größeres Fenster macht das Bild nicht feiner, das macht „Auflösung“.
+en: 1280x720
+de: 1280x720
+en: 1920x1080
+de: 1920x1080
+en: 2560x1080 (21:9)
+de: 2560x1080 (21:9)
+en: 2560x1440
+de: 2560x1440
+en: 3440x1440 (21:9)
+de: 3440x1440 (21:9)
+en: 3840x1600 (24:10)
+de: 3840x1600 (24:10)
+en: 3840x2160
+de: 3840x2160
+en: 5120x1440 (32:9)
+de: 5120x1440 (32:9)
+en: Ultrawide: menus not stretched
+de: Ultrawide: Menüs unverzerrt
+en: Only for screens and windows wider than 16:9 (ultrawide).\nOn: in the levels, health bars, the dialogue box and the pause menu keep their normal shape, in the middle of the picture. The title and the loading screens stay stretched.\nOff: they are stretched to the full width.
+de: Nur für Bildschirme und Fenster, die breiter als 16:9 sind (Ultrawide).\nAn: In den Leveln behalten Lebensleisten, Dialogfenster und Pausenmenü ihre normale Form, in der Mitte des Bildes. Titel und Ladebildschirme bleiben gestreckt.\nAus: Sie werden auf die volle Breite gestreckt.
+en: Graphics accuracy
+de: Grafikgenauigkeit
+en: How exactly your PC copies the graphics of the Xbox 360.\nAutomatic (recommended): picks what suits your graphics card.\nFast: the highest frame rate.\nExact: worth a try when surfaces look wrong. Costs about a third of the frame rate, much more on Intel graphics.\n\nOnly works with DirectX 12.
+de: Wie genau dein PC die Grafik der Xbox 360 nachbildet.\nAutomatisch (empfohlen): nimmt, was zu deiner Grafikkarte passt.\nSchnell: die höchste Bildrate.\nGenau: einen Versuch wert, wenn Oberflächen falsch aussehen. Kostet rund ein Drittel der Bildrate, auf Intel-Grafik viel mehr.\n\nGeht nur mit DirectX 12.
+en: Fast
+de: Schnell
+en: Exact
+de: Genau
+en: Graphics card
+de: Grafikkarte
+en: Which graphics card draws the game, for PCs with more than one.\nAutomatic: the fastest one.\nGPU 1 is usually the one your screen is plugged into, on laptops often the slow one.\n\nOnly works with DirectX 12.
+de: Welche Grafikkarte das Spiel darstellt, für PCs mit mehreren.\nAutomatisch: die schnellste.\nGPU 1 ist meist die, an der dein Bildschirm hängt, bei Laptops oft die langsame.\n\nGeht nur mit DirectX 12.
+en: GPU 1
+de: GPU 1
+en: GPU 2
+de: GPU 2
+en: DirectX or Vulkan
+de: DirectX oder Vulkan
+en: Ways for the game to use your graphics card. If all is well, leave it on Automatic.\nDirectX 12: tested the most.\nVulkan: about as fast. Worth a try when the game crashes or the picture looks wrong.\nNew Vulkan (experimental, was called Native Vulkan): faster on weak graphics cards and handhelds. Some effects may look wrong.\n\nWith both Vulkans the game keeps its Xbox button icons.
+de: Wege, wie das Spiel deine Grafikkarte nutzt. Läuft alles gut, lass es auf Automatisch.\nDirectX 12: am meisten getestet.\nVulkan: etwa gleich schnell. Einen Versuch wert, wenn das Spiel abstürzt oder das Bild falsch aussieht.\nNeues Vulkan (experimentell, hieß Natives Vulkan): schneller auf schwachen Grafikkarten und Handhelds. Manche Effekte können falsch aussehen.\n\nMit beiden Vulkans behält das Spiel seine Xbox-Tastensymbole.
+en: Automatic (DirectX 12)
+de: Automatisch (DirectX 12)
+en: DirectX 12
+de: DirectX 12
+en: Vulkan
+de: Vulkan
+en: New Vulkan (experimental)
+de: Neues Vulkan (experimentell)
+en: Frame rate
+de: Bildrate
+en: Frame rate limit
+de: Bildraten-Limit
+en: How many pictures a second the game shows at most: more looks smoother. The game was made for 30 and keeps its normal speed above that.\nBest: as many as your screen can show (60, 144 ...). If your PC can't reach that, the game runs as fast as it can.\n\nA few effects run faster above 30: the shine over "Press Start" and the light on the portal screen.
+de: Wie viele Bilder pro Sekunde das Spiel höchstens zeigt: Mehr wirkt flüssiger. Das Spiel ist für 30 gemacht und läuft auch darüber normal schnell.\nAm besten: so viele, wie dein Bildschirm zeigen kann (60, 144 ...). Schafft dein PC das nicht, läuft das Spiel so schnell, wie er kann.\n\nEinige Effekte laufen über 30 schneller: der Glanz über „Drücke Start“ und das Licht am Portal-Bildschirm.
+en: 30 (original)
+de: 30 (original)
+en: VSync
+de: VSync
+en: Keeps the picture from tearing.\nOn: the picture never splits in two when the camera moves.\nOff: reacts a tiny bit faster, but the picture can tear. Good with a FreeSync or G-Sync screen.
+de: Verhindert, dass das Bild zerreißt.\nAn: Das Bild teilt sich nie, wenn sich die Kamera bewegt.\nAus: reagiert minimal schneller, aber das Bild kann zerreißen. Gut mit einem FreeSync- oder G-Sync-Bildschirm.
+en: Game
+de: Spiel
+en: Language
+de: Sprache
+en: Text and voices.\nAutomatic: the language of Windows, if the game has it.
+de: Texte und Stimmen.\nAutomatisch: die Sprache von Windows, wenn das Spiel sie hat.
+en: English
+de: English
+en: Deutsch
+de: Deutsch
+en: Français
+de: Français
+en: Español
+de: Español
+en: Italiano
+de: Italiano
+en: Skip logos
+de: Logos überspringen
+en: Skips the Activision, XPEC and Toys for Bob logo videos and the legal notice at start-up.
+de: Überspringt die Logo-Videos von Activision, XPEC und Toys for Bob und den rechtlichen Hinweis beim Start.
+en: Skip intro movie
+de: Intro überspringen
+en: Skips the movie at the start of a new game (Eon, about a minute).
+de: Überspringt den Film beim Start eines neuen Spiels (Eon, etwa eine Minute).
+en: Skip dialogue with B
+de: Dialoge mit B überspringen
+en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip. Takes effect from the next level on.
+de: B überspringt jedes Gespräch und jede Zwischensequenz in den Leveln, auch die, die das Spiel sonst nicht überspringen lässt. Ab dem nächsten Level.
+en: Portal
+de: Portal
+en: Where the figures come from.\nAutomatic: the portal menu (Xbox button) has every figure, and a real Portal of Power works too as soon as it's plugged in.\nVirtual: only the menu; a real portal is ignored.\nReal portal only: no menu.\nNone: no portal at all.\n\nAutomatic keeps a copy of each real figure in Documents\\Skylanders\\Figures\\real before the game writes to it. Real portal only makes no copies.\n\nChanges when you close this menu: your Skylanders come off the portal for a moment.
+de: Woher die Figuren kommen.\nAutomatisch: Das Portal-Menü (Xbox-Taste) hat jede Figur, und ein echtes Portal of Power funktioniert auch, sobald es eingesteckt ist.\nVirtuell: nur das Menü; ein echtes Portal wird nicht benutzt.\nNur echtes Portal: ohne Menü.\nKeins: gar kein Portal.\n\nAutomatisch legt von jeder echten Figur eine Kopie in Dokumente\\Skylanders\\Figures\\real ab, bevor das Spiel auf sie schreibt. Nur echtes Portal macht keine Kopien.\n\nGilt, sobald du dieses Menü schließt: Deine Skylander kommen kurz vom Portal.
+en: Automatic (menu + real portal)
+de: Automatisch (Menü + echtes Portal)
+en: Virtual (menu only)
+de: Virtuell (nur Menü)
+en: Real portal only
+de: Nur echtes Portal
+en: None
+de: Keins
+en: Open menu automatically
+de: Menü automatisch öffnen
+en: When the game asks for a Skylander, the portal menu comes up for that player.
+de: Wenn das Spiel nach einem Skylander fragt, öffnet sich das Portal-Menü für diesen Spieler.
+en: Menu takes Skylander off
+de: Menü nimmt Skylander ab
+en: What happens when you open the portal menu while playing.\nOff: your Skylander stays on and the game pauses.\nOn: your Skylander comes off, as if you lifted the toy, and the game shows its own portal screen. Closing the menu puts it back on.
+de: Was passiert, wenn du das Portal-Menü beim Spielen öffnest.\nAus: Dein Skylander bleibt auf dem Portal, und das Spiel pausiert.\nAn: Dein Skylander kommt herunter, als hättest du die Figur weggenommen, und das Spiel zeigt seinen eigenen Portal-Bildschirm. Schließt du das Menü, kommt er wieder drauf.
+en: Classic menus
+de: Klassische Menüs
+en: How the portal menu, these settings and the other menus look.\nOff: the new look. The portal menu has a column per element, and the chosen Skylander stands in a stone portal.\nOn: the earlier look, framed cards with names, one element at a time.
+de: Wie das Portal-Menü, diese Einstellungen und die anderen Menüs aussehen.\nAus: das neue Aussehen. Das Portal-Menü hat eine Spalte je Element, und der gewählte Skylander steht in einem Steinportal.\nAn: das frühere Aussehen, gerahmte Karten mit Namen, ein Element nach dem anderen.
+en: Menu animations
+de: Menü-Animationen
+en: The moving light of the portal in the portal menu.\nOff: it stands still. The menu costs next to no speed either way.
+de: Das bewegte Licht des Portals im Portal-Menü.\nAus: Es steht still. Das Menü kostet so oder so kaum Leistung.
+en: Show only my figures
+de: Nur meine Figuren zeigen
+en: The portal menu lists only the figures you have a figure file for, in Documents\\Skylanders\\Figures (for example copies of your own toys).\nOff: every Skylander of the game.
+de: Das Portal-Menü zeigt nur die Figuren, für die du eine Figurendatei hast, in Dokumente\\Skylanders\\Figures (zum Beispiel Kopien deiner eigenen Figuren).\nAus: jeder Skylander des Spiels.
+en: Ask which version
+de: Nach der Version fragen
+en: For a Skylander with several versions (Series 2, LightCore and so on).\nOn: the portal menu asks which one goes on.\nOff: the card shows one version, and that one goes on at once. Y (P or a right click) changes it to the next one, and the card keeps it. Before that it is the highest series you have a figure file for.
+de: Für einen Skylander mit mehreren Versionen (Serie 2, LightCore und so weiter).\nAn: Das Portal-Menü fragt, welche aufs Portal soll.\nAus: Die Karte zeigt eine Version, und die kommt sofort drauf. Y (P oder Rechtsklick) wechselt zur nächsten, und die Karte behält sie. Vorher ist es die höchste Serie, für die du eine Figurendatei hast.
+en: Figures from later games
+de: Figuren aus späteren Spielen
+en: Also shows the tabs of later games, with figures of the Skylanders this game knows.\n\nThe game plays them as its own.\nOff: a Skylander's card has the versions up to this game, and a later one only if you have a figure file for it.
+de: Zeigt auch die Reiter späterer Spiele, mit Figuren der Skylander, die dieses Spiel kennt.\n\nDas Spiel spielt sie wie seine eigenen.\nAus: Auf der Karte eines Skylanders stehen die Versionen bis zu diesem Spiel, eine spätere nur, wenn du eine Figurendatei dafür hast.
+en: Controls
+de: Steuerung
+en: Button overview
+en: Every menu button on the controller. The game's own buttons (jump, attacks) are shown by the game: Pause > Options > Controls.
+en: Xbox, Back+Start, hold Back
+de: Xbox, Back+Start, Back halten
+en: Xbox button only
+de: Nur Xbox-Taste
+en: Back+Start, hold Back
+de: Back+Start, Back halten
+en: Back+Start only
+de: Nur Back+Start
+en: Back+Y
+de: Back+Y
+en: Back+B
+de: Back+B
+en: Back+X
+de: Back+X
+en: L3+R3 (press both sticks)
+de: L3+R3 (beide Sticks drücken)
+en: Back+LB
+de: Back+LB
+en: Back+L3
+de: Back+L3
+en: Back+RB
+de: Back+RB
+en: Keyboard and mouse
+de: Tastatur und Maus
+en: Play with keyboard and mouse as a controller. The left mouse button is X, the right one Y (the attacks).
+de: Mit Tastatur und Maus als Controller spielen. Die linke Maustaste ist X, die rechte Y (die Angriffe).
+en: Keyboard plays as
+de: Tastatur spielt als
+en: Which player the keyboard controls. Controllers are assigned in the player menu (L3 + R3).
+de: Welchen Spieler die Tastatur steuert. Controller teilst du im Spieler-Menü zu (L3 + R3).
+en: Player 1
+de: Spieler 1
+en: Player 2
+de: Spieler 2
+en: Camera
+de: Kamera
+en: Original
+de: Original
+en: Extras
+de: Extras
+en: Third player (experimental)
+de: Dritter Spieler (experimentell)
+en: A third Skylander on the portal plays as player 3, with the third controller: press A on it once players 1 and 2 are in. Experimental: the parts made for two players (cannons, minigames) aren't all checked yet.\nOff: a third figure is 'too many', as in the original.
+de: Ein dritter Skylander auf dem Portal spielt als Spieler 3, mit dem dritten Controller: Drück dort A, sobald Spieler 1 und 2 dabei sind. Experimentell: Die Stellen für zwei Spieler (Kanonen, Minispiele) sind noch nicht alle geprüft.\nAus: Eine dritte Figur ist „zu viel“, wie im Original.
+en: Fourth player (experimental)
+de: Vierter Spieler (experimentell)
+en: A fourth Skylander on the portal plays as player 4, with the fourth controller. Needs "Third player" on, and is just as experimental. A magic item or an adventure pack still fits beside four players.\nOff: a fourth figure is 'too many'.
+de: Ein vierter Skylander auf dem Portal spielt als Spieler 4, mit dem vierten Controller. Braucht „Dritter Spieler“ und ist genauso experimentell. Ein magisches Objekt oder ein Abenteuer-Pack passt neben vier Spielern noch aufs Portal.\nAus: Eine vierte Figur ist „zu viel“.
+en: Invincible
+de: Unverwundbar
+en: Your Skylanders' health keeps refilling to full.
+de: Die Lebenspunkte deiner Skylander werden ständig wieder aufgefüllt.
+en: Always critical hits
+de: Immer kritische Treffer
+en: Every hit of your Skylanders is a critical hit.
+de: Jeder Treffer deiner Skylander ist ein kritischer Treffer.
+en: Elemental power everywhere
+de: Elementarkraft überall
+en: Your Skylanders get their element's bonus in every area, as if each area were theirs.
+de: Deine Skylander bekommen den Bonus ihres Elements in jedem Gebiet, als wäre jedes Gebiet ihres.
+en: Unused voice lines
+de: Ungenutzte Sprüche
+en: Gill Grunt's hose starts with an animation, a valve sound and a voice line that are in the game's files but never used. Takes effect from the next level on.
+de: Gill Grunts Wasserschlauch startet mit einer Animation, einem Ventilgeräusch und einem Spruch, die im Spiel stecken, aber nie benutzt werden. Ab dem nächsten Level.
+en: Advanced
+de: Erweitert
+en: All settings (for developers)
+en: The full list of every setting there is, made for developers (F11). Its "Save to config" button rewrites the whole settings file and drops the comments in it; this menu saves only what you change.
+en: How large the game draws its 3D world, before "Resolution" makes it larger.\nLow: softer, for weak PCs.\nOriginal: as on the Xbox 360, a bit soft.\nFull: sharper at every step of "Resolution".\n\nFull costs about 5 % of the frame rate at 2x, and up to a third on graphics inside the processor. It doesn't work with Vulkan (the picture is then Original), New Vulkan can do it.
+de: Wie groß das Spiel seine 3D-Welt zeichnet, bevor „Auflösung“ sie vergrößert.\nNiedrig: weicher, für schwache PCs.\nOriginal: wie auf der Xbox 360, etwas weich.\nVoll: schärfer, bei jeder Stufe von „Auflösung“.\n\nVoll kostet bei 2x etwa 5 % der Bildrate, auf Grafik im Prozessor bis zu einem Drittel. Mit Vulkan geht es nicht (das Bild ist dann Original), mit Neues Vulkan schon.
+en: Low (960x544)
+de: Niedrig (960x544)
+en: Original (1000x600)
+de: Original (1000x600)
+en: The soft shine around bright places and lights.\nOff: a clearer, slightly darker picture.\nOriginal: as on the console.\nStrong: more shine.\n\nCosts nothing. Many games call this bloom.
+de: Der weiche Schein um helle Stellen und Lichter.\nAus: ein klareres, etwas dunkleres Bild.\nOriginal: wie auf der Konsole.\nStark: mehr Schein.\n\nKostet nichts. In vielen Spielen heißt das Bloom.
+en: Only for screens and windows wider than 16:9 (ultrawide).\nOn: health bars and menus keep their normal shape, at the edges of the picture.\nOff: they are stretched to the full width.
+de: Nur für Bildschirme und Fenster, die breiter als 16:9 sind (Ultrawide).\nAn: Lebensleisten und Menüs behalten ihre normale Form, an den Rändern des Bildes.\nAus: Sie werden auf die volle Breite gestreckt.
+en: How many pictures a second the game shows at most: more looks smoother. The game was made for 30 and keeps its normal speed above that.\nBest: as many as your screen can show (60, 144 ...). If your PC can't reach that, the game may run a little slow.
+de: Wie viele Bilder pro Sekunde das Spiel höchstens zeigt: Mehr wirkt flüssiger. Das Spiel ist für 30 gemacht und läuft auch darüber normal schnell.\nAm besten: so viele, wie dein Bildschirm zeigen kann (60, 144 ...). Schafft dein PC das nicht, kann das Spiel etwas zu langsam laufen.
+en: Español (España)
+de: Español (España)
+en: Español (Latinoamérica)
+de: Español (Latinoamérica)
+en: Português
+de: Português
+en: Nederlands
+de: Nederlands
+en: Svenska
+de: Svenska
+en: Norsk
+de: Norsk
+en: Dansk
+de: Dansk
+en: Suomi
+de: Suomi
+en: Skips the Activision and Toys for Bob logo videos at start-up.
+de: Überspringt die Logo-Videos von Activision und Toys for Bob beim Start.
+en: Skips the long movie at the start of a new game.
+de: Überspringt den langen Film beim Start eines neuen Spiels.
+en: The skip button skips all cutscenes and dialogue in the levels, even those the game only lets you skip when you play a level again. Nothing is skipped without a press.
+de: Die Überspringen-Taste überspringt jede Zwischensequenz und jedes Gespräch in den Leveln, auch die, die das Spiel sonst erst beim erneuten Spielen eines Levels überspringen lässt. Ohne Tastendruck wird nichts übersprungen.
+en: Skylander intro
+de: Skylander-Vorstellung
+en: When a Skylander comes onto the portal, the game shows it with its name before you can play.\nOriginal: about 3 seconds.\nShort: 1.5 seconds. Changing figures is about 1.5 seconds quicker.\nOff: no intro. Your Skylander only jumps into the level.
+de: Wenn ein Skylander aufs Portal kommt, zeigt ihn das Spiel mit Namen, bevor man spielen kann.\nOriginal: etwa 3 Sekunden.\nKurz: 1,5 Sekunden, der Figurwechsel ist etwa 1,5 Sekunden schneller.\nAus: keine Vorstellung, dein Skylander springt nur noch ins Level.
+en: Short
+de: Kurz
+en: Unlock Nightmare mode
+de: Albtraum-Modus freischalten
+en: The hardest difficulty can be picked right away, without finishing Story Mode first.\n\nYour save stays as it is: with this off, Nightmare is locked again until you unlock it.
+de: Der schwerste Schwierigkeitsgrad ist sofort wählbar, ohne den Story-Modus erst durchzuspielen.\n\nDein Spielstand bleibt, wie er ist: Schaltest du das aus, ist Albtraum wieder gesperrt, bis du ihn freispielst.
+en: Your Skylanders don't lose health when they get hit.
+de: Deine Skylander verlieren keine Lebenspunkte, wenn sie getroffen werden.
+en: How large the game draws its 3D world, before "Resolution" makes it larger.\nLow: softer, for weak PCs.\nOriginal: as on the Xbox 360, a bit soft.\nFull: sharper at every step of "Resolution".\n\nFull costs about a fifth of the frame rate at 2x, and up to a third on graphics inside the processor. It doesn't work with Vulkan (the picture is then Original), New Vulkan can do it.
+de: Wie groß das Spiel seine 3D-Welt zeichnet, bevor „Auflösung“ sie vergrößert.\nNiedrig: weicher, für schwache PCs.\nOriginal: wie auf der Xbox 360, etwas weich.\nVoll: schärfer, bei jeder Stufe von „Auflösung“.\n\nVoll kostet bei 2x etwa ein Fünftel der Bildrate, auf Grafik im Prozessor bis zu einem Drittel. Mit Vulkan geht es nicht (das Bild ist dann Original), mit Neues Vulkan schon.
+en: Original (1040x620)
+de: Original (1040x620)
+en: Crisp edges
+de: Scharfe Kanten
+en: The game smooths jagged edges by itself.\nOn (recommended): the picture stays sharp while it does, also at a resolution of 2x and more.\nOff: as on the console, but blurry from 2x on.\n\nCosts nothing.
+de: Das Spiel glättet Treppenkanten von selbst.\nAn (empfohlen): Das Bild bleibt dabei scharf, auch bei einer Auflösung von 2x und mehr.\nAus: wie auf der Konsole, aber ab 2x unscharf.\n\nKostet nichts.
+en: Motion blur
+de: Bewegungsunschärfe
+en: Smears the picture when something moves fast or the camera turns quickly.\nOff (default): best above 30 FPS.\nOriginal: as on the console, makes 30 FPS look smoother.\n\nCosts nothing.
+de: Verwischt das Bild, wenn sich etwas schnell bewegt oder die Kamera sich schnell dreht.\nAus (Standard): am besten bei mehr als 30 FPS.\nOriginal: wie auf der Konsole, lässt 30 FPS flüssiger wirken.\n\nKostet nichts.
+en: Reduced
+de: Verringert
+en: Only for screens and windows wider than 16:9 (ultrawide).\nOn (experimental): health bars and menus keep their normal shape, at the edges of the picture. In the pause menu a strip at the right stays bright.\nOff: they are stretched to the full width.
+de: Nur für Bildschirme und Fenster, die breiter als 16:9 sind (Ultrawide).\nAn (experimentell): Lebensleisten und Menüs behalten ihre normale Form, an den Rändern des Bildes. Im Pausenmenü bleibt rechts ein heller Streifen.\nAus: Sie werden auf die volle Breite gestreckt.
+en: How many pictures a second the game shows at most: more looks smoother. The game was made for 30 and keeps its normal speed above that.\nBest: as many as your screen can show (60, 144 ...). If your PC can't reach that, the game runs as fast as it can.
+de: Wie viele Bilder pro Sekunde das Spiel höchstens zeigt: Mehr wirkt flüssiger. Das Spiel ist für 30 gemacht und läuft auch darüber normal schnell.\nAm besten: so viele, wie dein Bildschirm zeigen kann (60, 144 ...). Schafft dein PC das nicht, läuft das Spiel so schnell, wie er kann.
+en: Text and voices, in the languages your disc has.\nAutomatic: the language of Windows if the disc has it, else English.
+de: Texte und Stimmen, in den Sprachen deiner Disc.\nAutomatisch: die Sprache von Windows, wenn die Disc sie hat, sonst Englisch.
+en: Skips the Activision and Vicarious Visions logo videos at start-up.
+de: Überspringt die Logo-Videos von Activision und Vicarious Visions beim Start.
+en: B or Y skips every cutscene in the levels, even those the game only lets you skip when you play a level again, and B skips all dialogue. Nothing is skipped without a press.
+de: B oder Y überspringt jede Zwischensequenz in den Leveln, auch die, die das Spiel sonst erst beim erneuten Spielen eines Levels überspringen lässt, und B beendet jedes Gespräch. Ohne Tastendruck wird nichts übersprungen.
+en: When a Skylander comes onto the portal, the game shows it with its name and catchphrase before you can play.\nOriginal: about 4 seconds.\nShort: 1.5 seconds. Changing figures is about 2.5 seconds quicker.\nOff: no intro. Your Skylander only jumps into the level.
+de: Wenn ein Skylander aufs Portal kommt, zeigt ihn das Spiel mit Namen und Spruch, bevor man spielen kann.\nOriginal: etwa 4 Sekunden.\nKurz: 1,5 Sekunden, der Figurwechsel ist etwa 2,5 Sekunden schneller.\nAus: keine Vorstellung, dein Skylander springt nur noch ins Level.
+en: Where the figures come from.\nAutomatic: the portal menu (Xbox button) has every figure, and a real Portal of Power works too as soon as it's plugged in.\nVirtual: only the menu; a real portal is ignored.\nReal portal only: no menu. Portals from Spyro's Adventure and Giants work too.\nNone: no portal at all.\n\nAutomatic keeps a copy of each real figure in Documents\\Skylanders\\Figures\\real before the game writes to it. Real portal only makes no copies.\n\nChanges when you close this menu: your Skylanders come off the portal for a moment.
+de: Woher die Figuren kommen.\nAutomatisch: Das Portal-Menü (Xbox-Taste) hat jede Figur, und ein echtes Portal of Power funktioniert auch, sobald es eingesteckt ist.\nVirtuell: nur das Menü; ein echtes Portal wird nicht benutzt.\nNur echtes Portal: ohne Menü. Portale von Spyro's Adventure und Giants gehen auch.\nKeins: gar kein Portal.\n\nAutomatisch legt von jeder echten Figur eine Kopie in Dokumente\\Skylanders\\Figures\\real ab, bevor das Spiel auf sie schreibt. Nur echtes Portal macht keine Kopien.\n\nGilt, sobald du dieses Menü schließt: Deine Skylander kommen kurz vom Portal.
+en: Your Skylanders don't lose health when they get hit. Enemies still do.
+de: Deine Skylander verlieren keine Lebenspunkte, wenn sie getroffen werden. Gegner schon.
+en: How many pictures a second the game shows at most: more looks smoother. The game was made for 30 and keeps its normal speed above that.\nBest: as many as your screen can show (60, 144 ...). If your PC can't reach that, the game runs as fast as it can.\nIn Midnight Museum it stays at 60: only then do the balls there roll right.
+de: Wie viele Bilder pro Sekunde das Spiel höchstens zeigt: Mehr wirkt flüssiger. Das Spiel ist für 30 gemacht und läuft auch darüber normal schnell.\nAm besten: so viele, wie dein Bildschirm zeigen kann (60, 144 ...). Schafft dein PC das nicht, läuft das Spiel so schnell, wie er kann.\nIm Mitternachts-Museum bleibt es bei 60: Nur so rollen die Kugeln dort richtig.
+en: Text and voices: the ones your disc has.\nAutomatic: the language of Windows, if the disc has it.
+de: Texte und Stimmen: die deiner Disc.\nAutomatisch: die Sprache von Windows, wenn die Disc sie hat.
+en: When a Skylander comes onto the portal, the game shows it with its name before you can play.\nOriginal: about 4.5 seconds.\nShort: 1.5 seconds. Changing figures is about 3 seconds quicker.\nOff: no intro. Your Skylander only jumps into the level.
+de: Wenn ein Skylander aufs Portal kommt, zeigt ihn das Spiel mit Namen, bevor man spielen kann.\nOriginal: etwa 4,5 Sekunden.\nKurz: 1,5 Sekunden, der Figurwechsel ist etwa 3 Sekunden schneller.\nAus: keine Vorstellung, dein Skylander springt nur noch ins Level.
+en: Portal speaker
+de: Portal-Lautsprecher
+en: Trapped villains talk through the portal's speaker.\nOn: on your real portal's own speaker when it has one (Portal on Real portal only, or on Automatic with a Trap Team portal), else on the PC's speakers.\nPC speakers: always on the PC, also with Real portal only.\nOff: silent.
+de: Gefangene Schurken sprechen über den Lautsprecher des Portals.\nAn: aus dem Lautsprecher deines echten Portals, wenn es einen hat (Portal auf Nur echtes Portal, oder auf Automatisch mit einem Trap-Team-Portal), sonst aus den Lautsprechern des PCs.\nPC-Lautsprecher: immer aus dem PC, auch mit Nur echtes Portal.\nAus: stumm.
+en: PC speakers
+de: PC-Lautsprecher
+en: Portal speaker volume
+de: Lautstärke des Portals
+en: How loud the portal speaker plays: on the PC's speakers, and on a real PS3/Wii U portal's own speaker (lower it if the portal's sound distorts).
+de: Wie laut der Portal-Lautsprecher spielt: aus den Lautsprechern des PCs und aus dem Lautsprecher eines echten PS3-/Wii-U-Portals (leiser stellen, wenn das Portal verzerrt klingt).
+en: Show who talks
+de: Zeigen, wer spricht
+en: While a trapped villain talks through the PC's speakers, its picture shows at the bottom left with a ring that pulses to its voice.
+de: Wenn ein gefangener Schurke über die Lautsprecher des PCs spricht, erscheint unten links sein Bild mit einem Ring, der zu seiner Stimme pulsiert.
+en: Trap light
+de: Fallenlicht
+en: The trap light of a real Trap Team portal (Automatic mode).\nXbox 360: on while your villain talks, as on an Xbox 360.\nWii U: fades in and out with its voice, and flashes when it is summoned, as on the Wii U and Xbox One.
+de: Das Fallenlicht eines echten Trap-Team-Portals (Modus Automatisch).\nXbox 360: an, solange dein Schurke spricht, wie auf einer Xbox 360.\nWii U: wird mit seiner Stimme sanft heller und dunkler und blinkt, wenn er gerufen wird, wie auf Wii U und Xbox One.
+en: Xbox 360
+de: Xbox 360
+en: Wii U
+de: Wii U
+en: Your Skylanders don't lose health when they get hit. Only the first hit after a Skylander comes in still counts: that's how the game tells your Skylander from the enemies.
+de: Deine Skylander verlieren keine Lebenspunkte, wenn sie getroffen werden. Nur der erste Treffer, nachdem ein Skylander dazukommt, zählt noch: daran erkennt das Spiel deinen Skylander unter den Gegnern.
+en: Traptanium boost always on
+de: Traptanium-Boost immer an
+en: Trap Masters always have their Traptanium boost: their weapon glows and grows, and their hits do 1.5 times the damage, not only in the fights where the game turns it on.
+de: Trap Master haben ihren Traptanium-Boost immer: Ihre Waffe leuchtet und wächst, und ihre Treffer machen 1,5-mal so viel Schaden, nicht nur in den Kämpfen, in denen das Spiel ihn einschaltet.
+en: Villain time only drops on hits
+de: Schurkenzeit sinkt nur bei Treffern
+en: A villain you play from a trap no longer runs out of time by itself: its bar only goes down when it gets hit, like a health bar.
+de: Die Zeit eines Schurken aus einer Falle läuft nicht mehr von selbst ab: Sein Balken sinkt nur, wenn er getroffen wird, wie eine Lebensleiste.
+en: Text and voices.\nAutomatic: the language of Windows, if the game has it.\n\nThe European discs have English and German, Spanish and Italian, French and Dutch, or Swedish, Norwegian, Danish and Finnish. If you pick one your disc doesn't have, you get the disc's first language.
+de: Texte und Stimmen.\nAutomatisch: die Sprache von Windows, wenn das Spiel sie hat.\n\nDie europäischen Discs haben Englisch und Deutsch, Spanisch und Italienisch, Französisch und Niederländisch oder Schwedisch, Norwegisch, Dänisch und Finnisch. Wählst du eine, die deine Disc nicht hat, bekommst du die erste Sprache der Disc.
+en: When a Skylander comes onto the portal, the game shows it with its name before you can play.\nOriginal: about 3 to 4 seconds.\nShort: 1.5 seconds. Changing figures is about twice as quick.\nOff: no intro. Your Skylander only jumps into the level.
+de: Wenn ein Skylander aufs Portal kommt, zeigt ihn das Spiel mit Namen, bevor man spielen kann.\nOriginal: etwa 3 bis 4 Sekunden.\nKurz: 1,5 Sekunden, der Figurwechsel geht etwa doppelt so schnell.\nAus: keine Vorstellung, dein Skylander springt nur noch ins Level.
+en: Boom 5000 packs
+de: Boom-5000-Pakete
+en: With the game's title update, the Boom 5000 in the Academy sells its packs for Gearbits again, without Xbox Live. What is in a pack is drawn by this port's own rule. The parts are kept beside your save, for each save slot.\nThe texts at the machine are in English or French only.
+de: Mit dem Update des Spiels verkauft die Boom 5000 in der Akademie ihre Pakete wieder für Gearbits, ohne Xbox Live. Was in einem Paket ist, wird nach einer eigenen Regel dieses Ports ausgelost. Die Teile liegen neben deinem Spielstand, für jeden Speicherplatz einzeln.\nDie Texte am Automaten sind auf Englisch, deutsche hat das Update nicht.
+en: How many pictures a second the game shows at most: more looks smoother. The game was made for 30 and keeps its normal speed above that.\nBest: as many as your screen can show (60, 144 ...). If your PC can't reach that, the game runs as fast as it can.\nIn a few spots (the duck game in Golden Arcade, for one) it drops to 30 for a moment: they only work that way.
+de: Wie viele Bilder pro Sekunde das Spiel höchstens zeigt: Mehr wirkt flüssiger. Das Spiel ist für 30 gemacht und läuft auch darüber normal schnell.\nAm besten: so viele, wie dein Bildschirm zeigen kann (60, 144 ...). Schafft dein PC das nicht, läuft das Spiel so schnell, wie er kann.\nAn wenigen Stellen (etwa beim Entenspiel in der Spielhalle) sinkt es kurz auf 30: Nur so funktionieren sie.
+en: Text and voices.\nAutomatic: the language of Windows, if the game has it.\n\nEach disc has two or four of these. If you pick one your disc doesn't have, you get the disc's first language.
+de: Texte und Stimmen.\nAutomatisch: die Sprache von Windows, wenn das Spiel sie hat.\n\nJede Disc hat zwei oder vier davon. Wählst du eine, die deine Disc nicht hat, bekommst du die erste Sprache der Disc.
+en: When a Skylander comes onto the portal, the game shows it with its name before you can play.\nOriginal: about 4 seconds.\nShort: 1.5 seconds. Changing figures is about 2 seconds quicker.\nOff: no intro. Your Skylander only jumps into the level.
+de: Wenn ein Skylander aufs Portal kommt, zeigt ihn das Spiel mit Namen, bevor man spielen kann.\nOriginal: etwa 4 Sekunden.\nKurz: 1,5 Sekunden, der Figurwechsel ist etwa 2 Sekunden schneller.\nAus: keine Vorstellung, dein Skylander springt nur noch ins Level.
+en: Older Skylanders at full strength
+de: Ältere Skylander in voller Stärke
+en: Imaginators weakens the Skylanders from the earlier games: they deal 0.65 times the damage and take 1.5 times as much.\n\nWith this on, they deal and take damage like Imaginators' own Skylanders.
+de: Imaginators schwächt die Skylander aus den früheren Spielen: Sie machen nur 0,65-mal so viel Schaden und bekommen 1,5-mal so viel ab.\n\nIst das an, machen und bekommen sie Schaden wie die Skylander aus Imaginators.
+en: Gong for everyone
+de: Gong für alle
+en: Every Skylander can ring the battle gong in the story levels, not only Senseis.
+de: Jeder Skylander kann den Kampfgong in den Story-Leveln schlagen, nicht nur Senseis.
+
+[game_art.cpp]
+en: Rocket
+en: Spin
+en: Dig
+en: Bounce
+en: Sneak
+en: Teleport
+en: Speed
+en: Climb
+
+[toy_images.cpp]
+en: Land Vehicle
+de: Landfahrzeug
+en: Sky Vehicle
+de: Himmelsfahrzeug
+en: Sea Vehicle
+de: Seefahrzeug
+en: Knight
+de: Ritter
+en: Ninja
+de: Ninja
+en: Bazooker
+de: Panzerbrecher
+en: Quickshot
+de: Schnellschütze
+en: Sorcerer
+de: Zauberer
+en: Brawler
+de: Boxer
+en: Sentinel
+de: Wächter
+en: Swashbuckler
+de: Säbelrassler
+en: Bowslinger
+de: Bogenkämpfer
+en: Smasher
+de: Schmetterer
+
+[online_party_hook.cpp]
+en: Waiting for your friend to finish loading
+de: Warte, bis dein Mitspieler fertig geladen hat
+
+[shop_dialog_hook.cpp]
+en: That's not enough, you only have %c.
+de: Das reicht nicht, du hast nur %c.
+en: Buy
+de: Kaufen
+en: Next one
+de: Nächster
+en: No, thanks
+de: Nein, danke
+en: %n joins your run!
+de: %n ist jetzt dabei!
+en: Who else is there?
+de: Wer ist noch da?
+en: That's all
+de: Das war's
+en: Sold out
+de: Ausverkauft
+en: Everybody I had is already with you.
+de: Alle, die ich hatte, sind schon bei dir.

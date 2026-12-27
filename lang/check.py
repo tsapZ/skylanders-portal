@@ -1,15 +1,17 @@
 """Checks the language files (lang/<language>.txt, how they are written: lang/README.md) against the texts in the code.
 
   python lang/check.py [--src <folder or file> ...] [--lang <folder>] [--more <folder> ...]
-      every text a player reads (found in the C++ code by the ways listed at Texts() below) has an entry in every file,
-      or it is counted as missing (allowed: the game shows English there); no entry without a text in the code, the same
-      places for values in both, no entry twice. Ends with 1 for anything but missing ones.
+      every text a player reads (found in the C++ code by the ways listed at Texts() below, and the six games' own in
+      games.list) has an entry in every file; no entry without a text in the code, the same places for values in both,
+      no entry twice. Ends with 1 otherwise. A file with the line "# incomplete" may lack entries (English is shown there).
+  ... --collect <src folder> ...   writes games.list anew from all six games' src folders
+  ... --game <src folder>          one game's test: each of its texts is in games.list, and so in every file
   ... --missing <language>     prints the missing ones as entries to fill in
   ... --glued                  prints the texts that are only a piece of a sentence (they start or end with a space)
   ... --longest <language>     the texts that got longest against the English
 
 --src: where the code is (default: src beside this folder). --more: further code whose texts may stand in these files
-(the games' own settings pages): theirs count as known and as missing too. Stdlib only.
+(a game's before --collect): theirs count as known and as missing too. Stdlib only.
 """
 import pathlib
 import re
@@ -135,8 +137,8 @@ def texts(path):
             # With({"en", "de"}, ...): the pair in its own brackets.
             if args and args[0] and args[0][0] == "{" and not isinstance(args[0][0], Str):
                 args = arguments(args[0], 0)
-            # With(Tr("en", "de"), ..): the inner call is seen by itself.
-            if args and args[0] and args[0][0] in CALLS and not isinstance(args[0][0], Str):
+            # With(Tr("en", "de"), ..), With(texts::T("en"), ..): the inner call is seen by itself.
+            if args and any(not isinstance(a, Str) and (a in CALLS or a == "T") for a in args[0]):
                 args = []
             # Tr(a ? "x" : "y", a ? "X" : "Y"): each English with its German.
             if len(args) >= 2:
@@ -150,7 +152,7 @@ def texts(path):
                     add(s, alone(args[1]) if len(args) > 1 else None)
         if page and t == "{" and not isinstance(t, Str) and isinstance(nxt, Str):
             row(arguments(toks, i))
-        if t in ("en", "help_en", "confirm_en") and not isinstance(t, Str) and nxt in ("=", "+") and i and toks[i - 1] == ".":
+        if t in ("en", "help_en", "confirm_en") and not isinstance(t, Str) and nxt in ("=", "+") and i and toks[i - 1] in (".", "->"):
             j = i + 2 + (nxt == "+")
             while j < len(toks) and (isinstance(toks[j], Str) or toks[j] != ";"):
                 if isinstance(toks[j], Str):
@@ -200,7 +202,6 @@ def same_places(english, text):
 def read_language(path):
     """The entries of a language file: [(where, English, German or None, translation, line)], and what is wrong with it."""
     entries, wrong, where, code = [], [], "", None
-    unescape = lambda s: re.sub(r"\\(.)", lambda m: "\n" if m.group(1) == "n" else m.group(1), s)
     en = de = None
     at = 0
     raw = path.read_bytes()
@@ -241,8 +242,61 @@ def escape(text):
     return text.replace("\\", "\\\\").replace("\n", "\\n")
 
 
+def unescape(text):
+    return re.sub(r"\\(.)", lambda m: "\n" if m.group(1) == "n" else m.group(1), text)
+
+
+def spread(en, de, whole):
+    """The entries one text of the code needs: itself, or, when it has several lines and doesn't stand in a file as a
+    whole, one per line, as texts.cpp looks it up then."""
+    pairs = [(en, de)]
+    if "\n" in en.strip() and en.strip() not in whole:
+        lines, german = en.split("\n"), (de or "").split("\n")
+        pairs = list(zip(lines, german if len(lines) == len(german) else [None] * len(lines)))
+    for one, other in pairs:
+        if re.search(r"[^\W\d_]", PLACE.sub("", one)):
+            yield one.strip(), other.strip() if other is not None else None
+
+
+def read_games(path):
+    """games.list: [(file, English, German or None)]. An "en:" line, then a "de:" line for each German text beside it."""
+    out, where, en, first = [], "", None, False
+    for line in path.read_text(encoding="utf-8").splitlines() if path.exists() else []:
+        if line.startswith("["):
+            where = line.strip("[]")
+        elif line.startswith("en: "):
+            en, first = unescape(line[4:]), True
+            out.append((where, en, None))
+        elif line.startswith("de: ") and en is not None:
+            if first:
+                out.pop()
+            first = False
+            out.append((where, en, unescape(line[4:])))
+    return out
+
+
+def collect(folders, path):
+    """Writes games.list: the texts of the games' own code, each once, for this check where the games aren't."""
+    rows, seen = {}, {}  # file name -> {English: [German, ...]}; English -> the same list
+    for file in sources(folders):
+        for en, de, _ in texts(file):
+            en = en.strip()
+            if en not in seen:
+                seen[en] = rows.setdefault(file.name, {})[en] = []
+            if de is not None and de.strip() not in seen[en]:
+                seen[en].append(de.strip())
+    out = ("# The texts of the six games' own code, English and German, for check.py. Written by\n"
+           "# python lang/check.py --collect <SSARecomp>/src <GiantsRecomp>/src ... (all six), not by hand.\n")
+    for name, entries in rows.items():
+        out += f"\n[{name}]\n"
+        for en, german in entries.items():
+            out += "en: " + escape(en) + "\n" + "".join("de: " + escape(de) + "\n" for de in german)
+    path.write_text(out, encoding="utf-8", newline="\n")
+    print(f"{path.name}: {len(seen)} texts")
+
+
 def main(argv):
-    options = {"--src": [], "--more": [], "--lang": [], "--missing": [], "--longest": []}
+    options = {"--src": [], "--more": [], "--lang": [], "--missing": [], "--longest": [], "--collect": [], "--game": []}
     glued, key = False, None
     for a in argv:
         if a == "--glued":
@@ -255,25 +309,29 @@ def main(argv):
             print(__doc__)
             return 2
     folder = pathlib.Path(options["--lang"][0]) if options["--lang"] else HERE
+    if options["--collect"]:
+        collect(options["--collect"], folder / "games.list")
+        return 0
     whole = {en for path in folder.glob("*.txt") for _, en, _, _, _ in read_language(path)[0]}
     known, order = {}, []  # trimmed English -> {trimmed German or None}
-    for path in sources((options["--src"] or [HERE.parent / "src"]) + options["--more"]):
-        for en, de, line in texts(path):
-            if glued and en != en.strip():
-                print(f"{path.name}:{line}: {en!r}")
-            # A text of several lines stands in the file as a whole or, as texts.cpp looks it up then, line by line.
-            pairs = [(en, de)]
-            if "\n" in en.strip() and en.strip() not in whole:
-                lines, german = en.split("\n"), (de or "").split("\n")
-                pairs = list(zip(lines, german if len(lines) == len(german) else [None] * len(lines)))
-            for one, other in pairs:
-                one = one.strip()
-                if not re.search(r"[^\W\d_]", PLACE.sub("", one)):
-                    continue
-                if one not in known:
-                    known[one] = set()
-                    order.append((path.name, one))
-                known[one].add(other.strip() if other is not None else None)
+    of_games = read_games(folder / "games.list")
+    library = [(path.name, line, en, de) for path in sources((options["--src"] or [HERE.parent / "src"]) + options["--more"])
+               for en, de, line in texts(path)]
+    for name, line, en, de in library + [(name, 0, en, de) for name, en, de in of_games]:
+        if glued and en != en.strip():
+            print(f"{name}:{line}: {en!r}")
+        for one, other in spread(en, de, whole):
+            if one not in known:
+                known[one] = set()
+                order.append((name, one))
+            known[one].add(other)
+    if options["--game"]:
+        new = [f"{path.name}:{line}: {one[:90]}" for path in sources(options["--game"]) for en, de, line in texts(path)
+               for one, other in spread(en, de, whole) if other not in known.get(one, ()) and (other or one not in known)]
+        print(f"{len(new)} texts of this game are not in games.list (check.py --collect, then their translations)")
+        for line in new:
+            print("  " + line)
+        return 1 if new else 0
     if glued:
         return 0
     bad = 0
@@ -293,6 +351,8 @@ def main(argv):
         done = {en for (en, de), to in have.items() if to}
         missing = [(where, en) for where, en in order if en not in done]
         print(f"{path.name}: {len(known) - len(missing)} of {len(known)} texts, {len(missing)} missing (they stay English)")
+        if not re.search(r"^# incomplete\b", path.read_text(encoding="utf-8"), re.M):
+            wrong += [f"{path.name}: no entry for a text of {where}: {en[:70]}" for where, en in missing]
         for w in wrong:
             print("  " + w)
         bad += len(wrong)

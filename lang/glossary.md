@@ -39,9 +39,16 @@ The words for the things of the games. "Game" is a word the French game itself u
 | to fall (a Skylander out of health for good) | tomber | ours |
 | shop, seller | boutique, vendeur | ours |
 | swap wheel | roue d'échange | ours |
-| shared progress | progression commune | ours |
+| shared progress | progression partagée | ours |
 | cheats | triche | ours |
+| settings (the menu), a setting | paramètres, réglage | ours |
+| graphics (the page), picture | graphismes, image | ours |
+| Rocket, Spin, Dig, Bounce, Sneak, Teleport, Speed, Climb (Swap Force) | Fusée, Rotation, Creuser, Rebond, Furtivité, Téléportation, Vitesse, Escalade | ours |
+| Land, Sky, Sea Vehicle | Véhicule terrestre, aérien, marin | ours |
+| Knight, Ninja, Bazooker, Quickshot, Sorcerer, Brawler, Sentinel, Swashbuckler, Bowslinger, Smasher | Chevalier, Ninja, Bazooker, Tireur, Sorcier, Bagarreur, Sentinelle, Bretteur, Archer, Cogneur | ours |
+| Trap Master, Nightmare | Maître des Pièges, Cauchemar | ours |
 | backup | copie de secours | ours |
 
-French: "tu", as in the games. A non-breaking space stands before : ; ? ! % and inside « ».
+French: "tu", as in the games, also for several players ("en ligne", not "vous jouez"). A name put in can be a woman's or
+a thing's: "%s tombe", "%s reste à débloquer", not "%s est tombé". A non-breaking space stands before : ; ? ! % and inside « ».
 Names of Skylanders and villains, "Nuzlocke", "Sensei", "Core of Light" and the names of the renderers stay as they are.

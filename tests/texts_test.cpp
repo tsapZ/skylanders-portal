@@ -40,6 +40,7 @@ int main() {
   CHECK(texts::SamePlaces("{} fell", "{} est tomb\xC3\xA9"));
   CHECK(!texts::SamePlaces("{} fell", "{:>99999} est tomb\xC3\xA9"));
   CHECK(texts::Fill("%s and {}, %s", {"a", "%s"}) == "a and %s, ");
+  CHECK(texts::PlainSpaces("Oui\xC2\xA0!\xC2\xA0\xC2\xA0\xC3\xA9") == "Oui !  \xC3\xA9");
 
   // The lookup, with a file beside the program over the built-in one.
   texts::AddBuiltIn("polish",

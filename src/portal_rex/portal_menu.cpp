@@ -11707,6 +11707,12 @@ void PostPortalToast(const char* en, const char* de, float seconds, bool whole) 
   g_app_context->CallInUIThreadDeferred([text, seconds, whole] { ShowToast(text, seconds, whole); });
 }
 
+void PostPortalToast(const char* en, const char* de, std::initializer_list<std::string> values, float seconds) {
+  if (!g_app_context || !en || !de) return;
+  std::string text = texts::Fill(texts::Pick(menu_draw::GermanText(), en, de), values);
+  g_app_context->CallInUIThreadDeferred([text, seconds] { ShowToast(text, seconds); });
+}
+
 bool NotePortalDriverUnusable(const char* driver) {
   if (!g_app_context || driver == nullptr) return false;
   const std::string name = driver;

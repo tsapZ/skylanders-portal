@@ -198,6 +198,11 @@ const char* T(const char* english, const char* german_text) {
 std::string T(const std::string& english) { return T(english.c_str()); }
 std::string T(const std::string& english, const std::string& german_text) { return T(english.c_str(), german_text.c_str()); }
 
+std::string PlainSpaces(std::string text) {
+  for (size_t at = 0; (at = text.find("\xC2\xA0", at)) != std::string::npos; ++at) text.replace(at, 2, " ");
+  return text;
+}
+
 std::string Fill(std::string_view text, std::initializer_list<std::string> values) {
   std::string out;
   auto value = values.begin();
