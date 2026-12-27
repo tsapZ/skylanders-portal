@@ -63,6 +63,15 @@ bool IsPlayableUnreleased(const SkylanderInfo& sky) {
   return false;
 }
 
+LaterGame UnreleasedInLaterGame(const SkylanderInfo& sky, std::string_view game) {
+  if (sky.category != "Unreleased" || sky.id != 3011 || sky.variant != 9220) return LaterGame::kUntried;
+  // VVind-Up: SuperChargers has him in red with a picture of his own, Imaginators calls him "Gear Head VVind-Up", both
+  // with 1337 health; to Trap Team he is the ordinary blue Wind-Up.
+  if (game == "SuperChargers" || game == "Imaginators") return LaterGame::kItself;
+  if (game == "Trap Team") return LaterGame::kAsTwin;
+  return LaterGame::kUntried;
+}
+
 const SkylanderInfo* ReleasedTwin(const SkylanderInfo& sky) {
   // FindSkylander's plainest version, among the released ones only.
   auto rank = [](const SkylanderInfo& s) { return std::make_tuple(s.variant & 0x0FFF, s.variant); };
