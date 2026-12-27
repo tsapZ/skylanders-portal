@@ -211,7 +211,7 @@ es: Código de partida
 en: Rules
 es: Reglas
 en: Start
-es: Empezar
+es: Start
 en: New ones by
 es: Los nuevos llegan por
 en: Random Skylander in a Soul Gem
@@ -333,7 +333,7 @@ es: Con él empiezas de nuevo: se borra la partida que tienes, en los seis juego
 en: You start a new run with it.
 es: Con él empiezas una nueva partida.
 en: Counts from the next level on.
-es: Cuenta a partir del próximo nivel.
+es: Se aplica a partir del próximo nivel.
 en: the starters
 es: los Skylanders iniciales
 en: Soul Gem run: you start with %s.
@@ -421,11 +421,11 @@ es: Siguiente modo
 en: Change
 es: Cambiar
 en: Counts when you close this page, for all players and all six games.
-es: Cuenta al cerrar esta página, para todos los jugadores y los seis juegos.
+es: Se aplica al cerrar esta página, para todos los jugadores y los seis juegos.
 en: Fixed until you start a new run.
 es: Fijas hasta que empieces una nueva partida.
 en: Counts once you choose Start, for all players and all six games.
-es: Cuenta al elegir Empezar, para todos los jugadores y los seis juegos.
+es: Se aplica al elegir Empezar, para todos los jugadores y los seis juegos.
 en: The running game takes this over when you open its portal menu.
 es: El juego abierto lo aplica cuando abres su menú del Portal.
 en: Now on: %s
@@ -559,7 +559,7 @@ es: Todos los guardados
 en: %s  -  %d of %zu
 es: %s  -  %d de %zu
 en: No save yet: the Soul Gems show up once the game has one.
-es: Aún no hay guardados: las Gemas del alma aparecen cuando el juego tenga uno.
+es: Aún no hay guardados: las Gemas del alma aparecerán cuando el juego tenga uno.
 en: one of two
 es: uno de dos
 en: This game lists no achievements.
@@ -567,7 +567,7 @@ es: Este juego no tiene logros.
 en: Locked
 es: Bloqueado
 en: Every achievement of the game, the unlocked ones first (also with F7). In most games, Y there also shows the Soul Gems in your saves.
-es: Todos los logros del juego, primero los desbloqueados (también con F7). En la mayoría de los juegos, allí Y muestra además las Gemas del alma de tus guardados.
+es: Todos los logros del juego, primero los desbloqueados (también con F7). En la mayoría de los juegos, Y muestra allí además las Gemas del alma de tus guardados.
 en: While this is on, achievements don't unlock (unless "No achievements with cheats" is off).
 es: Mientras esto está activo, los logros no se desbloquean (salvo que "Sin logros con trucos" esté en No).
 en: No achievements with cheats
@@ -583,7 +583,7 @@ es: En cualquier caso, tus logros solo están en este PC.
 en: Show cheats
 es: Mostrar los trucos
 en: Off takes every cheat off this page and switches them off; achievements unlock as usual again.
-es: No quita todos los trucos de esta página y los desactiva; los logros vuelven a desbloquearse como siempre.
+es: Al desactivarlo, todos los trucos desaparecen de esta página y dejan de funcionar; los logros vuelven a desbloquearse como siempre.
 en: x2
 es: x2
 en: x3
@@ -821,7 +821,7 @@ es: Qué mando juega como qué jugador (también con su combinación de botones,
 en: Swap wheel
 es: Rueda de cambio
 en: Hold the button and a wheel with eight Skylanders comes up: point at one with the right stick and let go, and it takes the place of yours. The others play on. Pinned Skylanders (R3 under Recent in the portal menu) keep their place, the rest are the ones you played last.
-es: Mantén pulsado el botón y aparece una rueda con ocho Skylanders: apunta a uno con el stick derecho, suelta y ocupa el lugar del tuyo. Los demás siguen jugando. Los Skylanders anclados (R3 en Recientes, en el menú del Portal) conservan su sitio; el resto son los últimos que has usado.
+es: Mantén pulsado el botón y aparece una rueda con ocho Skylanders: apunta a uno con el stick derecho y suelta, y ocupará el lugar del tuyo. Los demás siguen jugando. Los Skylanders anclados (R3 en Recientes, en el menú del Portal) conservan su sitio; el resto son los últimos que has usado.
 en: Left and right on the D-pad turn the page. The rows below say which pages there are, and one without anything on it doesn't show up.
 es: Izquierda y derecha en la cruceta pasan de página. Las filas de abajo dicen qué páginas hay; una vacía no aparece.
 en: The game no longer sees the button you choose here.
@@ -943,7 +943,7 @@ es: Categoría
 en: Recall item
 es: Retirar objeto
 en: Leave the game
-es: Salir de la partida
+es: Dejar de jugar
 en: Player %u recalls their Skylander and leaves the game
 es: El jugador %u retira su Skylander y deja de jugar
 en: Show games
@@ -991,7 +991,7 @@ es: Sombrero
 en: hat no. %u
 es: sombrero n.º %u
 en: Last played
-es: Última partida
+es: Último uso
 en: on
 es: en
 en: Bring along
@@ -1217,9 +1217,9 @@ es: Pedirla
 en: Don't ask any more
 es: No pedirla más
 en: Player %u would like %s
-es: El jugador %u quiere a %s
+es: El jugador %u pide la figura de %s
 en: Another player already asks for %s
-es: Otro jugador ya ha pedido a %s
+es: Otro jugador ya pide la figura de %s
 en: No Skylander has been on the real portal yet. Put each one on once, then it shows here.
 es: Aún no ha habido ningún Skylander en el Portal real. Pon cada uno una vez y aparecerá aquí.
 en: %s has never been on the real portal
@@ -1263,7 +1263,7 @@ es: No: la tarjeta muestra una versión, "Siguiente versión" la cambia
 en: Older Skylanders are weaker here
 es: Aquí los Skylanders antiguos son más débiles
 en: In Imaginators, Skylanders from the earlier games deal 0.65 times the damage and take 1.5 times as much, as on the console.
-es: En Imaginators, los Skylanders de los juegos anteriores hacen 0,65 veces el daño y reciben 1,5 veces más, como en la consola.
+es: En Imaginators, los Skylanders de los juegos anteriores hacen 0,65 veces el daño normal y reciben 1,5 veces el normal, como en la consola.
 en: A switch takes that off: "Older Skylanders at full strength", also in the settings (F4) under Extras.
 es: Un ajuste lo quita: "Skylanders antiguos con toda su fuerza", también en los ajustes (F4), en Extras.
 en: Turn the switch on
@@ -1313,7 +1313,7 @@ es: el juego no tiene permiso para escribir en su carpeta
 en: " isn't saved:
 es: " no se guarda:
 en: Shared progress is paused: shared_progress.txt in the figures folder is damaged. Delete it and sharing starts again, also for figures you restored from a backup.
-es: Progreso compartido está en pausa: shared_progress.txt en la carpeta de figuras está dañado. Bórralo y se volverá a compartir, también con las figuras que restauraste de una copia de seguridad.
+es: El progreso compartido está en pausa: shared_progress.txt en la carpeta de figuras está dañado. Bórralo y se volverá a compartir, también con las figuras que restauraste de una copia de seguridad.
 en: This Soul Gem counts once you finish the level again.
 es: Esta Gema del alma cuenta cuando vuelvas a completar el nivel.
 en: Magic
@@ -1757,9 +1757,9 @@ es: Ataque 3
 
 [extra_players_hook.cpp]
 en: Player {}: put a Skylander on the portal, or press B to leave.
-es: Jugador {}: pon un Skylander en el Portal o pulsa B para salir.
+es: Jugador {}: pon un Skylander en el Portal o pulsa B para dejar de jugar.
 en: Player {} left the game.
-es: El jugador {} ha salido de la partida.
+es: El jugador {} ha dejado de jugar.
 en: Player {}: press A to join.
 es: Jugador {}: pulsa A para unirte.
 en: Player {}: your Skylander needs a rest. Put another one on the portal.
@@ -2037,7 +2037,7 @@ es: Salta los vídeos de los logotipos de Activision, XPEC y Toys for Bob y el a
 en: Skip intro movie
 es: Saltar el vídeo inicial
 en: Skips the movie at the start of a new game (Eon, about a minute).
-es: Salta el vídeo del principio de un guardado nuevo (Eon, alrededor de un minuto).
+es: Salta el vídeo que aparece al empezar un guardado nuevo (Eon, alrededor de un minuto).
 en: Skip dialogue with B
 es: Saltar diálogos con B
 en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip. Takes effect from the next level on.
@@ -2217,7 +2217,7 @@ es: No: una cuarta figura es "demasiadas".
 en: Invincible
 es: Invencible
 en: Your Skylanders' health keeps refilling to full.
-es: La salud de tus Skylanders se rellena siempre por completo.
+es: La salud de tus Skylanders se rellena sin parar hasta el máximo.
 en: Always critical hits
 es: Siempre golpes críticos
 en: Every hit of your Skylanders is a critical hit.
@@ -2273,7 +2273,7 @@ es: Suomi
 en: Skips the Activision and Toys for Bob logo videos at start-up.
 es: Salta los vídeos de los logotipos de Activision y Toys for Bob del inicio.
 en: Skips the long movie at the start of a new game.
-es: Salta el vídeo largo del principio de un guardado nuevo.
+es: Salta el vídeo largo que aparece al empezar un guardado nuevo.
 en: The skip button skips all cutscenes and dialogue in the levels, even those the game only lets you skip when you play a level again. Nothing is skipped without a press.
 es: El botón de saltar salta todas las escenas y diálogos de los niveles, incluso los que el juego solo deja saltar al repetir un nivel. No se salta nada si no lo pulsas.
 en: Skylander intro
@@ -2413,7 +2413,7 @@ es: Corta: 1,5 segundos. Cambiar de figura es alrededor de 2 segundos más rápi
 en: Older Skylanders at full strength
 es: Skylanders antiguos con toda su fuerza
 en: Imaginators weakens the Skylanders from the earlier games: they deal 0.65 times the damage and take 1.5 times as much.
-es: Imaginators debilita a los Skylanders de los juegos anteriores: hacen 0,65 veces el daño y reciben 1,5 veces más.
+es: Imaginators debilita a los Skylanders de los juegos anteriores: hacen 0,65 veces el daño normal y reciben 1,5 veces el normal.
 en: With this on, they deal and take damage like Imaginators' own Skylanders.
 es: Con esto activo, hacen y reciben el mismo daño que los Skylanders propios de Imaginators.
 en: Gong for everyone
@@ -2471,7 +2471,7 @@ es: Esperando a que tu amigo termine de cargar
 
 [shop_dialog_hook.cpp]
 en: That's not enough, you only have %c.
-es: No te alcanza, solo tienes %c.
+es: No te llega, solo tienes %c.
 en: Next one
 es: El siguiente
 en: No, thanks
@@ -2486,3 +2486,33 @@ en: Sold out
 es: Agotado
 en: Everybody I had is already with you.
 es: Todos los que tenía ya están contigo.
+
+# One English word, two meanings: the German line says which.
+[two meanings]
+en: Save
+de: Speichern
+es: Guardar
+en: Off
+de: Runter
+es: Quitar
+en: Back
+de: Back
+es: Back
+en: Open
+de: Öffnen
+es: Abrir
+en: None
+de: Keins
+es: Ninguno
+en: Move
+de: Laufen
+es: Moverse
+en: Start
+de: Starten
+es: Empezar
+en: Options
+de: Optionen
+es: Opciones
+en: Always
+de: Schon immer
+es: Desde siempre
