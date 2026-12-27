@@ -46,8 +46,17 @@ PictureChange ComparePictures(const PictureGrid& before1, const PictureGrid& bef
     if (grid->colours.empty()) return change;
   }
   change.parts = PictureGrid::kWidth * PictureGrid::kHeight;
-  for (size_t part = 0; part < size_t(change.parts); ++part) {
-    if (Difference(before1, before2, part) > kStill || Difference(after1, after2, part) > kStill) continue;
+  std::vector<bool> near_moved(change.parts);
+  for (int part = 0; part < change.parts; ++part) {
+    if (Difference(before1, before2, part) <= kStill && Difference(after1, after2, part) <= kStill) continue;
+    ++change.moved;
+    const int x = part % PictureGrid::kWidth, y = part / PictureGrid::kWidth;
+    for (int ny = std::max(y - 1, 0); ny <= std::min(y + 1, PictureGrid::kHeight - 1); ++ny) {
+      for (int nx = std::max(x - 1, 0); nx <= std::min(x + 1, PictureGrid::kWidth - 1); ++nx) near_moved[ny * PictureGrid::kWidth + nx] = true;
+    }
+  }
+  for (int part = 0; part < change.parts; ++part) {
+    if (near_moved[part]) continue;
     ++change.still;
     if (Difference(before2, after1, part) >= kChanged) ++change.changed;
   }
@@ -59,9 +68,9 @@ std::string PictureChangeText(const PictureChange& change) {
   if (!change.parts) return text + "not compared, a picture was missing\n";
   const std::string of = " of " + std::to_string(change.still) + " still parts differ";
   text += change.still * 10 < change.parts ? "too much moved to tell (" + std::to_string(change.changed) + of + ")"
-          : change.changed                 ? std::to_string(change.changed) + of
-                                           : "the same, none" + of;
-  return text + ", " + std::to_string(change.parts - change.still) + " of " + std::to_string(change.parts) + " moved by themselves\n";
+          : change.Differs()               ? "NOT the same, " + std::to_string(change.changed) + of
+                                           : "the same, " + std::to_string(change.changed) + of;
+  return text + ", " + std::to_string(change.moved) + " of " + std::to_string(change.parts) + " moved by themselves\n";
 }
 
 }  // namespace skylanders::portal

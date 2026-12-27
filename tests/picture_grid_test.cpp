@@ -47,7 +47,7 @@ int main() {
   // Nothing moves, nothing changes; a little noise is nothing.
   PictureChange change = ComparePictures(plain, Shrunk(Plain(102)), plain, plain);
   CHECK(change.still == kParts && change.changed == 0);
-  CHECK(PictureChangeText(change).find("the same, none of 5184 still parts differ") != std::string::npos);
+  CHECK(PictureChangeText(change).find("the same, 0 of 5184 still parts differ") != std::string::npos);
 
   // A wrong patch that is right after the reload, and something that moves all the time beside it.
   std::vector<uint8_t> before1 = Plain(100), before2 = Plain(100), after1 = Plain(100), after2 = Plain(100);
@@ -59,8 +59,10 @@ int main() {
   Fill(after2, 720, 300, 20, 20, 0);
   change = ComparePictures(Shrunk(before1), Shrunk(before2), Shrunk(after1), Shrunk(after2));
   CHECK(change.changed == 15);          // the patch
-  CHECK(change.still == kParts - 16);   // but for the four places of the thing that moves
-  CHECK(PictureChangeText(change).find("15 of 5168 still parts differ, 16 of 5184 moved") != std::string::npos);
+  CHECK(change.moved == 16);            // the four places of the thing that moves
+  CHECK(change.still == kParts - 64);   // without them and what is beside them
+  CHECK(change.Differs());
+  CHECK(PictureChangeText(change).find("NOT the same, 15 of 5120 still parts differ, 16 of 5184 moved") != std::string::npos);
 
   // The whole picture moves: no verdict.
   change = ComparePictures(plain, Shrunk(Plain(150)), plain, plain);
