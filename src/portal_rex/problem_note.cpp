@@ -43,6 +43,7 @@
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/portal_look.h"
 #include "portal_rex/pc_facts.h"
+#include "portal_rex/picture_check.h"
 #include "portal_rex/png_file.h"
 #include "portal_rex/portal_menu.h"
 #include "portal_rex/portal_menu_input.h"
@@ -187,6 +188,7 @@ struct Note {
   int picture_w = 0, picture_h = 0;
   std::vector<uint8_t> picture;
   std::filesystem::path base;  // in the logs folder, without an extension: the note's own name (NoteName)
+  std::shared_ptr<PictureCheck> check;  // whether the picture is only old data on the graphics card
 };
 
 // base + ".txt" without path::string() (it throws for a folder name outside the Windows code page).
@@ -221,8 +223,8 @@ void RemoveUnwantedList() {
 }
 
 // A note of this moment: the picture first, as close to the key press as can be, then the place,
-// the portal and the settings. UI thread.
-Note TakeNote(std::string kind) {
+// the portal and the settings. `keep_reloaded`: the picture check's second picture is kept in any case. UI thread.
+Note TakeNote(std::string kind, bool keep_reloaded) {
   RemoveUnwantedList();
   Note note;
   note.has_picture = CaptureGamePicture(note.picture_w, note.picture_h, note.picture);
@@ -243,6 +245,7 @@ Note TakeNote(std::string kind) {
 #if defined(SKYLANDERS_DRAW_LIST)
   rex::graphics::RequestDrawList(WithExtension(note.base, kDrawList));
 #endif
+  note.check = PictureCheck::Start(note.base, note.picture_w, note.picture_h, note.picture, keep_reloaded);
   return note;
 }
 
@@ -295,6 +298,7 @@ struct PictureUnderWay {
 // screen. UI thread.
 struct SavedNote {
   std::string name;      // the note's file name without extension
+  bool checked = false;  // the picture check was over, its lines are in the note
   bool picture = false;  // it is being packed as <name>.png
   std::filesystem::path picture_file;     // that file, with `picture`
   std::shared_future<bool> picture_done;  // with `picture`: whether it could be written, once it is packed
@@ -333,6 +337,11 @@ SavedNote SaveNote(Note note, bool second_picture = false) {
         << "\n";
   }
   SavedNote saved;
+  if (const std::string lines = note.check->LinesOrLater(WithExtension(base, ".txt"), {}); !lines.empty()) {
+    std::ofstream out(WithExtension(base, ".txt"), std::ios::binary | std::ios::app);
+    out << lines;
+    saved.checked = true;
+  }
   saved.name = name;
   saved.picture = packing;
   if (packing) {
@@ -365,6 +374,7 @@ struct KeptPicture {
   std::filesystem::path note;  // Note::base, for its draw list
   std::filesystem::path file;
   std::shared_future<bool> done;
+  std::shared_ptr<PictureCheck> check;
 };
 std::vector<KeptPicture> g_kept_pictures;
 constexpr size_t kMaxKeptPictures = 3;
@@ -376,6 +386,9 @@ size_t TakeKeptPicturesAlong(const std::filesystem::path& report) {
   const size_t count = g_kept_pictures.size();
   std::filesystem::path base = report;
   base.replace_extension();
+  for (size_t i = 0; i < count; ++i) {  // where the picture check found something
+    g_kept_pictures[i].check->CopyPictureTo(WithExtension(base, ("-F12-" + std::to_string(i + 1) + "-reloaded.png").c_str()));
+  }
   g_pictures_under_way.fetch_add(1);
   std::thread([base, pictures = std::move(g_kept_pictures)] {
     const PictureUnderWay under_way;
@@ -450,22 +463,23 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
       : ImGuiDialog(drawer), on_done_(std::move(on_done)) {
     // The picture first, before anything of the dialog could be in it (the guest output has no
     // menus anyway); the place, the portal and the settings of this moment with it (TakeNote).
-    note_ = TakeNote({});
+    note_ = TakeNote({}, true);
     base_ = note_.base;
+    check_ = note_.check;
     menu_input::SetMenuOpen(true);
     menu_input::SetMenuCloser([this] { Close(); });
     REXLOG_INFO("Problem note: opened ({})", note_.has_picture ? "picture kept" : "no picture");
   }
   ~ProblemNoteDialog() override {
     if (done_) return;
-    if (!saved_) DropDrawList(base_);
+    if (!saved_) DropNote();
     menu_input::SetMenuOpen(false);
   }
 
   void Close() {
     if (done_) return;
     done_ = true;
-    if (!saved_) DropDrawList(base_);  // cancelled: no note, so no list either
+    if (!saved_) DropNote();
     menu_input::SetMenuOpen(false);
     if (on_done_) on_done_();
   }
@@ -546,6 +560,12 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
   }
 
  private:
+  // Cancelled: no note, so no list and no check either.
+  void DropNote() {
+    DropDrawList(base_);
+    check_->Drop();
+  }
+
   std::span<const Kind> Rows() const {
     if (step_ == 1) return kSince;
     if (step_ == 2) return kAgain;
@@ -612,6 +632,16 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
       std::vector<std::filesystem::path> notes{base_};
       for (const KeptPicture& picture : g_kept_pictures) notes.push_back(picture.note);
       REXLOG_INFO("Problem report: {} draw list(s) in it", AddDrawLists(report, notes));
+      std::filesystem::path reloaded = report;
+      check_->CopyPictureTo(WithExtension(reloaded.replace_extension(), "-reloaded.png"));
+      // The note in the report has the check's lines, unless it takes longer than the player.
+      const std::string heading = "\n===== picture check of " + name + ".txt =====\n";
+      if (!saved.checked) {
+        if (const std::string lines = check_->LinesOrLater(report, heading); !lines.empty()) {
+          std::ofstream out(report, std::ios::binary | std::ios::app);
+          out << heading << lines;
+        }
+      }
     }
     const size_t kept = TakeKeptPicturesAlong(report);
     const size_t pictures = kept + (with_picture ? 1 : 0);
@@ -654,6 +684,7 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
   bool done_ = false;
   bool saved_ = false;
   std::filesystem::path base_;  // the note's, also after it is saved
+  std::shared_ptr<PictureCheck> check_;
   bool first_frame_ = true;
   bool next_ = false;
   int step_ = 0;                // the kind, since when, again after a restart
@@ -703,14 +734,15 @@ void QuickProblemNote() {
   const bool repeat = last_call != Clock::time_point{} && now - last_call < std::chrono::milliseconds(700);
   last_call = now;
   if (repeat || !g_drawer || g_dialog || menu_input::MenuOpen()) return;
-  Note note = TakeNote("Picture or graphics (quick note, " + QuickProblemNoteKey() + ")");
+  Note note = TakeNote("Picture or graphics (quick note, " + QuickProblemNoteKey() + ")", false);
   const std::string place = note.place;
   const std::filesystem::path base = note.base;
+  const std::shared_ptr<PictureCheck> check = note.check;
   const SavedNote saved = SaveNote(std::move(note));
   const std::string& name = saved.name;
   if (saved.picture) {
     if (g_kept_pictures.size() >= kMaxKeptPictures) g_kept_pictures.erase(g_kept_pictures.begin());
-    g_kept_pictures.push_back({base, saved.picture_file, saved.picture_done});
+    g_kept_pictures.push_back({base, saved.picture_file, saved.picture_done, check});
   }
   REXLOG_WARN("Problem noted by the player: quick note ({}.txt)", name);
   LogSession();
@@ -727,7 +759,7 @@ void OpenProblemNote() {
 
 bool FinishProblemPictures(std::chrono::milliseconds limit) {
   const auto until = std::chrono::steady_clock::now() + limit;
-  while (g_pictures_under_way.load() > 0) {
+  while (g_pictures_under_way.load() > 0 || PictureCheckUnderWay()) {
     if (std::chrono::steady_clock::now() >= until) return false;
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   }
@@ -736,6 +768,7 @@ bool FinishProblemPictures(std::chrono::milliseconds limit) {
 
 void ShutdownProblemNote() {
   g_dialog.reset();
+  ShutdownPictureCheck();
   RemoveUnwantedList();
   // A log without this line is a session that crashed, hung or was ended from outside.
   if (g_drawer) REXLOG_INFO("Session: closed");
