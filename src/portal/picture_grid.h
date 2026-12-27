@@ -19,8 +19,11 @@ PictureGrid ShrinkPicture(int width, int height, const std::vector<uint8_t>& rgb
 
 struct PictureChange {
   int parts = 0;    // of the picture; 0: a picture was missing
-  int still = 0;    // parts that looked the same twice before and twice after
+  int moved = 0;    // parts that looked different within a pair
+  int still = 0;    // the others, but for the neighbours of a moved one: what moves gets there a moment later
   int changed = 0;  // of the still ones: another look after than before
+  // More than what a walk through a level gives by chance.
+  bool Differs() const { return changed > 8; }
 };
 
 // Two pictures before and two after, the pictures of a pair a moment apart: what moves by itself shows in the pairs and is left out.

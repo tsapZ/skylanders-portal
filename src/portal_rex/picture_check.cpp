@@ -149,7 +149,7 @@ class Check final : public PictureCheck {
     const portal::PictureGrid after1 = portal::ShrinkPicture(width, height, after);
     if (!WaitFrames(kApart)) return lines + "Picture check: the game drew nothing new after the reload\n";
     const portal::PictureChange change = portal::ComparePictures(before1_, before2, after1, Grid());
-    found |= change.changed > 0;
+    found |= change.Differs();
     return lines + portal::PictureChangeText(change);
   }
 #else
