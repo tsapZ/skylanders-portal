@@ -80,3 +80,4 @@ sentence "ativado" and "desativado", and no sentence starts with a bare Sim or N
 not "%s está bloqueado". "partida" is always a run; what the game stores is a "save". What is real and no file is "físico" ("portal físico"),
 as "real" also means royal. Skylanders, Senseis and Imaginators take the -s. Joia da Alma, Fragmento de Luz and the elements have a capital ("Armadilha de
 Água"); portal, armadilha, vilão, ajudante and melhoria don't. The hub is the "base". FPS for the frame rate. A decimal comma: "1,5 segundo". A mod is "o mod".
+A Skylander one played is "usado", a game "jogado". No space before %: "12%". "Off (recommended)" is "Recomendado: Não": "Não (recomendado)" reads as "not recommended".

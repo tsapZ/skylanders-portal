@@ -437,7 +437,7 @@ pt: Joias da Alma
 en: New run
 pt: Nova partida
 en: Share the rules as a code
-pt: Compartilhar as regras em um código
+pt: Compartilhar regras por código
 en: Whoever pastes this code plays by the same rules. Your run and your figures are not in it.
 pt: Quem colar este código joga com as mesmas regras. Sua partida e suas figuras não vão junto.
 en: The normal game has no rules to share. If you copied a friend's code, paste it here.
@@ -821,7 +821,7 @@ pt: Qual controle joga como qual jogador (também com a combinação de botões,
 en: Swap wheel
 pt: Roda de troca
 en: Hold the button and a wheel with eight Skylanders comes up: point at one with the right stick and let go, and it takes the place of yours. The others play on. Pinned Skylanders (R3 under Recent in the portal menu) keep their place, the rest are the ones you played last.
-pt: Segure o botão e aparece uma roda com oito Skylanders: aponte para um com o analógico direito e solte, e ele entra no lugar do seu. Os outros continuam jogando. Os Skylanders fixados (R3 em Recentes no menu do portal) ficam no lugar deles, o resto são os últimos que você jogou.
+pt: Segure o botão e aparece uma roda com oito Skylanders: aponte para um com o analógico direito e solte, e ele entra no lugar do seu. Os outros continuam jogando. Os Skylanders fixados (R3 em Recentes no menu do portal) ficam no lugar deles, o resto são os últimos que você usou.
 en: Left and right on the D-pad turn the page. The rows below say which pages there are, and one without anything on it doesn't show up.
 pt: Esquerda e direita no direcional viram a página. As linhas abaixo dizem quais páginas existem; uma página vazia não aparece.
 en: The game no longer sees the button you choose here.
@@ -851,7 +851,7 @@ pt: Barra de saúde
 en: Wheel: elements
 pt: Roda: elementos
 en: A page of the swap wheel for every element, with the eight Skylanders you have played the longest.
-pt: Uma página da roda de troca para cada elemento, com os oito Skylanders que você mais jogou.
+pt: Uma página da roda de troca para cada elemento, com os oito Skylanders que você mais usou.
 en: Wheel: magic items
 pt: Roda: itens mágicos
 en: Pages of the swap wheel with your magic items.
@@ -877,9 +877,9 @@ pt: Depois de uma troca
 en: Preview shows
 pt: A prévia mostra
 en: The ones you played last, or the ones you pinned yourself: R3 under Recent in the portal menu.
-pt: Os últimos que você jogou ou os que você mesmo fixou: R3 em Recentes no menu do portal.
+pt: Os últimos que você usou ou os que você mesmo fixou: R3 em Recentes no menu do portal.
 en: Recently played
-pt: Últimos jogados
+pt: Últimos usados
 en: Pinned
 pt: Fixados
 
@@ -991,7 +991,7 @@ pt: Chapéu
 en: hat no. %u
 pt: chapéu nº %u
 en: Last played
-pt: Último jogo
+pt: Última vez
 en: on
 pt: em
 en: Bring along
@@ -1141,7 +1141,7 @@ pt: Sem progresso salvo
 en: Quick swap: %s
 pt: Troca rápida: %s
 en: No other Skylander played yet
-pt: Nenhum outro Skylander jogado ainda
+pt: Nenhum outro Skylander usado ainda
 en: Senseis, creation crystals and Imaginators' other toys are protected, so the menu can't make them. They show up here once there's a file of the real toy in the figures folder, for example read from a real portal (Portal on "Automatic").
 pt: Senseis, cristais de criação e os outros brinquedos de Imaginators são protegidos, então o menu não consegue criá-los. Eles aparecem aqui quando houver um arquivo do brinquedo físico na pasta de figuras, por exemplo lido em um portal físico (Portal em "Automático").
 en: Pin
@@ -1301,7 +1301,7 @@ pt: " também mudou fora deste jogo. Outro jogo está usando a figura?
 en: Nothing is lost: the other version is in the figure's backups (portal menu > Details > Y).
 pt: Nada foi perdido: a outra versão está nos backups da figura (menu do portal > Detalhes > Y).
 en: " is saved now.
-pt: " agora está salvo.
+pt: ": agora está tudo salvo.
 en: the disk is full
 pt: o disco está cheio
 en: the file is read-only
@@ -1313,7 +1313,7 @@ pt: o Windows bloqueia a pasta (proteção contra ransomware?)
 en: the game isn't allowed to write into its folder
 pt: o jogo não tem permissão para gravar na pasta
 en: " isn't saved:
-pt: " não está sendo salvo:
+pt: " não está salvando:
 en: Shared progress is paused: shared_progress.txt in the figures folder is damaged. Delete it and sharing starts again, also for figures you restored from a backup.
 pt: O progresso compartilhado está em pausa: shared_progress.txt na pasta de figuras está danificado. Apague esse arquivo e o compartilhamento recomeça, também nas figuras que você restaurou de um backup.
 en: This Soul Gem counts once you finish the level again.
@@ -1557,7 +1557,7 @@ pt: Y salva.
 en: Reset all keys
 pt: Redefinir teclas
 en: Puts every key on this page back to its default. Y saves, B leaves them as they were.
-pt: Volta todas as teclas desta página para o padrão. Y salva, B deixa como estavam.
+pt: Restaura a tecla padrão de todos os botões desta página. Y salva, B deixa como estavam.
 en: Button layout
 pt: Posição dos botões
 en: Xbox: buttons by position, the bottom one confirms (as on an Xbox controller).
@@ -1593,9 +1593,9 @@ pt: Backspace
 en: Delete
 pt: Delete
 en: Up
-pt: Seta para cima
+pt: Seta acima
 en: Down
-pt: Seta para baixo
+pt: Seta abaixo
 en: Left
 pt: Seta esquerda
 en: Right
@@ -1825,13 +1825,13 @@ pt: Resolução base
 en: How large the game draws its 3D world, before "Resolution" makes it larger.
 pt: O tamanho em que o jogo desenha o mundo 3D, antes de "Resolução" ampliar a imagem.
 en: Low: softer, for weak PCs.
-pt: Baixa: mais suave, para PCs fracos.
+pt: Baixa: menos nítida, para PCs fracos.
 en: Original: as on the Xbox 360, a bit soft.
-pt: Original: como no Xbox 360, um pouco suave.
+pt: Original: como no Xbox 360, não tão nítida.
 en: Full: sharper at every step of "Resolution".
 pt: Completa: mais nítida em cada passo de "Resolução".
 en: Full costs about 12 % of the frame rate at 2x, and up to a third on graphics inside the processor. It doesn't work with Vulkan (the picture is then Original), New Vulkan can do it.
-pt: Completa custa uns 12 % do FPS em 2x, e até um terço com vídeo integrado ao processador. Não funciona com Vulkan (a imagem fica então em Original); com Vulkan novo, sim.
+pt: Completa custa uns 12% do FPS em 2x, e até um terço com vídeo integrado ao processador. Não funciona com Vulkan (a imagem fica então em Original); com Vulkan novo, sim.
 en: Low (1024x576)
 pt: Baixa (1024x576)
 en: Original (1120x704)
@@ -1843,7 +1843,7 @@ pt: Nitidez
 en: Makes the finished picture crisper.
 pt: Deixa a imagem final mais definida.
 en: Off: a softer picture.
-pt: Não: uma imagem mais suave.
+pt: Não: uma imagem menos nítida.
 en: On: sharper.
 pt: Sim: mais nítida.
 en: Automatic (recommended): sharper too, and better than On when your screen is larger than the picture.
@@ -1855,7 +1855,7 @@ pt: Força da nitidez
 en: How strongly "Sharpening" works.
 pt: A intensidade de "Nitidez".
 en: Normal: gentle.
-pt: Normal: suave.
+pt: Normal: leve.
 en: High: shows more fine detail.
 pt: Alta: mostra mais detalhes finos.
 en: Maximum: can look grainy.
@@ -1881,7 +1881,7 @@ pt: Não: eles ficam borrados à distância.
 en: 16x (recommended): sharp all the way.
 pt: 16x (recomendado): nítido até o fundo.
 en: Costs about 1 % of the frame rate. Many games call this texture filtering.
-pt: Custa cerca de 1 % do FPS. Muitos jogos chamam isso de filtragem de texturas.
+pt: Custa cerca de 1% do FPS. Muitos jogos chamam isso de filtragem de texturas.
 en: 8x
 pt: 8x
 en: 16x
@@ -1891,7 +1891,7 @@ pt: Suavizar mais as bordas
 en: Smooths jagged edges once more, over the whole picture.
 pt: Suaviza as bordas serrilhadas mais uma vez, na imagem inteira.
 en: Off (recommended).
-pt: Não (recomendado).
+pt: Recomendado: Não.
 en: On, Strong: smoother edges, but for now the picture also gets darker and paler (a known bug).
 pt: Sim, Forte: bordas mais suaves, mas por enquanto a imagem também fica mais escura e pálida (um erro conhecido).
 en: Strong
@@ -1961,7 +1961,7 @@ pt: Automático (recomendado): escolhe o que combina com sua placa de vídeo.
 en: Fast: the highest frame rate.
 pt: Rápida: o FPS mais alto.
 en: Exact: worth a try when surfaces look wrong. Costs about a third of the frame rate, much more on Intel graphics.
-pt: Exata: vale testar quando superfícies parecem erradas. Custa cerca de um terço do FPS, bem mais em vídeo da Intel.
+pt: Exata: vale testar quando superfícies parecem erradas. Custa cerca de um terço do FPS, bem mais em placas Intel.
 en: Only works with DirectX 12.
 pt: Só funciona com DirectX 12.
 en: Fast
@@ -2087,7 +2087,7 @@ pt: Animações do menu
 en: The moving light of the portal in the portal menu.
 pt: A luz em movimento do portal no menu do portal.
 en: Off: it stands still. The menu costs next to no speed either way.
-pt: Não: ela fica parada. De um jeito ou de outro, o menu quase não custa velocidade.
+pt: Não: ela fica parada. De um jeito ou de outro, o menu quase não pesa no desempenho.
 en: The portal menu lists only the figures you have a figure file for, in Documents\\Skylanders\\Figures (for example copies of your own toys).
 pt: O menu do portal só mostra as figuras que têm um arquivo em Documentos\\Skylanders\\Figures (por exemplo, cópias dos seus próprios brinquedos).
 en: Off: every Skylander of the game.
@@ -2103,7 +2103,7 @@ pt: Figuras de jogos mais novos
 en: Also shows the tabs of later games, with figures of the Skylanders this game knows.
 pt: Mostra também as abas dos jogos mais novos, com figuras dos Skylanders que este jogo conhece.
 en: The game plays them as its own.
-pt: Para o jogo, elas são como as dele.
+pt: O jogo trata essas figuras como se fossem dele.
 en: Off: a Skylander's card has the versions up to this game, and a later one only if you have a figure file for it.
 pt: Não: o cartão de um Skylander tem as versões até este jogo, e uma mais nova só se você tiver um arquivo dela.
 en: Button overview
@@ -2133,7 +2133,7 @@ pt: Back+B
 en: Quick swap
 pt: Troca rápida
 en: Puts the Skylander you played before back on the portal without opening the portal menu; press it again to swap back (keyboard: F2).
-pt: Coloca de volta no portal o Skylander que você jogou antes, sem abrir o menu do portal; aperte de novo para voltar (teclado: F2).
+pt: Coloca de volta no portal o Skylander que você usou antes, sem abrir o menu do portal; aperte de novo para voltar (teclado: F2).
 en: Back+X
 pt: Back+X
 en: Player menu
@@ -2239,7 +2239,7 @@ pt: Todas as opções (para desenvolvedores)
 en: The full list of every setting there is, made for developers (F11). Its "Save to config" button rewrites the whole settings file and drops the comments in it; this menu saves only what you change.
 pt: A lista completa de todas as opções que existem, feita para desenvolvedores (F11). O botão "Save to config" dela reescreve o arquivo inteiro de configurações e perde os comentários; este menu salva só o que você muda.
 en: Full costs about 5 % of the frame rate at 2x, and up to a third on graphics inside the processor. It doesn't work with Vulkan (the picture is then Original), New Vulkan can do it.
-pt: Completa custa uns 5 % do FPS em 2x, e até um terço com vídeo integrado ao processador. Não funciona com Vulkan (a imagem fica então em Original); com Vulkan novo, sim.
+pt: Completa custa uns 5% do FPS em 2x, e até um terço com vídeo integrado ao processador. Não funciona com Vulkan (a imagem fica então em Original); com Vulkan novo, sim.
 en: Low (960x544)
 pt: Baixa (960x544)
 en: Original (1000x600)
@@ -2393,7 +2393,7 @@ pt: Os Trap Masters sempre têm o impulso Traptanium: a arma deles brilha e cres
 en: Villain time only drops on hits
 pt: Tempo do vilão só cai com golpes
 en: A villain you play from a trap no longer runs out of time by itself: its bar only goes down when it gets hit, like a health bar.
-pt: Um vilão com quem você joga, saído de uma armadilha, não perde mais tempo sozinho: a barra dele só desce quando ele é atingido, como uma barra de saúde.
+pt: Com um vilão saído de uma armadilha, o tempo não corre mais sozinho: a barra dele só desce quando ele é atingido, como uma barra de saúde.
 en: The European discs have English and German, Spanish and Italian, French and Dutch, or Swedish, Norwegian, Danish and Finnish. If you pick one your disc doesn't have, you get the disc's first language.
 pt: Os discos europeus têm inglês e alemão, espanhol e italiano, francês e holandês, ou sueco, norueguês, dinamarquês e finlandês. Se você escolher um que seu disco não tem, vem o primeiro idioma do disco.
 en: Original: about 3 to 4 seconds.
@@ -2403,7 +2403,7 @@ pt: Curta: 1,5 segundo. Trocar de figura leva mais ou menos a metade do tempo.
 en: Boom 5000 packs
 pt: Pacotes da Boom 5000
 en: With the game's title update, the Boom 5000 in the Academy sells its packs for Gearbits again, without Xbox Live. What is in a pack is drawn by this port's own rule. The parts are kept beside your save, for each save slot.
-pt: Com a atualização oficial do jogo, a Boom 5000 da Academia volta a vender seus pacotes por Gearbits, sem Xbox Live. O que vem em um pacote é sorteado pela regra desta versão. As peças ficam ao lado do seu save, separadas para cada um.
+pt: Com a atualização oficial do jogo, a Boom 5000 da Academia volta a vender seus pacotes por Gearbits, sem Xbox Live. O que vem em um pacote é sorteado pela regra desta versão. As peças ficam ao lado do seu save, e cada save tem as suas.
 en: The texts at the machine are in English or French only.
 pt: Os textos da máquina só existem em inglês ou francês.
 en: In a few spots (the duck game in Golden Arcade, for one) it drops to 30 for a moment: they only work that way.
