@@ -146,12 +146,15 @@ void TestNuzlockeByLevels() {
       CHECK(FormatRunState(s) == "open=" + open + "\ndone=" + done + "\nstarters=1\n");
     }
     // The choice and the shop have everyone too.
-    RunState choice;
-    choice.nuzlocke = true;
-    uint32_t last = uint32_t(all.size()) - 1;
-    FinishLevel(choice, game, "Level_101", story, {true, true, true}, [&last] { return last; });
-    CHECK(choice.picks == 1 && SplitList(choice.offer).size() == kOfferSize && SplitList(choice.shop).size() == kShopSize);
-    CHECK(ListHas(choice.offer, all.back()));
+    bool reached = false;
+    for (uint32_t number = 0; number < 5000 && !reached; ++number) {
+      RunState choice;
+      choice.nuzlocke = true;
+      FinishLevel(choice, game, "Level_101", story, {true, true, true}, [&number] { return number; });
+      CHECK(choice.picks == 1 && SplitList(choice.offer).size() == kOfferSize && SplitList(choice.shop).size() == kShopSize);
+      reached = ListHas(choice.offer, all.back());
+    }
+    CHECK(reached);
   }
 }
 
@@ -1485,13 +1488,23 @@ int main() {
   // The reward: one of the candidates the run doesn't have yet, by the number drawn; none left: "".
   {
     const std::vector<std::string> gemless = {"Bash", "Chop Chop", "Eruptor"};
-    CHECK(PickReward(gemless, "", 0) == "Bash");
-    CHECK(PickReward(gemless, "", 1) == "Chop Chop");
-    CHECK(PickReward(gemless, "", 5) == "Eruptor");               // 5 % 3
-    CHECK(PickReward(gemless, "chopchop", 1) == "Eruptor");       // Chop Chop is open already
+    // Fair: over many numbers each about as often. Steady: the same number brings the same one with somebody more or less in the
+    // list (a figure only one of two players has), and in any order of the list.
+    size_t bash = 0, chop = 0, eruptor = 0;
+    for (uint32_t r = 0; r < 3000; ++r) {
+      const std::string all = PickReward(gemless, "", r);
+      bash += all == "Bash", chop += all == "Chop Chop", eruptor += all == "Eruptor";
+      const std::string without = PickReward(gemless, "chopchop", r);  // Chop Chop is open already
+      CHECK(without != "Chop Chop" && (all == "Chop Chop" || without == all));
+      CHECK(PickReward({"Eruptor", "Bash", "Chop Chop"}, "", r) == all);
+    }
+    CHECK(bash + chop + eruptor == 3000 && bash > 900 && chop > 900 && eruptor > 900);
     CHECK(PickReward(gemless, "Bash;Chop Chop;Eruptor", 7).empty());
     CHECK(PickReward({}, "", 3).empty());
-    CHECK(PickReward({"Jet-Vac", "jetvac", "Pop Fizz"}, "", 1) == "Pop Fizz");  // one name, two spellings
+    // One name in two spellings has one chance, not two.
+    size_t fizz = 0;
+    for (uint32_t r = 0; r < 3000; ++r) fizz += PickReward({"Jet-Vac", "jetvac", "Pop Fizz"}, "", r) == "Pop Fizz";
+    CHECK(fizz > 1350 && fizz < 1650);
     // Every candidate comes once, whatever is drawn: three finishes open all three.
     std::string open;
     for (const uint32_t r : {2u, 2u, 2u}) open = ListAdd(open, PickReward(gemless, open, r));
@@ -1606,11 +1619,10 @@ int main() {
     CHECK(LevelKey("Giants", "Level_027") != done);
   }
 
-  // The same number skips the names already open and picks a later one.
+  // The same number skips the names already open.
   {
     const std::vector<std::string> names = {"Bash", "Chop Chop", "Eruptor"};
-    CHECK(PickReward(names, "", 1) == "Chop Chop");
-    CHECK(PickReward(names, "Bash", 1) == "Eruptor");
+    CHECK(PickReward(names, "Bash", 1) != "Bash" && !PickReward(names, "Bash", 1).empty());
     CHECK(PickReward(names, "Bash;Chop Chop", 1) == "Eruptor");
   }
 
