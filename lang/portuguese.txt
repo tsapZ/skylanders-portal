@@ -73,7 +73,7 @@ pt: Armadilha de Morto-vivo
 en: Undead Creation Crystal
 pt: Cristal de Morto-vivo
 en: Tech Trap
-pt: Armadilha de Tec.
+pt: Armadilha de Tecnologia
 en: Tech Creation Crystal
 pt: Cristal de Tecnologia
 en: Fire Trap
@@ -323,13 +323,13 @@ pt: Quantos diferentes cada jogador pode usar em uma fase
 en: Food heals nobody; a new level gives a quarter
 pt: Comida não cura; uma fase nova devolve um quarto
 en: Gone: who joined, the levels that counted, Light Shards and unlocked items, in all six games. Your saves and figures stay.
-pt: O que some: quem entrou, as fases que contaram, os Fragmentos de Luz e os itens desbloqueados, nos seis jogos. Seus jogos salvos e suas figuras ficam.
+pt: O que some: quem entrou, as fases que contaram, os Fragmentos de Luz e os itens desbloqueados, nos seis jogos. Seus saves e suas figuras ficam.
 en: Soul Gems already found in a save don't come back, so it's best to start a new save.
-pt: As Joias da Alma já encontradas em um jogo salvo não voltam, então o melhor é começar um jogo novo.
+pt: As Joias da Alma já encontradas em um save não voltam, então o melhor é começar um save novo.
 en: Soul Gems you already have don't come back.
 pt: As Joias da Alma que você já tem não voltam.
 en: You start again with it: the run you have is deleted, for all six games. Saves and figures stay.
-pt: Você recomeça com ele: a partida atual é apagada nos seis jogos. Jogos salvos e figuras ficam.
+pt: Você recomeça com ele: a partida atual é apagada nos seis jogos. Os saves e as figuras ficam.
 en: You start a new run with it.
 pt: Você começa uma nova partida com ele.
 en: Counts from the next level on.
@@ -549,17 +549,17 @@ pt: Rolar
 en: Page
 pt: Página
 en: Save
-pt: Jogo salvo
+pt: Save
 en: Close
 pt: Fechar
 en: %zu Soul Gems
 pt: %zu Joias da Alma
 en: All saves
-pt: Todos os jogos salvos
+pt: Todos os saves
 en: %s  -  %d of %zu
 pt: %s  -  %d de %zu
 en: No save yet: the Soul Gems show up once the game has one.
-pt: Ainda não há jogo salvo: as Joias da Alma aparecem quando o jogo tiver um.
+pt: Ainda sem save: as Joias da Alma aparecem quando o jogo tiver um.
 en: one of two
 pt: uma de duas
 en: This game lists no achievements.
@@ -567,7 +567,7 @@ pt: Este jogo não tem conquistas.
 en: Locked
 pt: Bloqueada
 en: Every achievement of the game, the unlocked ones first (also with F7). In most games, Y there also shows the Soul Gems in your saves.
-pt: Todas as conquistas do jogo, primeiro as desbloqueadas (também com F7). Na maioria dos jogos, Y também mostra ali as Joias da Alma dos seus jogos salvos.
+pt: Todas as conquistas do jogo, primeiro as desbloqueadas (também com F7). Na maioria dos jogos, Y também mostra ali as Joias da Alma dos seus saves.
 en: While this is on, achievements don't unlock (unless "No achievements with cheats" is off).
 pt: Enquanto estiver ativado, as conquistas não são desbloqueadas (a não ser que "Sem conquistas com trapaças" esteja desativado).
 en: No achievements with cheats
@@ -603,7 +603,7 @@ pt: O XP que seus Skylanders pegam vale esse tanto de vezes, então eles sobem d
 en: Gearbit multiplier
 pt: Multiplicador de Gearbits
 en: Gearbits you pick up count this many times. What you win, buy or get back stays as it is. The game keeps them in its save. In a Soul Gem or Nuzlocke run this stays off.
-pt: Os Gearbits que você pega valem esse tanto de vezes. O que você ganha de prêmio, compra ou recebe de volta não muda. Eles ficam no jogo salvo. Em uma partida de Joias da Alma ou Nuzlocke isto fica desativado.
+pt: Os Gearbits que você pega valem esse tanto de vezes. O que você ganha de prêmio, compra ou recebe de volta não muda. Eles ficam no save. Em uma partida de Joias da Alma ou Nuzlocke isto fica desativado.
 en: Max gold
 pt: Ouro no máximo
 en: Every Skylander you put on the portal comes with full gold (65000) and keeps it like gold it earned. Its backups (portal menu > details > Y) still have the old amount.
@@ -1403,7 +1403,7 @@ pt: Portal ou figuras
 en: Freezes or crashes
 pt: Trava ou fecha sozinho
 en: Saves
-pt: Jogos salvos
+pt: Saves
 en: Something else
 pt: Outra coisa
 en: Not sure
@@ -1471,7 +1471,7 @@ pt: Continua igual? F4, Jogo, Relatar um problema.
 en: The game can't save right now.
 pt: O jogo não consegue salvar agora.
 en: Is the drive full, or does an antivirus block the folder with your saves?
-pt: O disco está cheio ou um antivírus bloqueia a pasta com seus jogos salvos?
+pt: O disco está cheio ou um antivírus bloqueia a pasta com seus saves?
 en: Still the same after a restart? F4, Game, Report a problem.
 pt: Continua igual depois de reiniciar? F4, Jogo, Relatar um problema.
 
@@ -2295,7 +2295,7 @@ pt: Desbloquear o modo Pesadelo
 en: The hardest difficulty can be picked right away, without finishing Story Mode first.
 pt: Dá para escolher a dificuldade mais alta na hora, sem terminar o Modo História antes.
 en: Your save stays as it is: with this off, Nightmare is locked again until you unlock it.
-pt: Seu jogo salvo fica como está: ao desativar isto, o Pesadelo volta a ficar bloqueado até você o desbloquear.
+pt: Seu save fica como está: ao desativar isto, o Pesadelo volta a ficar bloqueado até você o desbloquear.
 en: Your Skylanders don't lose health when they get hit.
 pt: Seus Skylanders não perdem saúde quando são atingidos.
 en: Full costs about a fifth of the frame rate at 2x, and up to a third on graphics inside the processor. It doesn't work with Vulkan (the picture is then Original), New Vulkan can do it.
@@ -2403,7 +2403,7 @@ pt: Curta: 1,5 segundo. Trocar de figura leva mais ou menos a metade do tempo.
 en: Boom 5000 packs
 pt: Pacotes da Boom 5000
 en: With the game's title update, the Boom 5000 in the Academy sells its packs for Gearbits again, without Xbox Live. What is in a pack is drawn by this port's own rule. The parts are kept beside your save, for each save slot.
-pt: Com a atualização oficial do jogo, a Boom 5000 da Academia volta a vender seus pacotes por Gearbits, sem Xbox Live. O que vem em um pacote é sorteado pela regra desta versão. As peças ficam ao lado do seu jogo salvo, separadas para cada um.
+pt: Com a atualização oficial do jogo, a Boom 5000 da Academia volta a vender seus pacotes por Gearbits, sem Xbox Live. O que vem em um pacote é sorteado pela regra desta versão. As peças ficam ao lado do seu save, separadas para cada um.
 en: The texts at the machine are in English or French only.
 pt: Os textos da máquina só existem em inglês ou francês.
 en: In a few spots (the duck game in Golden Arcade, for one) it drops to 30 for a moment: they only work that way.

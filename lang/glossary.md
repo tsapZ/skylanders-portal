@@ -18,7 +18,7 @@ SSA (Spyro's Adventure's disc), GI (Giants' disc), IM (Imaginators' disc, all re
 | experience | XP | game | XP, esperienza (SSA; IM says PE) | XP (SSA) | PX, experiencia (SSA) | XP, experiência (GI) |
 | hat | chapeau | game | cappello (SSA) | hoofddeksel (SSA) | sombrero (SSA) | chapéu (GI) |
 | health (max health) | vie (santé max) | game | energia (IM) | gezondheid (max. gezondheid) (SSA) | salud (salud máxima) (SSA) | saúde (saúde máxima) (GI) |
-| save | sauvegarde, sauvegarder | game | salvataggio, salvare (IM) | opslagbestand, opslaan (SSA) | guardado (IM), guardar | jogo salvo (ours), salvar (GI) |
+| save | sauvegarde, sauvegarder | game | salvataggio, salvare (IM) | opslagbestand, opslaan (SSA) | guardado (IM), guardar | save (ours, what Brazilian players say), salvar (GI) |
 | controller | manette | game | controller (IM) | controller (SSA) | mando (IM) | controle (GI) |
 | player | joueur | game | giocatore (IM) | speler (SSA) | jugador (SSA) | jogador (GI) |
 | to unlock | débloquer | game | sbloccare (IM) | vrijspelen (SSA) | desbloquear (IM) | desbloquear (GI) |
@@ -77,6 +77,6 @@ Agua"); trampa, villano, ayudante and mejora don't. FPS for the frame rate. A de
 Portuguese: Brazil's, "você" as in Giants, whose disc has it (the other discs here don't). On and Off are "Sim" and "Não", as there; in a
 sentence "ativado" and "desativado", and no sentence starts with a bare Sim or Não. The one word not taken from the game: a level as a place is a
 "fase" (Giants says Nível for both), so "nível" is always a Skylander's. A name put in can be a woman's or a thing's: "%s caiu", "falta desbloquear %s",
-not "%s está bloqueado". "partida" is always a run; what the game stores is a "jogo salvo". What is real and no file is "físico" ("portal físico"),
+not "%s está bloqueado". "partida" is always a run; what the game stores is a "save". What is real and no file is "físico" ("portal físico"),
 as "real" also means royal. Skylanders, Senseis and Imaginators take the -s. Joia da Alma, Fragmento de Luz and the elements have a capital ("Armadilha de
 Água"); portal, armadilha, vilão, ajudante and melhoria don't. The hub is the "base". FPS for the frame rate. A decimal comma: "1,5 segundo". A mod is "o mod".
