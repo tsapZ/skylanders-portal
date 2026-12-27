@@ -96,7 +96,8 @@ void NoteFigureChangedElsewhere(const std::filesystem::path& file);
 void SaveFigureFilesNow();
 
 // The settings menu closed: the portal mode chosen in it takes effect now, once. At every step through its choices the
-// real portal was closed and another one started. Nothing to do when the mode is the one that runs.
+// real portal was closed and another one started. Nothing to do when the mode is the one that runs. With progress the game hasn't
+// written yet for a figure from the menu it takes effect when that is done, 2 seconds later as a rule and 10 at most.
 void ApplyPortalMode();
 // Whether this figure file's last save failed (then the next one doesn't wait for the file: the game stands meanwhile).
 bool FigureSaveFailing(const std::filesystem::path& file);

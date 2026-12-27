@@ -22,9 +22,14 @@ std::string BuildGameReport(const std::filesystem::path& work_dir,
 // are the sessions' logs, the newest first (their start and their end are enough), `note` the newest problem note or empty,
 // `program` the exe's name. A line without an answer is left out. Plain C++, for Core of Light's report too.
 std::string SessionSummary(const std::string& program, const std::vector<std::string>& logs, const std::string& note);
+// `text` with each private word (what to look for, what to put there) replaced where it stands alone, the longest first: in any
+// case, umlauts too, also ones written as two characters or in Windows' own code page. A name that is one of the games' or the
+// settings' own words stays: "%USERNAME%'s Adventure" would tell it. Plain C++.
+std::string WithoutPrivateWords(const std::string& text, const std::vector<std::pair<std::string, std::string>>& words);
 // What the private words don't cover, for the games' report and Core of Light's: the name of any user folder, also the short one
-// Windows writes ("TIMBEI~1"), the folders of every path, the names of figure files and sound devices, and a user_name from
-// the settings. Paths on the game's own disc stay. After the private words. Plain C++.
+// Windows writes ("TIMBEI~1"), the folders of every path, also the last one when it isn't one everybody has, the names of figure
+// files and sound devices, and a user_name from the settings. Paths on the game's own disc and the text behind a path stay.
+// After the private words. Plain C++.
 std::string CleanReportText(const std::string& text);
 
 // A log as SessionSummary wants it: whole when it is small, else its start and its end.

@@ -229,12 +229,96 @@ int main() {
     same("user_name = \"Lena\"\nvsync = true", "user_name = \"<own>\"\nvsync = true");
     same("start --user_name=Lena B --vsync=true", "start --user_name=<own> --vsync=true");
     same("%USERPROFILE%\\OneDrive - Beispiel GmbH\\Documents", "%USERPROFILE%\\OneDrive - <name>\\Documents");
+    // Text behind a path without quotes stays, also with a slash in it (review 2026-12-27).
+    same("Movie C:/Games/a/x.bik failed: 3/5 frames, error 1117", "Movie <path>/x.bik failed: 3/5 frames, error 1117");
+    same("Movie C:/Games/a/x.bik failed after 3/5 frames", "Movie <path>/x.bik failed after 3/5 frames");
+    same("C:/Lena/x.iso: read/write error 5", "<path>/x.iso: read/write error 5");
+    same("copied D:\\Lena\\x.iso at 30 MB/s, 1.5 GB", "copied <path>\\x.iso at 30 MB/s, 1.5 GB");
+    same("D:\\Lena\\x.iso is missing, see https://example.org/a/b", "<path>\\x.iso is missing, see https://example.org/a/b");
+    same("C:/Users/lena could not be read, error 5", "<path>/<user> could not be read, error 5");
+    same("C:/Users/Lena Beispiel could not be read (3/5)", "<path>/<user> could not be read (3/5)");
+    same("figure import: D:\\Lena\\Lena Knight.dump -> E:\\Tim\\Lena Knight.dump",
+         "figure import: <path>\\<figure>.dump -> <path>\\<figure>.dump");
+    same("skipped D:\\Lena\\Lena.sky (from Spyro's Adventure)", "skipped <path>\\<figure>.sky (from Spyro's Adventure)");
+    same("module (C:\\Lena\\a.dll) version 1/2", "module (<path>\\a.dll) version 1/2");
+    same("/media/lena/x.iso failed: 3/5", "<path>/x.iso failed: 3/5");
+    same("copied D:/Lena/x.iso from Lab/s", "copied <path>/x.iso <path>/s");
+    // Where it isn't sure that the path is over, it isn't.
+    same("D:/Lena 3/5 x.iso", "<path>/5 x.iso");
+    same("D:/My.iso files/Lena/x.iso", "<path>/My.iso <path>/x.iso");
+    same("D:/toys/Lena.bin Tim.dump", "<path>/<figure>.dump");
+    same("/media/Lena: Spiele/x.iso", "<path>/x.iso");
+    same("'D:/Hans' Toys/x.iso'", "'<path>/x.iso'");
+    same("'D:/one/a.iso' and 'E:/two/b.iso'", "'<path>/a.iso' and '<path>/b.iso'");
+    // The name of a user with an apostrophe, wherever the path ends.
+    same("C:/Users/O'Beispiel", "<path>/<user>");
+    same("'C:/Users/O'Beispiel' is there", "'<path>/<user>' is there");
+    same("C:/Users/O'Beispiel/x.iso", "<path>/x.iso");
+    same("C:/Users/Beispiel, Lena", "<path>/<user>");
+    same("/home/lena to /home/tim", "<path>/<user> to <path>/<user>");
+    // The last folder: only one that says nothing about anybody.
+    same("D:/Lena Beispiel", "<path>/<name>");
+    same("games_dir = \"D:\\\\Lena Beispiel\"", "games_dir = \"<path>\\\\<name>\"");
+    same("games_dir = \"D:\\\\Skylanders Games\"", "games_dir = \"<path>\\\\Skylanders Games\"");
+    same("games folder: D:\\Lena's Spiele (3 games)", "games folder: <path>\\<name> (3 games)");
+    same("Data folder: E:\\Lena\\Spyro's Adventure Update", "Data folder: <path>\\Spyro's Adventure Update");
+    same("saves in D:\\Lena\\Lena (2) more", "saves in <path>\\<name>");
+    same("files not found in D:\\Lena Beispiel: a and/or b", "files not found in <path>\\<name>: a and/or b");
+    same("moving D:\\Lena Beispiel to E:\\Tim Beispiel", "moving <path>\\<name> to <path>\\<name>");
+    same("D:\\Lena.Beispiel", "<path>\\<name>");
+    same("D:\\ is full, E:\\Lena not found", "<path>\\ is full, <path>\\<name> not found");
+    same("open file:///D:/Lena/x.iso, file:D:\\Lena\\y.iso", "open file:///<path>/x.iso, file:<path>\\y.iso");
+    // The player's own folder: Windows' folders stay, the player's don't.
+    same("%USERPROFILE%\\Documents\\Lena Beispiel\\x.iso", "%USERPROFILE%\\Documents\\<name>\\x.iso");
+    same("dir = \"%USERPROFILE%\\\\OneDrive\\\\Lena\"", "dir = \"%USERPROFILE%\\\\OneDrive\\\\<name>\"");
+    same("$HOME/.local/share/Lena/x.iso", "$HOME/.local/share/<name>/x.iso");
+    same("%USERPROFILE%\\OneDrive - O'Beispiel\\Lena.dump", "%USERPROFILE%\\OneDrive - <name>\\<figure>.dump");
+    same("%USERPROFILE% is 3/5 full", "%USERPROFILE% is 3/5 full");
     // What is nobody's stays: the game's own disc, web addresses, comments, ratios.
     same("path='D:\\character\\x.bld'", "path='D:\\character\\x.bld'");
     same("ResolvePath(E:\\) failed - device not found", "ResolvePath(E:\\) failed - device not found");
     same("VFS: 'D:\\a\\b.bik' -> [no device]", "VFS: 'D:\\a\\b.bik' -> [no device]");
     same("see https://example.org/a/b // note, 16/9", "see https://example.org/a/b // note, 16/9");
     same("vsync = true  # // off\n\\Device\\Harddisk0\\Partition1", "vsync = true  # // off\n\\Device\\Harddisk0\\Partition1");
+  }
+
+  // The private words: an umlaut in either case, as two characters and in Windows' code page; no word of the games' own.
+  {
+    const auto without = [](const char* text, const char* word) { return WithoutPrivateWords(text, {{word, "%USERNAME%"}}); };
+    const char* juergen = "J\xC3\xBCrgen";
+    CHECK(without("a J\xC3\xBCrgen b", juergen) == "a %USERNAME% b");
+    CHECK(without("a J\xC3\x9CRGEN b", juergen) == "a %USERNAME% b");
+    CHECK(without("a Ju\xCC\x88rgen b", juergen) == "a %USERNAME% b");
+    CHECK(without("a j\xFCrgen b", juergen) == "a %USERNAME% b");
+    CHECK(without("a j\xDCRGEN", "Ju\xCC\x88rgen") == "a %USERNAME%");
+    CHECK(without("J\xC3\xBCrgens Jurgen J\xC3\xB6rgen", juergen) == "J\xC3\xBCrgens Jurgen J\xC3\xB6rgen");
+    CHECK(without("\xD0\x9B\xD0\x95\xD0\x9D\xD0\x90", "\xD0\xBB\xD0\xB5\xD0\xBD\xD0\xB0") == "%USERNAME%");
+    CHECK(without("\xC5\x81ucja, \xC5\xBB" "aneta", "\xC5\x82ucja") == "%USERNAME%, \xC5\xBB" "aneta");
+    CHECK(without("1 \xC3\x97 2 \xC3\xB7 3", "\xC3\xB7") == "1 \xC3\x97 2 %USERNAME% 3");
+    CHECK(without("cut \xC3", juergen) == "cut \xC3");
+    CHECK(without("Spyro's Adventure, --user_data_root", "Spyro") == "Spyro's Adventure, --user_data_root");
+    CHECK(without("--user_data_root", "User") == "--user_data_root");
+    CHECK(without("Hugo's PC", "hugo") == "%USERNAME%'s PC");
+    // The folder of such a user goes all the same.
+    CHECK(CleanReportText(without("C:\\Users\\Spyro\\x.iso and C:\\Users\\Spyro", "Spyro")) == "<path>\\x.iso and <path>\\<user>");
+    // The longest one counts.
+    CHECK(WithoutPrivateWords("lena beispiel, lena", {{"Lena", "1"}, {"Lena Beispiel", "2"}}) == "2, 1");
+  }
+
+  // A log that is cut starts and ends with a whole line: the half of a name in front is one no word matches.
+  {
+    const fs::path cut = root / L"cut";
+    fs::create_directories(cut / L"logs", ec);
+    std::string log;
+    for (int i = 0; log.size() < 700 * 1024; ++i) log += "Line " + std::to_string(1000000 + i) + " of Lena Beispiel\n";
+    WriteFile(cut / L"logs" / L"new.log", log);
+    WriteFile(cut / L"logs" / L"old.log", log);
+    Age(cut / L"logs" / L"old.log", 5);
+    const std::string cut_report = BuildGameReport(cut, cut, "testgame", {{"Lena Beispiel", "<own>"}});
+    const std::string newest = PartText(cut_report, "testgame/logs/new.log"), older = PartText(cut_report, "testgame/logs/old.log");
+    CHECK(newest.size() > 300 * 1024 && newest.starts_with("Line "));
+    CHECK(older.find("of <own>\n[... left out ...]\nLine ") != std::string::npos);
+    CHECK(cut_report.find("Lena") == std::string::npos && cut_report.find("Beispiel") == std::string::npos);
   }
 
   // The summary: from the logs alone, the newest first.

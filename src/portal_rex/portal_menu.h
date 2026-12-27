@@ -115,6 +115,10 @@ void ShutdownPortalMenu();
 // menu: only the game's own rhythm writes them. A menu that holds the game lets it go for this. Any thread.
 void FinishFigureSaves(bool hurry);
 
+// Before all figures from the menu go at once while the game goes on (another portal mode): `then` on the UI thread once the
+// game has written what they gained, at once with nothing to write. `what`: whose, for the log. Any thread.
+void AfterFigureSaves(std::string what, std::function<void()> then);
+
 // A figure's picture.
 struct FigureImage {
   int width = 0;

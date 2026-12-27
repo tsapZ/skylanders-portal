@@ -39,6 +39,7 @@
 #include "portal_rex/network_figures.h"
 #include "portal_rex/shared_progress_play.h"
 #include "portal_rex/one_copy_guard.h"
+#include "portal_rex/portal_menu.h"
 #include "portal_rex/settings_menu.h"
 #include "portal_rex/settings_schema.h"
 #include "portal/hybrid/real_portal_bridge.h"
@@ -1461,9 +1462,9 @@ void FillGold(int slot, portal::FigureData& data) {
 }  // namespace
 
 // Each refusal says why in the log (the dev kit's live 'place' only said "could not place", 2026-12-05: three
-// different causes looked the same). The file's name only: players share their logs, and a full path has their name.
+// different causes looked the same). Never the file's name or path: players share their logs, and both can hold their own name.
 bool PlaceFigureFromFile(int slot, const std::filesystem::path& path, bool share) {
-  const std::string name = Utf8Path(path.filename());
+  const std::string name = portal::FigureLogName(path);
   // One at a time: between Shared progress' change of the file and the figure on its slot nobody else puts it on.
   static std::mutex placing;
   std::lock_guard placing_lock(placing);
@@ -1524,10 +1525,19 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path, bool share
 void SaveFigureFilesNow() { WorkOnFigureFiles(true); }
 
 void ApplyPortalMode() {
-  const std::string mode = REXCVAR_GET(portal_mode);
-  if (mode == g_running_mode) return;
-  SaveFigureFilesNow();  // the menu's figures go with the portal they are on
-  SwitchPortalMode(mode);
+  if (REXCVAR_GET(portal_mode) == g_running_mode) return;
+  static std::atomic<bool> waits{false};
+  if (waits.exchange(true)) return;  // chosen anew meanwhile: the one that waits takes the mode as it is then
+  // The menu's figures go with the portal they are on, so the game writes the gold and experience it still has for them first,
+  // up to 30 seconds' worth. Until then the old portal stays as it is. A toy on the real portal isn't asked for, as everywhere;
+  // what it was sent so far gets through in SwitchPortalMode.
+  AfterFigureSaves("the portal mode changes, every figure from the menu", [] {
+    waits.store(false);
+    const std::string mode = REXCVAR_GET(portal_mode);
+    if (mode == g_running_mode) return;
+    SaveFigureFilesNow();
+    SwitchPortalMode(mode);
+  });
 }
 
 void FinishRealToySaves(bool hurry) {

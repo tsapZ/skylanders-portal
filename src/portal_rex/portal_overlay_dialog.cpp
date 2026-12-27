@@ -358,8 +358,7 @@ void PortalOverlayDialog::OnDraw(ImGuiIO& io) {
     ImGui::SameLine(ImGui::GetWindowWidth() - 80);
     if (ImGui::Button("Place")) {
       if (!PlaceFigureFromFile(selected_slot_, entry.path)) {
-        // The file name only: players share their logs, and a full path holds their user name (review).
-        REXLOG_WARN("Portal overlay: could not place '{}'", Utf8Path(entry.path.filename()));
+        REXLOG_WARN("Portal overlay: could not place '{}'", portal::FigureLogName(entry.path));
       }
     }
     ImGui::PopID();

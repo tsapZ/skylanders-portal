@@ -71,6 +71,10 @@ const SkylanderInfo* ChaseTwinOfFile(const std::filesystem::path& path, uint16_t
 // plain version of a series figure, and the figure's file name says more then.
 std::string FigureDisplayName(const FigureData& data);
 
+// What a log line calls the figure in a file: its catalog name and its numbers ("Chop Chop (30/0)"). Never the file's
+// own name or the name inside a figure: both can be anything a player typed, also their own name, and logs are shared.
+std::string FigureLogName(const std::filesystem::path& path);
+
 struct FigureCatalogEntry {
   std::string name;          // filename, without extension
   std::string display_name;  // resolved Skylander name if recognized, else same as `name`

@@ -233,6 +233,10 @@ std::vector<GemContent> GemContents(uint64_t& generation, uint32_t& seed);
 // unless the find came from the save; in a Nuzlocke run only with run_nuzlocke_gems, always its own, and nobody who fell).
 // Writes the run file.
 std::string SoulGemFound(std::string_view skylander, bool from_save = false);
+// Whether what SoulGemFound, LevelFinished or StarsSaved were told last couldn't be counted, as the run file is there but can't be
+// read right now (another program holds it). Nothing has changed then: tell it again later (portal/late_news.h), a gem with
+// `from_save`, since the player may be in a hub by then. UI thread.
+bool Untold();
 // The gem SoulGemFound had last lies in a level finished before and counts at its next end (run_gem_finish). UI thread.
 bool GemWaits();
 
