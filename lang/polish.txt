@@ -821,7 +821,7 @@ pl: Który pad steruje którym graczem (też jego kombinacją przycisków, na kl
 en: Swap wheel
 pl: Koło wymiany
 en: Hold the button and a wheel with eight Skylanders comes up: point at one with the right stick and let go, and it takes the place of yours. The others play on. Pinned Skylanders (R3 under Recent in the portal menu) keep their place, the rest are the ones you played last.
-pl: Przytrzymaj przycisk, a pojawi się koło z ośmioma Skylanderami: wskaż jednego prawą gałką i puść, a zajmie miejsce twojego. Pozostali grają dalej. Przypięci Skylanderzy (R3 na karcie Ostatnie w menu portalu) mają stałe miejsce, reszta to ostatnio używani.
+pl: Przytrzymaj przycisk, a pojawi się koło z ośmioma Skylanderami: wskaż jednego prawą gałką i puść, a zajmie miejsce twojego. Pozostali grają dalej. Przypięci Skylanderzy (R3 w zakładce Ostatnie w menu portalu) mają stałe miejsce, reszta to ostatnio używani.
 en: Left and right on the D-pad turn the page. The rows below say which pages there are, and one without anything on it doesn't show up.
 pl: Lewo i prawo na krzyżaku zmieniają stronę. Wiersze poniżej mówią, jakie strony są, a pusta strona się nie pokazuje.
 en: The game no longer sees the button you choose here.
@@ -877,7 +877,7 @@ pl: Po wymianie
 en: Preview shows
 pl: W podglądzie
 en: The ones you played last, or the ones you pinned yourself: R3 under Recent in the portal menu.
-pl: Ci, którymi grasz ostatnio, albo ci, których przypniesz: R3 na karcie Ostatnie w menu portalu.
+pl: Ci, którymi grasz ostatnio, albo ci, których przypniesz: R3 w zakładce Ostatnie w menu portalu.
 en: Recently played
 pl: Ostatnio używani
 en: Pinned
@@ -2101,7 +2101,7 @@ pl: Wył.: karta pokazuje jedną wersję i ta od razu trafia na portal. Y (P alb
 en: Figures from later games
 pl: Figurki z późniejszych gier
 en: Also shows the tabs of later games, with figures of the Skylanders this game knows.
-pl: Pokazuje też karty późniejszych gier, z figurkami Skylanderów, których ta gra zna.
+pl: Pokazuje też zakładki późniejszych gier, z figurkami Skylanderów, których ta gra zna.
 en: The game plays them as its own.
 pl: Gra traktuje ich jak swoich.
 en: Off: a Skylander's card has the versions up to this game, and a later one only if you have a figure file for it.
