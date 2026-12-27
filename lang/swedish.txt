@@ -1123,7 +1123,7 @@ sv: Återställ
 en: Restore this backup?
 sv: Återställa den här kopian?
 en: The figure gets back what it held then. What it holds now is backed up first, so this can be undone.
-sv: Figuren får tillbaka det den hade då. Det den har nu kopieras först, så du kan ångra dig.
+sv: Figuren får tillbaka det den hade då. Det den har nu kopieras först, så det går att ångra.
 en: Yes
 sv: Ja
 en: No
@@ -2055,7 +2055,7 @@ sv: Bara riktig portal: ingen meny.
 en: None: no portal at all.
 sv: Ingen: ingen portal alls.
 en: Automatic keeps a copy of each real figure in Documents\\Skylanders\\Figures\\real before the game writes to it. Real portal only makes no copies.
-sv: Automatiskt sparar en kopia av varje riktig figur i Documents\\Skylanders\\Figures\\real innan spelet skriver till den. Bara riktig portal gör inga kopior.
+sv: Automatiskt sparar en kopia av varje riktig figur i Dokument\\Skylanders\\Figures\\real innan spelet skriver till den. Bara riktig portal gör inga kopior.
 en: Changes when you close this menu: your Skylanders come off the portal for a moment.
 sv: Ändras när du stänger menyn: dina Skylanders försvinner från portalen ett ögonblick.
 en: Automatic (menu + real portal)
@@ -2065,7 +2065,7 @@ sv: Virtuell (bara meny)
 en: Real portal only
 sv: Bara riktig portal
 en: Open menu automatically
-sv: Meny öppnas av sig själv
+sv: Öppna menyn automatiskt
 en: When the game asks for a Skylander, the portal menu comes up for that player.
 sv: När spelet frågar efter en Skylander öppnas portalmenyn för den spelaren.
 en: Menu takes Skylander off
@@ -2089,7 +2089,7 @@ sv: Portalens rörliga ljus i portalmenyn.
 en: Off: it stands still. The menu costs next to no speed either way.
 sv: Av: det står stilla. Menyn påverkar knappt farten i vilket fall.
 en: The portal menu lists only the figures you have a figure file for, in Documents\\Skylanders\\Figures (for example copies of your own toys).
-sv: Portalmenyn visar bara de figurer du har en figurfil för, i Documents\\Skylanders\\Figures (till exempel kopior av dina egna leksaker).
+sv: Portalmenyn visar bara de figurer du har en figurfil för, i Dokument\\Skylanders\\Figures (till exempel kopior av dina egna leksaker).
 en: Off: every Skylander of the game.
 sv: Av: alla Skylanders i spelet.
 en: For a Skylander with several versions (Series 2, LightCore and so on).
