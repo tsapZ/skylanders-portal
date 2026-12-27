@@ -498,8 +498,7 @@ bool RowIdle(PageRow row, const PageState& state) {
 }
 
 std::string RulesText(const ModeValues& values, bool german) {
-  const Offers offers{On(values, "run_gem_random"), On(values, "run_seller"), On(values, "run_no_healing"),
-                      false};  // the stars' rules: not told before every game has them
+  const Offers offers{On(values, "run_gem_random"), On(values, "run_seller"), On(values, "run_no_healing"), true};
   std::string out;
   for (const PageRow group : {PageRow::kNewSkylanders, PageRow::kShardsAndShop, PageRow::kLockedAtFirst, PageRow::kWhenOneFalls,
                               PageRow::kExtraRules}) {

@@ -65,7 +65,7 @@ REXCVAR_DEFINE_BOOL(run_versions_apart, false, "Portal",
                     "all of them are gone with the one that fell. Counts from the next one that falls");
 REXCVAR_DEFINE_BOOL(run_shop_missed, true, "Portal",
                     "Soul Gem run: the shop offers the Soul Gems of finished levels that weren't found before anything else");
-REXCVAR_DEFINE_BOOL(run_stars_offered, false, "Portal", "The rules with a level's stars are on the page Game mode")
+REXCVAR_DEFINE_BOOL(run_stars_offered, true, "Portal", "The rules with a level's stars are on the page Game mode")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 REXCVAR_DEFINE_BOOL(run_star_shards, true, "Portal",
                     "Soul Gem run and Nuzlocke run with the shop: each new star of a level brings 10 Light Shards, all of a "
