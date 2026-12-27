@@ -43,6 +43,20 @@ struct FigureWish {
 
 inline constexpr std::chrono::seconds kWishTime{60};
 
+// Where the wish of a player stands who is in the game already: above their own health bar, on a screen 1080 high (the units
+// below). Read from pictures of all six games with two players and of Spyro's Adventure with four, 2026-12-28: the middle of
+// player 2's bar is 1508 to 1644 from the left of 1920, and no player's picture reaches above 736 (Imaginators). Four stand in
+// one row, player 1, 3, 4 and 2, the two inner ones 735 from their side.
+inline constexpr float kWishAboveBar = 724;      // the notice's lower edge
+inline constexpr float kWishAboveSwapRow = 700;  // the same with the three small Skylanders there (portal_swap_row)
+inline constexpr float kWishBesideBar = 400;     // its greatest width: two neighbours of the row don't touch
+struct WishSide {
+  bool left = false;
+  float in = 0;  // the notice's middle, from that side
+};
+// `player`: the number shown minus one. Player 1 has the toys and doesn't ask, but has a place all the same.
+inline WishSide WishSideOf(uint32_t player) { return {player % 2 == 0, player < 2 ? 340.0f : 750.0f}; }
+
 class FigureWishes {
  public:
   using TimePoint = std::chrono::steady_clock::time_point;

@@ -25,7 +25,11 @@ struct WishLook {
 float WishBarsTop();
 float WishBarsHeight(size_t count);
 
-// One bar per wish below each other, in the middle of a window `width` wide.
+// One bar per wish below each other, in the middle of a window `width` wide: of players who aren't in the game yet.
 void DrawWishBars(ImDrawList* dl, float width, const std::vector<WishLook>& wishes);
+
+// The same smaller, for a player in the game: above their health bar, `at` the middle of its lower edge. In lines, at most
+// kWishBesideBar wide (portal/figure_wish.h).
+void DrawWishAtBar(ImDrawList* dl, ImVec2 at, const WishLook& wish);
 
 }  // namespace skylanders::menu_draw

@@ -134,6 +134,15 @@ int main() {
       if (sky.category == "Creation Crystals") CHECK(WishedToyOf(sky, 5).character.empty());
     }
   }
+  {  // Above the bars, each at its own side: the widest notices of a row of four beside each other, all on the screen.
+    const auto middle = [](uint32_t player) {
+      const WishSide side = WishSideOf(player);
+      return side.left ? side.in : 1920 - side.in;
+    };
+    CHECK(middle(0) >= kWishBesideBar / 2 && middle(1) <= 1920 - kWishBesideBar / 2);
+    CHECK(middle(2) - middle(0) >= kWishBesideBar && middle(3) - middle(2) >= kWishBesideBar);
+    CHECK(middle(1) - middle(3) >= kWishBesideBar && kWishAboveSwapRow < kWishAboveBar);
+  }
   // The backups of toys that stood on the portal, not the files next to them.
   CHECK(IsRealToyFile("C:/figs/real/Bash 1234.dump", "C:/figs"));
   CHECK(IsRealToyFile("C:/figs/./real/Bash 1234.dump", "C:/figs/"));
