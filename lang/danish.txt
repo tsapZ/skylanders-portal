@@ -297,7 +297,7 @@ da: Du vælger, hvem der kommer med, eller tager lysskår
 en: You choose who joins
 da: Du vælger, hvem der kommer med
 en: From your next run on, you have your first one
-da: Fra din næste runde, du har allerede din første
+da: Fra næste runde: du har allerede din første
 en: At the start, three others to choose from
 da: I starten er der tre andre at vælge imellem
 en: New levels bring Light Shards to buy Skylanders
@@ -379,7 +379,7 @@ da: %s åbner efter din næste nye bane.
 en: %s opens after %s more new levels.
 da: %s åbner efter %s nye baner mere.
 en: %s is still locked: one of the Soul Gems brings this Skylander.
-da: %s er stadig låst: en af sjælejuvelerne giver den Skylander.
+da: %s er stadig låst: en af sjælejuvelerne giver denne Skylander.
 en: Or look in the shop.
 da: Eller kig i butikken.
 en: buy the Soul Gem in the Academy
@@ -485,7 +485,7 @@ da: Vælg din første Skylander i portalmenuen, og sæt den så på portalen.
 en: Nobody in your run can play here. Go on in a later game or start a new run.
 da: Ingen i din runde kan spille her. Fortsæt i et senere spil, eller start en ny runde.
 en: All out of health? Start the level again.
-da: Har ingen mere livsenergi? Start banen forfra.
+da: Er alle løbet tør for livsenergi? Start banen forfra.
 en: %s fell and stays: second chance used. Rest until this level starts again or the next one.
 da: %s faldt, men bliver: den ekstra chance er brugt. Den hviler, til banen starter forfra eller den næste begynder.
 en: %s fell and is out in this game.
@@ -523,7 +523,7 @@ da: Portal
 en: Portal menu
 da: Portalmenu
 en: Swapping
-da: Bytte
+da: Figurskift
 en: Buttons
 da: Knapper
 en: Keyboard and mouse
@@ -605,9 +605,9 @@ da: Flere Gearbits
 en: Gearbits you pick up count this many times. What you win, buy or get back stays as it is. The game keeps them in its save. In a Soul Gem or Nuzlocke run this stays off.
 da: Gearbits, du samler op, tæller så mange gange. Dem, du vinder, køber eller får tilbage, ændres ikke. De ligger i dit gemte spil. I en sjælejuvelrunde eller Nuzlocke er det her altid slået fra.
 en: Max gold
-da: Fuldt med guld
+da: Maks. guld
 en: Every Skylander you put on the portal comes with full gold (65000) and keeps it like gold it earned. Its backups (portal menu > details > Y) still have the old amount.
-da: Hver Skylander, du sætter på portalen, har fuldt med guld (65000) og beholder det, som om den selv havde tjent det. Sikkerhedskopierne (portalmenuen > Detaljer > Y) har stadig det gamle beløb.
+da: Hver Skylander, du sætter på portalen, har maks. guld (65000) og beholder det, som om den selv havde tjent det. Sikkerhedskopierne (portalmenuen > Detaljer > Y) har stadig det gamle beløb.
 
 [button_prompts.cpp]
 en: Button icons
@@ -749,9 +749,9 @@ da: Start eller A
 
 [photo_mode.cpp]
 en: The photo mode works in a level or the hub, not in dialogues or menus
-da: Fototilstand virker på en bane eller i hubben, ikke i dialoger eller menuer
+da: Fototilstanden virker på en bane eller i hubben, ikke i dialoger eller menuer
 en: The photo mode doesn't work here
-da: Fototilstand virker ikke her
+da: Fototilstanden virker ikke her
 en: Zoom
 da: Zoom
 en: Move
@@ -781,7 +781,7 @@ da: Tilbage
 en: One moment, the last pictures are still being saved
 da: Et øjeblik, de sidste billeder bliver stadig gemt
 en: The photo mode doesn't work while you play together online
-da: Fototilstand virker ikke, mens I spiller sammen online
+da: Fototilstanden virker ikke, mens I spiller sammen online
 en: Photo mode
 da: Fototilstand
 en: The game stands still for everyone and the camera flies freely, for a picture or just to look around. F1 on the keyboard opens it too. The pictures are in your Pictures folder, under Skylanders.
@@ -873,9 +873,9 @@ da: Byttevisning
 en: Three Skylanders you can swap to, small above your health bar.
 da: Tre Skylanders, du kan bytte til, vist småt over din livsbjælke.
 en: After a swap
-da: Efter et bytte
+da: Efter et skift
 en: Preview shows
-da: Visningen har
+da: I visningen
 en: The ones you played last, or the ones you pinned yourself: R3 under Recent in the portal menu.
 da: Dem, du spillede sidst, eller dem, du selv har fastgjort: R3 under Seneste i portalmenuen.
 en: Recently played
@@ -1139,7 +1139,7 @@ da: Kopien kunne ikke gendannes.
 en: No progress saved
 da: Ingen fremskridt gemt
 en: Quick swap: %s
-da: Hurtigt bytte: %s
+da: Hurtigt skift: %s
 en: No other Skylander played yet
 da: Ingen anden Skylander spillet endnu
 en: Senseis, creation crystals and Imaginators' other toys are protected, so the menu can't make them. They show up here once there's a file of the real toy in the figures folder, for example read from a real portal (Portal on "Automatic").
@@ -1223,7 +1223,7 @@ da: Spiller %u vil gerne have %s
 en: Another player already asks for %s
 da: En anden spiller beder allerede om %s
 en: No Skylander has been on the real portal yet. Put each one on once, then it shows here.
-da: Ingen Skylander har stået på den ægte portal endnu. Sæt hver af dem på én gang, så vises de her.
+da: Ingen Skylander har stået på den ægte portal endnu. Sæt hver af dem på en enkelt gang, så vises de her.
 en: %s has never been on the real portal
 da: %s har aldrig stået på den ægte portal
 en: The game mode couldn't be saved.
@@ -1251,7 +1251,7 @@ da: Brug disse fremskridt til alle versioner
 en: Use this progress for all?
 da: Brug dem til alle versioner?
 en: Every version of this Skylander gets exactly this level, gold and upgrades the next time you put it on, even if it has more now. Each is backed up first. Versions restored from a backup keep theirs.
-da: Alle versioner af denne Skylander får præcis dette niveau, guld og disse opgraderinger, næste gang du sætter dem på, også hvis de har mere nu. Hver af dem kopieres først. Versioner, der er gendannet fra en kopi, beholder deres egne.
+da: Alle versioner af denne Skylander får præcis dette niveau, dette guld og disse opgraderinger, næste gang du sætter dem på, også hvis de har mere nu. Hver af dem kopieres først. Versioner, der er gendannet fra en kopi, beholder deres egne.
 en: All versions get this figure's progress, from the next time you put them on.
 da: Alle versioner får denne figurs fremskridt, fra næste gang du sætter dem på.
 en: Next version
@@ -1713,7 +1713,7 @@ da: Menusprog
 en: Only for the menus this version adds, like this one: the language of the game itself comes from its disc.
 da: Kun til de menuer, som denne version tilføjer, ligesom denne her: selve spillets sprog kommer fra disken.
 en: Automatic: the language of the game, or that of Windows if your disc doesn't have it.
-da: Automatisk: spillets sprog, eller det fra Windows, hvis din disk ikke har det.
+da: Automatisk: spillets sprog, eller sproget i Windows, hvis din disk ikke har det.
 en: Monitor
 da: Skærm
 en: Which screen the game opens on, from the next start.
@@ -1731,7 +1731,7 @@ da: To måder, spillet kan bruge dit grafikkort på. Hvis alt er godt, så lad d
 en: Vulkan: tested the most.
 da: Vulkan: testet mest.
 en: New Vulkan (experimental, was called Native Vulkan): faster on weak graphics cards and handhelds. Some effects may look wrong.
-da: Ny Vulkan (eksperimentel, hed før Native Vulkan): hurtigere på svage grafikkort og håndholdte. Nogle effekter kan se forkerte ud.
+da: Ny Vulkan (eksperimentel, hed før Native Vulkan): hurtigere på svage grafikkort og håndholdte enheder. Nogle effekter kan se forkerte ud.
 
 [shared_progress_play.cpp]
 en: Shared progress
@@ -2097,7 +2097,7 @@ da: Til en Skylander med flere versioner (Series 2, LightCore og så videre).
 en: On: the portal menu asks which one goes on.
 da: Til: portalmenuen spørger, hvilken der skal på.
 en: Off: the card shows one version, and that one goes on at once. Y (P or a right click) changes it to the next one, and the card keeps it. Before that it is the highest series you have a figure file for.
-da: Fra: kortet viser én version, og den kommer på med det samme. Y (P eller et højreklik) skifter til den næste, og kortet husker den. Før det er det den højeste serie, du har en figurfil til.
+da: Fra: kortet viser én version, og den kommer på med det samme. Y (P eller et højreklik) skifter til den næste, og kortet husker den. Indtil da er det den højeste serie, du har en figurfil til.
 en: Figures from later games
 da: Figurer fra senere spil
 en: Also shows the tabs of later games, with figures of the Skylanders this game knows.
@@ -2131,7 +2131,7 @@ da: Back+Y
 en: Back+B
 da: Back+B
 en: Quick swap
-da: Hurtigt bytte
+da: Hurtigt skift
 en: Puts the Skylander you played before back on the portal without opening the portal menu; press it again to swap back (keyboard: F2).
 da: Sætter den Skylander, du spillede før, tilbage på portalen uden at åbne portalmenuen; tryk igen for at bytte tilbage (tastatur: F2).
 en: Back+X
@@ -2153,7 +2153,7 @@ da: Back+L3
 en: Settings menu
 da: Indstillingsmenu
 en: Opens this menu (keyboard: F4). With Back+X, Quick swap has no button.
-da: Åbner denne menu (tastatur: F4). Med Back+X har Hurtigt bytte ingen knap.
+da: Åbner denne menu (tastatur: F4). Med Back+X har Hurtigt skift ingen knap.
 en: Back+RB
 da: Back+RB
 en: Play with keyboard and mouse as a controller. The left mouse button is X, the right one Y (the attacks).

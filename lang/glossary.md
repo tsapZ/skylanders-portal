@@ -108,7 +108,7 @@ Skylander's. Names put in can be a woman's or a thing's: "%s faldt", "%s er stad
 clause ("når du ...", "der ...", "hvis ..."). A save is a "gemt spil", so what needs a short word says "Intet gemt endnu". The disc is a "disk", the drive a
 "drev". The two halves of a Swapper are "overdel" and "underdel". To delete is "slette", a cutscene a "mellemsekvens" (SC), a stick a "pind", LT an "aftrækker",
 LB a "skulderknap", the D-pad the "retningsknapper", the hub the "hubben", the frame rate the "billedhastighed", the menu Options "Valgmuligheder" (Settings is
-"Indstillinger"). The PC is "pc'en" in lower case. A space before % ("12 %") and a decimal comma: "1,5 sekunder". A mod is "modden, mods".
+"Indstillinger"). The PC is "pc'en" in lower case. A space before % ("12 %") and a decimal comma: "1,5 sekunder". A mod is "modden, mods". A swap is a "skift" ("bytte" alone is also booty), to swap "bytte".
 
 Norwegian: Bokmål, "du", "dere" only where both players of Play together are meant. On and Off are "På" and "Av"; "Av" is also "of", so in a sentence it is
 "slått av", and a line about the default says "Anbefales: Av.". As on the discs "skylander" is a common noun with a small letter: "skylanderen, skylandere,
