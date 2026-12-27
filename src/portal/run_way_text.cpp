@@ -70,7 +70,7 @@ std::string PacksInfo(const PageState& state, bool german) {
     return german ? "Hier gibt es keine, in den anderen Spielen schon" : "This game has none, the other five do";
   }
   switch (PacksBy(state.values)) {
-    case logic::PackWay::kShop: return german ? "Eins ist im Shop, bis du alle hast" : "The shop has one until you have them all";
+    case logic::PackWay::kShop: return german ? "Eins ist im Shop, nach der Story sind alle offen" : "The shop has one, after the story all are open";
     case logic::PackWay::kLevels:
       return german ? "Jedes dritte neue Level \xC3\xB6" "ffnet das n\xC3\xA4" "chste" : "Every third new level opens the next one";
     case logic::PackWay::kStory:
@@ -570,7 +570,7 @@ std::string ShopClosedText(uint32_t levels, bool german) {
 std::string LevelShardsText(uint32_t brought, uint32_t now, bool shop_open, bool german) {
   std::string out = With({"Level finished: %s for you, now you have %s.", "Level geschafft: %s f\xC3\xBCr dich, jetzt hast du %s."}, german,
               {ShardsWord(brought, german), std::to_string(now)});
-  if (shop_open) out += german ? " Der Shop hat jetzt offen." : " The shop is open now.";
+  if (shop_open) out += " " + std::string(kShopOpenNow.In(german));
   return out;
 }
 
@@ -589,7 +589,8 @@ std::string NewStarsText(uint32_t stars, uint32_t brought, uint32_t now, const s
 
 std::string PackLockedText(const std::string& name, logic::PackWay way, uint32_t levels, bool german) {
   if (way == logic::PackWay::kShop) {
-    return With({"%s is still locked: buy it in the shop.", "%s ist noch gesperrt: Kauf es im Shop."}, german, {name});
+    return With({"%s is still locked: buy it in the shop or finish the story.",
+                 "%s ist noch gesperrt: Kauf es im Shop oder schaff die Story."}, german, {name});
   }
   if (way == logic::PackWay::kStory) {
     return With({"%s opens once the story is finished.", "%s \xC3\xB6" "ffnet, wenn die Story geschafft ist."}, german, {name});

@@ -12427,19 +12427,20 @@ void LevelFinished(std::string_view level, uint32_t stars, uint32_t all_stars) {
     const std::vector<std::string> freed = run::LevelFinished(level, stars, all_stars, German());
     // A choice waits (this level's, or one put off): said again after every level.
     const bool choose = !run::CurrentChoices().offer.empty();
+    const uint32_t brought = run::LevelCoins();
+    // The shop came with this level and goes with the next one: said behind every message.
+    const bool opened = brought > 0 && REXCVAR_GET(run_shop_every) > 1 && run::ShopOpen();
+    const std::string shop = opened ? std::string("\n") + run_way_text::kShopOpenNow.In(German()) : std::string();
     if (freed.empty()) {
-      if (choose) ShowToast(T(Text::kRunChooseSoon), 5.0f, true);
+      if (choose) ShowToast(T(Text::kRunChooseSoon) + shop, 5.0f, true);
       else if (run::OnlyGemsBring()) ShowToast(T(Text::kRunOnlyGems), 5.0f, true);
-      else if (const uint32_t brought = run::LevelCoins()) {
-        const bool opened = REXCVAR_GET(run_shop_every) > 1 && run::ShopOpen();
-        ShowToast(run_way_text::LevelShardsText(brought, run::CurrentChoices().coins, opened, German()), 5.0f, true);
-      }
+      else if (brought) ShowToast(run_way_text::LevelShardsText(brought, run::CurrentChoices().coins, opened, German()), 5.0f, true);
       return;
     }
     const std::string names = run_way_text::NameList(freed, German());
     char line[512];
     std::snprintf(line, sizeof(line), T(Text::kLevelFreed), names.c_str());
-    ShowToast(choose ? std::string(line) + "\n" + T(Text::kRunChooseSoon) : std::string(line), 5.0f, true);
+    ShowToast((choose ? std::string(line) + "\n" + T(Text::kRunChooseSoon) : std::string(line)) + shop, 5.0f, true);
   });
 }
 

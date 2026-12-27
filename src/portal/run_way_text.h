@@ -179,6 +179,7 @@ std::string ShardsText(uint32_t shards, bool german);
 // "75 Light Shards"
 std::string ShardsWord(uint32_t shards, bool german);
 inline constexpr Line kNobodyChosen{"Nobody joins this time.", "Diesmal kommt niemand dazu."};
+inline constexpr Line kShopOpenNow{"The shop is open now.", "Der Shop hat jetzt offen."};
 inline constexpr Line kTooFewShards{"Not enough Light Shards.", "Zu wenig Lichtsplitter."};
 inline constexpr Line kShopBeforeFirst{"The shop opens after your first finished level.",
                                        "Der Shop \xC3\xB6" "ffnet nach deinem ersten geschafften Level."};

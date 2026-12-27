@@ -744,7 +744,8 @@ Standing CurrentStanding() {
     for (std::string& life : logic::FallenVersions(state, ThisGame())) out.fallen.push_back(std::move(life));
   }
   out.levels = logic::SplitList(state.done).size();
-  out.lost = logic::RunLost(state, REXCVAR_GET(run_shop) && logic::ShopOpensIn(state, REXCVAR_GET(run_shop_every)) == 0);
+  out.lost = logic::RunLost(state, REXCVAR_GET(run_shop) &&
+                                       logic::ShopOpensIn(state, REXCVAR_GET(run_shop_every), ThisGame(), g_story) == 0);
   out.lost_here = out.lost && !logic::WholeOf(state, ThisGame()).open.empty();
   out.begun = logic::RunBegun(state);
   out.gems = state.gems;
@@ -1093,6 +1094,19 @@ std::vector<std::string> LevelFinished(std::string_view level, uint32_t stars, u
   return freed;
 }
 
+namespace {
+
+std::vector<std::string> MissedForShop(const logic::RunState& state, const std::string& game) {
+  return REXCVAR_GET(run_shop_missed) ? logic::MissedGems(state, game, GemsAreRandom()) : std::vector<std::string>();
+}
+
+// 0: the shop is there (run_shop_every).
+uint32_t ShopIn(const logic::RunState& state) {
+  return logic::ShopOpensIn(state, REXCVAR_GET(run_shop_every), ThisGame(), g_story);
+}
+
+}  // namespace
+
 Choices CurrentChoices() {
   Choices out;
   if (!Active()) return out;
@@ -1106,17 +1120,18 @@ Choices CurrentChoices() {
     logic::RefreshOffer(state, game, Draw());
     if (state.offer != before) Write(state);
   }
-  // The shop's pack too.
+  // The shop's stock too (the seller's: SellerWares).
   if (!game.empty() && g_file.readable) {
     const std::string before = state.shop;
-    logic::RefreshPacks(state, game, PackRule(), Draw());
+    logic::RefreshPacks(state, game, logic::PackWayNow(state, game, PackRule(), g_story), Draw());
+    if (REXCVAR_GET(run_shop) && !REXCVAR_GET(run_seller)) logic::RefreshShop(state, game, Draw(), MissedForShop(state, game));
     if (state.shop != before) Write(state);
   }
   out.offer = logic::SplitList(state.offer);
   out.waiting = state.picks;
   out.coins = state.coins;
   if (REXCVAR_GET(run_shop)) {
-    out.shop_in = logic::ShopOpensIn(state, REXCVAR_GET(run_shop_every));
+    out.shop_in = ShopIn(state);
     if (out.shop_in == 0) out.shop = logic::SplitList(state.shop);
   }
   return out;
@@ -1138,7 +1153,7 @@ bool DeclineOffer() {
 bool ShopOpen() {
   if (!Active() || !REXCVAR_GET(run_shop)) return false;
   std::lock_guard lock(g_mutex);
-  return logic::ShopOpensIn(State(), REXCVAR_GET(run_shop_every)) == 0;
+  return ShopIn(State()) == 0;
 }
 
 bool Buy(std::string_view skylander) {
@@ -1155,9 +1170,8 @@ std::vector<SellerWare> SellerWares() {
   // Dealt in another game, or a ware came free some other way: made to fit and kept, as the offer in CurrentChoices.
   if (!game.empty() && g_file.readable) {
     const std::string before = state.shop;
-    logic::RefreshPacks(state, game, PackRule(), Draw());
-    logic::RefreshWares(state, game, Draw(),
-                        REXCVAR_GET(run_shop_missed) ? logic::MissedGems(state, game, GemsAreRandom()) : std::vector<std::string>());
+    logic::RefreshPacks(state, game, logic::PackWayNow(state, game, PackRule(), g_story), Draw());
+    logic::RefreshWares(state, game, Draw(), MissedForShop(state, game));
     if (state.shop != before) Write(state);
   }
   for (std::string& name : logic::SplitList(state.shop)) {

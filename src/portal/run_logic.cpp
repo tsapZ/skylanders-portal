@@ -971,8 +971,12 @@ bool RunLost(const RunState& state, bool shop) {
          std::all_of(stock.begin(), stock.end(), [&](const std::string& n) { return IsPack(n) || ListHas(state.fallen, n); });
 }
 
-uint32_t ShopOpensIn(const RunState& state, int every) {
-  if (every <= 1) return 0;
+namespace {
+size_t LevelsLeft(const RunState& state, std::string_view game, const std::vector<std::string>& story);  // below
+}  // namespace
+
+uint32_t ShopOpensIn(const RunState& state, int every, std::string_view game, const std::vector<std::string>& story) {
+  if (every <= 1 || (!story.empty() && LevelsLeft(state, game, story) == 0)) return 0;
   const uint32_t step = uint32_t(std::min(every, kMostShopEvery));
   const uint32_t levels = uint32_t(SplitList(state.done).size());
   return levels > 0 && levels % step == 0 ? 0 : step - levels % step;
@@ -1221,6 +1225,33 @@ std::string DealChoice(const RunState& state, std::string_view game, std::string
   for (const std::string& name : SplitList(keep)) kept = ListAdd(kept, name);
   for (std::string& name : GemHolders(game)) candidates.push_back(std::move(name));
   return Deal(candidates, taken, kept, count, random);
+}
+
+// `count` for the shop without a seller: of `keep` those who still fit (in `game`, not in the run by now), then the missed gems,
+// then as ever.
+std::string PlainStock(const RunState& state, std::string_view game, std::string_view keep, size_t count,
+                       const std::vector<std::string>& missed, const Random& random) {
+  std::vector<std::string> known = Candidates(state, game);
+  for (std::string& name : GemHolders(game)) known.push_back(std::move(name));
+  known.insert(known.end(), missed.begin(), missed.end());
+  RunState rest = state;  // with the ones dealt here, so nobody comes twice
+  std::string stock;
+  const auto add = [&](const std::string& name) {
+    stock = ListAdd(stock, name);
+    rest.open = ListAdd(rest.open, name);
+  };
+  const auto left = [&] { return count - std::min(count, SplitList(stock).size()); };
+  for (const std::string& name : SplitList(keep)) {
+    const bool here = std::any_of(known.begin(), known.end(), [&](const std::string& k) { return NameKey(k) == NameKey(name); });
+    if (left() > 0 && here && !ListHas(Taken(rest), name)) add(name);
+  }
+  if (left() > 0) {
+    for (const std::string& name : SplitList(Deal(missed, Taken(rest), {}, left(), random))) add(name);
+  }
+  if (left() > 0) {
+    for (const std::string& name : SplitList(DealChoice(rest, game, {}, left(), random))) add(name);
+  }
+  return stock;
 }
 
 }  // namespace
@@ -1559,18 +1590,21 @@ uint32_t PackOpensIn(const RunState& state, std::string_view game, std::string_v
   return levels >= needs ? 0 : needs - levels;
 }
 
+PackWay PackWayNow(const RunState& state, std::string_view game, PackWay way, const std::vector<std::string>& story) {
+  return !story.empty() && LevelsLeft(state, game, story) == 0 ? PackWay::kOpen : way;
+}
+
 bool PackLocked(const RunState& state, std::string_view game, std::string_view pack, PackWay way,
                 const std::vector<std::string>& story) {
   const auto packs = PacksOf(game);
   // A bought one stays the player's, whatever the way becomes.
   if (std::find(packs.begin(), packs.end(), pack) == packs.end() || ListHas(state.bought, pack)) return false;
-  switch (way) {
+  switch (PackWayNow(state, game, way, story)) {
     case PackWay::kOpen: return false;
     case PackWay::kShop: return true;
-    // A short story brings the last ones with its end.
-    case PackWay::kLevels: return PackOpensIn(state, game, pack) > 0 && (story.empty() || LevelsLeft(state, game, story) > 0);
+    case PackWay::kLevels: return PackOpensIn(state, game, pack) > 0;
     // A game that doesn't tell its levels: nobody would know when.
-    case PackWay::kStory: return LevelsLeft(state, game, story) > 0;
+    case PackWay::kStory: return !story.empty();
   }
   return false;
 }
@@ -1638,18 +1672,10 @@ std::vector<std::string> FinishLevel(RunState& state, std::string_view game, std
     if (rules.seller) {
       DealWares(state, game, random, missed);
     } else {
-      // The missed gems first, then as ever.
-      const std::string first = Deal(missed, Taken(state), {}, kShopSize, random);
-      state.shop = first;
-      const size_t left = kShopSize - SplitList(first).size();
-      if (left > 0) {
-        RunState rest = state;
-        for (const std::string& name : SplitList(first)) rest.open = ListAdd(rest.open, name);  // not twice
-        for (const std::string& name : SplitList(DealChoice(rest, game, {}, left, random))) state.shop = ListAdd(state.shop, name);
-      }
+      state.shop = PlainStock(state, game, {}, kShopSize, missed, random);
       state.theme.clear();
     }
-    if (rules.packs) PutPack(state, game, random);
+    if (rules.packs && PackWayNow(state, game, PackWay::kShop, story) == PackWay::kShop) PutPack(state, game, random);
   }
   return freed;
 }
@@ -1894,6 +1920,17 @@ void RefreshWares(RunState& state, std::string_view game, const Random& random, 
   stock.insert(stock.end(), packs.begin(), packs.end());
   state.shop.clear();
   for (const std::string& name : stock) state.shop = ListAdd(state.shop, name);
+}
+
+void RefreshShop(RunState& state, std::string_view game, const Random& random, const std::vector<std::string>& missed) {
+  std::vector<std::string> before = SplitList(state.shop), packs;
+  std::copy_if(before.begin(), before.end(), std::back_inserter(packs), IsPack);
+  std::erase_if(before, IsPack);
+  if (before.empty() || game.empty()) return;
+  std::string keep;
+  for (const std::string& name : before) keep = ListAdd(keep, name);
+  state.shop = PlainStock(state, game, keep, before.size(), missed, random);
+  for (const std::string& pack : packs) state.shop = ListAdd(state.shop, pack);
 }
 
 void Teams::Follow(std::string_view level, uint32_t visit) {

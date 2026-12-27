@@ -254,6 +254,9 @@ std::string_view PackOf(const SkylanderInfo& sky);
 bool IsPack(std::string_view name);
 // The packs `game` can play; none in SuperChargers.
 std::span<const std::string_view> PacksOf(std::string_view game);
+// The way as it is now: with every story level done all packs are open, whatever the way. Without this the shop's could stay
+// locked for good: a run brings Light Shards and new stock only with new levels, in Giants just enough for the four packs.
+PackWay PackWayNow(const RunState& state, std::string_view game, PackWay way, const std::vector<std::string>& story);
 bool PackLocked(const RunState& state, std::string_view game, std::string_view pack, PackWay way,
                 const std::vector<std::string>& story);
 std::vector<std::string> LockedPacks(const RunState& state, std::string_view game, PackWay way,
@@ -287,6 +290,8 @@ void DealWares(RunState& state, std::string_view game, const Random& random, con
 // The stock fit for `game`: a ware from another game, or one that is free by now, is replaced. A place that was bought
 // empty stays empty.
 void RefreshWares(RunState& state, std::string_view game, const Random& random, const std::vector<std::string>& missed = {});
+// The same for the shop without a seller.
+void RefreshShop(RunState& state, std::string_view game, const Random& random, const std::vector<std::string>& missed = {});
 
 // A Nuzlocke run, as with Pokemon (the owner, 2026-12-22): nobody is there at the start, not even the game's starters; the
 // first Skylander comes from one of three packs; a level finished for the first time brings one new Skylander (at random,
@@ -352,8 +357,9 @@ Grave GraveOf(const RunState& state, std::string_view name);
 // with the switch off nobody can buy, whatever coins and stock are left from before.
 bool RunLost(const RunState& state, bool shop = true);
 // How many more new levels until the shop is there again (run_shop_every: with `every` 2 or 3 only after every second or third
-// level finished for the first time, until the next one); 0: it is there. With 1 always, also before the first level.
-uint32_t ShopOpensIn(const RunState& state, int every);
+// level finished for the first time, until the next one); 0: it is there. With 1 always, also before the first level, and with
+// `game`'s whole `story` done: no new level would bring it back.
+uint32_t ShopOpensIn(const RunState& state, int every, std::string_view game = {}, const std::vector<std::string>& story = {});
 
 // The profile's game mode (game_mode.txt next to its figures, for all six games: the owner, 2026-12-22): lines
 // "<setting>=<value>" with the names of the run's settings. A setting the file has goes before the game's own settings

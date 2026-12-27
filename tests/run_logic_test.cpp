@@ -1059,10 +1059,18 @@ void TestMissedGems() {
                   {.random = false, .shop = true, .seller = seller, .missed = true}, random);
       CHECK(ListHas(shop.shop, "Thumpback") && ListHas(shop.shop, "Hot Dog"));
       CHECK(SplitList(shop.shop).size() == kShopSize && !ListHas(shop.shop, "Crusher"));
-      if (!seller) continue;  // the plain shop's three aren't a stock that is kept fitting
       const std::string before = shop.shop;
-      RefreshWares(shop, game, random, MissedGems(shop, game, false));
+      const auto refresh = [&] { (seller ? RefreshWares : RefreshShop)(shop, game, random, MissedGems(shop, game, false)); };
+      refresh();
       CHECK(shop.shop == before);
+      // The gem was found after all: somebody else takes the place, and what was bought stays empty.
+      shop.open = ListAdd(shop.open, "Thumpback");
+      refresh();
+      CHECK(!ListHas(shop.shop, "Thumpback") && ListHas(shop.shop, "Hot Dog") && SplitList(shop.shop).size() == kShopSize);
+      shop.coins = kShopPrice;
+      CHECK(Buy(shop, "Hot Dog"));
+      refresh();
+      CHECK(SplitList(shop.shop).size() == kShopSize - 1 && !ListHas(shop.shop, "Hot Dog"));
     }
   }
   // Random gems: who the run's seed put into the missed ones.
@@ -1095,6 +1103,10 @@ void TestShopEvery() {
     CHECK(ShopOpensIn(s, 1) == 0 && ShopOpensIn(s, 2) == second[level] && ShopOpensIn(s, 3) == third[level]);
     CHECK(ShopOpensIn(s, 99) == third[level]);
   }
+  // Not shut for good behind the last level.
+  RunState last;
+  last.done = LevelKey("Giants", "a");
+  CHECK(ShopOpensIn(last, 3, "Giants", {"a", "b"}) == 2 && ShopOpensIn(last, 3, "Giants", {"a"}) == 0);
   CHECK(NextShopEvery(1, 1) == 2 && NextShopEvery(3, 1) == 1 && NextShopEvery(1, -1) == 3 && NextShopEvery(0, 1) == 2);
   ModePage page({{"run_shop_every", "1"}});
   page.StepShopEvery();
@@ -1129,6 +1141,16 @@ void TestPacks() {
     const size_t open = i + 1 == story.size() ? 4 : (i + 1) / 3;
     CHECK(LockedPacks(s, game, PackWay::kLevels, story).size() == 4 - open);
     CHECK(LockedPacks(s, game, PackWay::kStory, story).size() == (i + 1 == story.size() ? 0u : 4u));
+  }
+
+  // The end of the story opens the shop's too, and the shop has none any more.
+  CHECK(LockedPacks(s, game, PackWay::kShop, story).empty() && PackWayNow(s, game, PackWay::kShop, story) == PackWay::kOpen);
+  CHECK(PackWayNow(RunState{}, game, PackWay::kShop, story) == PackWay::kShop && PackWayNow(s, game, PackWay::kShop, {}) == PackWay::kShop);
+  RunState end;
+  for (const std::string& level : story) {
+    FinishLevel(end, game, level, story, {.shop = true, .packs = true}, random);
+    const std::vector<std::string> stock = SplitList(end.shop);
+    CHECK(std::any_of(stock.begin(), stock.end(), IsPack) == (level != story.back()));
   }
 
   // The shop: one place of three is a pack's, until all are bought.
