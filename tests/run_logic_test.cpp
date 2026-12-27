@@ -1205,12 +1205,12 @@ void TestStars() {
   s.done = LevelKey(game, "Level_201");
   const StarRules shards{.shards = true}, more{.more = true};
   StarGain got = TakeStars(s, game, "Level_201", 1, 7, shards, random);
-  CHECK(got.fresh == 1 && !got.all && got.coins == 10 && s.coins == 10 && s.stars == "Giants/Level_201:1");
+  CHECK(got.fresh == 1 && !got.all && got.coins == 10 && s.coins == 10 && s.stars == "Giants/Level_201:1;Giants/:1");
   got = TakeStars(s, game, "Level_201", 1, 7, shards, random);
   CHECK(got.fresh == 0 && got.coins == 0 && s.coins == 10);
   // The save says fewer than before (another profile's): nothing is lost, nothing comes twice.
   got = TakeStars(s, game, "level_201", 2, 7, shards, random);
-  CHECK(got.fresh == 1 && !got.all && s.coins == 20 && SplitList(s.stars).size() == 1);
+  CHECK(got.fresh == 1 && !got.all && s.coins == 20 && SplitList(s.stars).size() == 2);
   got = TakeStars(s, game, "Level_201", 7, 7, shards, random);
   CHECK(got.fresh == 1 && got.all && got.coins == 30 && s.coins == 50);
   got = TakeStars(s, game, "Level_206", 7, 7, more, random);
@@ -1257,7 +1257,7 @@ void TestSavedStars() {
   // Only what the run has finished; the rest of the save comes once it has.
   const std::vector<LevelStars> save = {{"Level_201", 1, 7}, {"Level_206", 7, 7}};
   SavedStars got = TakeSavedStars(s, game, save, shards, random);
-  CHECK(got.fresh == 1 && got.coins == 10 && s.coins == 10 && s.stars == "Giants/Level_201:1");
+  CHECK(got.fresh == 1 && got.coins == 10 && s.coins == 10 && s.stars == "Giants/Level_201:1;Giants/:1");
   CHECK(TakeSavedStars(s, game, save, shards, random).fresh == 0);
   s.done = ListAdd(s.done, LevelKey(game, "Level_206"));
   got = TakeSavedStars(s, game, save, shards, random);
@@ -1269,9 +1269,22 @@ void TestSavedStars() {
   old.done = LevelKey(game, "Level_201") + ";" + LevelKey(game, "Level_206");
   got = TakeSavedStars(old, game, save, {.shards = true, .more = true}, random);
   CHECK(got.fresh == 0 && got.coins == 0 && !got.more && old.coins == 0 && old.picks == 0);
-  CHECK(SplitList(old.stars).size() == 2);
+  CHECK(SplitList(old.stars).size() == 3);
   got = TakeSavedStars(old, game, {{"Level_201", 3, 7}}, shards, random);
   CHECK(got.fresh == 1 && old.coins == 10);
+  // The same run, but its next level is finished before a save is read: only that one pays.
+  RunState next;
+  next.done = LevelKey(game, "Level_201") + ";" + LevelKey(game, "Level_206") + ";" + LevelKey(game, "Level_200");
+  CHECK(TakeStars(next, game, "Level_200", 1, 7, shards, random).coins == 10);
+  got = TakeSavedStars(next, game, {{"Level_201", 7, 7}, {"Level_206", 3, 7}, {"Level_200", 3, 7}}, shards, random);
+  CHECK(got.fresh == 1 && got.coins == 10 && next.coins == 20);
+  CHECK(TakeSavedStars(next, game, {{"Level_206", 7, 7}}, shards, random).fresh == 1);
+  // From the start with stars: a first level without any doesn't make the later ones old.
+  RunState bare;
+  bare.done = LevelKey(game, "Level_201");
+  CHECK(TakeSavedStars(bare, game, {}, shards, random).fresh == 0);
+  bare.done = ListAdd(bare.done, LevelKey(game, "Level_206"));
+  CHECK(TakeSavedStars(bare, game, {{"Level_201", 1, 7}, {"Level_206", 1, 7}}, shards, random).coins == 20);
   // Two fallen Skylanders, two levels with all stars.
   RunState nuz;
   nuz.nuzlocke = true;

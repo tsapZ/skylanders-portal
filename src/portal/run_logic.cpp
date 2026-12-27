@@ -1706,6 +1706,20 @@ bool ComeBack(RunState& state, std::string_view name) {
   return true;
 }
 
+namespace {
+
+// In RunState::stars, once a run counts the stars of a game: every star from then on is new. No level has an empty name.
+std::string StarsCounted(std::string_view game) { return LevelKey(game, {}) + ":1"; }
+
+size_t LevelsDone(const RunState& state, std::string_view game) {
+  const std::vector<std::string> done = SplitList(state.done);
+  return size_t(std::count_if(done.begin(), done.end(), [prefix = LevelKey(game, {})](const std::string& level) {
+    return level.starts_with(prefix);
+  }));
+}
+
+}  // namespace
+
 StarGain TakeStars(RunState& state, std::string_view game, std::string_view level, uint32_t stars, uint32_t all,
                    const StarRules& rules, const Random& random) {
   StarGain out;
@@ -1725,6 +1739,10 @@ StarGain TakeStars(RunState& state, std::string_view game, std::string_view leve
   const uint32_t fresh = stars & ~before, now = stars | before;
   if (fresh == 0) return out;
   state.stars = rest + (rest.empty() ? "" : ";") + key + ":" + std::to_string(now);
+  // Other levels finished before: TakeSavedStars has to note their old stars first.
+  if (LevelsDone(state, game) <= 1 && !ListHas(state.stars, StarsCounted(game))) {
+    state.stars = ListAdd(state.stars, StarsCounted(game));
+  }
   out.fresh = uint32_t(std::popcount(fresh));
   out.all = now == all;
   if (rules.shards) {
@@ -1746,13 +1764,16 @@ SavedStars TakeSavedStars(RunState& state, std::string_view game, const std::vec
                           const Random& random) {
   SavedStars out;
   if (game.empty()) return out;
-  const auto of_game = [prefix = LevelKey(game, {})](const std::string& list) {
-    const std::vector<std::string> items = SplitList(list);
-    return std::count_if(items.begin(), items.end(), [&](const std::string& item) { return item.starts_with(prefix); });
-  };
-  const bool past = of_game(state.stars) == 0 && of_game(state.done) > 1;
+  const size_t done = LevelsDone(state, game);
+  const bool older = !ListHas(state.stars, StarsCounted(game)) && done > 1;
+  const std::vector<std::string> counted = SplitList(state.stars);
   for (const LevelStars& level : save) {
     if (!ListHas(state.done, LevelKey(game, level.level))) continue;
+    const std::string key = NameKey(LevelKey(game, level.level));
+    // A level that was finished with the stars counted already has its entry.
+    const bool past = older && std::none_of(counted.begin(), counted.end(), [&](const std::string& item) {
+                        return NameKey(item.substr(0, item.rfind(':'))) == key;
+                      });
     const uint32_t picks = state.picks;
     StarGain got = TakeStars(state, game, level.level, level.stars, level.all, past ? StarRules{} : rules, random);
     if (past) continue;
@@ -1761,6 +1782,7 @@ SavedStars TakeSavedStars(RunState& state, std::string_view game, const std::vec
     if (!got.back.empty()) out.back.push_back(std::move(got.back));
     out.more = out.more || (state.picks > picks && !state.offer.empty());
   }
+  if (done > 0 && !ListHas(state.stars, StarsCounted(game))) state.stars = ListAdd(state.stars, StarsCounted(game));
   return out;
 }
 

@@ -187,8 +187,9 @@ struct SavedStars {
   std::vector<std::string> back;  // who came back
   bool more = false;              // one more to choose
 };
-// TakeStars for every level of `save` that is finished in this run; the others wait until they are. A run that has finished
-// more than one level of the game and no star yet is older than the stars: what the save has is noted and brings nothing.
+// TakeStars for every level of `save` that is finished in this run; the others wait until they are. A run that had finished
+// levels of the game before it counted stars (no "<game>/:1" in RunState::stars) gets nothing for those: what the save has is
+// noted, also when the next level is finished first.
 SavedStars TakeSavedStars(RunState& state, std::string_view game, const std::vector<LevelStars>& save, const StarRules& rules,
                           const Random& random);
 // A fallen Skylander is back in the run, with every version and in every game; false when `name` didn't fall.
