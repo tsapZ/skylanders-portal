@@ -49,6 +49,8 @@ void SoftwarePortal::Write(const Report& in) {
           for (Slot& s : slots_) {
             if (s.swap_pending) ApplySwapLocked(s);  // nobody watches: the swap happens at once
             s.state = SlotState::kEmpty;  // figures stay; just not reported
+            s.arriving = false;
+            s.gone_look.reset();
           }
         }
         active_ = activate;
@@ -70,7 +72,7 @@ void SoftwarePortal::Write(const Report& in) {
         const uint8_t block = in[2];
         Report out = MakeReport({0x51, slot, block});
         Slot& s = slots_[slot];
-        if (s.present && block < kBlockCount) {
+        if (s.present && !s.arriving && block < kBlockCount) {
           if (!s.read_at) s.read_at = std::chrono::steady_clock::now();
           if (s.loading && !s.known.test(block)) {
             // Not read from the real toy yet: the reply waits for it (FillBlock).
@@ -91,7 +93,7 @@ void SoftwarePortal::Write(const Report& in) {
         const uint8_t block = in[2];
         Report out = MakeReport({0x57, slot, block});
         Slot& s = slots_[slot];
-        if (s.present && block < kBlockCount) {
+        if (s.present && !s.arriving && block < kBlockCount) {
           out[1] |= 0x10;
           s.written_at = std::chrono::steady_clock::now();
           std::copy_n(in.begin() + 3, kBlockSize, s.data.begin() + block * kBlockSize);
@@ -177,10 +179,17 @@ void SoftwarePortal::EndLoadingLocked(int slot) {
   s.known.reset();
 }
 
+bool SoftwarePortal::StillLeavingLocked(const Slot& s) const {
+  const uint32_t looks = looks_.load(std::memory_order_relaxed);
+  if (!looks) return false;
+  return s.state == SlotState::kRemoving || (s.gone_look && looks - *s.gone_look < kGoneLooks);
+}
+
 Report SoftwarePortal::StatusReportLocked() {
   uint32_t states = 0;
   if (active_) {
     for (int i = 0; i < kMaxFigures; ++i) {
+      if (slots_[i].arriving) AnnounceLocked(slots_[i]);
       states |= static_cast<uint32_t>(slots_[i].state) << (2 * i);
     }
   }
@@ -192,17 +201,18 @@ Report SoftwarePortal::StatusReportLocked() {
     if (s.state == SlotState::kAdded) {
       if (--s.reports_left <= 0) s.state = SlotState::kReady;
     } else if (s.state == SlotState::kRemoving) {
-      if (s.swap_pending) {
-        ApplySwapLocked(s);  // the old figure was reported as removing: now the new one
-      } else {
-        s.state = SlotState::kEmpty;
-      }
+      s.state = SlotState::kEmpty;
+      s.gone_look = looks_.load(std::memory_order_relaxed);
+      if (s.swap_pending) ApplySwapLocked(s);  // the old figure was reported as removing: now the new one
     }
   }
   return r;
 }
 
 void SoftwarePortal::AnnounceLocked(Slot& s) {
+  s.arriving = StillLeavingLocked(s);
+  if (s.arriving) return;  // the next status reports look again
+  s.gone_look.reset();
   s.state = SlotState::kAdded;
   s.reports_left = kAddedReports;
   s.added_at = std::chrono::steady_clock::now();
@@ -316,7 +326,8 @@ bool SoftwarePortal::PlaceLocked(int slot, const FigureData& data, std::optional
   // A swap while the game watches: writes it still sends for the old figure (right after a villain
   // capture, say) would land in the new figure's file (Core of Light #60, TheBiemGamer). The old one
   // is reported as removing for one status report first, its writes still going to its own file.
-  if (active_ && s.present) {
+  // One the game hasn't been told of yet just gives way.
+  if (active_ && s.present && !s.arriving) {
     s.swap_pending = true;
     s.next_data = data;
     s.next_source = std::move(source);
@@ -350,6 +361,10 @@ bool SoftwarePortal::RemoveFigure(int slot) {
   s.swap_pending = false;
   s.next_data = FigureData{};
   s.next_source.reset();
+  if (s.arriving) {
+    s.arriving = false;  // the game never knew it, and the one before it is on its way out already
+    return true;
+  }
   s.state = active_ ? SlotState::kRemoving : SlotState::kEmpty;
   return true;
 }
@@ -365,7 +380,7 @@ bool SoftwarePortal::FiguresSettled(std::chrono::milliseconds after_read, std::c
   std::lock_guard<std::mutex> lock(mu_);
   if (!active_) return false;  // nobody watches: what is on now is announced all at once later
   for (const Slot& s : slots_) {
-    if (s.swap_pending) return false;
+    if (s.swap_pending || s.arriving) return false;
     if (!s.present) continue;
     if (s.read_at ? now - *s.read_at < after_read : now - s.added_at < unread_limit) return false;
   }
@@ -390,7 +405,7 @@ bool SoftwarePortal::FigureOnFor(int slot, std::chrono::milliseconds time,
   if (slot < 0 || slot >= kMaxFigures) return false;
   std::lock_guard<std::mutex> lock(mu_);
   const Slot& s = slots_[slot];
-  return s.present && !s.swap_pending && now - s.added_at >= time;
+  return s.present && !s.swap_pending && !s.arriving && now - s.added_at >= time;
 }
 
 std::optional<FigureData> SoftwarePortal::Figure(int slot) const {

@@ -47,6 +47,14 @@ class SoftwarePortal : public PortalDevice {
                                                                                   // or `source` is in another slot
   bool RemoveFigure(int slot);  // false if out of range or empty; also forgets the source
   bool HasFigure(int slot) const;
+  // The game's portal driver took one step: it looked at which places hold a toy (PortalDriverClockHook, every frame or every
+  // few milliseconds). A toy put on a place another one has just left is reported only kGoneLooks steps after the other was
+  // reported as leaving: the game drops a read under way in one step and forgets the toy in a later one, and a toy that is
+  // back by then is read with the old one's error still set. Trap Team then says that a toy has a problem. A hand is never
+  // that fast. While the game's steps aren't told, nothing waits. Thread-safe.
+  void NoteGameLooked() { looks_.fetch_add(1, std::memory_order_relaxed); }
+  // The game needs two to four steps, by its code; the rest is margin. 0.1 s at 60 FPS, 0.2 s at 30.
+  static constexpr uint32_t kGoneLooks = 6;
   // Whether the slot has held the same figure for at least `time`, counted from when the game was told of it. Thread-safe.
   bool FigureOnFor(int slot, std::chrono::milliseconds time,
                    std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now()) const;
@@ -131,6 +139,10 @@ class SoftwarePortal : public PortalDevice {
     bool swap_pending = false;
     FigureData next_data{};
     std::optional<std::filesystem::path> next_source;
+    // On the slot, but not reported yet: the game has to see the place empty first (NoteGameLooked). Until then the game's
+    // reads and writes of the slot find no figure, they are meant for the one before.
+    bool arriving = false;
+    std::optional<uint32_t> gone_look;  // looks_ when the figure before was reported as removing
     // A copy still being read from a real portal (PlaceLoadingFigure): the blocks it has.
     bool loading = false;
     std::bitset<kBlockCount> known;
@@ -144,8 +156,10 @@ class SoftwarePortal : public PortalDevice {
     std::chrono::steady_clock::time_point since{};
   };
 
-  // The slot's figure is reported as added from now on.
-  static void AnnounceLocked(Slot& s);
+  // The slot's figure is reported as added from now on, or once the game has seen the place empty.
+  void AnnounceLocked(Slot& s);
+  // Whether the figure before is still to be reported as removing, or the game hasn't looked often enough since.
+  bool StillLeavingLocked(const Slot& s) const;
   // Puts a pending swap's figure into the slot (as added while active).
   void ApplySwapLocked(Slot& s);
   // Answers the reads waiting for `slot` (only those for `block` if it is >= 0): with the block
@@ -165,6 +179,7 @@ class SoftwarePortal : public PortalDevice {
   std::array<Slot, kMaxFigures> slots_{};
   bool active_ = false;
   uint8_t counter_ = 0;
+  std::atomic<uint32_t> looks_{0};  // NoteGameLooked; 0 while nobody tells
   std::vector<std::filesystem::path> saving_;  // of the writes in the write callback now
   std::function<void(int, const WrittenFigure&, const std::optional<std::filesystem::path>&)> on_write_;
   std::function<void(const char*, int, int, const uint8_t*, size_t)> research_log_;
