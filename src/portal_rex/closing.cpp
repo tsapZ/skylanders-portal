@@ -63,7 +63,10 @@ void FinishBeforeClosing(const char* why, bool hurry) {
   static std::atomic<bool> said{false};
   const auto begin = std::chrono::steady_clock::now();
   const bool through = once.Run(
-      portal::ClosingWork{[hurry] { FinishRealToySaves(hurry); }, [hurry] { FinishFigureSaves(hurry); },
+      portal::ClosingWork{[hurry] { FinishRealToySaves(hurry); }, [hurry] {
+                            FinishFigureSaves(hurry);
+                            SaveFigureFilesNow();
+                          },
                           // The Game mode page may still be open; first, as it can turn No healing on.
                           [] {
                             run::KeepModePage();

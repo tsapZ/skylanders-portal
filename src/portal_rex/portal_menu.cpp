@@ -11322,16 +11322,17 @@ void NoteFigureSave(const std::filesystem::path& file, portal::SaveFailure failu
   const std::string key = PathUtf8(file);
   {
     std::lock_guard<std::mutex> lock(g_failing_mutex);
-    if (failure == portal::SaveFailure::kNone) {
-      g_failing.erase(key);
-      return;
-    }
-    if (!g_failing.insert(key).second) return;  // already told, until it saves fine again
+    // Told once each: that it fails, and that it is saved after all.
+    if (failure == portal::SaveFailure::kNone ? g_failing.erase(key) == 0 : !g_failing.insert(key).second) return;
   }
   if (!g_app_context) return;
   const std::string name = PathUtf8(file.stem());
   g_app_context->CallInUIThreadDeferred([name, failure] {
     const bool german = menu_draw::GermanText();
+    if (failure == portal::SaveFailure::kNone) {
+      ShowToast(german ? "\xE2\x80\x9E" + name + "\xE2\x80\x9C ist jetzt gespeichert." : "\"" + name + "\" is saved now.", 5.0f);
+      return;
+    }
     const char* why = "";
     switch (failure) {
       case portal::SaveFailure::kFull:

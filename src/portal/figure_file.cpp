@@ -149,6 +149,23 @@ bool SaveFigureFileAtomic(const std::filesystem::path& path, const FigureData& d
   return fail(read_only ? SaveFailure::kReadOnly : SaveFailure::kInUse, ec.value());
 }
 
+bool FlushFigureFile(const std::filesystem::path& path) {
+#ifdef _WIN32
+  const HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                  OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (file == INVALID_HANDLE_VALUE) return false;
+  const bool flushed = FlushFileBuffers(file) != 0;
+  CloseHandle(file);
+  return flushed;
+#else
+  std::FILE* file = std::fopen(path.c_str(), "rb+");
+  if (!file) return false;
+  const bool flushed = FlushToDisk(file);
+  std::fclose(file);
+  return flushed;
+#endif
+}
+
 namespace {
 
 // The extension in lower case, without the dot ("dump", "sky"); ASCII only, as the ones compared.

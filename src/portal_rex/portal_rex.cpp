@@ -4,6 +4,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <condition_variable>
 #include <cstring>
 #include <memory>
 #include <mutex>
@@ -31,6 +32,7 @@
 #include "portal/edited_figures.h"
 #include "portal/figure_catalog.h"
 #include "portal/figure_file.h"
+#include "portal/figure_saver.h"
 #include "portal/figure_stats.h"
 #include "portal_rex/achievements_ui.h"
 #include "portal_rex/closing.h"
@@ -907,9 +909,56 @@ void BackUpBeforeFirstSave(const std::filesystem::path& file) {
   const std::filesystem::path copy = skylanders::portal::BackUpFigureFile(file, dir);
   if (copy.empty()) {
     REXLOG_WARN("Portal: could not back up a figure file before saving it");
+    std::lock_guard<std::mutex> lock(mutex);
+    last_copy[file] = now - std::chrono::minutes(29);  // again in a minute
   } else {
     REXLOG_INFO("Portal: backed up a figure file before saving it (Backups\\Figures)");
   }
+}
+
+// Never freed: its thread runs until the program ends.
+skylanders::portal::FigureSaver& Saver() {
+  static auto* saver = new skylanders::portal::FigureSaver();
+  return *saver;
+}
+
+// What is still open with the figures' files: a refused save again, and saved ones onto the disk itself.
+void WorkOnFigureFiles(bool all) {
+  for (const std::filesystem::path& file : Saver().TryAgain(std::chrono::steady_clock::now(), all)) {
+    REXLOG_INFO("Portal: a figure file took its changes after all");
+    skylanders::NoteFigureSave(file, skylanders::portal::SaveFailure::kNone);
+  }
+  for (const std::filesystem::path& file : Saver().TakeQuiet(std::chrono::steady_clock::now(), all)) {
+    skylanders::portal::FlushFigureFile(file);
+  }
+}
+
+// Beside the game, which stands while it saves: from the first save on.
+void WakeFigureFileThread() {
+  static auto* mutex = new std::mutex;
+  static auto* wake = new std::condition_variable;
+  static bool started = false, asked = false;  // under mutex
+  {
+    std::lock_guard lock(*mutex);
+    asked = true;
+    if (!started) {
+      started = true;
+      std::thread([] {
+        for (;;) {
+          {
+            std::unique_lock lock(*mutex);
+            wake->wait(lock, [] { return asked; });
+            asked = false;
+          }
+          while (Saver().Busy()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            WorkOnFigureFiles(false);
+          }
+        }
+      }).detach();
+    }
+  }
+  wake->notify_one();
 }
 
 // Builds a ready-to-use SoftwarePortal, wired the same way regardless of whether this is the
@@ -934,7 +983,9 @@ skylanders::portal::SoftwarePortal* SetUpSoftwarePortal() {
     skylanders::portal::SaveError failure;
     // The game writes several blocks a second and stands while one is saved: a file that stays busy is waited for once.
     const int tries = skylanders::FigureSaveFailing(*source) ? 1 : 5;
-    if (skylanders::portal::SaveFigureFileAtomic(*source, data, &failure, tries)) {
+    const bool saved = Saver().Save(*source, data, tries, &failure, std::chrono::steady_clock::now());
+    WakeFigureFileThread();
+    if (saved) {
       REXLOG_INFO("Portal: saved changes back to slot {}'s figure file", slot);
     } else {
       static constexpr const char* kWhat[] = {"no error", "no new file can be made in its folder", "the disk is full",
@@ -1398,6 +1449,12 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path, bool share
     return false;
   }
   auto figure = portal::LoadFigureFile(path);
+  // Saved by the game and refused by the file: that is the figure, not the older one in the file.
+  if (const auto unsaved = Saver().Unsaved(path)) {
+    REXLOG_INFO("Portal: '{}' goes on as the game saved it last; its file hasn't taken that yet", name);
+    figure = unsaved;
+    share = false;  // works on the file
+  }
   if (!figure) {
     // Which of LoadFigureFile's refusals (review): no file, a folder, the wrong size, or a file of the right size it
     // couldn't read (another program holding it).
@@ -1435,6 +1492,8 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path, bool share
                              .contains(portal::EditedFigureKey(*figure)));
   return true;
 }
+
+void SaveFigureFilesNow() { WorkOnFigureFiles(true); }
 
 void FinishRealToySaves(bool hurry) {
   portal::RealPortalBridge* bridge = g_bridge.load();

@@ -45,6 +45,10 @@ struct SaveError {
 bool SaveFigureFileAtomic(const std::filesystem::path& path, const FigureData& data, SaveError* failure = nullptr,
                           int tries = 5, bool on_disk = false);
 
+// Waits until what was written to `path` is on the disk, for a file SaveFigureFileAtomic wrote without `on_disk`. Takes a while on
+// a hard disk: not on the game's thread. Another save can replace the file meanwhile.
+bool FlushFigureFile(const std::filesystem::path& path);
+
 // Whether a file's name makes it a figure file, any case: ".dump" (ours), ".sky" (RPCS3's, Dolphin's
 // and Cemu's virtual figures, the same 1 KB of toy data; Core of Light #88), ".bin" (a raw NFC
 // dump) or ".dmp" (dump tools' other name for the raw 1 KB; Core of Light Discussions #79). Core of
