@@ -10133,18 +10133,20 @@ bool RunKeepsOff(uint32_t user, const std::vector<const SkylanderInfo*>& figures
 // Open while the player holds portal_swap_wheel_buttons: eight Skylanders in a ring over the player's Skylander or
 // at the player's health bar, the right stick points, and letting go puts that one on the portal in place of the player's own. The game
 // goes on, for this player too: only the right stick and the buttons held are kept from it. Left and right on the d-pad
-// turn to more pages (portal/swap_wheel.h WheelPages), and only while there are some are they kept from it too. UI thread.
+// turn to more pages (portal/swap_wheel.h WheelPages), and only while there are some are they kept from it too. `beside`: the
+// second wheel, with a button of its own, that has only the pages of magic items, traps, vehicles or sidekicks. UI thread.
 class SwapWheelDialog final : public rex::ui::ImGuiDialog {
  public:
-  SwapWheelDialog(rex::ui::ImGuiDrawer* drawer, DeviceId device, uint32_t user, std::function<void()> on_done)
-      : ImGuiDialog(drawer), device_(device), user_(user), on_done_(std::move(on_done)) {
+  SwapWheelDialog(rex::ui::ImGuiDrawer* drawer, DeviceId device, uint32_t user, bool beside, std::function<void()> on_done)
+      : ImGuiDialog(drawer), device_(device), user_(user), beside_(beside), on_done_(std::move(on_done)) {
     pages_.emplace_back();
-    Fill();
+    if (!beside_) Fill();
     menu_input::SetRightStickHidden(user_, true);
     // The files on this PC aren't a co-op guest's own: theirs is the first page, as before.
-    const bool more = REXCVAR_GET(portal_swap_wheel_elements) || REXCVAR_GET(portal_swap_wheel_items) ||
-                      REXCVAR_GET(portal_swap_wheel_companions);
-    if (more && !empty() && !menu_input::IsDeviceGuest(device_)) read_ = WheelRead::Start();
+    if (HasPages() && !empty() && !menu_input::IsDeviceGuest(device_)) read_ = WheelRead::Start();
+  }
+  static std::string NothingBeside() {
+    return German() ? "Hier gibt es noch nichts f\xC3\xBCr dieses Rad" : "There is nothing for this wheel here yet";
   }
   ~SwapWheelDialog() override {
     menu_input::SetRightStickHidden(user_, false);
@@ -10153,6 +10155,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
   }
 
   bool empty() const {
+    if (beside_) return !HasPages();
     const Places& first = pages_.front().places;
     return std::none_of(first.begin(), first.end(), [](const Place& p) { return !p.figures.empty(); });
   }
@@ -10171,7 +10174,8 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     const std::optional<rex::input::X_INPUT_GAMEPAD> pad = menu_input::ReadPad(device_);
     // A menu that comes up (the game asks for a trap, the settings) takes the wheel away without a swap.
     if (!pad || menu_input::MenuOpen()) return Close();
-    if (!menu_input::IsActionChord(menu_input::ButtonAction::kSwapWheel, pad->buttons)) {
+    if (!menu_input::IsActionChord(beside_ ? menu_input::ButtonAction::kBesideWheel : menu_input::ButtonAction::kSwapWheel,
+                                   pad->buttons)) {
       let_go_ = Clock::now();
       if (chosen_ && !Shown()[*chosen_].figures.empty() && !Shown()[*chosen_].on) {
         waiting_ = true;
@@ -10180,6 +10184,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
       return Close();
     }
     if (read_ && read_->done.load(std::memory_order_acquire)) AddPages();
+    if (done_) return;
     TurnPages(uint16_t(pad->buttons));
     chosen_ = portal::PointAt(float(int16_t(pad->thumb_rx)) / 32767.0f, float(int16_t(pad->thumb_ry)) / 32767.0f, chosen_);
     SetScale(io.DisplaySize.y / 1080.0f);
@@ -10208,6 +10213,13 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
   };
   const Page& Open() const { return pages_[size_t(page_)]; }
   const Places& Shown() const { return Open().places; }
+
+  // Which kinds of pages this wheel has by the settings, beside the first one's own page.
+  bool HasExtras() const { return beside_ || menu_input::BesideWheelButtons().empty(); }
+  bool HasItems() const { return HasExtras() && REXCVAR_GET(portal_swap_wheel_items); }
+  bool HasCompanions() const { return HasExtras() && REXCVAR_GET(portal_swap_wheel_companions); }
+  bool HasElements() const { return !beside_ && REXCVAR_GET(portal_swap_wheel_elements); }
+  bool HasPages() const { return HasItems() || HasCompanions() || HasElements(); }
 
   static std::string NameOf(const Place& place) { return place.name.empty() ? ShownComboName(place.figures) : place.name; }
 
@@ -10326,9 +10338,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
       if (!sky || portal::GetSwapperHalf(*sky) == SwapperHalf::kBottom) continue;
       const std::optional<int> group = GroupOf(*sky, games, shown, running_game);
       if (!group) continue;
-      const bool wanted = *group == kItems        ? REXCVAR_GET(portal_swap_wheel_items)
-                          : *group == kCompanions ? REXCVAR_GET(portal_swap_wheel_companions)
-                                                  : REXCVAR_GET(portal_swap_wheel_elements);
+      const bool wanted = *group == kItems ? HasItems() : *group == kCompanions ? HasCompanions() : HasElements();
       if (!wanted) continue;
       Place place;
       place.paths = {file.path};
@@ -10386,7 +10396,15 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     for (const int slot : slots) {
       if (const auto source = software->Source(slot)) on.insert(source->lexically_normal());
     }
-    for (const portal::WheelPage& page : portal::WheelPages(figures)) {
+    const std::vector<portal::WheelPage> found = portal::WheelPages(figures);
+    if (beside_) {  // no page of its own in front
+      if (found.empty()) {
+        ShowToast(NothingBeside());
+        return Close();
+      }
+      pages_.clear();
+    }
+    for (const portal::WheelPage& page : found) {
       Page made;
       made.group = page.group;
       for (int i = 0; i < portal::kWheelSlots; ++i) {
@@ -10651,8 +10669,9 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
 
   DeviceId device_;
   uint32_t user_;
+  const bool beside_;
   std::function<void()> on_done_;
-  std::vector<Page> pages_;  // the first one always; the others once the files are read
+  std::vector<Page> pages_;  // the first one always (an empty one in the second wheel until then); the others once the files are read
   int page_ = 0;
   std::shared_ptr<WheelRead> read_;  // until its pages are in
   std::optional<uint16_t> buttons_;  // in the last frame
@@ -10667,16 +10686,16 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
 
 std::array<std::unique_ptr<SwapWheelDialog>, rex::input::kMaxGuestUsers> g_wheels;  // by guest user; UI thread only
 
-void OpenSwapWheel(DeviceId device, uint32_t user) {
+void OpenSwapWheel(DeviceId device, uint32_t user, bool beside) {
   if (!g_drawer || g_menu || menu_input::MenuOpen() || !GetSoftwarePortal() || CompanionRequest()) return;
   if (user >= g_wheels.size() || g_wheels[user]) return;
-  g_wheels[user] = std::make_unique<SwapWheelDialog>(g_drawer, device, user, [user] {
+  g_wheels[user] = std::make_unique<SwapWheelDialog>(g_drawer, device, user, beside, [user] {
     // It finishes inside its own OnDraw; destroyed afterwards.
     g_app_context->CallInUIThreadDeferred([user] { g_wheels[user].reset(); });
   });
   if (g_wheels[user]->empty()) {
     g_wheels[user].reset();
-    ShowToast(T(Text::kQuickSwapNone));
+    ShowToast(beside ? SwapWheelDialog::NothingBeside() : std::string(T(Text::kQuickSwapNone)));
   }
 }
 
@@ -13337,7 +13356,10 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
     if (g_app_context) g_app_context->CallInUIThread([device, user] { QuickSwap(device, user); });
   });
   menu_input::SetButtonHandler(menu_input::ButtonAction::kSwapWheel, [](DeviceId device, uint32_t user) {
-    if (g_app_context) g_app_context->CallInUIThread([device, user] { OpenSwapWheel(device, user); });
+    if (g_app_context) g_app_context->CallInUIThread([device, user] { OpenSwapWheel(device, user, false); });
+  });
+  menu_input::SetButtonHandler(menu_input::ButtonAction::kBesideWheel, [](DeviceId device, uint32_t user) {
+    if (g_app_context) g_app_context->CallInUIThread([device, user] { OpenSwapWheel(device, user, true); });
   });
   rex::ui::RegisterBind("bind_portal_quick_swap", "F2",
                         "Put the Skylander played before back on the portal, without the menu", [] {

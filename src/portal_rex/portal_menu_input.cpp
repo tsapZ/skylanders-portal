@@ -70,6 +70,9 @@ REXCVAR_DEFINE_STRING(portal_quick_swap_buttons, "back+x", "Portal",
 REXCVAR_DEFINE_STRING(portal_swap_wheel_buttons, "", "Portal",
                       "Controller buttons that open the swap wheel while they are held: point at a Skylander "
                       "with the right stick and let go; same format as portal_menu_open_buttons, empty for none");
+REXCVAR_DEFINE_STRING(portal_swap_wheel_beside_buttons, "", "Portal",
+                      "Controller buttons of a second swap wheel, only for magic items, traps, vehicles and sidekicks, which "
+                      "the first one no longer has then; same format as portal_menu_open_buttons, empty for none");
 REXCVAR_DEFINE_STRING(portal_swap_wheel_place, "skylander", "Portal",
                       "Where the swap wheel comes up: above the player's Skylander, or at the health bar")
     .allowed({"skylander", "bar"});
@@ -133,8 +136,8 @@ using rex::input::X_INPUT_STATE;
 using skylanders::menu_input::ButtonAction;
 using Clock = std::chrono::steady_clock;
 
-constexpr size_t kActionCount = 8;
-constexpr size_t kBuiltInActions = 6;  // the ones with a setting of their own here; the rest come from the game
+constexpr size_t kActionCount = 9;
+constexpr size_t kBuiltInActions = 7;  // the ones with a setting of their own here; the rest come from the game
 
 class MenuInputDriver;
 
@@ -433,11 +436,12 @@ std::vector<OpenEntry> OpenEntries() {
   const std::string settings = REXCVAR_GET(settings_menu_buttons);
   const std::string quick_swap = REXCVAR_GET(portal_quick_swap_buttons);
   const std::string wheel = REXCVAR_GET(portal_swap_wheel_buttons);
+  const std::string beside = menu_input::BesideWheelButtons();
   std::lock_guard lock(g_entries_mutex);
   static std::optional<std::string> cached_value;
   static std::vector<OpenEntry> cached;
   std::array<std::string, kActionCount> own;
-  std::string value = open + "|" + item_off + "|" + players + "|" + settings + "|" + quick_swap + "|" + wheel;
+  std::string value = open + "|" + item_off + "|" + players + "|" + settings + "|" + quick_swap + "|" + wheel + "|" + beside;
   for (size_t a = kBuiltInActions; a < kActionCount; ++a) {
     if (g_entry_sources[a]) own[a] = g_entry_sources[a]();
     value += "|" + own[a];
@@ -452,6 +456,7 @@ std::vector<OpenEntry> OpenEntries() {
   ParseEntries(settings, ButtonAction::kSettingsMenu, entries);
   ParseEntries(quick_swap, ButtonAction::kQuickSwap, entries);
   ParseEntries(wheel, ButtonAction::kSwapWheel, entries);
+  ParseEntries(beside, ButtonAction::kBesideWheel, entries);
   for (size_t a = kBuiltInActions; a < kActionCount; ++a) {
     ParseEntries(own[a], ButtonAction(a), entries);
   }
@@ -546,11 +551,12 @@ std::optional<ButtonAction> ObserveLocked(DeviceRecord& record, const X_INPUT_GA
     // review 2026-12-14). Its buttons go to the game as plain presses. The portal menu and quick swap stay: they are
     // his own Skylander's (co-op security review 2026-12-13).
     if (record.guest && (entry.action == ButtonAction::kSettingsMenu || entry.action == ButtonAction::kPlayerMenu ||
-                         entry.action == ButtonAction::kItemOff || entry.action == ButtonAction::kCoopLobby)) {
+                         entry.action == ButtonAction::kItemOff || entry.action == ButtonAction::kCoopLobby ||
+                         entry.action == ButtonAction::kBesideWheel)) {  // the files on this PC are the host's
       continue;
     }
     // The swap wheel needs a stick the menu can read (ReadPad): on the keyboard the button stays the game's.
-    if (record.keyboard && entry.action == ButtonAction::kSwapWheel) continue;
+    if (record.keyboard && (entry.action == ButtonAction::kSwapWheel || entry.action == ButtonAction::kBesideWheel)) continue;
     const bool down = (buttons & entry.buttons) == entry.buttons;
     if (!down) {
       continue;
@@ -1140,7 +1146,8 @@ class MenuInputDriver final : public InputDriver {
       // One that plays for nobody opens and swaps nothing for a player who has a controller.
       if (fire && !PlaysLocked(record) && !PadsOfUserLocked(UserOfLocked(record)).empty()) {
         fire = *action != ButtonAction::kPortalMenu && *action != ButtonAction::kItemOff &&
-               *action != ButtonAction::kQuickSwap && *action != ButtonAction::kSwapWheel;
+               *action != ButtonAction::kQuickSwap && *action != ButtonAction::kSwapWheel &&
+               *action != ButtonAction::kBesideWheel;
       }
       record.swallowed |= fired_buttons;
       if (const uint32_t pages = g_page_users.load(std::memory_order_relaxed); pages && !record.keyboard) {
@@ -2030,6 +2037,12 @@ bool IsActionChord(ButtonAction action, uint16_t buttons) {
 }
 
 bool IsOpenChord(uint16_t buttons) { return IsActionChord(ButtonAction::kPortalMenu, buttons); }
+
+std::string BesideWheelButtons() {
+  std::string buttons = REXCVAR_GET(portal_swap_wheel_beside_buttons);
+  if (buttons == REXCVAR_GET(portal_swap_wheel_buttons)) buttons.clear();
+  return buttons;
+}
 
 std::string LastPadName() {
   const uint64_t id = g_last_pad.load();

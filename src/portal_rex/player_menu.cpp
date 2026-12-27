@@ -409,7 +409,23 @@ void AddSwapWheelSettings(SettingsPage& page) {
        {"ls", "L3 (press the left stick)", "L3 (linken Stick dr\xC3\xBC" "cken)"},
        {"rs", "R3 (press the right stick and tilt it)", "R3 (rechten Stick dr\xC3\xBC" "cken und neigen)"}}};
   button.buttons = true;
+  Setting second = button;
+  second.cvar = "portal_swap_wheel_beside_buttons";
+  second.en = "Second wheel";
+  second.de = "Zweites Tauschrad";
+  second.help_en =
+      "A wheel with a button of its own for what stands beside your Skylander: magic items, and traps, vehicles or sidekicks in the "
+      "games that have them. The first wheel then only has Skylanders.\n"
+      "\n"
+      "The game no longer sees the button you choose here. In SuperChargers and Imaginators RB is also the button to talk to somebody.";
+  second.help_de =
+      "Ein Rad mit eigener Taste f\xC3\xBCr alles, was neben deinem Skylander steht: magische Gegenst\xC3\xA4nde und, je nach Spiel, "
+      "Fallen, Fahrzeuge oder Sidekicks. Im ersten Rad sind dann nur noch Skylander.\n"
+      "\n"
+      "Das Spiel sieht die Taste, die du hier w\xC3\xA4hlst, nicht mehr. In SuperChargers und Imaginators sprichst du mit RB auch "
+      "jemanden an.";
   page.settings.push_back(std::move(button));
+  page.settings.push_back(std::move(second));
   page.settings.push_back(
       {"portal_swap_wheel_place", "Swap wheel position", "Position des Tauschrads",
        "Above your Skylander, or at your health bar. If the game doesn't say where your Skylander is, the health "
