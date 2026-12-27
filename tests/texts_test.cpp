@@ -42,17 +42,18 @@ int main() {
   CHECK(texts::Fill("%s and {}, %s", {"a", "%s"}) == "a and %s, ");
   CHECK(texts::PlainSpaces("Oui\xC2\xA0!\xC2\xA0\xC2\xA0\xC3\xA9") == "Oui !  \xC3\xA9");
 
-  // The lookup, with a file beside the program over the built-in one.
-  texts::AddBuiltIn("polish",
+  // The lookup, with a file beside the program over the built-in one. In a language that has no lang/<language>.txt, so only
+  // these entries count.
+  texts::AddBuiltIn("norwegian",
                     "en: Off\npl: Wy\xC5\x82\nen: Off\nde: Runter\npl: D\xC3\xB3\xC5\x82\nen: Player\npl: Gracz\nen: One.\npl: Raz.\n"
                     "en: Two.\npl: Dwa.\nen: level finished\npl: poziom\n");
   const std::filesystem::path folder = std::filesystem::temp_directory_path() / "skylanders_texts_test";
   std::filesystem::create_directories(folder);
-  std::ofstream(folder / "polish.txt", std::ios::binary) << "en: Player\npl: Gracz!\n";
+  std::ofstream(folder / "norwegian.txt", std::ios::binary) << "en: Player\npl: Gracz!\n";
   CHECK(std::string(texts::T("Off")) == "Off");  // English until a language is set
-  texts::SetLanguage("polish", folder);
+  texts::SetLanguage("norwegian", folder);
   std::filesystem::remove_all(folder);
-  CHECK(texts::Language() == "polish");
+  CHECK(texts::Language() == "norwegian");
   CHECK(std::string(texts::T("Off")) == "Wy\xC5\x82");
   CHECK(std::string(texts::T("Off", "Runter")) == "D\xC3\xB3\xC5\x82");
   CHECK(std::string(texts::T("Off", "Aus")) == "Wy\xC5\x82");
