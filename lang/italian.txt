@@ -181,7 +181,7 @@ it: livelli completati
 en: in the run,
 it: nella partita,
 en: fallen
-it: caduti
+it: fuori
 en: Run over: everyone fell. Start a new run
 it: Partita finita: sono caduti tutti. Iniziane una nuova
 en: Run over in this game. Start a new run
@@ -257,7 +257,7 @@ it: Si apre dopo altri %s livelli nuovi
 en: You have
 it: Hai
 en: How new ones join your run
-it: Come arrivano i nuovi nella tua partita
+it: Come arrivano i nuovi Skylander
 en: What new levels bring, and where you spend it
 it: Cosa portano i nuovi livelli e dove lo spendi
 en: What you have to unlock first
@@ -295,7 +295,7 @@ it: Nuove offerte dopo ogni nuovo livello
 en: It goes again when you finish the next new level
 it: Se ne va quando completi il prossimo livello nuovo
 en: The shop has gems of finished levels first
-it: Il negozio ha prima le gemme dei livelli completati
+it: Nel negozio vengono prima le gemme dei livelli completati
 en: Talk to them there; the shop here stays open too
 it: Parla con chi vende lì; anche il negozio qui resta aperto
 en: Who falls from now on stays in the other five
@@ -379,7 +379,7 @@ it: completa nuovi livelli
 en: look in the shop
 it: guarda nel negozio
 en: turn on a way in Options > Game mode
-it: attiva un modo in Opzioni > Modalità di gioco
+it: scegli come arrivano i nuovi in Opzioni > Modalità di gioco
 en: or
 it: o
 en: %s is still locked: %s.
@@ -589,7 +589,7 @@ it: Gli XP che i tuoi Skylander raccolgono vengono moltiplicati per questo numer
 en: Gearbit multiplier
 it: Moltiplicatore di Gearbit
 en: Gearbits you pick up count this many times. What you win, buy or get back stays as it is. The game keeps them in its save. In a Soul Gem or Nuzlocke run this stays off.
-it: I Gearbit che raccogli vengono moltiplicati per questo numero. Quelli che vinci, compri o ti vengono restituiti restano come sono. Il gioco li tiene nel suo salvataggio. In una partita Gemme dell'anima o Nuzlocke questo resta su No.
+it: I Gearbit che raccogli vengono moltiplicati per questo numero. Quelli che vinci, compri o riottieni restano come sono. Il gioco li tiene nel suo salvataggio. In una partita Gemme dell'anima o Nuzlocke questo resta su No.
 en: Max gold
 it: Oro al massimo
 en: Every Skylander you put on the portal comes with full gold (65000) and keeps it like gold it earned. Its backups (portal menu > details > Y) still have the old amount.
@@ -809,7 +809,7 @@ it: Quale controller gioca come quale giocatore (anche con la sua combinazione d
 en: Swap wheel
 it: Ruota di scambio
 en: Hold the button and a wheel with eight Skylanders comes up: point at one with the right stick and let go, and it takes the place of yours. The others play on. Pinned Skylanders (R3 under Recent in the portal menu) keep their place, the rest are the ones you played last.
-it: Tieni premuto il tasto e compare una ruota con otto Skylander: indicane uno con la levetta destra e lascia il tasto, e prende il posto del tuo. Gli altri continuano a giocare. Gli Skylander fissati (R3 su Recenti nel menu del portale) tengono il loro posto, gli altri sono quelli giocati per ultimi.
+it: Tieni premuto il tasto e compare una ruota con otto Skylander: indicane uno con la levetta destra e lascia il tasto, e lui prende il posto del tuo. Gli altri continuano a giocare. Gli Skylander fissati (R3 in Recenti nel menu del portale) tengono il loro posto, gli altri sono quelli giocati per ultimi.
 en: Left and right on the D-pad turn the page. The rows below say which pages there are, and one without anything on it doesn't show up.
 it: Sinistra e destra sulla croce direzionale cambiano pagina. Le righe qui sotto dicono quali pagine ci sono; una pagina vuota non compare.
 en: The game no longer sees the button you choose here.
@@ -825,7 +825,7 @@ it: R3 (premi la levetta destra e inclinala)
 en: Second wheel
 it: Seconda ruota
 en: A wheel with a button of its own for what stands beside your Skylander: magic items, and traps, vehicles or sidekicks in the games that have them. The first wheel then only has Skylanders.
-it: Una ruota con un tasto tutto suo per ciò che sta accanto al tuo Skylander: oggetti magici e, nei giochi che li hanno, Trappole, Mezzi o Collaboratori. La prima ruota ha allora solo Skylander.
+it: Una ruota con un tasto tutto suo per ciò che sta accanto al tuo Skylander: oggetti magici e, nei giochi che li hanno, Trappole, Mezzi o Collaboratori. Nella prima ruota restano allora solo gli Skylander.
 en: The game no longer sees the button you choose here. In SuperChargers and Imaginators RB is also the button to talk to somebody.
 it: Il gioco non vede più il tasto che scegli qui. In SuperChargers e Imaginators, RB serve anche per parlare con qualcuno.
 en: Swap wheel position
@@ -865,7 +865,7 @@ it: Dopo uno scambio
 en: Preview shows
 it: L'anteprima mostra
 en: The ones you played last, or the ones you pinned yourself: R3 under Recent in the portal menu.
-it: Quelli giocati per ultimi o quelli che hai fissato tu: R3 su Recenti nel menu del portale.
+it: Quelli giocati per ultimi o quelli che hai fissato tu: R3 in Recenti nel menu del portale.
 en: Recently played
 it: Giocati di recente
 en: Pinned
@@ -955,7 +955,7 @@ it: Qui non ci sono statuine tue. Start: opzioni
 en: Magic item recalled
 it: Oggetto magico richiamato
 en: It goes on with your Skylander. Now choose the Skylander.
-it: Si continua con il tuo Skylander. Ora scegli lo Skylander.
+it: Va sul portale insieme al tuo Skylander. Ora scegli lo Skylander.
 en: Level %u · %u XP · %u more to level %u
 it: Livello %u · %u XP · ancora %u al livello %u
 en: Level %u · %u XP · top level
@@ -1039,7 +1039,7 @@ it: Resta
 en: Continue
 it: Continua
 en: Off / stays
-it: Togli / resta
+it: Togli / lascia
 en: on the real portal
 it: sul portale vero
 en: This figure is on the real portal.
@@ -1073,7 +1073,7 @@ it: Trappole
 en: Vehicles
 it: Mezzi
 en: Skylanders
-it: Skylanders
+it: Skylander
 en: Crystals
 it: Cristalli
 en: Terrain
@@ -1209,7 +1209,7 @@ it: Il giocatore %u vorrebbe %s
 en: Another player already asks for %s
 it: Un altro giocatore chiede già %s
 en: No Skylander has been on the real portal yet. Put each one on once, then it shows here.
-it: Nessuno Skylander è ancora stato sul portale vero. Mettili tutti una volta, poi compaiono qui.
+it: Nessuno Skylander è ancora stato sul portale vero. Mettili tutti sul portale una volta, poi compaiono qui.
 en: %s has never been on the real portal
 it: %s non è mai stato sul portale vero
 en: The game mode couldn't be saved.
@@ -1285,7 +1285,7 @@ it: Lascialo sul portale o rimettilo.
 en: " was also changed outside this game. Is a second game using it?
 it: " è cambiato anche fuori da questo gioco. Lo sta usando un secondo gioco?
 en: Nothing is lost: the other version is in the figure's backups (portal menu > Details > Y).
-it: Niente è perso: l'altra versione è nei backup della statuina (menu del portale > Dettagli > Y).
+it: Non si è perso niente: l'altra versione è nei backup della statuina (menu del portale > Dettagli > Y).
 en: " is saved now.
 it: ": ora il salvataggio è riuscito.
 en: the disk is full
@@ -1347,7 +1347,7 @@ it: Problema annotato.
 en: "Report a problem" in Core of Light includes it.
 it: "Segnala un problema" in Core of Light lo include.
 en: Picture kept for your next report.
-it: Immagine tenuta per la tua prossima segnalazione.
+it: Immagine conservata per la tua prossima segnalazione.
 en: To send it: F4, Game, Report a problem.
 it: Per inviarla: F4, Gioco, Segnala un problema.
 en: REPORT A PROBLEM
@@ -1405,7 +1405,7 @@ it: Questo Imaginator resta da sbloccare: sblocca prima un Sensei della classe {
 en: Sold
 it: Venduto
 en: Soul Gem Run Shop
-it: Negozio delle Gemme dell'anima
+it: Negozio della partita
 en: That didn't work, please try again.
 it: Non ha funzionato, riprova.
 en: Not enough Light Shards: one more needed.
@@ -1445,13 +1445,13 @@ it: Tasto Home
 en: Guide button
 it: Tasto Guida
 en: D-pad up
-it: Croce direzionale su
+it: Croce dir. su
 en: D-pad down
-it: Croce direzionale giù
+it: Croce dir. giù
 en: D-pad left
-it: Croce direzionale sinistra
+it: Croce dir. sinistra
 en: D-pad right
-it: Croce direzionale destra
+it: Croce dir. destra
 en: hold
 it: tieni premuto
 en: B
@@ -1697,7 +1697,7 @@ it: Nuovo Vulkan (sperimentale, si chiamava Vulkan nativo): più veloce su sched
 en: Shared progress
 it: Progressi condivisi
 en: On: all versions of a Skylander (Series 1 and 2, LightCore, Legendary and so on) have the same level, gold, basic upgrades and finished Heroic Challenges. A figure gets them when you put it on.
-it: Sì: tutte le versioni di uno Skylander (Serie 1 e 2, LightCore, Legendary e così via) hanno gli stessi livello, oro, potenziamenti di base e Sfide eroiche completate. Una statuina li riceve quando la metti sul portale.
+it: Sì: tutte le versioni di uno Skylander (Serie 1 e 2, LightCore, Legendary e così via) condividono livello, oro, potenziamenti di base e Sfide eroiche completate. Una statuina li riceve quando la metti sul portale.
 en: Each version picks its own path and buys its upgrades with the shared gold. The first time, the highest gold counts. Each figure keeps its hat and nickname, and each series its own Wow Pow. SuperChargers' remakes such as Super Shot Stealth Elf fight differently and count as Skylanders of their own.
 it: Ogni versione sceglie il suo percorso e compra i suoi potenziamenti con l'oro condiviso. La prima volta vale l'oro più alto. Ogni statuina tiene il suo cappello e il suo soprannome, e ogni serie il suo Wow Pow. Le nuove edizioni di SuperChargers come Super Shot Stealth Elf combattono in modo diverso e contano come Skylander a sé.
 en: If you reset a figure in the game, it gets the progress back. If you restore one from a backup or reset it in Core of Light, it keeps that until you choose "Share progress again" in its list of backups. To start a Skylander over, choose "Use this progress for all versions" there, on the figure that should count.
@@ -1705,7 +1705,7 @@ it: Se azzeri una statuina nel gioco, riavrà i progressi. Se la ripristini da u
 en: While this is on, don't swap or sync these figure files by hand. Restoring a backup in this menu or in Core of Light is safe.
 it: Con questo attivo, non scambiare né sincronizzare a mano questi file delle statuine. Ripristinare un backup in questo menu o in Core of Light è sicuro.
 en: Real toys, Senseis and creation crystals never change. Pauses in a Soul Gem run, in Nuzlocke and while another Skylanders game is open.
-it: I giocattoli veri, i Sensei e i Cristalli creazione non cambiano mai. Va in pausa in una partita Gemme dell'anima, in Nuzlocke e mentre è aperto un altro gioco Skylanders.
+it: I giocattoli veri, i Sensei e i Cristalli creazione non cambiano mai. La condivisione è in pausa in una partita Gemme dell'anima, in Nuzlocke e mentre è aperto un altro gioco Skylanders.
 en: A copy from before the first change stays in Backups\\Shared progress, the last ten later ones in Backups\\Shared progress changes.
 it: Una copia di prima della prima modifica resta in Backups\\Shared progress, le ultime dieci successive in Backups\\Shared progress changes.
 
@@ -1877,7 +1877,7 @@ it: Schermo intero
 en: The game fills the whole screen.
 it: Il gioco riempie tutto lo schermo.
 en: Off: it runs in a window.
-it: No: resta in una finestra.
+it: No: gira in una finestra.
 en: Window size
 it: Dimensioni finestra
 en: How large the window is when fullscreen is off.
@@ -1961,7 +1961,7 @@ it: Fotogrammi al secondo
 en: Frame rate limit
 it: Limite di FPS
 en: How many pictures a second the game shows at most: more looks smoother. The game was made for 30 and keeps its normal speed above that.
-it: Quante immagini al secondo mostra al massimo il gioco: più sono, più è fluido. Il gioco è fatto per 30, e sopra tiene la sua velocità normale.
+it: Quante immagini al secondo mostra al massimo il gioco: più sono, più è fluido. Il gioco è fatto per 30, ma anche oltre mantiene la sua velocità normale.
 en: Best: as many as your screen can show (60, 144 ...). If your PC can't reach that, the game runs as fast as it can.
 it: Massimo: quante ne può mostrare il tuo schermo (60, 144 ...). Se il tuo PC non ci arriva, il gioco va più veloce che può.
 en: A few effects run faster above 30: the shine over "Press Start" and the light on the portal screen.
@@ -1999,7 +1999,7 @@ it: Salta all'avvio i video dei loghi di Activision, XPEC e Toys for Bob e l'avv
 en: Skip intro movie
 it: Salta il filmato iniziale
 en: Skips the movie at the start of a new game (Eon, about a minute).
-it: Salta il filmato all'inizio di una nuova partita (Eon, circa un minuto).
+it: Salta il filmato all'inizio di un nuovo salvataggio (Eon, circa un minuto).
 en: Skip dialogue with B
 it: Salta i dialoghi con B
 en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip. Takes effect from the next level on.
@@ -2025,7 +2025,7 @@ it: Virtuale (solo menu)
 en: Real portal only
 it: Solo portale vero
 en: Open menu automatically
-it: Apri il menu da solo
+it: Apri menu automaticamente
 en: When the game asks for a Skylander, the portal menu comes up for that player.
 it: Quando il gioco chiede uno Skylander, il menu del portale si apre per quel giocatore.
 en: Menu takes Skylander off
@@ -2047,7 +2047,7 @@ it: Animazioni dei menu
 en: The moving light of the portal in the portal menu.
 it: La luce in movimento del portale nel menu del portale.
 en: Off: it stands still. The menu costs next to no speed either way.
-it: No: resta ferma. In ogni caso il menu non rallenta quasi per niente.
+it: No: resta ferma. In ogni caso il gioco non rallenta quasi per niente.
 en: The portal menu lists only the figures you have a figure file for, in Documents\\Skylanders\\Figures (for example copies of your own toys).
 it: Il menu del portale mostra solo le statuine di cui hai un file, in Documents\\Skylanders\\Figures (per esempio copie dei tuoi giocattoli).
 en: Off: every Skylander of the game.
@@ -2177,7 +2177,7 @@ it: Suomi
 en: Skips the Activision and Toys for Bob logo videos at start-up.
 it: Salta all'avvio i video dei loghi di Activision e Toys for Bob.
 en: Skips the long movie at the start of a new game.
-it: Salta il lungo filmato all'inizio di una nuova partita.
+it: Salta il lungo filmato all'inizio di un nuovo salvataggio.
 en: The skip button skips all cutscenes and dialogue in the levels, even those the game only lets you skip when you play a level again. Nothing is skipped without a press.
 it: Il tasto per saltare salta tutte le scene e i dialoghi nei livelli, anche quelli che il gioco lascia saltare solo quando rigiochi un livello. Senza premere il tasto non si salta niente.
 en: Skylander intro
@@ -2219,7 +2219,7 @@ it: Sfocatura di movimento
 en: Smears the picture when something moves fast or the camera turns quickly.
 it: Sfuma l'immagine quando qualcosa si muove in fretta o la telecamera gira rapidamente.
 en: Off (default): best above 30 FPS.
-it: No (predefinito): il meglio sopra i 30 FPS.
+it: No (predefinito): ideale sopra i 30 FPS.
 en: Original: as on the console, makes 30 FPS look smoother.
 it: Originale: come sulla console, fa sembrare più fluidi i 30 FPS.
 en: Reduced
