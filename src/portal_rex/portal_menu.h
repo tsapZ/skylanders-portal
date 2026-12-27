@@ -342,6 +342,9 @@ void PostPortalToast(const char* en, const char* de, float seconds = 2.4f, bool 
 // to take off) so nobody could join that way (kit run 2026-12-08, Spyro's Adventure).
 // Reason 100 is the library's own: a vehicle lies there and the game takes none now, so the vehicle is marked.
 void ShowPortalCheck(uint32_t reason);
+// SuperChargers: whether the game takes one vehicle for all its players now (its story, where one drives and the other
+// shoots) or one for each (a race). With one, any player's pick replaces it, as a trap's does. Any thread.
+void SetOneVehicleForAll(bool one);
 // How many players the game can have at once, for ShowPortalCheck: 2 (the default), 3 with Spyro's
 // Adventure's experimental third player. Any thread.
 void SetPortalCheckPlayers(int players);

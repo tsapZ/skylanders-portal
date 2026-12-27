@@ -3381,12 +3381,18 @@ int g_item_slot = -1;
 int g_sidekick_slot = -1;
 uint32_t g_sidekick_user = 0;
 // A trap goes in that shared slot too (one at a time, a new one in place of the old one), a vehicle
-// in its driver's own slot (SuperChargers: each player drives one).
+// in its driver's own slot (SuperChargers in a race: each player drives one). Its story takes only one for both players
+// ("too many vehicles on the portal", 2026-12-27): then the first of these slots is everybody's (SetOneVehicleForAll).
 std::array<int, rex::input::kMaxGuestUsers> g_vehicle_slots = [] {
   std::array<int, rex::input::kMaxGuestUsers> slots;
   slots.fill(-1);
   return slots;
 }();
+
+std::atomic<bool> g_one_vehicle{false};
+
+// Whether each player has a vehicle of their own now.
+bool OwnVehicles();
 
 // What the players ask for (portal/figure_wish.h). UI thread only.
 portal::FigureWishes g_wishes;
@@ -3400,9 +3406,22 @@ bool AsksForToys(uint32_t user) {
 
 void ShowWishes();  // with the messages at the top, below
 
+bool OwnVehicles() { return GameCompanionKind() == CompanionKind::kVehicle && !g_one_vehicle.load(); }
+
+// The slots of the other players' vehicles that a change of `slot` takes along: none, or with one vehicle for all every one
+// that is left from a race.
+std::vector<int*> VehiclesBeside(const int& slot) {
+  std::vector<int*> others;
+  if (OwnVehicles() || &slot != &g_vehicle_slots[0]) return others;
+  for (size_t i = 1; i < g_vehicle_slots.size(); ++i) {
+    if (g_vehicle_slots[i] >= 0) others.push_back(&g_vehicle_slots[i]);
+  }
+  return others;
+}
+
 int& CompanionSlot(uint32_t user) {
-  return GameCompanionKind() == CompanionKind::kVehicle ? g_vehicle_slots[user % g_vehicle_slots.size()]
-                                                       : g_sidekick_slot;
+  if (GameCompanionKind() != CompanionKind::kVehicle) return g_sidekick_slot;
+  return g_vehicle_slots[OwnVehicles() ? user % g_vehicle_slots.size() : 0];
 }
 
 bool IsItemSlot(int slot) { return slot >= 0 && slot == g_item_slot; }
@@ -4039,7 +4058,7 @@ const SkylanderInfo* PortalSidekick(uint32_t user) {
 // player's own vehicle would be off by then. Traps, sidekicks and items share one slot and belong to nobody.
 std::optional<uint32_t> OtherPlayersVehicle(uint32_t user, const std::filesystem::path& path) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
-  if (!software || GameCompanionKind() != CompanionKind::kVehicle) return std::nullopt;
+  if (!software || !OwnVehicles()) return std::nullopt;
   for (uint32_t other = 0; other < g_vehicle_slots.size(); ++other) {
     const int slot = g_vehicle_slots[other];
     if (other == user || slot < 0 || !software->HasFigure(slot)) continue;
@@ -4066,6 +4085,10 @@ void PutExtraFigure(int& slot, uint32_t user, const std::optional<std::filesyste
   const int old_slot = slot;
   if (slot >= 0 && software->HasFigure(slot)) RemoveFigureFromSlot(slot);
   slot = -1;
+  for (int* other : VehiclesBeside(slot)) {
+    if (software->HasFigure(*other)) RemoveFigureFromSlot(*other);
+    *other = -1;
+  }
   if (!path) return;
   const int free = FreeSlot(user, {}, {old_slot});
   if (free >= 0 && PlaceFigureFromFile(free, *path)) slot = free;
@@ -4075,7 +4098,10 @@ void PutExtraFigure(int& slot, uint32_t user, const std::optional<std::filesyste
 
 // `slot` is one of the globals above. The previous one's progress first (a vehicle's, a trap's).
 void SetExtraFigure(int& slot, uint32_t user, const std::optional<std::filesystem::path>& path) {
-  AfterSave(slot >= 0 ? std::vector<int>{slot} : std::vector<int>{}, "the figure before it",
+  std::vector<int> before;
+  if (slot >= 0) before.push_back(slot);
+  for (const int* other : VehiclesBeside(slot)) before.push_back(*other);
+  AfterSave(before, "the figure before it",
             [&slot, user, path] { PutExtraFigure(slot, user, path); });
 }
 
@@ -4168,7 +4194,7 @@ void ScheduleItemChange(uint32_t user, std::optional<std::filesystem::path> path
 }
 
 void ScheduleSidekickChange(uint32_t user, std::optional<std::filesystem::path> path) {
-  const bool own_slot = GameCompanionKind() == CompanionKind::kVehicle;
+  const bool own_slot = OwnVehicles();
   std::lock_guard lock(g_item_mutex);
   PendingItem& change = PendingChange();
   std::erase_if(change.sidekicks, [&](const PendingItem::Sidekick& other) { return !own_slot || other.user == user; });
@@ -6662,7 +6688,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     item_change_ = false;
     // A player who leaves takes the sidekick or trap along if they brought it, and their vehicle.
     sidekick_change_ = current_sidekick_ != nullptr &&
-                       (GameCompanionKind() == CompanionKind::kVehicle || g_sidekick_user == user_);
+                       (OwnVehicles() || g_sidekick_user == user_);
     sidekick_path_.reset();
     leave_ = true;
     ResumeGame();  // before the leave: the game has to see the figure go and show its screen
@@ -12015,6 +12041,8 @@ void AutoOpenPortalMenuForVehicle(uint32_t user, int terrain, portal::Element el
   }
   AutoOpenPortalMenu(user);
 }
+
+void SetOneVehicleForAll(bool one) { g_one_vehicle.store(one); }
 
 void PlayerSkylanderTired(uint32_t user, std::chrono::milliseconds on_for) {
   if (!g_app_context || user >= rex::input::kMaxGuestUsers) return;
