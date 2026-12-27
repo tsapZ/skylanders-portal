@@ -17,6 +17,7 @@
 #include "portal_rex/portal_menu.h"
 
 REXCVAR_DECLARE(std::string, portal_swap_wheel_buttons);
+REXCVAR_DECLARE(std::string, portal_swap_wheel_beside_buttons);
 REXCVAR_DECLARE(std::string, portal_swap_row);
 
 namespace skylanders {
@@ -76,7 +77,8 @@ bool PlayerPlacesWanted() {
   static std::atomic<uint32_t> calls{0};
   static std::atomic<bool> wanted{false};
   if (calls.fetch_add(1, std::memory_order_relaxed) % 64 == 0) {
-    wanted.store(!REXCVAR_GET(portal_swap_wheel_buttons).empty() || !REXCVAR_GET(portal_swap_row).empty(),
+    wanted.store(!REXCVAR_GET(portal_swap_wheel_buttons).empty() || !REXCVAR_GET(portal_swap_wheel_beside_buttons).empty() ||
+                     !REXCVAR_GET(portal_swap_row).empty(),
                  std::memory_order_relaxed);
   }
   return wanted.load(std::memory_order_relaxed);

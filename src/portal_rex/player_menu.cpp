@@ -28,6 +28,8 @@
 #include "portal_rex/portal_look.h"
 #include "portal_rex/portal_menu_input.h"
 
+REXCVAR_DECLARE(std::string, portal_menu_games);
+
 namespace skylanders {
 namespace {
 
@@ -389,10 +391,16 @@ void AddSwapWheelSettings(SettingsPage& page) {
       "it takes the place of yours. The others play on. Pinned Skylanders (R3 under Recent in the portal menu) keep "
       "their place, the rest are the ones you played last.\n"
       "\n"
+      "Left and right on the D-pad turn the page. The rows below say which pages there are, and one without anything on "
+      "it doesn't show up.\n"
+      "\n"
       "The game no longer sees the button you choose here.",
       "Halte die Taste, und ein Rad mit acht Skylandern erscheint: Zeig mit dem rechten Stick auf einen und lass "
       "los, dann kommt er anstelle von deinem aufs Portal. Die anderen spielen weiter. Angepinnte Skylander (R3 "
       "unter Zuletzt im Portal-Men\xC3\xBC) behalten ihren Platz, der Rest sind die zuletzt gespielten.\n"
+      "\n"
+      "Links und rechts auf dem Steuerkreuz bl\xC3\xA4ttern um. Welche Seiten es gibt, sagen die Zeilen darunter, und "
+      "leere Seiten erscheinen nicht.\n"
       "\n"
       "Das Spiel sieht die Taste, die du hier w\xC3\xA4hlst, nicht mehr.",
       {{"", "Off", "Aus"},
@@ -401,7 +409,23 @@ void AddSwapWheelSettings(SettingsPage& page) {
        {"ls", "L3 (press the left stick)", "L3 (linken Stick dr\xC3\xBC" "cken)"},
        {"rs", "R3 (press the right stick and tilt it)", "R3 (rechten Stick dr\xC3\xBC" "cken und neigen)"}}};
   button.buttons = true;
+  Setting second = button;
+  second.cvar = "portal_swap_wheel_beside_buttons";
+  second.en = "Second wheel";
+  second.de = "Zweites Tauschrad";
+  second.help_en =
+      "A wheel with a button of its own for what stands beside your Skylander: magic items, and traps, vehicles or sidekicks in the "
+      "games that have them. The first wheel then only has Skylanders.\n"
+      "\n"
+      "The game no longer sees the button you choose here. In SuperChargers and Imaginators RB is also the button to talk to somebody.";
+  second.help_de =
+      "Ein Rad mit eigener Taste f\xC3\xBCr alles, was neben deinem Skylander steht: magische Gegenst\xC3\xA4nde und, je nach Spiel, "
+      "Fallen, Fahrzeuge oder Sidekicks. Im ersten Rad sind dann nur noch Skylander.\n"
+      "\n"
+      "Das Spiel sieht die Taste, die du hier w\xC3\xA4hlst, nicht mehr. In SuperChargers und Imaginators sprichst du mit RB auch "
+      "jemanden an.";
   page.settings.push_back(std::move(button));
+  page.settings.push_back(std::move(second));
   page.settings.push_back(
       {"portal_swap_wheel_place", "Swap wheel position", "Position des Tauschrads",
        "Above your Skylander, or at your health bar. If the game doesn't say where your Skylander is, the health "
@@ -410,6 +434,29 @@ void AddSwapWheelSettings(SettingsPage& page) {
        "erscheint es an der Lebensleiste.",
        {{"skylander", "Above the Skylander", "\xC3\x9C" "ber dem Skylander"},
         {"bar", "Health bar", "Lebensleiste"}}});
+  page.settings.push_back(
+      {"portal_swap_wheel_elements", "Wheel: elements", "Rad: Elemente",
+       "A page of the swap wheel for every element, with the eight Skylanders you have played the longest.",
+       "Eine Seite im Tauschrad f\xC3\xBCr jedes Element, mit den acht Skylandern, die du am l\xC3\xA4ngsten "
+       "gespielt hast."});
+  page.settings.push_back({"portal_swap_wheel_items", "Wheel: magic items", "Rad: Magische Gegenst\xC3\xA4nde",
+                           "Pages of the swap wheel with your magic items.",
+                           "Seiten im Tauschrad mit deinen magischen Gegenst\xC3\xA4nden."});
+  // Only where the game has something of the kind: Spyro's Adventure has none, and a vehicle holds up Imaginators' story.
+  const std::string games = REXCVAR_GET(portal_menu_games);
+  const auto has = [&](const char* game) { return games.find(game) != std::string::npos; };
+  if (has("Imaginators")) {
+  } else if (has("SuperChargers")) {
+    page.settings.push_back({"portal_swap_wheel_companions", "Wheel: vehicles", "Rad: Fahrzeuge",
+                             "Pages of the swap wheel with your vehicles.", "Seiten im Tauschrad mit deinen Fahrzeugen."});
+  } else if (has("Trap Team")) {
+    page.settings.push_back({"portal_swap_wheel_companions", "Wheel: traps", "Rad: Fallen",
+                             "Pages of the swap wheel with your traps, the villain's name in the middle.",
+                             "Seiten im Tauschrad mit deinen Fallen, der Name des Schurken steht in der Mitte."});
+  } else if (has("Giants") || has("Swap Force")) {
+    page.settings.push_back({"portal_swap_wheel_companions", "Wheel: sidekicks", "Rad: Sidekicks",
+                             "Pages of the swap wheel with your sidekicks.", "Seiten im Tauschrad mit deinen Sidekicks."});
+  }
   page.settings.push_back(
       {"portal_swap_row", "Swap preview", "Tausch-Vorschau",
        "Three Skylanders you can swap to, small above your health bar.",

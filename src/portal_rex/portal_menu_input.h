@@ -42,7 +42,11 @@ REXCVAR_DECLARE(std::string, player_menu_buttons);
 REXCVAR_DECLARE(std::string, settings_menu_buttons);
 REXCVAR_DECLARE(std::string, portal_quick_swap_buttons);
 REXCVAR_DECLARE(std::string, portal_swap_wheel_buttons);
+REXCVAR_DECLARE(std::string, portal_swap_wheel_beside_buttons);
 REXCVAR_DECLARE(std::string, portal_swap_wheel_place);
+REXCVAR_DECLARE(bool, portal_swap_wheel_elements);
+REXCVAR_DECLARE(bool, portal_swap_wheel_items);
+REXCVAR_DECLARE(bool, portal_swap_wheel_companions);
 
 namespace skylanders {
 
@@ -66,9 +70,13 @@ enum class ButtonAction {
   kSettingsMenu,  // settings_menu_buttons
   kQuickSwap,     // portal_quick_swap_buttons
   kSwapWheel,     // portal_swap_wheel_buttons: the wheel is open while they are held
+  kBesideWheel,   // portal_swap_wheel_beside_buttons (BesideWheelButtons): the same for magic items, traps, vehicles, sidekicks
   kGather,        // the game's own setting (SetButtonEntries): every player to the one who pressed it
   kCoopLobby,     // Back + LB while a co-op add-on is there: the launcher opens its lobby, the game sees nothing
 };
+
+// The second wheel's buttons; empty when there is none, also when it has the first wheel's: that one keeps everything then.
+std::string BesideWheelButtons();
 
 // Called on a game input thread when a controller's button entry for `action` fires while no menu
 // is open, with the device and the player (guest user index) it belongs to.
@@ -124,6 +132,9 @@ uint32_t KeyboardUser();
 void SetUserHidden(uint32_t user, bool hidden);
 // Only this player's right stick is kept from the game: it points in the swap wheel while the player walks on.
 void SetRightStickHidden(uint32_t user, bool hidden);
+// Left and right on this player's d-pad turn the swap wheel's pages: a press made meanwhile never reaches the game, also
+// when it is let go only after the wheel closed. One that was down before stays the game's.
+void SetPageButtonsHidden(uint32_t user, bool hidden);
 
 // The open menu (the portal or the player menu) can be asked to close like with its Back button,
 // so that the settings menu can come up instead. Set right after SetMenuOpen(true); SetMenuOpen
