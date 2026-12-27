@@ -21,10 +21,9 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#include <io.h>
-#else
-#include <unistd.h>
 #endif
+
+#include "portal/flush_to_disk.h"
 
 namespace skylanders::portal {
 
@@ -44,16 +43,6 @@ bool DiskFull(int code) {
   return code == ERROR_DISK_FULL || code == ERROR_HANDLE_DISK_FULL || code == ERROR_DISK_QUOTA_EXCEEDED;
 #else
   return code == ENOSPC || code == EDQUOT;
-#endif
-}
-
-// What was written to `file` is on the disk, not only in the system's memory.
-bool FlushToDisk(std::FILE* file) {
-  if (std::fflush(file) != 0) return false;
-#ifdef _WIN32
-  return _commit(_fileno(file)) == 0;
-#else
-  return fsync(fileno(file)) == 0;
 #endif
 }
 

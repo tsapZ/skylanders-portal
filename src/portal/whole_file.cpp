@@ -1,9 +1,11 @@
 #include "portal/whole_file.h"
 
 #include <chrono>
-#include <fstream>
+#include <cstdio>
 #include <system_error>
 #include <thread>
+
+#include "portal/flush_to_disk.h"
 
 namespace skylanders::portal {
 
@@ -16,10 +18,14 @@ bool WriteWholeFile(const std::filesystem::path& path, const std::string& text, 
   }
   const std::filesystem::path temp = std::filesystem::path(target) += ".new";
   {
-    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
-    out << text;
-    out.close();  // checked after it: a full disk shows only when the buffer goes out
-    if (!out) {
+#ifdef _WIN32
+    std::FILE* out = _wfopen(temp.c_str(), L"wb");
+#else
+    std::FILE* out = std::fopen(temp.c_str(), "wb");
+#endif
+    bool written = out && std::fwrite(text.data(), 1, text.size(), out) == text.size() && FlushToDisk(out);
+    if (out && std::fclose(out) != 0) written = false;
+    if (!written) {
       if (why) *why = "can't write next to it";
       std::filesystem::remove(temp, ec);
       return false;
