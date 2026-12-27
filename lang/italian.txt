@@ -2409,6 +2409,9 @@ it: Nessuno
 en: Move
 de: Laufen
 it: Cammina
+en: Options
+de: Optionen
+it: Opzioni
 
 [run_way_text.cpp]
 en: Fixed

@@ -1068,6 +1068,8 @@ en: %s stays on the real portal: only %s goes on next to it.
 es: %s se queda en el Portal real: a su lado solo se pone %s.
 en: Real portal
 es: Portal real
+en: real toy
+es: juguete real
 en: Adventure pack
 es: Paquete de aventura
 en: Opens a level of its own when it comes onto the portal.

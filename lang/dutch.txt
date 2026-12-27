@@ -1052,6 +1052,8 @@ en: %s stays on the real portal: only %s goes on next to it.
 nl: %s blijft op de echte portal: alleen %s komt erbij.
 en: Real portal
 nl: Echte portal
+en: real toy
+nl: echt poppetje
 en: Adventure pack
 nl: Avonturenpakket
 en: Opens a level of its own when it comes onto the portal.
@@ -2407,6 +2409,9 @@ nl: Geen
 en: Move
 de: Laufen
 nl: Lopen
+en: Options
+de: Optionen
+nl: Opties
 
 [run_way_text.cpp]
 en: Fixed
