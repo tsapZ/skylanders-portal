@@ -1138,6 +1138,19 @@ bool KeepRules(RunState& state, const ModeValues& values) {
   return state.rules != before;
 }
 
+bool KeepRulesFrom(RunState& state, const RunState& before, const ModeValues& values) {
+  if (state.nuzlocke && RunGoes(state) && !RunGoes(before)) state.gems = ValueOf(values, "run_nuzlocke_gems") == "true";
+  return KeepRules(state, values);
+}
+
+bool RulesCountNow(const RunState& state, const ModeValues& now, std::string_view text) {
+  const ModeValues file = ParseModeFile(text);
+  if (file.empty() || RunGoes(state)) return false;
+  ModeValues then = now;
+  for (const auto& [name, value] : file) SetValue(then, name, value);
+  return ModeOf(then) == ModeOf(now);
+}
+
 Mode ModeOf(const ModeValues& values) {
   if (ValueOf(values, "run_nuzlocke") == "true") return Mode::kNuzlocke;
   if (ValueOf(values, "run_soul_gems") == "true") return Mode::kSoulGems;

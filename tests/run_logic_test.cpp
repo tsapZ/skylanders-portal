@@ -1426,6 +1426,46 @@ void TestKeepRules() {
   CHECK(!IsRunRule("", true) && !IsRunRule("run_new_thing", false));
 }
 
+// The first progress fixes the rules that were chosen last (review 2026-12-27).
+void TestFirstProgress() {
+  ModeValues by_gems = AllSettings(false, true);
+  for (auto& [name, value] : by_gems) {
+    if (name == "run_nuzlocke_gems") value = "true";
+  }
+  // The first Skylander came while the run went by levels, then the page was turned to Soul Gems, then he falls.
+  RunState taken;
+  taken.nuzlocke = true;
+  taken.starters = 1;
+  taken.open = "Bash";
+  for (const bool saved : {false, true}) {
+    RunState now = taken;
+    CHECK(saved ? TakeSecondChance(now, "Bash") : Fall(now, "Bash"));
+    CHECK(KeepRulesFrom(now, taken, by_gems) && now.gems && Has(now.rules, "run_nuzlocke_gems=true"));
+    // From here on it stays, whatever the setting says.
+    RunState later = now;
+    later.done = "Giants/Level_201";
+    CHECK(!KeepRulesFrom(later, now, AllSettings(false, true)) && later.gems);
+  }
+  // No progress yet: nothing is fixed. One that went before there were rules in the file keeps its way.
+  RunState still = taken;
+  CHECK(!KeepRulesFrom(still, taken, by_gems) && !still.gems && still.rules.empty());
+  RunState old = taken;
+  old.done = "Giants/Level_201";
+  const RunState was = old;
+  CHECK(KeepRulesFrom(old, was, by_gems) && !old.gems && Has(old.rules, "run_nuzlocke_gems=false"));
+
+  // Another game started this run anew with a limit: that counts here before the first progress.
+  const ModeValues mine = AllSettings(true, false);
+  const std::string file = "run_soul_gems=true\nrun_nuzlocke=false\nrun_team_size=2\n";
+  CHECK(RulesCountNow(RunState{}, mine, file));
+  CHECK(!RulesCountNow(RunState{}, mine, "") && !RulesCountNow(RunState{}, mine, "challenge_told=true\n"));
+  CHECK(!RulesCountNow(RunState{}, mine, "run_soul_gems=false\nrun_team_size=2\n"));  // another mode: when the menu opens
+  CHECK(!RulesCountNow(RunState{}, mine, "run_soul_gems=true\nrun_nuzlocke=true\n"));
+  RunState goes;
+  goes.done = "Giants/Level_201";
+  CHECK(!RulesCountNow(goes, mine, file));
+}
+
 // The page while a run goes, for Normal and back, and for a new run.
 void TestFixedPage() {
   using enum Mode;
@@ -1511,6 +1551,7 @@ void TestFixedPage() {
 int main() {
   TestRunGoes();
   TestKeepRules();
+  TestFirstProgress();
   TestFixedPage();
   TestVersionsToList();
   TestSavedStars();

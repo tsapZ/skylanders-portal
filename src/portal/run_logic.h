@@ -382,6 +382,12 @@ ModeValues WithRules(ModeValues values, const RunState& run);
 // Notes `values` as the rules of a run that goes: all of them the first time, later only a setting it has none of. True when that
 // changed something.
 bool KeepRules(RunState& state, const ModeValues& values);
+// The run was `before` and is `state` now. With its first progress a Nuzlocke run takes its way from `values`, whatever the
+// progress was: the page could still change it after the first pack, and a fall doesn't ask for the way itself. Then KeepRules.
+bool KeepRulesFrom(RunState& state, const RunState& before, const ModeValues& values);
+// Whether what the mode file `text` says counts at once for a run about to have its first progress, which fixes its rules: only
+// while it doesn't go and the file has the mode that is on. Another mode waits until the menu opens, as ever.
+bool RulesCountNow(const RunState& state, const ModeValues& now, std::string_view text);
 // Whether setting `name` is a rule of that kind of run. The mode itself isn't one, nor the seller in the hub (run_seller): he is
 // another way to open the shop.
 bool IsRunRule(std::string_view name, bool nuzlocke);

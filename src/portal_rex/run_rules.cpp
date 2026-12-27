@@ -259,11 +259,11 @@ logic::ModeValues NowValues();  // the settings of the game mode as they are
 // Writes `state` as the run file, through a temporary file (g_mutex held). Kept for the session
 // even when there's no folder or the write fails; that is tried again.
 void Write(const logic::RunState& state) {
-  g_file.state = state;
+  const logic::RunState before = std::exchange(g_file.state, state);
   g_file.state.nuzlocke = Nuzlocke();
   g_file.state.only = g_playable;
   // The first progress: what the run goes by from here on (KeepToRules).
-  if (logic::KeepRules(g_file.state, NowValues())) REXLOG_INFO("Run: it goes now, its rules are fixed");
+  if (logic::KeepRulesFrom(g_file.state, before, NowValues())) REXLOG_INFO("Run: it goes now, its rules are fixed");
   g_file.read = true;
   g_file.readable = true;
   ++g_file.generation;
@@ -556,6 +556,23 @@ void FollowMode() {
 
 namespace {
 
+// Before a gem, a finished level or a fall counts. With two games open the other one may have started a new run with other rules
+// (or Core of Light changed them) since this menu was open last: this game's old settings would count for it, and with its first
+// progress they became the new run's for good. UI thread.
+void RulesBeforeProgress() {
+  if (!Active()) return;
+  bool take = false;
+  if (const std::filesystem::path path = ProfileFile("game_mode.txt"); !path.empty()) {
+    const std::optional<std::string> text = ReadAll(path);
+    std::lock_guard lock(g_mutex);
+    g_file.checked = {};
+    const logic::RunState& state = State();
+    take = text && g_file.readable && logic::RulesCountNow(state, NowValues(), *text);
+  }
+  if (take) TakeModeFile();  // only what changed since the last look
+  KeepToRules();             // a run that goes: the rules in its file, which the other game may have fixed
+}
+
 std::mutex g_page_mutex;  // g_page: the menu's thread changes it, a game that closes may store it from another
 std::optional<logic::ModePage> g_page;
 
@@ -831,6 +848,7 @@ FellHow Fell(const portal::SkylanderInfo& figure, std::string_view place, uint32
   if (!Nuzlocke() || !InPlay() || logic::IsVersusLevel(dev::CurrentLevel())) return FellHow::kNot;
   const portal::SkylanderInfo& sky = RunFigure(figure);
   if (KeyOf(sky).empty()) return FellHow::kNot;
+  RulesBeforeProgress();
   const std::string_view name = portal::CharacterName(sky);
   const std::string game = ThisGame();
   std::string life;
@@ -1081,6 +1099,7 @@ std::string SoulGemFound(std::string_view skylander, bool from_save) {
                 level.empty() ? std::string("no level yet") : level);
     return {};
   }
+  RulesBeforeProgress();
   std::lock_guard lock(g_mutex);
   logic::RunState state = StateForNews();
   if (!g_file.readable) {
@@ -1169,6 +1188,7 @@ std::vector<std::string> LevelFinished(std::string_view level, uint32_t stars, u
   g_only_gems = g_untold = false;
   g_level_coins = 0;
   if (!Active()) return freed;
+  RulesBeforeProgress();
   const std::string game = ThisGame();
   std::lock_guard lock(g_mutex);
   logic::RunState state = StateForNews();
