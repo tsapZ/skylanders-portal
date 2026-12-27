@@ -73,6 +73,11 @@ REXCVAR_DEFINE_STRING(portal_swap_wheel_buttons, "", "Portal",
 REXCVAR_DEFINE_STRING(portal_swap_wheel_place, "skylander", "Portal",
                       "Where the swap wheel comes up: above the player's Skylander, or at the health bar")
     .allowed({"skylander", "bar"});
+REXCVAR_DEFINE_BOOL(portal_swap_wheel_elements, true, "Portal",
+                    "The swap wheel has a page for every element with up to eight of the player's Skylanders");
+REXCVAR_DEFINE_BOOL(portal_swap_wheel_items, true, "Portal", "The swap wheel has pages with the player's magic items");
+REXCVAR_DEFINE_BOOL(portal_swap_wheel_companions, true, "Portal",
+                    "The swap wheel has pages with what else goes on the portal in this game: traps, vehicles or sidekicks");
 // A controller button doing another button's job (F4 > Controller; SwapForceRecomp #71).
 REXCVAR_DEFINE_STRING(pad_layout, "xbox", "Input",
                       "xbox: buttons by position (the bottom one is A, as on an Xbox pad); nintendo: on Nintendo "

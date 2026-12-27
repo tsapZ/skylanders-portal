@@ -43,6 +43,9 @@ REXCVAR_DECLARE(std::string, settings_menu_buttons);
 REXCVAR_DECLARE(std::string, portal_quick_swap_buttons);
 REXCVAR_DECLARE(std::string, portal_swap_wheel_buttons);
 REXCVAR_DECLARE(std::string, portal_swap_wheel_place);
+REXCVAR_DECLARE(bool, portal_swap_wheel_elements);
+REXCVAR_DECLARE(bool, portal_swap_wheel_items);
+REXCVAR_DECLARE(bool, portal_swap_wheel_companions);
 
 namespace skylanders {
 

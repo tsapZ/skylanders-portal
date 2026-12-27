@@ -10142,7 +10142,9 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     Fill();
     menu_input::SetRightStickHidden(user_, true);
     // The files on this PC aren't a co-op guest's own: theirs is the first page, as before.
-    if (!empty() && !menu_input::IsDeviceGuest(device_)) read_ = WheelRead::Start();
+    const bool more = REXCVAR_GET(portal_swap_wheel_elements) || REXCVAR_GET(portal_swap_wheel_items) ||
+                      REXCVAR_GET(portal_swap_wheel_companions);
+    if (more && !empty() && !menu_input::IsDeviceGuest(device_)) read_ = WheelRead::Start();
   }
   ~SwapWheelDialog() override {
     menu_input::SetRightStickHidden(user_, false);
@@ -10324,6 +10326,10 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
       if (!sky || portal::GetSwapperHalf(*sky) == SwapperHalf::kBottom) continue;
       const std::optional<int> group = GroupOf(*sky, games, shown, running_game);
       if (!group) continue;
+      const bool wanted = *group == kItems        ? REXCVAR_GET(portal_swap_wheel_items)
+                          : *group == kCompanions ? REXCVAR_GET(portal_swap_wheel_companions)
+                                                  : REXCVAR_GET(portal_swap_wheel_elements);
+      if (!wanted) continue;
       Place place;
       place.paths = {file.path};
       place.figures = {sky};
