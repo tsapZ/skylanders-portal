@@ -1295,6 +1295,8 @@ en: %s stays on the real portal: only %s goes on next to it.
 fr: %s reste sur le vrai portail : on n'ajoute que %s à côté.
 en: Real portal
 fr: Vrai portail
+en: real toy
+fr: vraie figurine
 en: Adventure pack
 fr: Pack Aventure
 en: Opens a level of its own when it comes onto the portal.

@@ -1052,6 +1052,8 @@ en: %s stays on the real portal: only %s goes on next to it.
 it: %s resta sul portale vero: accanto ci va solo %s.
 en: Real portal
 it: Portale vero
+en: real toy
+it: statuina vera
 en: Adventure pack
 it: Pacchetto Avventura
 en: Opens a level of its own when it comes onto the portal.
