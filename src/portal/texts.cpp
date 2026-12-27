@@ -180,7 +180,7 @@ constexpr Known kKnown[] = {
     {"dutch", "Nederlands"},
     {"spanish", "Espa\xC3\xB1ol"},
     {"spanish_latam", "Espa\xC3\xB1ol (Latinoam\xC3\xA9rica)"},
-    {"portuguese", "Portugu\xC3\xAAs"},
+    {"portuguese", "Portugu\xC3\xAAs (Brasil)"},
     {"polish", "Polski"},
     {"swedish", "Svenska"},
     {"norwegian", "Norsk"},
