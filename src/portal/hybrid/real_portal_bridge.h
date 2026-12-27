@@ -88,6 +88,9 @@ class RealPortalBridge {
     // (null: every toy goes in). With gate_on false the toys held back go in.
     std::function<bool()> gate_on;
     std::function<void(const std::vector<RealToy>& toys)> on_toys;
+    // Writes a toy's backup file; null: SaveFigureFileAtomic. The program that also saves the game's writes into these files has to
+    // know what the bridge put there (FigureSaver).
+    std::function<bool(const std::filesystem::path& file, const FigureData& data)> save_file;
   };
 
   RealPortalBridge(SoftwarePortal* emulated, Options options);
@@ -228,7 +231,9 @@ class RealPortalBridge {
   // The toy is whole: `state` is the figure as the game has it.
   void Mirror(int real_slot, const FigureData& state);
   // A backup with other data than `state` is kept under another name. Once per toy put on.
-  void KeepOldBackup(RealSlot& s, const FigureData& state);
+  bool SaveFile(const std::filesystem::path& file, const FigureData& data);
+  // False: the older backup couldn't be put aside, so nothing may be written over it now.
+  bool KeepOldBackup(RealSlot& s, const FigureData& state);
   // The first block of a toy not read yet, -1 if none (a block the game waits for goes first, in
   // SendNext).
   int NextBlock(int real_slot) const;

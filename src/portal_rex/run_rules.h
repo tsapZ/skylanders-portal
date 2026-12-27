@@ -97,6 +97,8 @@ enum class PageStored { kUnchanged, kKept, kNotKept };
 PageStored CloseModePage();
 // The game is closing with the page still open: into the file only. Any thread, more than once does no harm.
 void KeepModePage();
+// What the run file didn't take is tried once more: every 10 s by itself, and when the game closes. Any thread.
+void KeepRun();
 // What the page's texts go by (portal/run_way_text.h): its values, or the settings while it isn't open, this game, and how the
 // run of the page's mode stands. That run has a file of its own, also when the game plays by another mode until the page is
 // closed. Cheap enough for every frame. UI thread.

@@ -21,10 +21,9 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#include <io.h>
-#else
-#include <unistd.h>
 #endif
+
+#include "portal/flush_to_disk.h"
 
 namespace skylanders::portal {
 
@@ -44,16 +43,6 @@ bool DiskFull(int code) {
   return code == ERROR_DISK_FULL || code == ERROR_HANDLE_DISK_FULL || code == ERROR_DISK_QUOTA_EXCEEDED;
 #else
   return code == ENOSPC || code == EDQUOT;
-#endif
-}
-
-// What was written to `file` is on the disk, not only in the system's memory.
-bool FlushToDisk(std::FILE* file) {
-  if (std::fflush(file) != 0) return false;
-#ifdef _WIN32
-  return _commit(_fileno(file)) == 0;
-#else
-  return fsync(fileno(file)) == 0;
 #endif
 }
 
@@ -214,6 +203,19 @@ bool OlderFigureBackup(const std::filesystem::path& a, const std::filesystem::pa
   return parts(a) < parts(b);
 }
 
+std::string FigureBackupName() {
+  const std::time_t now = std::time(nullptr);
+  std::tm local{};
+#ifdef _WIN32
+  localtime_s(&local, &now);
+#else
+  localtime_r(&now, &local);
+#endif
+  char text[40] = {};
+  std::strftime(text, sizeof(text), "%Y-%m-%d %H-%M-%S", &local);
+  return text;
+}
+
 std::filesystem::path BackUpFigureFile(const std::filesystem::path& file, const std::filesystem::path& backup_dir,
                                        int keep, std::string_view name) {
   std::error_code ec;
@@ -221,18 +223,7 @@ std::filesystem::path BackUpFigureFile(const std::filesystem::path& file, const 
   std::filesystem::create_directories(backup_dir, ec);
   if (ec) return {};
   std::string file_name(name);
-  if (file_name.empty()) {
-    const std::time_t now = std::time(nullptr);
-    std::tm local{};
-#ifdef _WIN32
-    localtime_s(&local, &now);
-#else
-    localtime_r(&now, &local);
-#endif
-    char text[40] = {};
-    std::strftime(text, sizeof(text), "%Y-%m-%d %H-%M-%S.dump", &local);
-    file_name = text;
-  }
+  if (file_name.empty()) file_name = FigureBackupName() + ".dump";
   std::filesystem::path copy = backup_dir / file_name;
   if (std::filesystem::exists(copy, ec)) {  // two within a second
     copy = UniqueFigurePath(backup_dir, std::string_view(file_name).substr(0, file_name.rfind('.')));

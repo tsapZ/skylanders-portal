@@ -3747,6 +3747,13 @@ class LiftWait {
       REXLOG_INFO("Portal menu: {} goes off after {:.2f} s: {}", what_, double(wait_.Waited(time).count()) / 1000.0,
                   portal::SaveWaitText(end));
     }
+    if (portal::MayHaveLost(end)) {
+      PostPortalToast("The last gold and experience may be missing on the figure that just came off:\n"
+                      "the game didn't write them in time.",
+                      "Der Figur, die gerade vom Portal kam, fehlen vielleicht das letzte Gold und die letzte Erfahrung:\n"
+                      "Das Spiel hat sie nicht rechtzeitig geschrieben.",
+                      7.0f);
+    }
     return true;
   }
 
@@ -11316,6 +11323,20 @@ std::set<std::string> g_failing;  // figure files whose last save failed; under 
 bool FigureSaveFailing(const std::filesystem::path& file) {
   std::lock_guard<std::mutex> lock(g_failing_mutex);
   return !g_failing.empty() && g_failing.count(PathUtf8(file)) != 0;
+}
+
+void NoteFigureChangedElsewhere(const std::filesystem::path& file) {
+  if (!g_app_context) return;
+  const std::string name = PathUtf8(file.stem());
+  g_app_context->CallInUIThreadDeferred([name] {
+    ShowToast(menu_draw::GermanText()
+                  ? "\xE2\x80\x9E" + name + "\xE2\x80\x9C wurde auch au\xC3\x9F" "erhalb dieses Spiels ge\xC3\xA4ndert. L\xC3\xA4uft ein "
+                        "zweites Spiel damit?\nNichts ist verloren: Der andere Stand liegt bei den Sicherungen der Figur "
+                        "(Portal-Men\xC3\xBC > Details > Y)."
+                  : "\"" + name + "\" was also changed outside this game. Is a second game using it?\n"
+                        "Nothing is lost: the other version is in the figure's backups (portal menu > Details > Y).",
+              12.0f, true);
+  });
 }
 
 void NoteFigureSave(const std::filesystem::path& file, portal::SaveFailure failure) {

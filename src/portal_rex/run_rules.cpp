@@ -115,8 +115,17 @@ struct RunFile {
   bool read = false;
   bool readable = true;  // false: the file is there but couldn't be opened; `state` is the last one read
   uint64_t generation = 0;  // goes up whenever `state` changes (the cards' cache)
+  bool unsaved = false;     // `state` isn't in the file; `time` is the file's as it was then
+  bool trying = false;      // TryAgain's thread runs
+  portal::WriteWatch watch;
 };
-RunFile g_file;
+RunFile& g_file = *new RunFile;  // never destroyed: TryAgain's thread may still use it while the program ends
+
+std::filesystem::file_time_type TimeOf(const std::filesystem::path& path) {
+  std::error_code ec;
+  const auto time = path.empty() ? std::filesystem::file_time_type{} : std::filesystem::last_write_time(path, ec);
+  return ec ? std::filesystem::file_time_type{} : time;
+}
 
 // This game: the last of the portal menu's games (each game lists the ones before it and itself);
 // "" when the list is empty, and then every game's starters count (run_logic.h).
@@ -132,6 +141,42 @@ std::filesystem::path RunFilePath() { return RunFileOf(Nuzlocke()); }
 // The characters the menu can put on (SetPlayable), as keys.
 std::unordered_set<std::string> g_playable;
 
+// g_file's state into its file, what was there before (when it was whole) as its copy (g_mutex held).
+void Store(int tries) {
+  if (g_file.path.empty()) return;
+  if (const auto before = ReadAll(g_file.path); before && logic::IsWholeRunText(*before)) {
+    std::error_code ec;
+    std::filesystem::copy_file(g_file.path, CopyOf(g_file.path), std::filesystem::copy_options::overwrite_existing, ec);
+  }
+  g_file.unsaved = !Replace(g_file.path, logic::FormatRunState(logic::WholeOf(g_file.state, ThisGame())), tries);
+  g_file.time = TimeOf(g_file.path);
+  g_file.checked = Clock::now();
+  TellWriting(ProgressFile::kRun, g_file.watch.Result(!g_file.unsaved, Clock::now()));
+}
+
+// Another state counts from now on: what the file didn't take is lost (g_mutex held).
+void GiveUp() {
+  if (!g_file.unsaved) return;
+  REXLOG_WARN("Run: {} never took the last changes, they are lost", g_file.path.filename().string());
+  g_file.unsaved = false;
+}
+
+// The run file didn't take the state: again every few seconds until it does (g_mutex held).
+void TryAgain() {
+  if (!g_file.unsaved || g_file.trying) return;
+  g_file.trying = true;
+  std::thread([] {
+    while (true) {
+      std::this_thread::sleep_for(portal::WriteWatch::kTryAgain);
+      KeepRun();
+      std::lock_guard lock(g_mutex);
+      if (g_file.unsaved) continue;
+      g_file.trying = false;
+      return;
+    }
+  }).detach();
+}
+
 // g_file up to date (g_mutex held).
 const logic::RunState& State() {
   // Once a second at most (the cards ask in every frame): the path from the setting only then.
@@ -141,6 +186,11 @@ const logic::RunState& State() {
   if (g_file.read && same_kind && now - g_file.checked < std::chrono::seconds(1)) return g_file.state;
   g_file.checked = now;
   const std::filesystem::path path = RunFilePath();
+  // The other kind of run is on now, or another folder: the last chance for what this file didn't take.
+  if (g_file.unsaved && (!same_kind || path != g_file.path)) {
+    if (TimeOf(g_file.path) == g_file.time) Store(3);
+    GiveUp();
+  }
   std::error_code ec;
   const auto time = path.empty() ? std::filesystem::file_time_type{} : std::filesystem::last_write_time(path, ec);
   if (g_file.read && same_kind && g_file.readable && path == g_file.path &&
@@ -174,6 +224,7 @@ const logic::RunState& State() {
     }
     state = logic::ViewOf(logic::ParseRunState(text), ThisGame());
   }
+  GiveUp();  // another game wrote it since
   g_file.path = path;
   g_file.time = ec ? std::filesystem::file_time_type{} : time;
   g_file.read = true;
@@ -198,7 +249,7 @@ const logic::RunState& StateForNews() {
 }
 
 // Writes `state` as the run file, through a temporary file (g_mutex held). Kept for the session
-// even when there's no folder or the write fails.
+// even when there's no folder or the write fails; that is tried again.
 void Write(const logic::RunState& state) {
   g_file.state = state;
   g_file.state.nuzlocke = Nuzlocke();
@@ -207,14 +258,8 @@ void Write(const logic::RunState& state) {
   g_file.readable = true;
   ++g_file.generation;
   g_file.path = RunFilePath();
-  if (const auto before = ReadAll(g_file.path); before && logic::IsWholeRunText(*before)) {
-    std::error_code ec;
-    std::filesystem::copy_file(g_file.path, CopyOf(g_file.path), std::filesystem::copy_options::overwrite_existing, ec);
-  }
-  if (g_file.path.empty() || !Replace(g_file.path, logic::FormatRunState(logic::WholeOf(state, ThisGame())))) return;
-  std::error_code ec;
-  g_file.time = std::filesystem::last_write_time(g_file.path, ec);
-  g_file.checked = Clock::now();
+  Store(g_file.unsaved ? 1 : 3);  // a file that stays busy is waited for once
+  TryAgain();
 }
 
 // The rules a run that begins now goes by; before every change that can begin one (g_mutex held).
@@ -524,6 +569,13 @@ void KeepModePage() {
   if (!g_page || g_page->Changes().empty()) return;
   if (g_page->TurnsOn("run_no_healing")) HealthStartOver();
   if (WriteModePage(*g_page)) REXLOG_INFO("Run: the game mode chosen on the open page is stored");
+}
+
+void KeepRun() {
+  std::lock_guard lock(g_mutex);
+  if (!g_file.unsaved) return;
+  if (TimeOf(g_file.path) == g_file.time) return Store(1);
+  GiveUp();  // another game wrote it since: its run is the newer one, State() reads it
 }
 
 namespace {

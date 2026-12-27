@@ -6,6 +6,7 @@
 #include <mutex>
 #include <system_error>
 #include <thread>
+#include <utility>
 
 #include <rex/logging.h>
 
@@ -22,10 +23,11 @@ namespace {
 
 using portal::run::HealthLedger;
 
-constexpr auto kWriteAfter = std::chrono::seconds(10);
+constexpr auto kWriteAfter = std::chrono::seconds(10);  // also between two tries while the file can't be written
 
 struct Shared {
   std::mutex file_mutex;  // one writer at a time; taken before `mutex`
+  portal::WriteWatch watch;  // under file_mutex
 
   std::mutex mutex;  // everything below
   std::condition_variable wake;
@@ -34,6 +36,7 @@ struct Shared {
   std::filesystem::path path;  // health_run.txt, once read
   bool read = false;
   bool unsaved = false;  // the file doesn't have everything of the ledger
+  bool start_over = false;  // nothing in the file counts any more, in no game (HealthStartOver)
   bool changed = false;  // since the writer looked last
   bool hurry = false;    // don't wait kWriteAfter
   bool writer = false;   // its thread runs
@@ -152,18 +155,19 @@ void HealthLevelChanged() {
 
 void HealthStartOver() {
   Shared& s = S();
-  std::lock_guard file_lock(s.file_mutex);
   {
+    std::lock_guard file_lock(s.file_mutex);
     std::lock_guard lock(s.mutex);
     s.ledger = {};
     s.read = true;
-    s.unsaved = s.changed = false;
+    s.changed = false;
     s.path = ProfileFile("health_run.txt");
+    std::error_code ec;
+    s.unsaved = s.start_over = !s.path.empty() && std::filesystem::exists(s.path, ec);
+    if (!s.unsaved) return;
   }
-  std::error_code ec;
-  const std::filesystem::path path = ProfileFile("health_run.txt");
-  if (path.empty() || !std::filesystem::exists(path, ec)) return;
-  if (WriteText(path, HealthLedger().Save({}, {}))) REXLOG_INFO("No healing: everybody starts healthy");
+  REXLOG_INFO("No healing: everybody starts healthy");
+  KeepHealth();
 }
 
 void KeepHealth() {
@@ -172,6 +176,7 @@ void KeepHealth() {
   HealthLedger ledger;
   std::filesystem::path path;
   std::string game;
+  bool start_over = false;
   {
     std::lock_guard lock(s.mutex);
     if (!s.unsaved || s.path.empty()) return;
@@ -179,14 +184,18 @@ void KeepHealth() {
     ledger = s.ledger;
     path = s.path;
     game = s.game;
+    start_over = std::exchange(s.start_over, false);
   }
   // The other games' lines as they are now, one of them may have run in between.
-  const std::optional<std::string> before = WholeText(path);
-  if (before && WriteText(path, ledger.Save(*before, game))) return;
-  // Not kept: tried again with the next change and when the game closes.
+  const std::optional<std::string> before = start_over ? std::string() : WholeText(path);
+  const bool written = before && WriteText(path, ledger.Save(*before, game));
+  TellWriting(ProgressFile::kHealth, s.watch.Result(written, portal::WriteWatch::Clock::now()));
+  if (written) return;
+  // Not kept: the writer tries again in kWriteAfter, and once more when the game closes.
   REXLOG_WARN("No healing: {} not written this time", path.filename().string());
   std::lock_guard lock(s.mutex);
-  s.unsaved = true;
+  s.start_over = s.start_over || start_over;
+  Changed(s, false);
 }
 
 }  // namespace skylanders::run

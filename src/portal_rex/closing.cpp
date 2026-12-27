@@ -70,6 +70,7 @@ void FinishBeforeClosing(const char* why, bool hurry) {
                           // The Game mode page may still be open; first, as it can turn No healing on.
                           [] {
                             run::KeepModePage();
+                            run::KeepRun();
                             run::KeepHealth();
                           },
                           &TurnRealPortalLightsOff},

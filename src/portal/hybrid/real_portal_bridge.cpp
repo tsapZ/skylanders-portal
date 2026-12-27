@@ -918,8 +918,7 @@ void RealPortalBridge::Drain(int real_slot) {
     s.save_tried = true;
     if (LoadFigureFile(s.source) != data) {
       s.backup_checked = false;  // looked at when the toy was read whole; changed since then, it is kept too
-      KeepOldBackup(s, data);
-      if (!SaveFigureFileAtomic(s.source, data)) Log("Hybrid portal: could not save the backup of " + s.name);
+      if (KeepOldBackup(s, data) && !SaveFile(s.source, data)) Log("Hybrid portal: could not save the backup of " + s.name);
     }
   }
   if (changed || !s.save->Settled(Now())) return;
@@ -1058,8 +1057,7 @@ void RealPortalBridge::Place(int real_slot) {
     }
   }
   if (s.unsaved && target >= 0) {
-    KeepOldBackup(s, state);
-    if (!SaveFigureFileAtomic(s.source, state)) Log("Hybrid portal: could not save the backup of " + s.name);
+    if (KeepOldBackup(s, state) && !SaveFile(s.source, state)) Log("Hybrid portal: could not save the backup of " + s.name);
   }
   // Loading: the blocks still to come are read while the game reads the copy. The backup file is
   // written once the copy is whole (Finish); the source marks the file as in use meanwhile.
@@ -1152,21 +1150,33 @@ bool RealPortalBridge::SaveOverBackup(const RealSlot& s, int real_slot) {
       return false;  // another state of it: the blocks not read may differ too
     }
   }
-  return SaveFigureFileAtomic(s.source, *file);
+  return SaveFile(s.source, *file);
 }
 
-void RealPortalBridge::KeepOldBackup(RealSlot& s, const FigureData& state) {
+bool RealPortalBridge::SaveFile(const std::filesystem::path& file, const FigureData& data) {
+  return options_.save_file ? options_.save_file(file, data) : SaveFigureFileAtomic(file, data);
+}
+
+bool RealPortalBridge::KeepOldBackup(RealSlot& s, const FigureData& state) {
   // A backup with other data than the toy's (played from the portal menu meanwhile, or an older
   // state) is kept under another name rather than overwritten. Once, before the copy is saved there.
-  if (s.source.empty() || s.backup_checked) return;
+  if (s.source.empty() || s.backup_checked) return true;
   s.backup_checked = true;
   std::error_code ec;
-  if (!std::filesystem::exists(s.source, ec)) return;
+  if (!std::filesystem::exists(s.source, ec)) return true;
   const std::optional<FigureData> old = LoadFigureFile(s.source);
-  if (old && *old == state) return;
+  if (old && *old == state) return true;
   const std::filesystem::path kept = UniqueFigurePath(options_.backup_dir, s.name + " " + Hex(s.uid) + " before");
   std::filesystem::rename(s.source, kept, ec);
+  // Open in another program: a copy does as well, while it lets others read it.
+  if (ec) std::filesystem::copy_file(s.source, kept, ec);
+  if (ec) {
+    s.backup_checked = false;  // looked at again before the next save
+    Log("Hybrid portal: the backup of " + s.name + " has other data and couldn't be put aside (" + ec.message() + "); it stays as it is");
+    return false;
+  }
   Log("Hybrid portal: the backup of " + s.name + " had other data; kept as " + Utf8Path(kept.filename()));
+  return true;
 }
 
 void RealPortalBridge::Mirror(int real_slot, const FigureData& state) {
@@ -1191,11 +1201,11 @@ void RealPortalBridge::Mirror(int real_slot, const FigureData& state) {
 
 void RealPortalBridge::Finish(int real_slot) {
   RealSlot& s = slots_[real_slot];
-  KeepOldBackup(s, s.data);
+  const bool save = KeepOldBackup(s, s.data) && !s.source.empty();
   const int copy = CopyOf(real_slot);
   // The copy isn't on the emulated portal (taken off meanwhile): the backup gets the toy as read.
   const auto without_copy = [&] {
-    if (!s.source.empty() && !SaveFigureFileAtomic(s.source, s.data)) {
+    if (save && !SaveFile(s.source, s.data)) {
       Log("Hybrid portal: could not save the backup of " + s.name);
     }
     Mirror(real_slot, s.data);
@@ -1212,7 +1222,7 @@ void RealPortalBridge::Finish(int real_slot) {
     const std::optional<FigureData> now = emulated_->Figure(copy);
     // Another figure came into the copy's slot since it was looked up: nothing of it is this toy's.
     if (!now || !SameToy(*now, s.data)) return without_copy();
-    if (!s.source.empty() && !SaveFigureFileAtomic(s.source, *now)) {
+    if (save && !SaveFile(s.source, *now)) {
       Log("Hybrid portal: could not save the backup of " + s.name);
     }
     {

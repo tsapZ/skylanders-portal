@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -65,6 +66,8 @@ bool IsFigureFileName(const std::filesystem::path& path);
 // the figures folder on purpose: the portal menu reads every figure-sized file under it.
 inline constexpr int kFigureBackups = 10;
 std::filesystem::path FigureBackupDir(const std::filesystem::path& file, const std::filesystem::path& figures_dir);
+// The local date and time as the copies are named after, without an extension: "2026-11-02 15-04-05".
+std::string FigureBackupName();
 // Copies `file` as it is now into `backup_dir` as <name> (default: the local date and time,
 // "2026-11-02 15-04-05.dump") and deletes the oldest copies there beyond `keep`, never the new one: with a clock that
 // went back it sorts before the others. A negative `keep`: all stay. Returns the copy's path, or empty when `file` doesn't

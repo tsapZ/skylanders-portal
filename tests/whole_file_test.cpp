@@ -6,6 +6,7 @@
 #include <string>
 
 #include "portal/whole_file.h"
+#include "portal/write_watch.h"
 #include "test_util.h"
 
 namespace fs = std::filesystem;
@@ -48,5 +49,24 @@ int main() {
     CHECK(Text(file) == "through");
   }
   fs::remove_all(dir);
+  // When the player hears about it (review 2, 13): not for a moment's hold, once while it lasts, and once when it is over.
+  {
+    using skylanders::portal::WriteWatch;
+    using Say = WriteWatch::Say;
+    using namespace std::chrono_literals;
+    const WriteWatch::Clock::time_point start = WriteWatch::Clock::time_point{} + 100h;
+    WriteWatch watch;
+    CHECK(watch.Result(true, start) == Say::kNothing);
+    CHECK(watch.Result(false, start) == Say::kNothing);
+    CHECK(watch.Result(false, start + 1s) == Say::kNothing);  // several finds at once are one failure
+    CHECK(watch.Result(true, start + 2s) == Say::kNothing);
+    CHECK(watch.Result(false, start + 60s) == Say::kNothing);  // counts from here, not from the first one
+    CHECK(watch.Result(false, start + 60s + WriteWatch::kTryAgain) == Say::kNotSaved);
+    CHECK(watch.Result(false, start + 600s) == Say::kNothing);
+    CHECK(watch.Result(true, start + 610s) == Say::kSavedAgain);
+    CHECK(watch.Result(true, start + 611s) == Say::kNothing);
+    CHECK(watch.Result(false, start + 700s) == Say::kNothing);
+    CHECK(watch.Result(false, start + 710s) == Say::kNotSaved);
+  }
   return Finish("whole_file");
 }

@@ -19,6 +19,15 @@ namespace {
 std::atomic<bool> g_off{false};
 
 #ifdef SKYLANDERS_SAVE_COUNTS
+// The saves closed with a part missing; an SDK from before that count (0): then only the row of failed ones.
+uint32_t Incomplete(const auto& saves) {
+  if constexpr (requires { saves.incomplete; }) {
+    return saves.incomplete;
+  } else {
+    return 0;
+  }
+}
+
 // On the game's thread, once a frame with a player in a level (dev::ReportPlace).
 void OnPlay(float x, float y, float z) {
   using Say = portal::SaveNet::Say;
@@ -26,11 +35,11 @@ void OnPlay(float x, float y, float z) {
   if (g_off.load(std::memory_order_relaxed)) return;
   const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
   const auto saves = rex::system::xam::save_counts();
-  const Say say = net.Play(now, x, y, z, saves.kept, saves.failed_in_row);
+  const Say say = net.Play(now, x, y, z, saves.kept, saves.failed_in_row, Incomplete(saves));
   if (say == Say::kNothing) return;
-  REXLOG_WARN("Save check: {} minutes of play without a save; since the start {} made or opened, the last {} tries failed "
-              "({:08X}). The player is told now. At {}",
-              int(net.played() / 60), saves.kept, saves.failed_in_row, saves.last_error, dev::PlaceText());
+  REXLOG_WARN("Save check: {} s of play without a save; since the start {} made or opened, the last {} tries failed ({:08X}), {} not "
+              "written completely. The player is told now. At {}",
+              int(net.played()), saves.kept, saves.failed_in_row, saves.last_error, Incomplete(saves), dev::PlaceText());
   if (say == Say::kNoSave) {
     PostPortalToast(
         "The game hasn't saved anything since you started it.\n"
