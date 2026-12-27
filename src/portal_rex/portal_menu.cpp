@@ -4037,7 +4037,7 @@ void PutExtraFigure(int& slot, uint32_t user, const std::optional<std::filesyste
   if (!path) return;
   const int free = FreeSlot(user, {}, {old_slot});
   if (free >= 0 && PlaceFigureFromFile(free, *path)) slot = free;
-  REXLOG_INFO("Portal menu: {} {} slot {}", PathUtf8(path->filename()),
+  REXLOG_INFO("Portal menu: {} {} slot {}", portal::FigureLogName(*path),
               slot >= 0 ? "placed in" : "could not be placed in", free);
 }
 

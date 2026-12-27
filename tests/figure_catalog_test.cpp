@@ -320,6 +320,12 @@ int main() {
     CHECK(villain_trap && FigureDisplayName(*villain_trap) == "Bad Juju");
     CHECK(FigureDisplayName(CreateBlankFigure(212, 12305)) == "Air Screamer (Storm Warning)");
     CHECK(FigureDisplayName(CreateBlankFigure(1, 0xFFFF)).empty());
+    // In a log: the toy, never what the player called the file.
+    const fs::path named = fs::temp_directory_path() / L"Lena Example.dump";
+    CHECK(SaveFigureFileAtomic(named, CreateBlankFigure(30, 0)));
+    CHECK(FigureLogName(named) == "Chop Chop (30/0)");
+    fs::remove(named);
+    CHECK(FigureLogName(named) == "a figure file");
 
     fs::path dir = fs::temp_directory_path() / L"sp_catalog_villain";
     fs::remove_all(dir);

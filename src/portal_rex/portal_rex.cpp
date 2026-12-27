@@ -1461,9 +1461,9 @@ void FillGold(int slot, portal::FigureData& data) {
 }  // namespace
 
 // Each refusal says why in the log (the dev kit's live 'place' only said "could not place", 2026-12-05: three
-// different causes looked the same). The file's name only: players share their logs, and a full path has their name.
+// different causes looked the same). Never the file's name or path: players share their logs, and both can hold their own name.
 bool PlaceFigureFromFile(int slot, const std::filesystem::path& path, bool share) {
-  const std::string name = Utf8Path(path.filename());
+  const std::string name = portal::FigureLogName(path);
   // One at a time: between Shared progress' change of the file and the figure on its slot nobody else puts it on.
   static std::mutex placing;
   std::lock_guard placing_lock(placing);

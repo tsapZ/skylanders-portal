@@ -266,6 +266,15 @@ std::string ResolveDisplayName(const std::filesystem::directory_entry& file, con
 
 }  // namespace
 
+std::string FigureLogName(const std::filesystem::path& path) {
+  const auto data = LoadFigureFile(path);
+  if (!data) return "a figure file";
+  const uint16_t id = ReadFigureId(*data), variant = ReadFigureVariant(*data);
+  const SkylanderInfo* sky = FindSkylander(id, variant);
+  return (sky ? std::string(sky->name) : std::string("a figure")) + " (" + std::to_string(id) + "/" +
+         std::to_string(variant) + ")";
+}
+
 std::string FigureDisplayName(const FigureData& data) {
   if (auto trap = ReadTrapVillain(data); trap && trap->villain_id != 0) {
     if (const TrapVillain* v = FindTrapVillain(trap->villain_id, trap->variant)) {
