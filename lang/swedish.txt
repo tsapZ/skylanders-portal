@@ -213,7 +213,7 @@ sv: Regler
 en: Start
 sv: Start
 en: New ones by
-sv: Nya kommer med
+sv: Nya kommer via
 en: Random Skylander in a Soul Gem
 sv: Slumpad Skylander i en själsjuvel
 en: Replays: gem counts at the end
@@ -297,9 +297,9 @@ sv: Du väljer vem som går med, eller tar ljusskärvor
 en: You choose who joins
 sv: Du väljer vem som går med
 en: From your next run on, you have your first one
-sv: Från din nästa runda, du har redan din första
+sv: Från nästa runda: du har redan din första
 en: At the start, three others to choose from
-sv: I början, tre andra att välja mellan
+sv: I början finns tre andra att välja mellan
 en: New levels bring Light Shards to buy Skylanders
 sv: Nya banor ger ljusskärvor att köpa Skylanders för
 en: New offers after every new level
@@ -487,7 +487,7 @@ sv: Ingen i din runda kan spela här. Fortsätt i ett senare spel eller starta e
 en: All out of health? Start the level again.
 sv: Är allas hälsa slut? Starta om banan.
 en: %s fell and stays: second chance used. Rest until this level starts again or the next one.
-sv: %s föll men får stanna: andra chansen är använd. Vila tills banan startas om eller nästa börjar.
+sv: %s föll men får stanna: andra chansen är använd. Den vilar tills banan startas om eller nästa börjar.
 en: %s fell and is out in this game.
 sv: %s föll och är ute i det här spelet.
 en: Nobody is left. Get someone in the portal menu: your choice or the shop is waiting.
@@ -607,7 +607,7 @@ sv: Gearbits du plockar upp räknas så här många gånger. Det du vinner, köp
 en: Max gold
 sv: Maximalt guld
 en: Every Skylander you put on the portal comes with full gold (65000) and keeps it like gold it earned. Its backups (portal menu > details > Y) still have the old amount.
-sv: Varje Skylander du ställer på portalen har fullt med guld (65000) och behåller det som om den tjänat det. I säkerhetskopiorna (portalmenyn > Detaljer > Y) finns det gamla beloppet kvar.
+sv: Varje Skylander du ställer på portalen har maximalt med guld (65000) och behåller det som om den tjänat det. I säkerhetskopiorna (portalmenyn > Detaljer > Y) finns det gamla beloppet kvar.
 
 [button_prompts.cpp]
 en: Button icons
@@ -875,7 +875,7 @@ sv: Tre Skylanders du kan byta till, i litet format ovanför din hälsomätare.
 en: After a swap
 sv: Efter ett byte
 en: Preview shows
-sv: Visningen har
+sv: I visningen
 en: The ones you played last, or the ones you pinned yourself: R3 under Recent in the portal menu.
 sv: De du spelade senast, eller de du själv har fäst: R3 under Senaste i portalmenyn.
 en: Recently played
@@ -1217,7 +1217,7 @@ sv: Spelare 2-4 ber om riktiga figurer
 en: Ask for it
 sv: Be om den
 en: Don't ask any more
-sv: Be inte mer
+sv: Sluta be om den
 en: Player %u would like %s
 sv: Spelare %u vill gärna ha %s
 en: Another player already asks for %s
@@ -2391,7 +2391,7 @@ sv: Traptanium-kraft alltid på
 en: Trap Masters always have their Traptanium boost: their weapon glows and grows, and their hits do 1.5 times the damage, not only in the fights where the game turns it on.
 sv: Trap Masters har alltid sin Traptanium-kraft: vapnet glöder och växer, och deras träffar gör 1,5 gånger så stor skada, inte bara i de strider där spelet slår på det.
 en: Villain time only drops on hits
-sv: Skurktid minskar bara vid träffar
+sv: Skurkens tid minskar bara vid träffar
 en: A villain you play from a trap no longer runs out of time by itself: its bar only goes down when it gets hit, like a health bar.
 sv: En skurk du spelar från en fälla får inte längre slut på tid av sig själv: mätaren sjunker bara när skurken blir träffad, som en hälsomätare.
 en: The European discs have English and German, Spanish and Italian, French and Dutch, or Swedish, Norwegian, Danish and Finnish. If you pick one your disc doesn't have, you get the disc's first language.
