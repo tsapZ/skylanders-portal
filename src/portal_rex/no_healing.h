@@ -10,7 +10,7 @@
 // game's to leave out: nothing asked, nothing reported.
 //
 // Any thread. The file is read once, at the first question; it is written on a thread of its own: at a level change, else 10 s
-// after a change at the latest, and when the game closes.
+// after a change at the latest, and when the game closes. When that fails it is tried again every 10 s, and the player is told.
 
 #include <cstdint>
 #include <optional>

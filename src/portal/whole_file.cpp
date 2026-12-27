@@ -7,7 +7,7 @@
 
 namespace skylanders::portal {
 
-bool WriteWholeFile(const std::filesystem::path& path, const std::string& text, std::string* why) {
+bool WriteWholeFile(const std::filesystem::path& path, const std::string& text, std::string* why, int tries) {
   std::error_code ec;
   // Through a link, as writing in place did: the settings can be linked into a synced folder.
   std::filesystem::path target = path;
@@ -25,11 +25,11 @@ bool WriteWholeFile(const std::filesystem::path& path, const std::string& text, 
       return false;
     }
   }
-  // A virus scan or another program may hold the file for a moment: three tries.
+  // A virus scan or another program may hold the file for a moment.
   for (int attempt = 0;; ++attempt) {
     std::filesystem::rename(temp, target, ec);
     if (!ec) return true;
-    if (attempt == 2) break;
+    if (attempt + 1 >= tries) break;
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
   }
   if (why) *why = ec.message();
