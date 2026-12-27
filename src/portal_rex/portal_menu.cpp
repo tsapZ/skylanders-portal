@@ -10567,11 +10567,13 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     if (chosen_ && !Shown()[*chosen_].figures.empty()) {
       const Place& place = Shown()[*chosen_];
       const Element element = ElementOf(*place.figures.front());
-      if (element != Element::kNone || !Open().Extra() ||
-          !DrawSymbol(dl, {c.x, c.y - S(34)}, S(17), ExtraSymbol(), Rgba(255, 255, 255, 255))) {
-        DrawElementIcon(dl, {c.x, c.y - S(34)}, S(17), element, ElementColor(element, 1.0f, 255), true);
+      const std::vector<std::string> lines = NameLines(NameOf(place));
+      // The sign over the name; with four lines and more it makes room.
+      const ImVec2 sign{c.x, std::min(c.y - S(34), c.y + S(16) - float(lines.size()) * S(13) - S(17))};
+      if (element != Element::kNone || !Open().Extra() || !DrawSymbol(dl, sign, S(17), ExtraSymbol(), Rgba(255, 255, 255, 255))) {
+        DrawElementIcon(dl, sign, S(17), element, ElementColor(element, 1.0f, 255), true);
       }
-      DrawName(dl, {c.x, c.y + S(16)}, NameOf(place));
+      DrawName(dl, {c.x, c.y + S(16)}, lines);
     } else if (Open().Extra()) {
       DrawSymbolBadge(dl, c, S(26), ExtraSymbol());
     } else if (page_ > 0) {
@@ -10619,15 +10621,21 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     }
   }
 
-  // The name in the middle, a word per line when it is too long for one.
-  void DrawName(ImDrawList* dl, ImVec2 c, const std::string& name) {
-    std::vector<std::string> lines{name};
-    if (TextSize(BoldFont(), S(22), name).x > S(104)) {
-      lines.clear();
-      std::stringstream words(name);
-      std::string word;
-      while (words >> word) lines.push_back(word);
+  // The name's lines in the middle: as many words in each as fit.
+  static std::vector<std::string> NameLines(const std::string& name) {
+    std::vector<std::string> lines;
+    std::stringstream words(name);
+    std::string word;
+    while (words >> word) {
+      if (!lines.empty() && TextSize(BoldFont(), S(22), lines.back() + " " + word).x <= S(122)) {
+        lines.back() += " " + word;
+      } else {
+        lines.push_back(word);
+      }
     }
+    return lines;
+  }
+  void DrawName(ImDrawList* dl, ImVec2 c, const std::vector<std::string>& lines) {
     float y = c.y - float(lines.size()) * S(13);
     for (const std::string& line : lines) {
       Label(dl, BoldFont(), S(22), {c.x - TextSize(BoldFont(), S(22), line).x / 2, y}, kGold, line);
