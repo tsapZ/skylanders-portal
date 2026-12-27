@@ -3747,6 +3747,13 @@ class LiftWait {
       REXLOG_INFO("Portal menu: {} goes off after {:.2f} s: {}", what_, double(wait_.Waited(time).count()) / 1000.0,
                   portal::SaveWaitText(end));
     }
+    if (portal::MayHaveLost(end)) {
+      PostPortalToast("The last gold and experience may be missing on the figure that just came off:\n"
+                      "the game didn't write them in time.",
+                      "Der Figur, die gerade vom Portal kam, fehlen vielleicht das letzte Gold und die letzte Erfahrung:\n"
+                      "Das Spiel hat sie nicht rechtzeitig geschrieben.",
+                      7.0f);
+    }
     return true;
   }
 

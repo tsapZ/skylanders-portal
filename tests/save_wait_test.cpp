@@ -88,6 +88,9 @@ int main() {
     CHECK(Once(wait, {true, false, {}}, 490ms) == End::kNotYet);
     CHECK(Once(wait, {true, false, {}}, 500ms) == End::kNoAnswer);
   }
+  // What the player hears about: only a wait that gave up.
+  CHECK(MayHaveLost(End::kLimit) && MayHaveLost(End::kLongest) && MayHaveLost(End::kNoAnswer));
+  CHECK(!MayHaveLost(End::kSaved) && !MayHaveLost(End::kNothing) && !MayHaveLost(End::kNoBlock) && !MayHaveLost(End::kGone));
   // It has nothing left, without a block.
   {
     SaveWait wait(kStart);

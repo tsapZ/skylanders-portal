@@ -100,6 +100,9 @@ class SaveWait {
   std::optional<Time> cleared_;    // since when the game has nothing left, after it had something
 };
 
+// Whether a wait that ended so gave up with something still unwritten: up to 30 seconds of gold and experience are missing then.
+bool MayHaveLost(SaveWait::End end);
+
 // For the log: "its progress is written", ...
 std::string_view SaveWaitText(SaveWait::End end);
 

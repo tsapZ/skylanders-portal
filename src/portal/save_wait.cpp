@@ -117,6 +117,10 @@ SaveWait::End SaveWait::Step(std::span<const Figure> figures, Time now) {
   return End::kNotYet;
 }
 
+bool MayHaveLost(SaveWait::End end) {
+  return end == SaveWait::End::kNoAnswer || end == SaveWait::End::kLimit || end == SaveWait::End::kLongest;
+}
+
 std::string_view SaveWaitText(SaveWait::End end) {
   switch (end) {
     case SaveWait::End::kNothing: return "nothing was waiting to be written";
