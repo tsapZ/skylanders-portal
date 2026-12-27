@@ -232,7 +232,8 @@ class RealPortalBridge {
   void Mirror(int real_slot, const FigureData& state);
   // A backup with other data than `state` is kept under another name. Once per toy put on.
   bool SaveFile(const std::filesystem::path& file, const FigureData& data);
-  void KeepOldBackup(RealSlot& s, const FigureData& state);
+  // False: the older backup couldn't be put aside, so nothing may be written over it now.
+  bool KeepOldBackup(RealSlot& s, const FigureData& state);
   // The first block of a toy not read yet, -1 if none (a block the game waits for goes first, in
   // SendNext).
   int NextBlock(int real_slot) const;

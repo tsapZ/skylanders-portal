@@ -15,6 +15,14 @@
 
 #include "portal/audio.h"
 #include "portal/figure_file.h"
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 #include "portal/hybrid/real_portal_bridge.h"
 #include "portal/software/software_portal.h"
 #include "test_util.h"
@@ -304,6 +312,37 @@ int main() {
     CHECK(LoadFigureFile(backup) == chop);
     CHECK(LoadFigureFile(dir / "Chop Chop 44332211 before.dump") == played);
   }
+
+#ifdef _WIN32
+  // The same while another program has that backup open: copied when it can be read, and never written over when it can't.
+  for (const bool readable : {true, false}) {
+    const std::filesystem::path place = dir / (readable ? "open" : "locked");
+    std::filesystem::create_directories(place);
+    SoftwarePortal real, emulated;
+    int saves = 0;
+    RealPortalBridge::Options options = Timed({place, nullptr, nullptr});
+    options.save_file = [&](const std::filesystem::path&, const FigureData&) {
+      ++saves;
+      return true;
+    };
+    RealPortalBridge bridge(&emulated, options);
+    FigureData played = chop;
+    played[8 * kBlockSize] ^= 0xFF;
+    const std::filesystem::path backup = place / "Chop Chop 44332211.dump";
+    CHECK(SaveFigureFileAtomic(backup, played));
+    const HANDLE held = CreateFileW(backup.c_str(), GENERIC_READ, readable ? FILE_SHARE_READ : 0, nullptr, OPEN_EXISTING,
+                                    FILE_ATTRIBUTE_NORMAL, nullptr);
+    CHECK(held != INVALID_HANDLE_VALUE);
+    real.PlaceFigure(0, chop);
+    Run(bridge, &real);
+    CHECK(emulated.HasFigure(kMaxFigures - 1));  // the game gets the toy either way
+    CloseHandle(held);
+    CHECK((saves > 0) == readable);
+    CHECK(LoadFigureFile(backup) == played);
+    const std::optional<FigureData> kept = LoadFigureFile(place / "Chop Chop 44332211 before.dump");
+    CHECK(readable ? kept == played : !kept);
+  }
+#endif
 
   // #62 1: a portal that misses the first A stays switched off; with no sign of an active portal the
   // bridge sets it up again, and the figure is read.
