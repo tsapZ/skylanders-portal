@@ -75,7 +75,8 @@ bool UnusedFolder(const std::filesystem::path& folder);
 // `on_file` (optional) hears each file before it is copied, for a progress display.
 CopyResult CopyFolderVerified(const std::filesystem::path& from, const std::filesystem::path& to,
                               const std::function<void(const std::filesystem::path&)>& on_file = {});
-// Whether each file under `old_dir` is under `new_dir` too (before the old one may be deleted).
+// Whether each file under `old_dir` is under `new_dir` too (before the old one may be deleted), and none is newer than the one there: a
+// game that ran during the copy, or an older version of it, may have gone on saving in the old place.
 bool AllFilesThere(const std::filesystem::path& old_dir, const std::filesystem::path& new_dir);
 // Leaves the note in `old_dir` that it was copied to `new_dir`.
 void WriteMovedNote(const std::filesystem::path& old_dir, const std::filesystem::path& new_dir);

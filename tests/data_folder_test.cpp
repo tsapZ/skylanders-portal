@@ -95,6 +95,15 @@ void TestCopy() {
     if (!first.empty() && first.back() == '\r') first.pop_back();
     CHECK(fs::path(first) == to);
   }
+  // A game saved in the old place after the copy: the old folder holds the newer save.
+  const auto saved = fs::last_write_time(from / "Giants" / "save.dat");
+  fs::last_write_time(from / "Giants" / "save.dat", fs::last_write_time(to / "Giants" / "save.dat") + std::chrono::minutes(5));
+  CHECK(!skylanders::AllFilesThere(from, to));
+  fs::last_write_time(from / "Giants" / "save.dat", saved);
+  CHECK(skylanders::AllFilesThere(from, to));
+  // Played on in the new place: as it should be.
+  fs::last_write_time(to / "Giants" / "save.dat", saved + std::chrono::hours(1));
+  CHECK(skylanders::AllFilesThere(from, to));
   fs::remove(to / "Giants" / "save.dat");
   CHECK(!skylanders::AllFilesThere(from, to));
   CHECK(!skylanders::AllFilesThere(from, base / "missing"));

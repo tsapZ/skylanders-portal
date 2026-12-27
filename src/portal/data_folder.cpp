@@ -1,6 +1,7 @@
 #include "portal/data_folder.h"
 
 #include <array>
+#include <chrono>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
@@ -318,6 +319,11 @@ bool AllFilesThere(const fs::path& old_dir, const fs::path& new_dir) {
     if (it->path().filename() == kMovedNote) continue;
     const fs::path rel = fs::relative(it->path(), old_dir, file_ec);
     if (file_ec || !fs::exists(new_dir / rel, file_ec)) return false;
+    // A copy has the original's time or a later one; a FAT drive keeps it to 2 s only.
+    const fs::file_time_type old_time = fs::last_write_time(it->path(), file_ec);
+    if (file_ec) return false;
+    const fs::file_time_type new_time = fs::last_write_time(new_dir / rel, file_ec);
+    if (file_ec || old_time > new_time + std::chrono::seconds(3)) return false;
   }
   return !ec;
 }
