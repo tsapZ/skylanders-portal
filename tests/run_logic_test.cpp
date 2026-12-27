@@ -1653,6 +1653,28 @@ int main() {
     CHECK(ListHas(state.gems_opened, own));
   }
 
+  // A run's luck: the same number gives the same draws for the same thing, others for another one, and it is what the gems go by.
+  {
+    const Random a = LuckOf(5, "level/Giants/Level_201"), b = LuckOf(5, "level/Giants/Level_201");
+    const Random c = LuckOf(5, "level/Giants/Level_202"), d = LuckOf(6, "level/Giants/Level_201");
+    const uint32_t first = a(), second = a();
+    CHECK(first == b() && second == b() && first != second);
+    CHECK(first != c() && first != d());
+    CHECK(first == 634990269u);  // the same with every compiler and in every version: old codes keep their luck
+    RunState state;
+    state.luck = 1234;
+    CHECK(ParseRunState(FormatRunState(state)).luck == 1234);
+    CHECK(!RunBegun(state));
+    SeedGems(state, "Giants", [] { return 77u; });
+    CHECK(state.seed == 1234);
+    // Two friends finish the same level: the same Skylanders, whatever coins each has.
+    RunState one, two;
+    one.coins = 40;
+    const std::string what = "level/" + LevelKey("Giants", "Level_203_The_Machine");
+    CHECK(FinishLevel(one, "Giants", "Level_203_The_Machine", {}, RunRules{}, LuckOf(9, what)) ==
+          FinishLevel(two, "Giants", "Level_203_The_Machine", {}, RunRules{}, LuckOf(9, what)));
+  }
+
   // An empty candidate list gives an empty name.
   {
     CHECK(PickReward({}, "", 0).empty());

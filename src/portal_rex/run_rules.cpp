@@ -278,6 +278,24 @@ logic::Random Draw() {
   };
 }
 
+uint32_t NewLuck() {
+  const logic::Random draw = Draw();
+  uint32_t luck = 0;
+  while (luck == 0) luck = draw();
+  return luck;
+}
+
+// The draws for `what` in this run, by its luck; a run that hasn't begun gets one here.
+logic::Random Luck(logic::RunState& state, const std::string& what) {
+  if (state.luck == 0 && state.seed == 0 && !logic::RunBegun(state)) state.luck = NewLuck();
+  return state.luck ? logic::LuckOf(state.luck, what) : Draw();
+}
+
+// The shop's stock and the choices are for as long as no other level is finished and nothing is chosen.
+std::string Now(const logic::RunState& state, const std::string& game) {
+  return "/" + game + "/" + std::to_string(logic::SplitList(state.done).size()) + "/" + std::to_string(state.picks);
+}
+
 // One answer of the player's to the run file (takes g_mutex): false, and nothing written, when `change` refuses it.
 template <typename F>
 bool Change(F&& change, std::string_view what, std::string_view skylander) {
@@ -707,6 +725,10 @@ bool ExtraLocked(const portal::SkylanderInfo& sky) {
   return ExtraIsLocked(extra);
 }
 
+static std::string PacksNow(const logic::RunState& state, uint32_t user) {
+  return "packs/" + std::to_string(user) + "/" + std::to_string(state.redrawn);
+}
+
 std::vector<std::string> Packs(uint32_t user) {
   if (!Nuzlocke()) return {};
   const std::string game = ThisGame();
@@ -714,7 +736,7 @@ std::vector<std::string> Packs(uint32_t user) {
   logic::RunState state = State();
   if (game.empty() || !g_file.readable) return {};
   const std::string before = state.packs;
-  if (!logic::DealPacks(state, game, user, Draw())) return {};
+  if (!logic::DealPacks(state, game, user, Luck(state, PacksNow(state, user)))) return {};
   if (state.packs != before) Write(state);  // kept, so leaving the game doesn't deal new ones
   return logic::SplitList(state.packs);
 }
@@ -738,7 +760,8 @@ uint32_t RedrawsLeft() {
 bool RedrawPacks(uint32_t user) {
   const std::string game = ThisGame();
   return Change([&](logic::RunState& state) {
-    return logic::RedrawPacks(state, game, user, uint32_t(std::max(REXCVAR_GET(run_redraw), 0)), Draw());
+    return logic::RedrawPacks(state, game, user, uint32_t(std::max(REXCVAR_GET(run_redraw), 0)),
+                              Luck(state, PacksNow(state, user) + "/again"));
   }, "three new packs", {});
 }
 
@@ -953,7 +976,7 @@ std::vector<GemContent> GemContents(uint64_t& generation, uint32_t& seed) {
   if (game.empty() || !g_file.readable) return out;
   if (now.seed == 0) {
     logic::RunState state = now;
-    logic::SeedGems(state, game, Draw());
+    logic::SeedGems(state, game, Luck(state, "gems"));
     Write(state);
     REXLOG_INFO("Run: who is in which Soul Gem is drawn");
   } else if (generation == g_file.generation) {
@@ -978,7 +1001,7 @@ RunClock::time_point g_level_ended_at{};
 
 // Who a gem brings into `state`; "" when nobody.
 std::string OpenInto(logic::RunState& state, std::string_view game, std::string_view gem) {
-  if (!state.nuzlocke) return logic::OpenGem(state, game, gem, GemsAreRandom(), Draw());
+  if (!state.nuzlocke) return logic::OpenGem(state, game, gem, GemsAreRandom(), Luck(state, "gems"));
   return logic::FindGem(state, game, gem) ? std::string(gem) : std::string();
 }
 }  // namespace
@@ -1032,7 +1055,7 @@ std::string SoulGemFound(std::string_view skylander, bool from_save) {
     joins = std::string(skylander);
   } else {
     const std::string opened = state.gems_opened;
-    joins = logic::OpenGem(state, ThisGame(), skylander, GemsAreRandom(), Draw());
+    joins = logic::OpenGem(state, ThisGame(), skylander, GemsAreRandom(), Luck(state, "gems"));
     if (joins.empty() && state.gems_opened == opened) return {};
   }
   Write(state);
@@ -1071,7 +1094,7 @@ logic::SavedStars StarsSaved(std::vector<logic::LevelStars> stars) {
     return {};
   }
   const std::string before = state.stars;
-  logic::SavedStars got = logic::TakeSavedStars(state, game, g_saved_stars, StarsNow(), Draw());
+  logic::SavedStars got = logic::TakeSavedStars(state, game, g_saved_stars, StarsNow(), Luck(state, "saved" + Now(state, game)));
   if (state.stars == before) return {};
   Write(state);
   REXLOG_INFO("Run: the save has {} new stars{}: {} Light Shards, {} back{}", got.fresh, got.fresh ? "" : " (older than the run's count)",
@@ -1109,7 +1132,8 @@ std::vector<std::string> LevelFinished(std::string_view level, uint32_t stars, u
     for (const logic::LevelStars& saved : g_saved_stars) {
       if (logic::NameKey(saved.level) == logic::NameKey(level)) stars |= saved.stars, all_stars |= saved.all;
     }
-    const logic::StarGain got = logic::TakeStars(state, game, level, stars, all_stars, StarsNow(), Draw());
+    const logic::StarGain got = logic::TakeStars(state, game, level, stars, all_stars, StarsNow(),
+                                                 Luck(state, "stars/" + logic::LevelKey(game, level) + "/" + std::to_string(stars)));
     if (got.fresh == 0) return;
     Write(state);
     g_level_coins += got.coins;
@@ -1136,7 +1160,7 @@ std::vector<std::string> LevelFinished(std::string_view level, uint32_t stars, u
   }
   const uint32_t coins = state.coins;
   std::vector<std::string> packs = logic::LockedPacks(state, game, PackRule(), g_story);
-  freed = logic::FinishLevel(state, game, level, g_story, rules, Draw());
+  freed = logic::FinishLevel(state, game, level, g_story, rules, Luck(state, "level/" + logic::LevelKey(game, level)));
   std::erase_if(packs, [&](const std::string& pack) { return logic::PackLocked(state, game, pack, PackRule(), g_story); });
   g_level_coins = state.coins - coins;
   g_only_gems = freed.empty() && rules.random && !rules.pick && !rules.shop && logic::OnlyGemsLeft(state, game);
@@ -1179,14 +1203,16 @@ Choices CurrentChoices() {
   // the same the next time.
   if (state.picks > 0 && !game.empty() && g_file.readable) {
     const std::string before = state.offer;
-    logic::RefreshOffer(state, game, Draw());
+    logic::RefreshOffer(state, game, Luck(state, "offer" + Now(state, game)));
     if (state.offer != before) Write(state);
   }
   // The shop's stock too (the seller's: SellerWares).
   if (!game.empty() && g_file.readable) {
-    const std::string before = state.shop;
-    logic::RefreshPacks(state, game, logic::PackWayNow(state, game, PackRule(), g_story), Draw());
-    if (REXCVAR_GET(run_shop) && !REXCVAR_GET(run_seller)) logic::RefreshShop(state, game, Draw(), MissedForShop(state, game));
+    const std::string before = state.shop, now = Now(state, game);
+    logic::RefreshPacks(state, game, logic::PackWayNow(state, game, PackRule(), g_story), Luck(state, "pack" + now));
+    if (REXCVAR_GET(run_shop) && !REXCVAR_GET(run_seller)) {
+      logic::RefreshShop(state, game, Luck(state, "shop" + now), MissedForShop(state, game));
+    }
     if (state.shop != before) Write(state);
   }
   out.offer = logic::SplitList(state.offer);
@@ -1201,14 +1227,14 @@ Choices CurrentChoices() {
 
 bool TakeOffer(std::string_view skylander) {
   const std::string game = ThisGame();
-  return Change([&](logic::RunState& state) { return logic::TakeOffer(state, game, skylander, Draw()); },
+  return Change([&](logic::RunState& state) { return logic::TakeOffer(state, game, skylander, Luck(state, "chosen" + Now(state, game))); },
                 "chosen after a level", skylander);
 }
 
 bool DeclineOffer() {
   const std::string game = ThisGame();
   const bool shop = REXCVAR_GET(run_shop);
-  return Change([&](logic::RunState& state) { return logic::DeclineOffer(state, game, Draw(), shop); },
+  return Change([&](logic::RunState& state) { return logic::DeclineOffer(state, game, Luck(state, "chosen" + Now(state, game)), shop); },
                 shop ? "coins instead of a Skylander" : "nobody chosen after a level", {});
 }
 
@@ -1231,9 +1257,9 @@ std::vector<SellerWare> SellerWares() {
   logic::RunState state = State();
   // Dealt in another game, or a ware came free some other way: made to fit and kept, as the offer in CurrentChoices.
   if (!game.empty() && g_file.readable) {
-    const std::string before = state.shop;
-    logic::RefreshPacks(state, game, logic::PackWayNow(state, game, PackRule(), g_story), Draw());
-    logic::RefreshWares(state, game, Draw(), MissedForShop(state, game));
+    const std::string before = state.shop, now = Now(state, game);
+    logic::RefreshPacks(state, game, logic::PackWayNow(state, game, PackRule(), g_story), Luck(state, "pack" + now));
+    logic::RefreshWares(state, game, Luck(state, "shop" + now), MissedForShop(state, game));
     if (state.shop != before) Write(state);
   }
   for (std::string& name : logic::SplitList(state.shop)) {
@@ -1256,11 +1282,19 @@ bool AnyLevelFinished() {
   return !State().done.empty();
 }
 
-void NewRun(uint32_t seed) {
+uint32_t LuckFor(logic::Mode mode) {
+  if (mode != logic::Mode::kSoulGems && mode != logic::Mode::kNuzlocke) return 0;
+  const bool nuzlocke = mode == logic::Mode::kNuzlocke;
+  if (!Active() || Nuzlocke() != nuzlocke) return WaitingRun(nuzlocke).luck;
+  std::lock_guard lock(g_mutex);
+  return State().luck;
+}
+
+void NewRun(uint32_t luck) {
   HealthStartOver();
   std::lock_guard lock(g_mutex);
   logic::RunState fresh;
-  fresh.seed = seed;
+  fresh.luck = luck ? luck : NewLuck();
   Write(fresh);
   if (Nuzlocke()) {
     REXLOG_INFO("Run: a new Nuzlocke run for all six games, three packs");

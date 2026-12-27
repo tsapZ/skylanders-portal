@@ -82,6 +82,9 @@ struct RunState {
   std::string theme;   // the seller's theme for that stock, an element's name (ThemeNamed); empty: no seller
   // Random Soul Gems (OpenGem below), only once that switch was on in this run:
   uint32_t seed = 0;  // decides who is in which gem; 0: not drawn yet
+  // Decides everything else that is drawn in this run, and `seed` when that is drawn: from a friend's code, or drawn when the run
+  // begins. 0: a run from before there was one, every draw is its own.
+  uint32_t luck = 0;
   std::string gems_opened;  // the gems opened so far, "<game>/<the gem's own Skylander>"
   // Found in a level played again and waiting for its end (run_gem_finish, WaitGem): as in gems_opened.
   std::string gems_waiting;
@@ -142,6 +145,9 @@ inline constexpr size_t kShopSize = 3;
 inline constexpr uint32_t kMaxCoins = 9999;
 
 using Random = std::function<uint32_t()>;  // any number; the game draws, the tests fix it
+// The draws for one thing in a run with this luck: `what` names it ("level/Giants/Level_201"), so who plays the levels in another
+// order still gets the same from each. The same with every compiler.
+Random LuckOf(uint32_t luck, std::string_view what);
 
 // Up to `count` different Skylanders of `candidates` that neither `open` nor `keep` has, `keep` first: a ';' list. Names
 // of `keep` that are free by now or aren't in `candidates` (another game is running) are replaced.

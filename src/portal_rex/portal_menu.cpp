@@ -6041,7 +6041,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       run::OpenModePage();
       OpenRunPage(true);
     } else if (row == PageRow::kRunCode) {
-      code_ = portal::run::MakeRunCode(run::Page() ? run::Page()->values() : portal::run::ModeValues{});
+      const portal::run::ModeValues values = run::Page() ? run::Page()->values() : portal::run::ModeValues{};
+      code_luck_ = run::LuckFor(portal::run::ModeOf(values));
+      code_ = portal::run::MakeRunCode(values, code_luck_);
       code_note_ = nullptr;
       code_choice_ = 0;
       code_panel_ = CodePanel::kShow;
@@ -6188,6 +6190,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const bool german = German(), ask = code_panel_ == CodePanel::kAsk;
     const portal::run::Mode mode = portal::run::ModeOf(pasted_.values);
     std::string info = run_way_text::kCodeInfo.In(german);
+    if (!ask && code_luck_) info += std::string(" ") + run_way_text::kCodeHasLuck.In(german);
     if (ask) {
       info = run_way_text::RulesText(pasted_.values, german);
       if (pasted_.seed) info += std::string("\n") + run_way_text::kCodeSameLuck.In(german);
@@ -9744,6 +9747,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   CodePanel code_panel_ = CodePanel::kNone;
   int code_choice_ = 0;  // copy / paste, or yes / no
   std::string code_;     // this mode's own
+  uint32_t code_luck_ = 0;  // the run's luck in it
   const run_way_text::Line* code_note_ = nullptr;  // under it: copied, or what is wrong with the one on the clipboard
   portal::run::RunCode pasted_;
   bool run_offer_shown_ = false;  // looked once for a choice after a level

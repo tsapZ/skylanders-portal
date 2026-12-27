@@ -153,6 +153,9 @@ inline constexpr Line kCodeNone{"There is no valid code on the clipboard. Copy t
 inline constexpr Line kCodeNewer{"This code has rules this version doesn't know yet. Get the update first.",
                                  "Dieser Code hat Regeln, die diese Version noch nicht kennt. Hol dir zuerst das Update."};
 inline constexpr Line kCodeSameLuck{"The same luck as your friend", "Gleiches Gl\xC3\xBC" "ck wie bei deinem Freund"};
+inline constexpr Line kCodeHasLuck{"Your run's luck is in it too: whoever plays as you do gets the same Skylanders and the same shop.",
+                                   "Auch das Gl\xC3\xBC" "ck deines Durchlaufs steckt darin: Wer genauso spielt wie du, bekommt dieselben "
+                                   "Skylander und denselben Shop."};
 inline constexpr Line kCodeYes{"Yes, play with it", "Ja, damit spielen"};
 inline constexpr Line kCodeWait{"Close the game first, then you can start with it.",
                                 "Beende zuerst das Spiel, dann kannst du damit anfangen."};

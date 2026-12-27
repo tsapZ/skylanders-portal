@@ -20,7 +20,7 @@ namespace skylanders::portal::run {
 struct RunCode {
   // Every setting of kModeSettings with its value, the ones the code doesn't name at the value it leaves them at.
   ModeValues values;
-  // RunState::seed, who is in which Soul Gem; 0: the run draws its own.
+  // RunState::luck; 0: the run draws its own.
   uint32_t seed = 0;
   // Settings of a newer version in it: the run would not be the one that was shared.
   int unknown = 0;

@@ -284,7 +284,9 @@ bool AnyLevelFinished();
 
 // Starts the run over, for all six games: only the starters. `seed`: who is in which Soul Gem, from a friend's code; 0: the
 // run draws its own. Writes the run file.
-void NewRun(uint32_t seed = 0);
+void NewRun(uint32_t luck = 0);
+// The luck of the run of that kind (RunState::luck), for its code; 0: none, or a run from before there was one. UI thread.
+uint32_t LuckFor(portal::run::Mode mode);
 // Whether a run of `mode` has begun (its own file, also when another mode is on), and the same for the mode that is on.
 bool Begun(portal::run::Mode mode);
 bool UnderWay();

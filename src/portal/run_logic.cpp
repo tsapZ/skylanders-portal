@@ -156,6 +156,7 @@ RunState ParseRunState(std::string_view text) {
     if (line.starts_with("shop=")) state.shop = std::string(line.substr(5));
     if (line.starts_with("theme=")) state.theme = std::string(line.substr(6));
     if (line.starts_with("seed=")) state.seed = Number(line.substr(5));
+    if (line.starts_with("luck=")) state.luck = Number(line.substr(5));
     if (line.starts_with("gems=")) state.gems_opened = std::string(line.substr(5));
     if (line.starts_with("gemwait=")) state.gems_waiting = std::string(line.substr(8));
     if (line.starts_with("fallen=")) state.fallen = std::string(line.substr(7));
@@ -183,6 +184,7 @@ std::string FormatRunState(const RunState& state) {
   if (!state.shop.empty()) out += "shop=" + state.shop + "\n";
   if (!state.theme.empty()) out += "theme=" + state.theme + "\n";
   if (state.seed) out += "seed=" + std::to_string(state.seed) + "\n";
+  if (state.luck) out += "luck=" + std::to_string(state.luck) + "\n";
   if (!state.gems_opened.empty()) out += "gems=" + state.gems_opened + "\n";
   if (!state.gems_waiting.empty()) out += "gemwait=" + state.gems_waiting + "\n";
   if (!state.fallen.empty()) out += "fallen=" + state.fallen + "\n";
@@ -387,17 +389,26 @@ std::vector<std::string> GemSkylanders(std::string_view game) {
 
 namespace {
 
-// A shuffle that is the same with every compiler (std::shuffle and the distributions aren't): SplitMix64.
+// SplitMix64: the same with every compiler (std::shuffle and the distributions aren't).
+uint64_t NextNumber(uint64_t& state) {
+  uint64_t z = (state += 0x9E3779B97F4A7C15ull);
+  z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+  z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+  return z ^ (z >> 31);
+}
+
 void Shuffle(std::vector<std::string>& list, uint64_t& state) {
-  for (size_t i = list.size(); i > 1; --i) {
-    uint64_t z = (state += 0x9E3779B97F4A7C15ull);
-    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
-    z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
-    std::swap(list[i - 1], list[size_t((z ^ (z >> 31)) % i)]);
-  }
+  for (size_t i = list.size(); i > 1; --i) std::swap(list[i - 1], list[size_t(NextNumber(state) % i)]);
 }
 
 }  // namespace
+
+Random LuckOf(uint32_t luck, std::string_view what) {
+  uint64_t state = 0xCBF29CE484222325ull;  // FNV-1a
+  for (const char c : what) state = (state ^ uint8_t(c)) * 0x100000001B3ull;
+  state ^= uint64_t(luck) << 32 | luck;
+  return [state]() mutable { return uint32_t(NextNumber(state) >> 32); };
+}
 
 GemDeal DealGems(uint32_t seed, std::string_view game) {
   GemDeal out;
@@ -420,7 +431,7 @@ GemDeal DealGems(uint32_t seed, std::string_view game) {
 
 void SeedGems(RunState& state, std::string_view game, const Random& draw) {
   while (state.seed == 0) {
-    state.seed = draw();
+    state.seed = state.luck ? state.luck : draw();
     if (state.seed == 0) continue;
     // The switch came on in the middle of a run: who is in it by a Soul Gem came out of the own one. Not in a game the run was
     // never in: a level of another one brought that Skylander, and their gem there is still to be found.
