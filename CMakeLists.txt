@@ -135,6 +135,7 @@ add_library(skylanders_portal_core STATIC
     src/portal/mod_words.cpp
     src/portal/network_figures.cpp
     src/portal/guest_library.cpp
+    src/portal/guest_marks.cpp
     src/portal/enlarge_picture.cpp
     src/portal/gone_pads.cpp
     src/portal/health_ledger.cpp
@@ -203,7 +204,7 @@ if(SKYLANDERS_PORTAL_TESTS)
               old_portal_light_test finish_once_test prompt_icons_test run_logic_test save_medals_test save_stars_test soul_gem_names_test mod_list_test
               vv_save_test vv_tracker_bits_test menu_favourites_test problem_report_test centred_picture_test case_path_test font_file_test
               soul_gem_cache_test soul_gem_view_test slot_saves_test player_ring_test script_numbers_test tab_row_test imaginator_picture_test
-              player_columns_test twin_pads_test gone_pads_test data_folder_test one_copy_test network_figures_test guest_library_test network_pad_test
+              player_columns_test twin_pads_test gone_pads_test data_folder_test one_copy_test network_figures_test guest_library_test guest_marks_test network_pad_test
               settings_lines_test setting_look_test picture_preset_test swap_wheel_test screen_place_test object_toy_test
               health_ledger_test enlarge_picture_test toy_gate_test figure_wish_test toast_text_test figure_edit_test edited_figures_test shared_progress_test
               shared_files_test shared_files_review_test run_seller_test run_code_test run_way_text_test shop_page_test soul_gem_frame_test older_hint_test gem_picture_test

@@ -66,6 +66,10 @@ struct State {
   portal::NetworkFiguresBlock* block = nullptr;  // set once by the thread
   portal::NetworkFiguresLongBlock* whole = nullptr;  // the same, when it has the longer list's part
   portal::NetworkFiguresDataBlock* data = nullptr;   // the same, when it has the part with what the figures hold
+  portal::NetworkFiguresMarksBlock* marks_block = nullptr;  // the same, when it has the part with the guest's own lists
+  std::optional<portal::GuestMarks> marks;  // the guest's lists as they came, with what changed here since
+  uint32_t marks_seen = 0;                  // the add-on's count they are from
+  uint32_t marks_game = 0;                  // the game they were asked for; 0: not asked yet
   std::optional<portal::FigureData> guest;       // the guest's figure while it is on, as written last
   // The menu's pick (PickNetworkFigure): for whom the figure that comes next goes on, and where.
   std::optional<uint32_t> pick_user;
@@ -92,8 +96,9 @@ State& GetState(int guest) {
 }
 
 // Guest `guest`'s block, or nullptr. `whole`: the same when the add-on made it with the longer list's part, `data`:
-// when it has the figures' data too.
-portal::NetworkFiguresBlock* OpenBlock(int guest, portal::NetworkFiguresLongBlock*& whole, portal::NetworkFiguresDataBlock*& data) {
+// when it has the figures' data too, `marks`: and the guest's own lists.
+portal::NetworkFiguresBlock* OpenBlock(int guest, portal::NetworkFiguresLongBlock*& whole, portal::NetworkFiguresDataBlock*& data,
+                                       portal::NetworkFiguresMarksBlock*& marks) {
   HANDLE mapping = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, kBlockNames[guest]);
   if (!mapping) return nullptr;
   auto* view = static_cast<portal::NetworkFiguresBlock*>(
@@ -113,6 +118,9 @@ portal::NetworkFiguresBlock* OpenBlock(int guest, portal::NetworkFiguresLongBloc
   data = info.RegionSize >= sizeof(portal::NetworkFiguresDataBlock)
              ? reinterpret_cast<portal::NetworkFiguresDataBlock*>(view)
              : nullptr;
+  marks = info.RegionSize >= sizeof(portal::NetworkFiguresMarksBlock)
+              ? reinterpret_cast<portal::NetworkFiguresMarksBlock*>(view)
+              : nullptr;
   // The mapping stays open for the whole process (the view keeps the block alive for the add-on's
   // next run too; it opens the same named block again).
   return view;
@@ -241,6 +249,8 @@ bool Apply(int guest, const portal::NetworkFigureRequest& request) {
   const int32_t index = portal::FindGuestFigure(NetworkGuestFigures(guest), portal::ReadFigureId(request.figure),
                                                 portal::ReadFigureVariant(request.figure), nullptr, picked);
   const bool from_pick = picked >= 0 && index == picked;
+  std::optional<portal::GuestMarkChange> played;
+  if (index >= 0) played = {portal::GuestMarkKind::kPlayed, {{int16_t(index), -1}}, {}};
   {
     // Before it goes on: the game's first write may come at once.
     std::lock_guard lock(state.mutex);
@@ -249,6 +259,8 @@ bool Apply(int guest, const portal::NetworkFigureRequest& request) {
   // No source file: the write callback hands its writes to NoteNetworkFigureWrite, nothing is saved here.
   const int slot = PlaceNetworkFigure(user, request.figure, from_pick ? pick_slots : std::vector<int>{},
                                       [guest](int on) { TakeSlot(guest, on); });
+  // The newest in the guest's own Recent, as a figure placed on their own PC.
+  if (slot >= 0 && played) ChangeNetworkGuestMarks(guest, *played);
   std::lock_guard lock(state.mutex);
   if (slot < 0) state.portal_slot = -1;
   if (slot == -1) {
@@ -276,6 +288,41 @@ bool Apply(int guest, const portal::NetworkFigureRequest& request) {
   return true;
 }
 
+// The guest's own lists: asked for once this game is known (the guest has pins and last played ones for every game), taken
+// when the add-on wrote them, and gone with the guest (their add-on's end leaves the block without).
+void TakeMarks(int guest) {
+  State& state = GetState(guest);
+  portal::NetworkFiguresMarksBlock* block;
+  uint32_t game;
+  uint32_t seen;
+  {
+    std::lock_guard lock(state.mutex);
+    block = state.marks_block;
+    game = state.marks_game;
+    seen = state.marks_seen;
+  }
+  if (!block) return;
+  if (!game) {
+    game = portal::GuestMarksGame(MenuGame());
+    if (!game) return;
+    {
+      std::lock_guard lock(state.mutex);
+      state.marks_game = game;
+    }
+    portal::AskForGuestMarks(*block, game);
+  }
+  const uint32_t sequence = portal::GuestMarksSequence(*block);
+  if ((sequence & 1) || sequence == seen) return;
+  std::optional<portal::GuestMarks> marks = portal::ReadGuestMarks(*block, game, NetworkGuestFigures(guest).size());
+  if (portal::GuestMarksSequence(*block) != sequence) return;  // written again meanwhile: the next poll
+  std::lock_guard lock(state.mutex);
+  state.marks_seen = sequence;
+  state.marks = std::move(marks);
+  if (!state.marks) return;
+  REXLOG_INFO("Co-op: {} own lists are here: {} favourites, {} pinned, {} played before", GuestName(guest),
+              state.marks->favourites.size(), state.marks->pinned.size(), state.marks->recent.size());
+}
+
 // One guest slot's poll: its block opened once it is there, a new request handed to the UI thread.
 void Poll(int guest, int poll, portal::NetworkFiguresBlock*& block) {
   State& state = GetState(guest);
@@ -283,13 +330,15 @@ void Poll(int guest, int poll, portal::NetworkFiguresBlock*& block) {
     if (poll % kOpenEveryPolls != 0) return;
     portal::NetworkFiguresLongBlock* whole = nullptr;
     portal::NetworkFiguresDataBlock* data = nullptr;
-    block = OpenBlock(guest, whole, data);
+    portal::NetworkFiguresMarksBlock* marks = nullptr;
+    block = OpenBlock(guest, whole, data, marks);
     if (!block) return;
     {
       std::lock_guard lock(state.mutex);
       state.block = block;
       state.whole = whole;
       state.data = data;
+      state.marks_block = marks;
     }
     if (guest == 0) {
       REXLOG_INFO("Co-op: the add-on's figure block is there");
@@ -297,6 +346,7 @@ void Poll(int guest, int poll, portal::NetworkFiguresBlock*& block) {
       REXLOG_INFO("Co-op: the add-on's figure block for guest {} is there", guest + 1);
     }
   }
+  TakeMarks(guest);
   const std::optional<portal::NetworkFigureRequest> request = portal::ReadNetworkFigureRequest(*block);
   if (!request) return;
   {
@@ -403,6 +453,43 @@ int32_t NetworkGuestFigureOn(int guest) {
 #else
   (void)guest;
   return -1;
+#endif
+}
+
+std::optional<portal::GuestMarks> NetworkGuestMarks(int guest) {
+#if REX_PLATFORM_WIN32
+  if (guest < 0 || guest >= kNetworkPadSlots) return std::nullopt;
+  State& state = GetState(guest);
+  std::lock_guard lock(state.mutex);
+  return state.marks;
+#else
+  (void)guest;
+  return std::nullopt;
+#endif
+}
+
+void ChangeNetworkGuestMarks(int guest, const portal::GuestMarkChange& change) {
+#if REX_PLATFORM_WIN32
+  if (guest < 0 || guest >= kNetworkPadSlots) return;
+  State& state = GetState(guest);
+  std::lock_guard lock(state.mutex);
+  if (!state.marks || !state.marks_block || !portal::ChangeGuestMarks(*state.marks, change)) return;
+  portal::WriteGuestMarkChange(*state.marks_block, change);
+#else
+  (void)guest;
+  (void)change;
+#endif
+}
+
+void KeepNetworkGuestWheel(int guest, const std::array<portal::GuestMarkEntry, portal::kWheelSlots>& wheel) {
+#if REX_PLATFORM_WIN32
+  if (guest < 0 || guest >= kNetworkPadSlots) return;
+  State& state = GetState(guest);
+  std::lock_guard lock(state.mutex);
+  if (state.marks) state.marks->wheel = wheel;
+#else
+  (void)guest;
+  (void)wheel;
 #endif
 }
 

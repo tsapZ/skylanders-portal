@@ -385,6 +385,8 @@ bool HostSkylanderOn();
 // player has none on (GuestPlaceOfUser), else `user`. Nothing while that player's portal menu is open: their Skylander may
 // be in hand and come back. UI thread only.
 std::optional<uint32_t> NetworkFigurePlayer(uint32_t user);
+// The running game's name in the catalog (portal_menu_games), empty when none is set. Any thread.
+std::string MenuGame();
 // Runs `fn` on the UI thread (false before RegisterPortalMenu). Any thread.
 bool CallInMenuThread(std::function<void()> fn);
 
