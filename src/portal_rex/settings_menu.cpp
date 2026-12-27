@@ -1478,7 +1478,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
              help;
     }
     if (const Setting* needs = Enabled(s) ? nullptr : FindSetting(s.enabled_by)) {
-      return (g_german ? "Nur mit \xE2\x80\x9E" + needs->de + "\xE2\x80\x9C an. " : texts::T("Only with \"") + needs->en + texts::T("\" on. ")) + help;
+      return (g_german ? "Nur mit \xE2\x80\x9E" + needs->de + "\xE2\x80\x9C an. " : texts::Fill(texts::T("Only with \"%s\" on. "), {texts::T(needs->en, needs->de)})) + help;
     }
     return help;
   }

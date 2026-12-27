@@ -41,7 +41,7 @@ def literal(body):
 
 
 # What takes a text in both languages, and how many arguments stand before the English one.
-CALLS = {"Tr": 0, "tr": 0, "PostPortalToast": 0, "SettingsPage": 0, "Line": 0, "Pick": 1, "With": 0, "add": 0, "Parts": 1, "tell": 2}
+CALLS = {"Tr": 0, "tr": 0, "PostPortalToast": 0, "SettingsPage": 0, "Line": 0, "Pick": 1, "With": 0, "add": 1, "Parts": 1, "tell": 2}
 
 
 class Str(str):
@@ -130,11 +130,14 @@ def texts(path):
         opens = i + named < len(toks) and not isinstance(toks[i + named], Str) and toks[i + named] in "({"
         if isinstance(t, Str) or not opens:
             pass
-        elif t in CALLS:
+        elif t in CALLS and (t != "add" or "run_way_text" in path.name):
             args = arguments(toks, i + named)[CALLS[t]:]
             # With({"en", "de"}, ...): the pair in its own brackets.
             if args and args[0] and args[0][0] == "{" and not isinstance(args[0][0], Str):
                 args = arguments(args[0], 0)
+            # With(Tr("en", "de"), ..): the inner call is seen by itself.
+            if args and args[0] and args[0][0] in CALLS and not isinstance(args[0][0], Str):
+                args = []
             # Tr(a ? "x" : "y", a ? "X" : "Y"): each English with its German.
             if len(args) >= 2:
                 one, two = ([s for s in a if isinstance(s, Str)] for a in args[:2])
@@ -142,7 +145,7 @@ def texts(path):
                     add(s, two[k] if len(one) == len(two) else None)
         elif t == "T" and named == 1 and nxt == "(":
             args = arguments(toks, i + 1)
-            for s in (args[0] if args else []):
+            for s in (args[0] if args and "german" not in args[0] else []):
                 if isinstance(s, Str):
                     add(s, alone(args[1]) if len(args) > 1 else None)
         if page and t == "{" and not isinstance(t, Str) and isinstance(nxt, Str):

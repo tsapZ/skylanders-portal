@@ -1,0 +1,1718 @@
+# Our texts in french. How this file works: README.md
+
+[mod_words.cpp]
+en: It has to look like this: name = "My mod"
+fr: Il faut écrire ceci : name = "Mon mod"
+en: %s is there already further up. Delete one of the two lines.
+fr: %s est déjà écrit plus haut. Supprime une des deux lignes.
+en: %s needs a list, all on one line: %s
+fr: Pour %s, il faut une liste, sur une seule ligne : %s
+en: The text of %s has to be in quotes, at its start and its end.
+fr: Le texte de %s doit être entre guillemets, au début et à la fin.
+en: A \\ in the text needs another \\ before it.
+fr: Un \\ dans le texte demande un autre \\ devant lui.
+en: There is something after the value. Delete it or put a # before it.
+fr: Il y a quelque chose après la valeur. Supprime-le ou mets un # devant.
+en: Rename its folder. Only the letters a to z, digits, dots, - and _ are allowed.
+fr: Renomme son dossier. Seuls les lettres de a à z, les chiffres, le point, - et _ sont permis.
+en: The file mod.toml is missing from its folder. Download the mod again and unpack all of it.
+fr: Le fichier mod.toml manque dans son dossier. Télécharge le mod à nouveau et décompresse-le en entier.
+en: Its file mod.toml is too large (64 KB at most).
+fr: Son fichier mod.toml est trop gros (64 Ko au plus).
+en: Its folder has the wrong name. Rename it to:
+fr: Son dossier a un mauvais nom. Renomme-le en :
+en: Its mod.toml doesn't say which game it is for. It needs a line like game = "giants"
+fr: Son mod.toml ne dit pas pour quel jeu il est fait. Il faut une ligne comme game = "giants"
+en: Mistake in line %s of its mod.toml.
+fr: Erreur à la ligne %s de son mod.toml.
+en: It isn't in the mods folder any more.
+fr: Il n'est plus dans le dossier des mods.
+en: It is made for another game:
+fr: Il est fait pour un autre jeu :
+en: It is made for another disc of this game.
+fr: Il est fait pour un autre disque de ce jeu.
+en: The folder files is missing from its folder. Download the mod again and unpack all of it.
+fr: Le dossier files manque dans son dossier. Télécharge le mod à nouveau et décompresse-le en entier.
+en: It needs another mod: %s. Switch that one on too.
+fr: Il a besoin d'un autre mod : %s. Active-le aussi.
+en: It doesn't work together with %s. Switch one of the two off.
+fr: Il ne marche pas avec %s. Désactive l'un des deux.
+
+[setting_look.h]
+en: Picture
+fr: Image
+en: Effects
+fr: Effets
+en: Window
+fr: Fenêtre
+en: Playing
+fr: Jeu
+en: More players
+fr: Plus de joueurs
+en: Sound
+fr: Son
+en: On the screen
+fr: À l'écran
+en: Portal
+fr: Portail
+en: Portal menu
+fr: Menu du portail
+en: Swapping
+fr: Échange
+en: Buttons
+fr: Boutons
+en: Keyboard and mouse
+fr: Clavier et souris
+en: Controller
+fr: Manette
+en: Cheats
+fr: Triche
+en: Help
+fr: Aide
+
+[achievements_ui.cpp]
+en: Achievement unlocked
+fr: Succès débloqué
+en: Achievements
+fr: Succès
+en: %zu of %zu  -  %uG of %uG
+fr: %zu sur %zu  -  %uG sur %uG
+en: Up / Down
+fr: Haut / Bas
+en: Scroll
+fr: Défiler
+en: Page
+fr: Page
+en: Save
+fr: Sauvegarde
+en: Close
+fr: Fermer
+en: %zu Soul Gems
+fr: %zu gemmes d'âme
+en: All saves
+fr: Toutes les sauvegardes
+en: %s  -  %d of %zu
+fr: %s  -  %d sur %zu
+en: No save yet: the Soul Gems show up once the game has one.
+fr: Pas encore de sauvegarde : les gemmes d'âme apparaissent dès que le jeu en a une.
+en: one of two
+fr: une sur deux
+en: This game lists no achievements.
+fr: Ce jeu n'a pas de liste de succès.
+en: Locked
+fr: Verrouillé
+en: Every achievement of the game, the unlocked ones first (also with F7). In most games, Y there also shows the Soul Gems in your saves.
+fr: Tous les succès du jeu, les débloqués en premier (aussi avec F7). Dans la plupart des jeux, Y y montre aussi les gemmes d'âme de tes sauvegardes.
+en: While this is on, achievements don't unlock (unless "No achievements with cheats" is off).
+fr: Avec ceci, les succès ne se débloquent pas (sauf si « Triche : pas de succès » est désactivé).
+en: No achievements with cheats
+fr: Triche : pas de succès
+en: On: while a cheat is on, achievements don't unlock.
+fr: Activé : tant qu'une triche est active, les succès ne se débloquent pas.
+en: Off: they unlock with cheats too.
+fr: Désactivé : ils se débloquent aussi avec la triche.
+en: An edited figure on the portal counts as a cheat too (hat and nickname don't).
+fr: Une figurine modifiée sur le portail compte aussi comme triche (pas le chapeau ni le surnom).
+en: Your achievements are only on this PC either way.
+fr: Dans tous les cas, tes succès restent sur ce PC.
+en: Show cheats
+fr: Afficher la triche
+en: Off takes every cheat off this page and switches them off; achievements unlock as usual again.
+fr: Désactivé : la triche disparaît de cette page et s'arrête ; les succès se débloquent à nouveau comme d'habitude.
+en: x2
+fr: x2
+en: x3
+fr: x3
+en: x5
+fr: x5
+en: x10
+fr: x10
+en: Gold multiplier
+fr: Multiplicateur d'or
+en: Gold your Skylanders pick up counts this many times. The game saves it to the figure like any gold it earns, up to its limit of 65000.
+fr: L'or que tes Skylanders ramassent compte autant de fois. Le jeu l'enregistre sur la figurine comme de l'or gagné, jusqu'à sa limite de 65000.
+en: XP multiplier
+fr: Multiplicateur d'XP
+en: XP your Skylanders pick up counts this many times, so they level up faster. The game saves the levels to the figure.
+fr: L'XP que tes Skylanders ramassent compte autant de fois : ils montent de niveau plus vite. Le jeu enregistre les niveaux sur la figurine.
+en: Gearbit multiplier
+fr: Multiplicateur d'engrenages
+en: Gearbits you pick up count this many times. What you win, buy or get back stays as it is. The game keeps them in its save. In a Soul Gem or Nuzlocke run this stays off.
+fr: Les engrenages que tu ramasses comptent autant de fois. Ce que tu gagnes, achètes ou récupères reste tel quel. Le jeu les garde dans sa sauvegarde. Sans effet dans une partie Gemmes d'âme ou Nuzlocke.
+en: Max gold
+fr: Or au maximum
+en: Every Skylander you put on the portal comes with full gold (65000) and keeps it like gold it earned. Its backups (portal menu > details > Y) still have the old amount.
+fr: Chaque Skylander que tu poses sur le portail arrive avec tout son or (65000) et le garde comme de l'or gagné. Ses copies de secours (menu du portail > Détails > Y) ont encore l'ancienne somme.
+
+[button_prompts.cpp]
+en: Button icons
+fr: Icônes des boutons
+en: Which buttons the game shows in its hints.
+fr: Les boutons que le jeu montre dans ses indications.
+en: Automatic: those of the controller you used last. PlayStation and Nintendo controllers get their own icons. All others, and any through Steam Input, show Xbox.
+fr: Automatique : ceux de la dernière manette utilisée. Les manettes PlayStation et Nintendo ont leurs icônes. Toutes les autres, et toutes celles qui passent par Steam Input, montrent Xbox.
+en: Nintendo: by position, the bottom button is B.
+fr: Nintendo : selon la position, le bouton du bas est B.
+en: With Vulkan the game keeps its own icons. The PlayStation icons are by Laytonator2.
+fr: Avec Vulkan, le jeu garde ses icônes. Les icônes PlayStation sont de Laytonator2.
+en: Automatic
+fr: Automatique
+en: Xbox
+fr: Xbox
+en: PlayStation
+fr: PlayStation
+en: Nintendo
+fr: Nintendo
+
+[discord_presence.cpp]
+en: Playing as
+fr: Joue avec
+en: with
+fr: et
+en: Online co-op
+fr: Coop en ligne
+en: Co-op
+fr: Coop
+en: Unofficial PC port (recomp)
+fr: Portage PC non officiel (recomp)
+en: Discord status
+fr: Statut Discord
+en: Shows on your Discord profile which Skylanders game you play, with which Skylander and where, while the Discord app runs on this PC.
+fr: Montre sur ton profil Discord à quel jeu Skylanders tu joues, avec quel Skylander et où, tant que l'appli Discord tourne sur ce PC.
+en: Your Discord friends see it. Switch it off here if you don't want that.
+fr: Tes amis Discord le voient. Désactive-le ici si tu ne veux pas.
+
+[input_pictures.cpp]
+en: Cross
+fr: Croix
+en: Circle
+fr: Rond
+en: Square
+fr: Carré
+en: Triangle
+fr: Triangle
+en: L1
+fr: L1
+en: R1
+fr: R1
+en: L2
+fr: L2
+en: R2
+fr: R2
+en: L3
+fr: L3
+en: R3
+fr: R3
+en: Share
+fr: Share
+en: Options
+fr: Options
+en: PS
+fr: PS
+en: Esc
+fr: Échap
+en: Left click
+fr: Clic gauche
+en: Right click
+fr: Clic droit
+en: Middle click
+fr: Clic milieu
+en: Bksp
+fr: Retour
+en: Tab
+fr: Tab
+en: Caps
+fr: Verr
+en: Enter
+fr: Entrée
+en: Shift
+fr: Maj
+en: Ctrl
+fr: Ctrl
+en: Alt
+fr: Alt
+en: Space
+fr: Espace
+en: Ins
+fr: Inser
+en: Del
+fr: Suppr
+en: Home
+fr: Début
+en: End
+fr: Fin
+en: PgUp
+fr: Pg préc
+en: PgDn
+fr: Pg suiv
+
+[mods.cpp]
+en: Mods
+fr: Mods
+en: Can't be used:
+fr: Inutilisable :
+en: Takes effect at the next start.
+fr: S'applique au prochain démarrage.
+en: Open the mods folder
+fr: Ouvrir le dossier des mods
+en: A mod is a folder in here with a mod.toml and a files folder whose files take
+fr: Un mod est ici un dossier avec un mod.toml et un dossier files, dont les fichiers prennent
+en: the place of the disc's at the same path (as under rom).
+fr: la place de ceux du disque au même chemin (comme sous rom).
+en: Mods come from players, not from this project: use the ones you trust.
+fr: Les mods viennent des joueurs, pas de ce projet : prends ceux à qui tu fais confiance.
+
+[movie_skip.cpp]
+en: Skip movies with a button
+fr: Passer les vidéos avec un bouton
+en: Ends the movie that is playing when you press this button, as if it had played out. Scenes the game draws itself are not movies and play as usual. B does it too while the setting for skipping dialogue with B is on.
+fr: Termine la vidéo en cours quand tu appuies sur ce bouton, comme si elle était finie. Les scènes que le jeu dessine lui-même ne sont pas des vidéos et se jouent comme d'habitude. B le fait aussi si le réglage pour passer les dialogues avec B est activé.
+en: Start
+fr: Start
+en: A
+fr: A
+en: Start or A
+fr: Start ou A
+
+[settings_menu.cpp]
+en: Xbox button
+fr: Bouton Xbox
+en: PS button
+fr: Bouton PS
+en: Home button
+fr: Bouton Home
+en: Guide button
+fr: Bouton Guide
+en: D-pad up
+fr: Croix haut
+en: D-pad down
+fr: Croix bas
+en: D-pad left
+fr: Croix gauche
+en: D-pad right
+fr: Croix droite
+en: hold
+fr: maintenir
+en: LT
+fr: LT
+en: RT
+fr: RT
+en: Camera
+fr: Caméra
+en: Guide
+fr: Guide
+en: A button
+fr: Bouton A
+en: B button
+fr: Bouton B
+en: X button
+fr: Bouton X
+en: Y button
+fr: Bouton Y
+en: Move up
+fr: Avancer
+en: Move down
+fr: Reculer
+en: Move left
+fr: Aller à gauche
+en: Move right
+fr: Aller à droite
+en: Camera up
+fr: Caméra haut
+en: Camera down
+fr: Caméra bas
+en: Camera left
+fr: Caméra gauche
+en: Camera right
+fr: Caméra droite
+en: Left trigger (LT)
+fr: Gâchette gauche (LT)
+en: Right trigger (RT)
+fr: Gâchette droite (RT)
+en: Left shoulder (LB)
+fr: Bouton haut gauche (LB)
+en: Right shoulder (RB)
+fr: Bouton haut droit (RB)
+en: Left stick press (L3)
+fr: Clic stick gauche (L3)
+en: Right stick press (R3)
+fr: Clic stick droit (R3)
+en: The key for this controller button.
+fr: La touche pour ce bouton de la manette.
+en: Press A (or click), then the key you want.
+fr: Appuie sur A (ou clique), puis sur la touche de ton choix.
+en: Esc: keeps the old one.
+fr: Échap : garde l'ancienne.
+en: Delete: puts the default back.
+fr: Suppr : remet celle d'origine.
+en: Y saves.
+fr: Y sauvegarde.
+en: Reset all keys
+fr: Réinitialiser les touches
+en: Puts every key on this page back to its default. Y saves, B leaves them as they were.
+fr: Remet toutes les touches de cette page comme à l'origine. Y sauvegarde, B les laisse comme elles étaient.
+en: Button layout
+fr: Disposition des boutons
+en: Xbox: buttons by position, the bottom one confirms (as on an Xbox controller).
+fr: Xbox : les boutons selon leur position, celui du bas confirme (comme sur une manette Xbox).
+en: Nintendo: on a Nintendo controller, buttons by their labels: the right one (A) confirms, the bottom one (B) goes back, in the game and in these menus. Other controllers stay as they are.
+fr: Nintendo : sur une manette Nintendo, les boutons selon leur lettre : celui de droite (A) confirme, celui du bas (B) revient en arrière, dans le jeu et dans ces menus. Les autres manettes restent comme elles sont.
+en: The Nintendo button icons follow when the game starts again.
+fr: Les icônes Nintendo suivent au prochain démarrage du jeu.
+en: What this button does in the game.
+fr: Ce que ce bouton fait dans le jeu.
+en: Normal: its own job.
+fr: Normal : son propre rôle.
+en: Another button: that button's job, e.g. RB on B for the ability; B keeps its own.
+fr: Un autre bouton : le rôle de ce bouton, par exemple RB sur B pour la capacité ; B garde le sien.
+en: Nothing: the button does nothing.
+fr: Aucun : le bouton ne fait rien.
+en: Normal
+fr: Normal
+en: Vibration, player
+fr: Vibration, joueur
+en: How strongly this player's controller vibrates.
+fr: La force des vibrations de la manette de ce joueur.
+en: It buzzes briefly at each change, so you feel the new strength.
+fr: Elle vibre un instant à chaque changement, pour que tu sentes la nouvelle force.
+en: Controller in the background
+fr: Manette en arrière-plan
+en: The controller keeps working while another window or screen is in front of the game.
+fr: La manette continue de marcher quand une autre fenêtre ou un autre écran passe devant le jeu.
+en: The keyboard only works with the game in front.
+fr: Le clavier ne marche que si le jeu est devant.
+en: Backspace
+fr: Retour arrière
+en: Delete
+fr: Suppr
+en: Up
+fr: Haut
+en: Down
+fr: Bas
+en: Left
+fr: Gauche
+en: Right
+fr: Droite
+en: none
+fr: aucun
+en: Settings
+fr: Paramètres
+en: Save changes?
+fr: Sauvegarder ?
+en: You changed settings that are not saved yet.
+fr: Tu as changé des réglages qui ne sont pas encore sauvegardés.
+en: Don't save
+fr: Ne pas sauvegarder
+en: Back to the settings
+fr: Retour aux paramètres
+en: Press a key ...
+fr: Appuie sur une touche ...
+en: Custom
+fr: Personnalisé
+en: Changed in Core of Light: the game's settings, before it starts.
+fr: Se change dans Core of Light : les paramètres du jeu, avant son démarrage.
+en: Only with "%s" on.
+fr: Seulement si « %s » est activé.
+en: Changed: applies at the next start
+fr: Changé : s'applique au prochain démarrage
+en: Applies at the next start
+fr: S'applique au prochain démarrage
+en: no key
+fr: aucune touche
+en: In the game: the controller button each key presses
+fr: Dans le jeu : le bouton de la manette pour chaque touche
+en: Mouse:
+fr: Souris :
+en: Playing with the keyboard is off (Keyboard and mouse)
+fr: Le jeu au clavier est désactivé (Clavier et souris)
+en: off
+fr: non
+en: Off: no controller button
+fr: Désactivé : aucun bouton de la manette
+en: Saved
+fr: Sauvegardé
+en: Not saved yet: Y saves
+fr: Pas encore sauvegardé : Y sauvegarde
+en: Not saved yet
+fr: Pas encore sauvegardé
+en: Graphics and start-up settings are in Core of Light, before the game starts
+fr: L'image et le démarrage se règlent dans Core of Light, avant de lancer le jeu
+en: Graphics settings: in Core of Light
+fr: Réglages de l'image : dans Core of Light
+en: Gold dot beside the name: applies at the next start
+fr: Point doré à côté du nom : s'applique au prochain démarrage
+en: Gold dot: from the next start
+fr: Point doré : au prochain démarrage
+en: Controls
+fr: Commandes
+en: Graphics
+fr: Image
+en: Show FPS
+fr: Afficher les FPS
+en: Shows the game's frame rate in the top left corner. F3 switches it in the game too.
+fr: Montre le nombre d'images par seconde en haut à gauche. F3 le fait aussi pendant le jeu.
+en: Show FPS details
+fr: Afficher les détails des FPS
+en: Under the frame rate: the lowest, average and highest of the last five seconds.
+fr: Sous les FPS : le plus bas, la moyenne et le plus haut des cinq dernières secondes.
+en: Volume
+fr: Volume
+en: How loud the game is. You hear the change right away.
+fr: Le volume du jeu. Tu entends le changement tout de suite.
+en: Windows' own volume stays as it is.
+fr: Le volume de Windows ne change pas.
+en: Sound output
+fr: Sortie audio
+en: Stereo (recommended): you hear every voice with headphones or two speakers, whatever Windows is set to.
+fr: Stéréo (conseillé) : tu entends toutes les voix au casque ou avec deux haut-parleurs, quel que soit le réglage de Windows.
+en: Automatic: surround sound, for real surround speakers that are set up in Windows.
+fr: Automatique : son surround, pour de vrais haut-parleurs surround réglés dans Windows.
+en: Stereo
+fr: Stéréo
+en: Report a problem
+fr: Signaler un problème
+en: Keeps the picture of this moment and what kind of problem it is (and a few words typed on the keyboard if you like).
+fr: Garde l'image de cet instant et le type de problème (et quelques mots tapés au clavier si tu veux).
+en: in the game keeps the picture of that very moment, without this menu. Your next report takes the last three along.
+fr: pendant le jeu garde l'image de l'instant même, sans ce menu. Ton prochain signalement emporte les trois dernières.
+en: It puts a report file (this game's settings and logs) and the pictures on your desktop. Nothing is sent by itself: attach them to your Discord post or GitHub issue.
+fr: Un fichier (les paramètres et les journaux de ce jeu) et les images arrivent sur ton bureau. Rien n'est envoyé tout seul : joins-les à ton message Discord ou à ton issue GitHub.
+en: Quit the game
+fr: Quitter le jeu
+en: Closes the game, like the X of its window. What the game saved stays saved.
+fr: Ferme le jeu, comme le X de sa fenêtre. Ce que le jeu a sauvegardé reste sauvegardé.
+en: Quit the game?
+fr: Quitter le jeu ?
+en: Restart the game
+fr: Redémarrer le jeu
+en: Closes the game and starts it again, for the settings that apply only from the next start.
+fr: Ferme le jeu et le relance, pour les réglages qui ne s'appliquent qu'au prochain démarrage.
+en: Restart the game?
+fr: Redémarrer le jeu ?
+en: Back to your own picture
+fr: Revenir à ton image
+en: This start has the plain picture. Restarts the game with your own picture settings.
+fr: Ce démarrage a l'image simple. Redémarre le jeu avec tes propres réglages d'image.
+en: Is the picture still wrong here? Then report it from here.
+fr: L'image est encore fausse ici ? Alors signale-le d'ici.
+en: Try the plain picture
+fr: Essayer l'image simple
+en: For a picture that looks wrong. Restarts the game once without everything that makes it look better than on the Xbox 360. Go back to the place: does it look right there?
+fr: Pour une image qui a l'air fausse. Redémarre le jeu une fois sans rien de ce qui l'embellit par rapport à la Xbox 360. Retourne au même endroit : est-ce que l'image est bonne là-bas ?
+en: Write that into your report, it tells me where to look. Your settings stay as they are, and the next start is as usual.
+fr: Écris-le dans ton signalement, ça me dit où chercher. Tes paramètres restent comme ils sont, et le prochain démarrage est normal.
+en: Menu language
+fr: Langue des menus
+en: The language of the menus this version adds, like this one.
+fr: La langue des menus que cette version ajoute, comme celui-ci.
+en: Automatic: the language of the game.
+fr: Automatique : la langue du jeu.
+en: Monitor
+fr: Écran
+en: Which screen the game opens on, from the next start.
+fr: L'écran sur lequel le jeu s'ouvre, à partir du prochain démarrage.
+en: Automatic: the one Windows picks, usually the main screen (1).
+fr: Automatique : celui que Windows choisit, en général l'écran principal (1).
+
+[settings_schema.cpp]
+en: Automatic (Vulkan)
+fr: Automatique (Vulkan)
+en: Two ways for the game to use your graphics card. If all is well, leave it on Automatic.
+fr: Deux façons pour le jeu d'utiliser ta carte graphique. Si tout va bien, laisse Automatique.
+en: Vulkan: tested the most.
+fr: Vulkan : le plus testé.
+en: New Vulkan (experimental, was called Native Vulkan): faster on weak graphics cards and handhelds. Some effects may look wrong.
+fr: Nouveau Vulkan (expérimental, s'appelait Native Vulkan) : plus rapide sur les cartes graphiques faibles et les consoles portables. Certains effets peuvent être faux.
+
+[run_logic.cpp]
+en: Change it: Options > Game mode.
+fr: Pour changer : Options > Mode de jeu.
+en: At most %s Skylander per level.
+fr: %s Skylander au plus par niveau.
+en: At most %s different Skylanders per level.
+fr: %s Skylanders différents au plus par niveau.
+en: Challenge is on: at most %s Skylander per level.
+fr: Le défi est activé : %s Skylander au plus par niveau.
+en: Challenge is on: at most %s Skylanders per level.
+fr: Le défi est activé : %s Skylanders au plus par niveau.
+en: creation crystals
+fr: cristaux de création
+en: traps
+fr: pièges
+en: magic items
+fr: objets magiques
+en: Magic Trap
+fr: Piège Magie
+en: Magic Creation Crystal
+fr: Cristal de création Magie
+en: Water Trap
+fr: Piège Eau
+en: Water Creation Crystal
+fr: Cristal de création Eau
+en: Air Trap
+fr: Piège Air
+en: Air Creation Crystal
+fr: Cristal de création Air
+en: Undead Trap
+fr: Piège Mort-vivant
+en: Undead Creation Crystal
+fr: Cristal de création Mort-vivant
+en: Tech Trap
+fr: Piège Tech
+en: Tech Creation Crystal
+fr: Cristal de création Tech
+en: Fire Trap
+fr: Piège Feu
+en: Fire Creation Crystal
+fr: Cristal de création Feu
+en: Earth Trap
+fr: Piège Terre
+en: Earth Creation Crystal
+fr: Cristal de création Terre
+en: Life Trap
+fr: Piège Vie
+en: Life Creation Crystal
+fr: Cristal de création Vie
+en: Dark Trap
+fr: Piège Ténèbres
+en: Dark Creation Crystal
+fr: Cristal de création Ténèbres
+en: Light Trap
+fr: Piège Lumière
+en: Light Creation Crystal
+fr: Cristal de création Lumière
+en: Kaos Trap
+fr: Piège Kaos
+
+[run_way_text.cpp]
+en: On
+fr: Activé
+en: Off
+fr: Désactivé
+en: Always
+fr: Toujours
+en: Every 2nd level
+fr: Tous les 2 niveaux
+en: Every 3rd level
+fr: Tous les 3 niveaux
+en: This game has none, the other five do
+fr: Aucun dans ce jeu, les cinq autres en ont
+en: The shop has one, after the story all are open
+fr: Un est à la boutique, tous s'ouvrent après l'histoire
+en: Every third new level opens the next one
+fr: Tous les trois nouveaux niveaux, le suivant s'ouvre
+en: All open once the story is finished
+fr: Tous s'ouvrent une fois l'histoire finie
+en: You can play them from the start
+fr: Tu peux y jouer dès le début
+en: No limit
+fr: Sans limite
+en: at most
+fr: au plus
+en: Not used: you choose the one of each level
+fr: Sans effet : tu choisis celui de chaque niveau
+en: You choose first, the rest come at random
+fr: Tu choisis d'abord, les autres viennent au hasard
+en: Each new level brings one
+fr: Chaque nouveau niveau en apporte un
+en: New levels bring those without a Soul Gem
+fr: Les nouveaux niveaux apportent ceux sans gemme d'âme
+en: Levels bring them, Soul Gems don't
+fr: Les niveaux les apportent, pas les gemmes d'âme
+en: Soul Gems bring theirs, new levels the others
+fr: Les gemmes apportent le leur, les niveaux les autres
+en: Soul Gems bring theirs, new levels nobody
+fr: Les gemmes apportent le leur, les niveaux personne
+en: Traps too, but never Water and Life
+fr: Les pièges aussi, mais jamais Eau ni Vie
+en: Crystals too, but your first one always works
+fr: Les cristaux aussi, mais ton premier marche toujours
+en: New levels unlock them bit by bit
+fr: Les nouveaux niveaux les débloquent peu à peu
+en: Soul Gems, levels
+fr: Gemmes d'âme, niveaux
+en: Only the shop
+fr: Seulement la boutique
+en: Nobody
+fr: Personne
+en: Shop every 2nd level
+fr: Boutique tous les 2 niveaux
+en: Shop every 3rd level
+fr: Boutique tous les 3 niveaux
+en: On, seller in the hub
+fr: Activé, vendeur dans le hub
+en: adventure packs
+fr: packs Aventure
+en: Nothing
+fr: Rien
+en: only this game
+fr: ce jeu seulement
+en: second chance
+fr: seconde chance
+en: one version
+fr: une version
+en: Gone in all six games
+fr: Perdus dans les six jeux
+en: no healing
+fr: pas de soin
+en: None
+fr: Aucune
+en: and
+fr: et
+en: level finished
+fr: niveau terminé
+en: levels finished
+fr: niveaux terminés
+en: in the run,
+fr: dans la partie,
+en: fallen
+fr: tombés
+en: Run over: everyone fell. Start a new run
+fr: Partie finie : tout le monde est tombé. Recommence
+en: Run over in this game. Start a new run
+fr: Partie finie dans ce jeu. Recommence une partie
+en: Nobody new joins: turn on levels or the shop
+fr: Personne ne vient : active les niveaux ou la boutique
+en: Only Soul Gems bring new Skylanders now
+fr: Seules les gemmes d'âme apportent des Skylanders
+en: Mode:
+fr: Mode :
+en: New Skylanders
+fr: Nouveaux Skylanders
+en: Light Shards and shop
+fr: Éclats de lumière et boutique
+en: Locked at first
+fr: Verrouillés au début
+en: When one falls
+fr: Quand un Skylander tombe
+en: Extra rules
+fr: Règles en plus
+en: Run code
+fr: Code de la partie
+en: New ones by
+fr: Les nouveaux viennent par
+en: Random Skylander in a Soul Gem
+fr: Skylander au hasard dans une gemme d'âme
+en: Replays: gem counts at the end
+fr: Niveau rejoué : la gemme compte à la fin
+en: Random Skylander after a level
+fr: Skylander au hasard après un niveau
+en: All stars bring one more
+fr: Toutes les étoiles en apportent un de plus
+en: Light Shards for new stars
+fr: Éclats de lumière pour les nouvelles étoiles
+en: Pick one of three after a level
+fr: En choisir un sur trois après un niveau
+en: Draw the elements again
+fr: Tirer d'autres éléments
+en: Light Shards and a shop
+fr: Éclats de lumière et une boutique
+en: How often the shop is there
+fr: Fréquence de la boutique
+en: Missed Soul Gems first
+fr: Gemmes d'âme manquées d'abord
+en: Seller in the hub
+fr: Vendeur dans le hub
+en: Magic items locked at first
+fr: Objets magiques verrouillés au début
+en: Adventure packs
+fr: Packs Aventure
+en: Gone only in this game
+fr: Perdus dans ce jeu seulement
+en: One second chance
+fr: Une seconde chance
+en: Versions fall one by one
+fr: Les versions tombent une à une
+en: Different Skylanders per level
+fr: Skylanders différents par niveau
+en: No healing
+fr: Pas de soin
+en: In the shop
+fr: À la boutique
+en: After the story
+fr: Après l'histoire
+en: Open
+fr: Ouverts
+en: Never
+fr: Jamais
+en: Opens after your next new level
+fr: Ouvre après ton prochain nouveau niveau
+en: Opens after %s more new levels
+fr: Ouvre après %s nouveaux niveaux
+en: You have
+fr: Tu as
+en: How new ones join your run
+fr: Comment les nouveaux rejoignent ta partie
+en: What new levels bring, and where you spend it
+fr: Ce qu'apportent les niveaux, et où le dépenser
+en: What you have to unlock first
+fr: Ce que tu dois d'abord débloquer
+en: When one is out of health: what happens then
+fr: Quand un Skylander n'a plus de vie : la suite
+en: Make it harder, if you like
+fr: Plus difficile, si tu veux
+en: Your rules as a code for friends
+fr: Tes règles en un code pour tes amis
+en: Your run starts again, in all six games
+fr: Ta partie recommence, dans les six jeux
+en: On: the Soul Gems are mixed up. The gem of %s may bring %s, in every run somebody else. Off: each gem brings its own Skylander.
+fr: Activé : les gemmes d'âme sont mélangées. Celle de %s peut apporter %s, et quelqu'un d'autre à chaque partie. Désactivé : chaque gemme apporte son propre Skylander.
+en: In a finished level: finish it again for its gem
+fr: Dans un niveau déjà fini : finis-le encore pour sa gemme
+en: All stars of a level: the last fallen one is back
+fr: Toutes les étoiles d'un niveau : le dernier tombé revient
+en: All stars of a level: you choose one more
+fr: Toutes les étoiles d'un niveau : tu en choisis un de plus
+en: 10 for each new star, 20 more for all of a level
+fr: 10 par nouvelle étoile, 20 de plus pour toutes
+en: You choose who joins, or take Light Shards
+fr: Tu choisis qui vient, ou des éclats de lumière
+en: You choose who joins
+fr: Tu choisis qui vient
+en: From your next run on, you have your first one
+fr: Dès ta prochaine partie, tu as déjà ton premier
+en: At the start, three others to choose from
+fr: Au début, trois autres au choix
+en: New levels bring Light Shards to buy Skylanders
+fr: Les niveaux apportent des éclats pour acheter
+en: New offers after every new level
+fr: Nouvelles offres après chaque nouveau niveau
+en: It goes again when you finish the next new level
+fr: Il repart quand tu finis le nouveau niveau suivant
+en: The shop has gems of finished levels first
+fr: D'abord les gemmes des niveaux finis
+en: Talk to them there; the shop here stays open too
+fr: Parle-lui là-bas ; la boutique d'ici reste ouverte
+en: Who falls from now on stays in the other five
+fr: Qui tombe désormais reste dans les cinq autres
+en: Already used in this run
+fr: Déjà utilisée dans cette partie
+en: The next one to fall stays, only once per run
+fr: Le prochain à tomber reste, une seule fois
+en: Spyro falls, Legendary Spyro is still there
+fr: Si Spyro tombe, Legendary Spyro reste
+en: How many different ones each player may use in a level
+fr: Combien chaque joueur peut en utiliser par niveau
+en: Food heals nobody; a new level gives a quarter
+fr: Manger ne soigne pas ; un nouveau niveau rend un quart
+en: Gone: who joined, the levels that counted, Light Shards and unlocked items, in all six games. Your saves and figures stay.
+fr: Tu perds : qui était dans la partie, les niveaux comptés, les éclats de lumière et les objets débloqués, dans les six jeux. Tes sauvegardes et tes figurines restent.
+en: Soul Gems already found in a save don't come back, so it's best to start a new save.
+fr: Les gemmes d'âme déjà trouvées dans une sauvegarde ne reviennent pas : commence plutôt une nouvelle sauvegarde.
+en: Soul Gems you already have don't come back.
+fr: Les gemmes d'âme que tu as déjà ne reviennent pas.
+en: You start again with it: the run you have is deleted, for all six games. Saves and figures stay.
+fr: Tu recommences avec : ta partie actuelle est supprimée, pour les six jeux. Les sauvegardes et les figurines restent.
+en: You start a new run with it.
+fr: Tu commences une nouvelle partie avec.
+en: Counts from the next level on.
+fr: Compte à partir du prochain niveau.
+en: the starters
+fr: les Skylanders de départ
+en: Soul Gem run: you start with %s.
+fr: Partie Gemmes d'âme : tu commences avec %s.
+en: Soul Gems and new levels bring the others.
+fr: Les gemmes d'âme et les nouveaux niveaux apportent les autres.
+en: Soul Gems bring the others.
+fr: Les gemmes d'âme apportent les autres.
+en: Light Shard
+fr: éclat de lumière
+en: Light Shards
+fr: éclats de lumière
+en: You have %s.
+fr: Tu as %s.
+en: You have %s left.
+fr: Il te reste %s.
+en: Not enough Light Shards: %s more needed.
+fr: Pas assez d'éclats de lumière : il en manque %s.
+en: %s Skylander. Joins your run for %s.
+fr: Skylander %s. Rejoint ta partie pour %s.
+en: The shop opens after your next new level.
+fr: La boutique ouvre après ton prochain nouveau niveau.
+en: The shop opens after %s more new levels.
+fr: La boutique ouvre après %s nouveaux niveaux.
+en: Level finished: %s for you, now you have %s.
+fr: Niveau terminé : %s pour toi, tu en as maintenant %s.
+en: One new star
+fr: Une nouvelle étoile
+en: new stars
+fr: nouvelles étoiles
+en: : %s for you, now you have %s.
+fr: : %s pour toi, tu en as maintenant %s.
+en: %s is back.
+fr: %s est de retour.
+en: %s are back.
+fr: %s sont de retour.
+en: %s is still locked: buy it in the shop or finish the story.
+fr: %s est encore verrouillé : achète-le à la boutique ou finis l'histoire.
+en: %s opens once the story is finished.
+fr: %s s'ouvre une fois l'histoire finie.
+en: %s opens after your next new level.
+fr: %s s'ouvre après ton prochain nouveau niveau.
+en: %s opens after %s more new levels.
+fr: %s s'ouvre après %s nouveaux niveaux.
+en: %s is still locked: one of the Soul Gems brings this Skylander.
+fr: %s est encore verrouillé : une des gemmes d'âme apporte ce Skylander.
+en: Or look in the shop.
+fr: Ou va voir à la boutique.
+en: buy the Soul Gem in the Academy
+fr: achète la gemme d'âme à l'Académie
+en: find the Soul Gem
+fr: trouve la gemme d'âme
+en: finish new levels
+fr: finis de nouveaux niveaux
+en: look in the shop
+fr: va voir à la boutique
+en: turn on a way in Options > Game mode
+fr: active un moyen dans Options > Mode de jeu
+en: or
+fr: ou
+en: %s is still locked: %s.
+fr: %s est encore verrouillé : %s.
+
+[run_way_text.h]
+en: Normal game
+fr: Partie normale
+en: Every figure is there from the start
+fr: Toutes les figurines sont là dès le début
+en: Challenge
+fr: Défi
+en: Every figure, but only a few per level
+fr: Toutes les figurines, mais peu par niveau
+en: Every figure, but with your own rules
+fr: Toutes les figurines, mais avec tes propres règles
+en: Soul Gem run
+fr: Partie Gemmes d'âme
+en: Only the starters at first, you unlock the others
+fr: D'abord ceux du départ, tu débloques les autres
+en: Nuzlocke
+fr: Nuzlocke
+en: Start with one. Out of health means gone
+fr: Tu commences avec un seul. Plus de vie : il est perdu
+en: Next mode
+fr: Mode suivant
+en: Change
+fr: Changer
+en: Counts when you close this page, for all players and all six games.
+fr: Compte quand tu fermes cette page, pour tous les joueurs et les six jeux.
+en: The running game takes this over when you open its portal menu.
+fr: Le jeu en cours l'applique quand tu ouvres son menu du portail.
+en: Now on: %s
+fr: Activé maintenant : %s
+en: Finished levels
+fr: Niveaux terminés
+en: Soul Gems
+fr: Gemmes d'âme
+en: From your next run on; this one stays as it is
+fr: Dès ta prochaine partie ; celle-ci reste comme elle est
+en: New run
+fr: Nouvelle partie
+en: Share the rules as a code
+fr: Partager les règles par un code
+en: Whoever pastes this code plays by the same rules. Your run and your figures are not in it.
+fr: Qui colle ce code joue avec les mêmes règles. Ta partie et tes figurines n'y sont pas.
+en: The normal game has no rules to share. If you copied a friend's code, paste it here.
+fr: La partie normale n'a pas de règles à partager. Si tu as copié le code d'un ami, colle-le ici.
+en: Copy the code
+fr: Copier le code
+en: Paste a code
+fr: Coller un code
+en: Copied. Paste it on Discord, for example.
+fr: Copié. Colle-le par exemple sur Discord.
+en: There is no valid code on the clipboard. Copy the whole code again.
+fr: Il n'y a pas de code valable dans le presse-papiers. Copie encore tout le code.
+en: This code has rules this version doesn't know yet. Get the update first.
+fr: Ce code a des règles que cette version ne connaît pas encore. Fais d'abord la mise à jour.
+en: The same luck as your friend
+fr: La même chance que ton ami
+en: Your run's luck is in it too: whoever plays as you do gets the same Skylanders and the same shop.
+fr: La chance de ta partie y est aussi : qui joue comme toi reçoit les mêmes Skylanders et la même boutique.
+en: Yes, play with it
+fr: Oui, jouer avec
+en: Close the game first, then you can start with it.
+fr: Ferme d'abord le jeu, puis tu pourras commencer avec.
+en: Your run waits. Choose its mode again to go on.
+fr: Ta partie attend. Choisis à nouveau son mode pour continuer.
+en: Nobody joins this time.
+fr: Personne ne vient cette fois.
+en: The shop is open now.
+fr: La boutique est ouverte.
+en: Not enough Light Shards.
+fr: Pas assez d'éclats de lumière.
+en: The shop opens after your first finished level.
+fr: La boutique ouvre après ton premier niveau terminé.
+en: Three elements, one Skylander in each. You start with this one alone.
+fr: Trois éléments, un Skylander dans chacun. Tu commences avec lui seul.
+en: Draw again (%s left)
+fr: Autre tirage (encore %s)
+en: Later
+fr: Plus tard
+en: %s is open now.
+fr: %s est maintenant ouvert.
+en: %s isn't in your run yet.
+fr: %s n'est pas encore dans ta partie.
+en: Choose your first Skylander in the portal menu, then put it on the portal.
+fr: Choisis ton premier Skylander dans le menu du portail, puis pose-le sur le portail.
+en: Nobody in your run can play here. Go on in a later game or start a new run.
+fr: Personne de ta partie ne peut jouer ici. Continue dans un jeu plus récent ou commence une nouvelle partie.
+en: All out of health? Start the level again.
+fr: Plus personne n'a de vie ? Recommence le niveau.
+en: %s fell and stays: second chance used. Rest until this level starts again or the next one.
+fr: %s est tombé et reste : seconde chance utilisée. Repos jusqu'à ce que ce niveau recommence, ou jusqu'au suivant.
+en: %s fell and is out in this game.
+fr: %s est tombé et ne joue plus dans ce jeu.
+en: Nobody is left. Get someone in the portal menu: your choice or the shop is waiting.
+fr: Il ne reste personne. Prends quelqu'un dans le menu du portail : ton choix ou la boutique t'attend.
+en: Everyone fell in this game. The others are still there.
+fr: Tout le monde est tombé dans ce jeu. Les autres sont encore là.
+en: Start again: Options > Game mode > New run.
+fr: Recommencer : Options > Mode de jeu > Nouvelle partie.
+en: Only in this game, still there in the others.
+fr: Dans ce jeu seulement, encore là dans les autres.
+
+[extra_player_hud.cpp]
+en: Player
+fr: Joueur
+en: Press to join
+fr: Appuie pour participer
+en: Choose a Skylander
+fr: Choisis un Skylander
+en: Put a Skylander on the portal
+fr: Pose un Skylander sur le portail
+
+[photo_mode.cpp]
+en: The photo mode works in a level or the hub, not in dialogues or menus
+fr: Le mode photo marche dans un niveau ou le hub, pas dans les dialogues ni les menus
+en: The photo mode doesn't work here
+fr: Le mode photo ne marche pas ici
+en: Zoom
+fr: Zoom
+en: Move
+fr: Bouger
+en: Mouse
+fr: Souris
+en: Turn
+fr: Tourner
+en: Wheel
+fr: Molette
+en: Tilt
+fr: Incliner
+en: D-pad
+fr: Croix
+en: Space / C
+fr: Espace / C
+en: Up and down
+fr: Monter et descendre
+en: Take a picture
+fr: Prendre une photo
+en: Hide this
+fr: Masquer ceci
+en: Reset
+fr: Réinitialiser
+en: Back
+fr: Retour
+en: One moment, the last pictures are still being saved
+fr: Un instant, les dernières photos s'enregistrent encore
+en: The photo mode doesn't work while you play together online
+fr: Le mode photo ne marche pas quand vous jouez ensemble en ligne
+en: Photo mode
+fr: Mode photo
+en: The game stands still for everyone and the camera flies freely, for a picture or just to look around. F1 on the keyboard opens it too. The pictures are in your Pictures folder, under Skylanders.
+fr: Le jeu s'arrête pour tout le monde et la caméra vole librement, pour une photo ou juste pour regarder. F1 au clavier l'ouvre aussi. Les photos sont dans ton dossier Images, sous Skylanders.
+en: Not while you play together online.
+fr: Pas quand vous jouez ensemble en ligne.
+en: The picture couldn't be saved
+fr: La photo n'a pas pu être enregistrée
+en: Picture saved
+fr: Photo enregistrée
+en: Picture saved in the game's data folder
+fr: Photo enregistrée dans le dossier de données du jeu
+
+[player_menu.cpp]
+en: Players
+fr: Joueurs
+en: Each controller picks its player with left / right.
+fr: Chaque manette choisit son joueur avec gauche / droite.
+en: Change player
+fr: Changer de joueur
+en: Connection order
+fr: Ordre de connexion
+en: Done
+fr: Terminé
+en: Player %u
+fr: Joueur %u
+en: Not playing
+fr: Ne joue pas
+en: Keyboard
+fr: Clavier
+en: No controller
+fr: Aucune manette
+en: Open the player menu
+fr: Ouvrir le menu des joueurs
+en: Which controller plays as which player (also with its button combination, F9 on the keyboard).
+fr: Quelle manette joue quel joueur (aussi avec sa combinaison de boutons, F9 au clavier).
+en: Swap wheel
+fr: Roue d'échange
+en: Hold the button and a wheel with eight Skylanders comes up: point at one with the right stick and let go, and it takes the place of yours. The others play on. Pinned Skylanders (R3 under Recent in the portal menu) keep their place, the rest are the ones you played last.
+fr: Maintiens le bouton et une roue de huit Skylanders apparaît : vise-en un avec le stick droit et relâche, il prend la place du tien. Les autres continuent de jouer. Les Skylanders épinglés (R3 sous Récents dans le menu du portail) gardent leur place, les autres sont les derniers que tu as joués.
+en: Left and right on the D-pad turn the page. The rows below say which pages there are, and one without anything on it doesn't show up.
+fr: Gauche et droite sur la croix tournent la page. Les lignes ci-dessous disent quelles pages existent, et une page vide n'apparaît pas.
+en: The game no longer sees the button you choose here.
+fr: Le jeu ne voit plus le bouton que tu choisis ici.
+en: LB
+fr: LB
+en: RB
+fr: RB
+en: L3 (press the left stick)
+fr: L3 (appuyer sur le stick gauche)
+en: R3 (press the right stick and tilt it)
+fr: R3 (appuyer sur le stick droit et l'incliner)
+en: Second wheel
+fr: Deuxième roue
+en: A wheel with a button of its own for what stands beside your Skylander: magic items, and traps, vehicles or sidekicks in the games that have them. The first wheel then only has Skylanders.
+fr: Une roue avec son propre bouton pour ce qui accompagne ton Skylander : les objets magiques, et les pièges, véhicules ou acolytes dans les jeux qui en ont. La première roue n'a alors que des Skylanders.
+en: The game no longer sees the button you choose here. In SuperChargers and Imaginators RB is also the button to talk to somebody.
+fr: Le jeu ne voit plus le bouton que tu choisis ici. Dans SuperChargers et Imaginators, RB sert aussi à parler à quelqu'un.
+en: Swap wheel position
+fr: Place de la roue
+en: Above your Skylander, or at your health bar. If the game doesn't say where your Skylander is, the health bar is used.
+fr: Au-dessus de ton Skylander, ou près de ta barre de vie. Si le jeu ne dit pas où est ton Skylander, c'est la barre de vie.
+en: Above the Skylander
+fr: Au-dessus du Skylander
+en: Health bar
+fr: Barre de vie
+en: Wheel: elements
+fr: Roue : éléments
+en: A page of the swap wheel for every element, with the eight Skylanders you have played the longest.
+fr: Une page de la roue pour chaque élément, avec les huit Skylanders que tu as le plus joués.
+en: Wheel: magic items
+fr: Roue : objets magiques
+en: Pages of the swap wheel with your magic items.
+fr: Des pages de la roue avec tes objets magiques.
+en: Wheel: vehicles
+fr: Roue : véhicules
+en: Pages of the swap wheel with your vehicles.
+fr: Des pages de la roue avec tes véhicules.
+en: Wheel: traps
+fr: Roue : pièges
+en: Pages of the swap wheel with your traps, the villain's name in the middle.
+fr: Des pages de la roue avec tes pièges, le nom du méchant au milieu.
+en: Wheel: sidekicks
+fr: Roue : acolytes
+en: Pages of the swap wheel with your sidekicks.
+fr: Des pages de la roue avec tes acolytes.
+en: Swap preview
+fr: Aperçu de l'échange
+en: Three Skylanders you can swap to, small above your health bar.
+fr: Trois Skylanders que tu peux prendre, en petit au-dessus de ta barre de vie.
+en: After a swap
+fr: Après un échange
+en: Preview shows
+fr: L'aperçu montre
+en: The ones you played last, or the ones you pinned yourself: R3 under Recent in the portal menu.
+fr: Les derniers que tu as joués, ou ceux que tu as épinglés toi-même : R3 sous Récents dans le menu du portail.
+en: Recently played
+fr: Joués récemment
+en: Pinned
+fr: Épinglés
+
+[portal_menu.cpp]
+en: PORTAL OF POWER
+fr: PORTAIL DE POUVOIR
+en: Recent
+fr: Récents
+en: All
+fr: Tous
+en: Favourites
+fr: Favoris
+en: Favourite
+fr: Favori
+en: Unfavourite
+fr: Retirer des favoris
+en: Summon
+fr: Invoquer
+en: Element
+fr: Élément
+en: Game
+fr: Jeu
+en: Details
+fr: Détails
+en: Top
+fr: Haut
+en: Bottom
+fr: Bas
+en: New figure, created when summoned
+fr: Nouvelle figurine, créée à l'invocation
+en: The real USB portal is active. Put your figures on it.
+fr: Le vrai portail USB est actif. Pose tes figurines dessus.
+en: No real portal found. Plug it in; the game keeps looking for it.
+fr: Aucun vrai portail trouvé. Branche-le ; le jeu continue à le chercher.
+en: No portal is active (Portal on "None").
+fr: Aucun portail n'est actif (Portail sur « Aucun »).
+en: Nothing summoned yet. Choose a game with LT / RT.
+fr: Rien d'invoqué. Choisis un jeu avec LT / RT.
+en: Which version?
+fr: Quelle version ?
+en: versions
+fr: versions
+en: Nickname
+fr: Surnom
+en: File
+fr: Fichier
+en: Magic Items
+fr: Objets magiques
+en: Build your Swapper
+fr: Compose ton Swap Force
+en: Top / Bottom
+fr: Haut / Bas
+en: Taken · P%u
+fr: Pris · J%u
+en: On the portal
+fr: Sur le portail
+en: Recall
+fr: Rappeler
+en: Category
+fr: Catégorie
+en: Recall item
+fr: Rappeler l'objet
+en: Leave the game
+fr: Quitter la partie
+en: Player %u recalls their Skylander and leaves the game
+fr: Le joueur %u rappelle son Skylander et quitte la partie
+en: Show games
+fr: Jeux affichés
+en: Show only my figures
+fr: Seulement mes figurines
+en: My figures first
+fr: Mes figurines d'abord
+en: Ask which version
+fr: Demander la version
+en: Classic menus
+fr: Menus classiques
+en: Adventure Packs
+fr: Packs Aventure
+en: Battle Packs
+fr: Packs Bataille
+en: Toggle
+fr: Activer
+en: No figures of your own here. Start: options
+fr: Aucune figurine à toi ici. Start : options
+en: Magic item recalled
+fr: Objet magique rappelé
+en: It goes on with your Skylander. Now choose the Skylander.
+fr: On continue avec ton Skylander. Choisis maintenant le Skylander.
+en: Level %u · %u XP · %u more to level %u
+fr: Niveau %u · %u XP · encore %u pour le niveau %u
+en: Level %u · %u XP · top level
+fr: Niveau %u · %u XP · niveau maximum
+en: Play time
+fr: Temps de jeu
+en: %u h %02u min
+fr: %u h %02u min
+en: %u min
+fr: %u min
+en: Hero points
+fr: Points de héros
+en: Upgrades
+fr: Améliorations
+en: no path chosen yet
+fr: pas encore de voie choisie
+en: path %d
+fr: voie %d
+en: Hat
+fr: Chapeau
+en: hat no. %u
+fr: chapeau n° %u
+en: Last played
+fr: Joué le
+en: on
+fr: sur
+en: Bring along
+fr: Emmener
+en: XP
+fr: XP
+en: Starting attacks
+fr: Attaques de départ
+en: Soul Gem
+fr: Gemme d'âme
+en: Bought
+fr: Acheté
+en: Price: %u gold
+fr: Prix : %u or
+en: No upgrades bought yet
+fr: Aucune amélioration achetée
+en: MAX
+fr: MAX
+en: No progress saved yet: the game writes it to the figure once you have played with it.
+fr: Pas encore de progression : le jeu l'écrit sur la figurine quand tu as joué avec.
+en: A sidekick goes on the portal next to the Skylanders and tags along. The game takes one at a time: a new one replaces the one there. It earns no experience and saves nothing on the figure.
+fr: Un acolyte se pose sur le portail à côté des Skylanders et les accompagne. Le jeu n'en prend qu'un à la fois : un nouveau remplace l'ancien. Il ne gagne pas d'expérience et n'enregistre rien sur la figurine.
+en: A magic item takes effect as soon as it goes on the portal.
+fr: Un objet magique agit dès qu'il est sur le portail.
+en: Lasts %d seconds
+fr: Dure %d secondes
+en: Too many Skylanders on the portal
+fr: Trop de Skylanders sur le portail
+en: Too many magic items or sidekicks on the portal
+fr: Trop d'objets magiques ou d'acolytes sur le portail
+en: Too many magic items on the portal
+fr: Trop d'objets magiques sur le portail
+en: Too many sidekicks on the portal
+fr: Trop d'acolytes sur le portail
+en: The game has a problem with the figures on the portal
+fr: Le jeu a un problème avec les figurines sur le portail
+en: Choose what to take off, then Continue. This is on the portal:
+fr: Choisis ce qu'il faut retirer, puis Continuer. Sur le portail :
+en: %u sidekicks: the game takes only one.
+fr: %u acolytes : le jeu n'en prend qu'un.
+en: %u magic items: the game takes only one.
+fr: %u objets magiques : le jeu n'en prend qu'un.
+en: %u Skylanders: one per player.
+fr: %u Skylanders : un par joueur.
+en: Player %u's Skylander
+fr: Skylander du joueur %u
+en: Skylander without a player
+fr: Skylander sans joueur
+en: Magic item
+fr: Objet magique
+en: Sidekick
+fr: Acolyte
+en: Too many
+fr: En trop
+en: Stays
+fr: Reste
+en: Continue
+fr: Continuer
+en: Off / stays
+fr: Retirer / rester
+en: on the real portal
+fr: sur le vrai portail
+en: This figure is on the real portal.
+fr: Cette figurine est sur le vrai portail.
+en: A sidekick is on the real portal: lift it off there first.
+fr: Un acolyte est sur le vrai portail : retire-le d'abord là-bas.
+en: A magic item is on the real portal: lift it off there first.
+fr: Un objet magique est sur le vrai portail : retire-le d'abord là-bas.
+en: This figure stands on the real portal: lift it off there to take it off.
+fr: Cette figurine est sur le vrai portail : retire-la là-bas.
+en: %s is on the real portal: lift it off there first.
+fr: %s est sur le vrai portail : retire-le d'abord là-bas.
+en: %s stays on the real portal: only %s goes on next to it.
+fr: %s reste sur le vrai portail : seul %s se pose à côté.
+en: Real portal
+fr: Vrai portail
+en: Adventure pack
+fr: Pack Aventure
+en: Opens a level of its own when it comes onto the portal.
+fr: Ouvre son propre niveau quand il arrive sur le portail.
+en: Too many toys on the portal
+fr: Trop de jouets sur le portail
+en: %u toys: the game takes only one.
+fr: %u jouets : le jeu n'en prend qu'un.
+en: Change top / bottom
+fr: Changer haut / bas
+en: Version
+fr: Version
+en: Traps
+fr: Pièges
+en: Vehicles
+fr: Véhicules
+en: Skylanders
+fr: Skylanders
+en: Crystals
+fr: Cristaux
+en: Terrain
+fr: Terrain
+en: Recall figures one by one without the portal menu: your Skylander stays where it is.
+fr: Rappelle les figurines une à une sans le menu du portail : ton Skylander reste où il est.
+en: Nothing is on the portal.
+fr: Il n'y a rien sur le portail.
+en: %s recalled
+fr: %s rappelé
+en: Trap
+fr: Piège
+en: Vehicle
+fr: Véhicule
+en: Needs a break
+fr: A besoin de repos
+en: Empty
+fr: Vide
+en: Holds %s
+fr: Contient %s
+en: The game wants %s back on the portal first: it is in the middle of something with that Skylander (a shop, a dialogue). Swap after that.
+fr: Le jeu veut d'abord revoir %s sur le portail : il est au milieu de quelque chose avec ce Skylander (une boutique, un dialogue). Échange après.
+en: The game wants the Skylander you just recalled back on the portal first: it is in the middle of something with it (a shop, a dialogue). Swap after that.
+fr: Le jeu veut d'abord revoir sur le portail le Skylander que tu viens de rappeler : il est au milieu de quelque chose avec lui (une boutique, un dialogue). Échange après.
+en: Put back
+fr: Remettre
+en: Backups
+fr: Copies de secours
+en: No backups of this figure yet: the first one is made when the game first saves it.
+fr: Pas encore de copie de cette figurine : la première est faite quand le jeu l'enregistre pour la première fois.
+en: Restore
+fr: Restaurer
+en: Restore this backup?
+fr: Restaurer cette copie ?
+en: The figure gets back what it held then. What it holds now is backed up first, so this can be undone.
+fr: La figurine reprend ce qu'elle contenait alors. Ce qu'elle contient maintenant est copié avant, tu peux donc revenir en arrière.
+en: Yes
+fr: Oui
+en: No
+fr: Non
+en: Choose
+fr: Choisir
+en: %s is on the portal: recall it first.
+fr: %s est sur le portail : rappelle-le d'abord.
+en: Restored the backup from %s
+fr: Copie du %s restaurée
+en: The backup could not be restored.
+fr: La copie n'a pas pu être restaurée.
+en: No progress saved
+fr: Aucune progression
+en: Quick swap: %s
+fr: Échange rapide : %s
+en: No other Skylander played yet
+fr: Aucun autre Skylander joué pour l'instant
+en: Senseis, creation crystals and Imaginators' other toys are protected, so the menu can't make them. They show up here once there's a file of the real toy in the figures folder, for example read from a real portal (Portal on "Automatic").
+fr: Les Senseis, les cristaux de création et les autres jouets d'Imaginators sont protégés : le menu ne peut pas les créer. Ils apparaissent ici dès qu'il y a un fichier du vrai jouet dans le dossier des figurines, par exemple lu sur un vrai portail (Portail sur « Automatique »).
+en: Pin
+fr: Épingler
+en: Unpin
+fr: Détacher
+en: Remove
+fr: Retirer
+en: SOUL GEM
+fr: GEMME D'ÂME
+en: Soul Gem found: %s joins the run!
+fr: Gemme d'âme trouvée : %s rejoint la partie !
+en: Start a new run?
+fr: Commencer une nouvelle partie ?
+en: New run: only the starters are unlocked.
+fr: Nouvelle partie : seuls les Skylanders de départ sont débloqués.
+en: %s is out of health: back in the next level.
+fr: %s n'a plus de vie : de retour au prochain niveau.
+en: Level finished, new in the run: %s
+fr: Niveau terminé, nouveau dans la partie : %s
+en: Villain in your trap
+fr: Méchant dans ton piège
+en: Villain in a new trap
+fr: Méchant dans un nouveau piège
+en: Which trap?
+fr: Quel piège ?
+en: Your figures
+fr: Tes figurines
+en: Your friend's figures
+fr: Les figurines de ton ami
+en: These belong to your friend. What you earn stays on them.
+fr: Elles sont à ton ami. Ce que tu gagnes reste sur elles.
+en: No level and gold from your PC (yet)
+fr: Pas (encore) de niveau ni d'or de ton PC
+en: None of your own figures can play here.
+fr: Aucune de tes figurines ne peut jouer ici.
+en: Game mode
+fr: Mode de jeu
+en: Shop
+fr: Boutique
+en: Who joins your run?
+fr: Qui rejoint ta partie ?
+en: %s joins your run.
+fr: %s rejoint ta partie.
+en: Sold out until the next new level.
+fr: Tout est vendu jusqu'au prochain nouveau niveau.
+en: Level finished: choose a Skylander in the portal menu.
+fr: Niveau terminé : choisis un Skylander dans le menu du portail.
+en: Level finished. Now only Soul Gems bring new Skylanders.
+fr: Niveau terminé. Désormais, seules les gemmes d'âme apportent des Skylanders.
+en: Sidekicks
+fr: Acolytes
+en: Your first Skylander
+fr: Ton premier Skylander
+en: Play
+fr: Jouer
+en: %s fell and is out of the run.
+fr: %s est tombé et quitte la partie.
+en: Fallen
+fr: Tombés
+en: Gone until you start a new run.
+fr: Perdus jusqu'à ta prochaine partie.
+en: In %s. Gone for this run.
+fr: Dans %s. Perdu pour cette partie.
+en: In %s, at level %u. Gone for this run.
+fr: Dans %s, au niveau %u. Perdu pour cette partie.
+en: Everyone fell: the run is over.
+fr: Tout le monde est tombé : la partie est finie.
+en: New run: choose your first Skylander.
+fr: Nouvelle partie : choisis ton premier Skylander.
+en: Players 2 to 4 ask for real figures
+fr: Joueurs 2 à 4 : demander de vraies figurines
+en: Ask for it
+fr: Le demander
+en: Don't ask any more
+fr: Ne plus demander
+en: Player %u would like %s
+fr: Le joueur %u voudrait %s
+en: Another player already asks for %s
+fr: Un autre joueur demande déjà %s
+en: No Skylander has been on the real portal yet. Put each one on once, then it shows here.
+fr: Aucun Skylander n'est encore passé sur le vrai portail. Pose chacun une fois, il apparaîtra ici.
+en: %s has never been on the real portal
+fr: %s n'est jamais passé sur le vrai portail
+en: The game mode couldn't be saved.
+fr: Le mode de jeu n'a pas pu être enregistré.
+en: The game mode has since changed. Nothing was deleted.
+fr: Le mode de jeu a changé entre-temps. Rien n'a été supprimé.
+en: Hold to close
+fr: Maintenir pour fermer
+en: Restored the backup from %s. The figure keeps it for itself (see Backups).
+fr: Copie du %s restaurée. La figurine la garde pour elle (voir Copies de secours).
+en: Restored the backup from %s. If you turn Shared progress on again, the figure keeps it for itself (see Backups).
+fr: Copie du %s restaurée. Si tu réactives la progression commune, la figurine la garde pour elle (voir Copies de secours).
+en: Share progress again
+fr: Partager à nouveau
+en: This figure shares its progress again, from the next time you put it on.
+fr: Cette figurine partage à nouveau sa progression, dès la prochaine fois que tu la poses.
+en: (before sharing)
+fr: (avant le partage)
+en: Restored the backup from %s, but the figure gets the shared progress again: shared_progress.txt in the figures folder could not be written.
+fr: Copie du %s restaurée, mais la figurine reprend la progression commune : impossible d'écrire shared_progress.txt dans le dossier des figurines.
+en: That didn't work: shared_progress.txt in the figures folder could not be written.
+fr: Ça n'a pas marché : impossible d'écrire shared_progress.txt dans le dossier des figurines.
+en: Use this progress for all versions
+fr: Cette progression pour toutes les versions
+en: Use this progress for all?
+fr: Cette progression pour toutes ?
+en: Every version of this Skylander gets exactly this level, gold and upgrades the next time you put it on, even if it has more now. Each is backed up first. Versions restored from a backup keep theirs.
+fr: Chaque version de ce Skylander reçoit exactement ce niveau, cet or et ces améliorations la prochaine fois que tu la poses, même si elle a plus maintenant. Chacune est copiée avant. Les versions restaurées d'une copie gardent la leur.
+en: All versions get this figure's progress, from the next time you put them on.
+fr: Toutes les versions reçoivent la progression de cette figurine, dès la prochaine fois que tu les poses.
+en: Next version
+fr: Version suivante
+en: P / right click
+fr: P / clic droit
+en: Version %u of %u
+fr: Version %u sur %u
+en: Off: the card shows one version, "Next version" changes it
+fr: Désactivé : la carte montre une version, « Version suivante » en change
+en: Older Skylanders are weaker here
+fr: Les anciens Skylanders sont plus faibles ici
+en: In Imaginators, Skylanders from the earlier games deal 0.65 times the damage and take 1.5 times as much, as on the console.
+fr: Dans Imaginators, les Skylanders des jeux précédents font 0,65 fois les dégâts et en subissent 1,5 fois plus, comme sur la console.
+en: A switch takes that off: "Older Skylanders at full strength", also in the settings (F4) under Extras.
+fr: Un réglage supprime cela : « Anciens Skylanders à pleine force », aussi dans les paramètres (F4), page Extras.
+en: Turn the switch on
+fr: Activer le réglage
+en: Leave it as it is
+fr: Laisser comme ça
+en: Leave it, and don't show this again
+fr: Laisser, et ne plus montrer ceci
+en: The last gold and experience may be missing on the figure that just came off:
+fr: Il manque peut-être le dernier or et la dernière expérience sur la figurine que tu viens de retirer :
+en: the game didn't write them in time.
+fr: le jeu ne les a pas écrits à temps.
+en: Level %u
+fr: Niveau %u
+en: There is nothing for this wheel here yet
+fr: Il n'y a encore rien pour cette roue ici
+en: The game can't use the portal's driver (
+fr: Le jeu ne peut pas utiliser le pilote du portail (
+en: In Zadig, choose WinUSB for the portal.
+fr: Dans Zadig, choisis WinUSB pour le portail.
+en: is already on the portal through the menu.
+fr: est déjà sur le portail par le menu.
+en: Take it off there, then put the toy on again.
+fr: Retire-le là-bas, puis repose le jouet.
+en: : the last save is on the toy now.
+fr: : la dernière sauvegarde est maintenant sur le jouet.
+en: : the last save isn't on the toy yet.
+fr: : la dernière sauvegarde n'est pas encore sur le jouet.
+en: Leave it on the portal, or put it back.
+fr: Laisse-le sur le portail, ou repose-le.
+en: " was also changed outside this game. Is a second game using it?
+fr: " a aussi été modifié en dehors de ce jeu. Un deuxième jeu s'en sert ?
+en: Nothing is lost: the other version is in the figure's backups (portal menu > Details > Y).
+fr: Rien n'est perdu : l'autre version est dans les copies de secours de la figurine (menu du portail > Détails > Y).
+en: " is saved now.
+fr: " est maintenant enregistré.
+en: the disk is full
+fr: le disque est plein
+en: the file is read-only
+fr: le fichier est en lecture seule
+en: another program is using the file
+fr: un autre programme utilise le fichier
+en: Windows blocks the folder (ransomware protection?)
+fr: Windows bloque le dossier (protection contre les ransomwares ?)
+en: the game isn't allowed to write into its folder
+fr: le jeu n'a pas le droit d'écrire dans son dossier
+en: " isn't saved:
+fr: " n'est pas enregistré :
+en: Shared progress is paused: shared_progress.txt in the figures folder is damaged. Delete it and sharing starts again, also for figures you restored from a backup.
+fr: La progression commune est en pause : shared_progress.txt dans le dossier des figurines est abîmé. Supprime-le et le partage reprend, aussi pour les figurines restaurées d'une copie.
+en: This Soul Gem counts once you finish the level again.
+fr: Cette gemme d'âme compte quand tu finis encore le niveau.
+en: Magic
+fr: Magie
+en: Earth
+fr: Terre
+en: Water
+fr: Eau
+en: Fire
+fr: Feu
+en: Tech
+fr: Tech
+en: Undead
+fr: Mort-vivant
+en: Life
+fr: Vie
+en: Air
+fr: Air
+en: Light
+fr: Lumière
+en: Dark
+fr: Ténèbres
+en: Series
+fr: Série
+en: Variant
+fr: Variante
+en: Chase
+fr: Variante rare
+en: Giant
+fr: Géant
+en: Swapper
+fr: Swap Force
+en: Eon's Elite
+fr: Élite d'Eon
+en: Mini
+fr: Mini
+en: Item
+fr: Objet
+
+[problem_note.cpp]
+en: Problem noted.
+fr: Problème noté.
+en: "Report a problem" in Core of Light includes it.
+fr: « Signaler un problème » dans Core of Light le joint.
+en: Picture kept for your next report.
+fr: Image gardée pour ton prochain signalement.
+en: To send it: F4, Game, Report a problem.
+fr: Pour l'envoyer : F4, Jeu, Signaler un problème.
+en: REPORT A PROBLEM
+fr: SIGNALER UN PROBLÈME
+en: Since when?
+fr: Depuis quand ?
+en: Does it come back after you restart the game?
+fr: Ça revient après un redémarrage du jeu ?
+en: The picture of this moment is kept. What's wrong?
+fr: L'image de cet instant est gardée. Qu'est-ce qui ne va pas ?
+en: What's wrong?
+fr: Qu'est-ce qui ne va pas ?
+en: A few words (keyboard, optional)
+fr: Quelques mots (clavier, facultatif)
+en: Next
+fr: Suivant
+en: Cancel
+fr: Annuler
+en: Report saved on your desktop, the pictures follow.
+fr: Signalement enregistré sur ton bureau, les images suivent.
+en: Report saved on your desktop, the picture follows.
+fr: Signalement enregistré sur ton bureau, l'image suit.
+en: Report saved on your desktop.
+fr: Signalement enregistré sur ton bureau.
+en: Report saved in your Documents folder, the pictures follow.
+fr: Signalement enregistré dans ton dossier Documents, les images suivent.
+en: Report saved in your Documents folder, the picture follows.
+fr: Signalement enregistré dans ton dossier Documents, l'image suit.
+en: Report saved in your Documents folder.
+fr: Signalement enregistré dans ton dossier Documents.
+en: Drop it into your Discord post or GitHub issue.
+fr: Glisse-le dans ton message Discord ou ton issue GitHub.
+
+[run_files.cpp]
+en: Your run is saved now.
+fr: Ta partie est maintenant sauvegardée.
+en: Your Skylanders' health is saved now.
+fr: La vie de tes Skylanders est maintenant sauvegardée.
+en: Your run isn't being saved: its file next to your figures can't be written.
+fr: Ta partie n'est pas sauvegardée : impossible d'écrire son fichier à côté de tes figurines.
+en: Is the drive full, or does an antivirus block the folder? The game keeps trying.
+fr: Le disque est plein, ou un antivirus bloque le dossier ? Le jeu continue d'essayer.
+en: No healing: your Skylanders' health isn't being saved, its file next to your figures can't be written.
+fr: Pas de soin : la vie de tes Skylanders n'est pas sauvegardée, impossible d'écrire son fichier à côté de tes figurines.
+
+[run_rules.cpp]
+en: {} is still locked: finish new levels.
+fr: {} est encore verrouillé : finis de nouveaux niveaux.
+en: {} fell in this run.
+fr: {} est tombé dans cette partie.
+en: This Imaginator is still locked: unlock a {} Sensei first.
+fr: Cet Imaginator est encore verrouillé : débloque d'abord un Sensei {}.
+
+[run_shop_look.cpp]
+en: Sold
+fr: Vendu
+en: Soul Gem Run Shop
+fr: Boutique des Gemmes d'âme
+en: That didn't work, please try again.
+fr: Ça n'a pas marché, essaie encore.
+en: Not enough Light Shards: one more needed.
+fr: Pas assez d'éclats de lumière : il en manque un.
+en: Not enough Light Shards: %u more needed.
+fr: Pas assez d'éclats de lumière : il en manque %u.
+en: Buy %s for your run.
+fr: Acheter %s pour ta partie.
+en: Light Shards and offers belong to this run. A new level brings other Skylanders.
+fr: Les éclats de lumière et les offres sont à cette partie. Un nouveau niveau apporte d'autres Skylanders.
+en: Select
+fr: Choisir
+en: Buy
+fr: Acheter
+
+[save_net.cpp]
+en: The game hasn't saved anything since you started it.
+fr: Le jeu n'a rien sauvegardé depuis que tu l'as lancé.
+en: Close it and start it again before you play on, or this progress may be lost.
+fr: Ferme-le et relance-le avant de continuer, sinon cette progression peut être perdue.
+en: Still the same? F4, Game, Report a problem.
+fr: Toujours pareil ? F4, Jeu, Signaler un problème.
+en: The game can't save right now.
+fr: Le jeu n'arrive pas à sauvegarder.
+en: Is the drive full, or does an antivirus block the folder with your saves?
+fr: Le disque est plein, ou un antivirus bloque le dossier de tes sauvegardes ?
+en: Still the same after a restart? F4, Game, Report a problem.
+fr: Toujours pareil après un redémarrage ? F4, Jeu, Signaler un problème.
+
+[shared_progress_play.cpp]
+en: Shared progress
+fr: Progression commune
+en: On: all versions of a Skylander (Series 1 and 2, LightCore, Legendary and so on) have the same level, gold, basic upgrades and finished Heroic Challenges. A figure gets them when you put it on.
+fr: Activé : toutes les versions d'un Skylander (séries 1 et 2, LightCore, Legendary, etc.) ont le même niveau, le même or, les mêmes améliorations de base et les mêmes défis héroïques terminés. Une figurine les reçoit quand tu la poses.
+en: Each version picks its own path and buys its upgrades with the shared gold. The first time, the highest gold counts. Each figure keeps its hat and nickname, and each series its own Wow Pow. SuperChargers' remakes such as Super Shot Stealth Elf fight differently and count as Skylanders of their own.
+fr: Chaque version choisit sa voie et achète ses améliorations avec l'or commun. La première fois, c'est la plus grosse somme d'or qui compte. Chaque figurine garde son chapeau et son surnom, et chaque série son propre Wow Pow. Les nouvelles éditions de SuperChargers, comme Super Shot Stealth Elf, se battent autrement et comptent comme des Skylanders à part.
+en: If you reset a figure in the game, it gets the progress back. If you restore one from a backup or reset it in Core of Light, it keeps that until you choose "Share progress again" in its list of backups. To start a Skylander over, choose "Use this progress for all versions" there, on the figure that should count.
+fr: Si tu réinitialises une figurine dans le jeu, elle retrouve la progression. Si tu la restaures d'une copie ou la réinitialises dans Core of Light, elle garde cet état jusqu'à ce que tu choisisses « Partager à nouveau » dans la liste de ses copies de secours. Pour recommencer un Skylander à zéro, choisis-y « Cette progression pour toutes les versions », sur la figurine qui doit compter.
+en: While this is on, don't swap or sync these figure files by hand. Restoring a backup in this menu or in Core of Light is safe.
+fr: Tant que c'est activé, n'échange pas et ne synchronise pas ces fichiers de figurines à la main. Restaurer une copie dans ce menu ou dans Core of Light est sans danger.
+en: Real toys, Senseis and creation crystals never change. Pauses in a Soul Gem run, in Nuzlocke and while another Skylanders game is open.
+fr: Les vrais jouets, les Senseis et les cristaux de création ne changent jamais. En pause dans une partie Gemmes d'âme ou Nuzlocke, et tant qu'un autre jeu Skylanders est ouvert.
+en: A copy from before the first change stays in Backups\\Shared progress, the last ten later ones in Backups\\Shared progress changes.
+fr: Une copie d'avant le premier changement reste dans Backups\\Shared progress, les dix dernières dans Backups\\Shared progress changes.
+
+[setting_look.h]
+en: Speed
+fr: Vitesse
+en: Graphics card
+fr: Carte graphique
+
+# One English word, two meanings: the German line says which.
+[two meanings]
+en: Save
+de: Speichern
+fr: Sauvegarder
+en: Off
+de: Runter
+fr: Retirer
+en: Back
+de: Back
+fr: Back
+en: Move
+de: Laufen
+fr: Se déplacer
