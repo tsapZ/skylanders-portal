@@ -1712,8 +1712,8 @@ en: Menu language
 es: Idioma de los menús
 en: Only for the menus this version adds, like this one: the language of the game itself comes from its disc.
 es: Solo para los menús que añade esta versión, como este: el idioma del juego viene de su disco.
-en: Automatic: the language of the game.
-es: Automático: el idioma del juego.
+en: Automatic: the language of the game, or that of Windows if your disc doesn't have it.
+es: Automático: el idioma del juego, o el de Windows si tu disco no lo tiene.
 en: Monitor
 es: Monitor
 en: Which screen the game opens on, from the next start.

@@ -1712,8 +1712,8 @@ en: Menu language
 pt: Idioma dos menus
 en: Only for the menus this version adds, like this one: the language of the game itself comes from its disc.
 pt: Só para os menus que esta versão acrescenta, como este: o idioma do próprio jogo vem do disco.
-en: Automatic: the language of the game.
-pt: Automático: o idioma do jogo.
+en: Automatic: the language of the game, or that of Windows if your disc doesn't have it.
+pt: Automático: o idioma do jogo, ou o do Windows se o seu disco não tiver esse idioma.
 en: Monitor
 pt: Monitor
 en: Which screen the game opens on, from the next start.

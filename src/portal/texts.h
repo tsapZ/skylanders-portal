@@ -59,6 +59,11 @@ void AddBuiltIn(std::string_view language, std::string_view file);
 // The menus' language when the game runs with these Xbox 360 numbers (XGetLanguage and the country, which the games' own
 // localization.cpp set from their `language` setting): "english" for one we don't know.
 std::string LanguageOfConsole(uint32_t language, uint32_t country);
+// The menus' language when they follow the game. `setting`: the game's own `language` setting, `console`: what it runs in
+// (LanguageOfConsole), `system`: the PC's language (SystemTextLanguage), "" for one we don't know. A language the player chose
+// for the game wins; on "auto" it is the PC's if we have texts for it (the game takes that one too when its disc has it, and
+// falls back to another when not: no disc has Polish), else the game's.
+std::string LanguageOfMenus(std::string_view setting, std::string_view console, std::string_view system);
 
 // --- the file ---
 

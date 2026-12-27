@@ -82,6 +82,20 @@ int main() {
   CHECK(texts::LanguageOfConsole(1, 32) == "finnish");
   CHECK(texts::LanguageOfConsole(99, 0) == "english");
 
+  // The menus' language: the game's setting, what the game runs in, the PC's.
+  CHECK(texts::LanguageOfMenus("auto", "english", "polish") == "polish");      // no disc has it
+  CHECK(texts::LanguageOfMenus("", "english", "french") == "french");          // this disc lacks it
+  CHECK(texts::LanguageOfMenus("auto", "italian", "polish") == "polish");      // a disc without English
+  CHECK(texts::LanguageOfMenus("auto", "german", "german") == "german");
+  CHECK(texts::LanguageOfMenus("auto", "spanish", "english") == "spanish");    // the disc's language
+  CHECK(texts::LanguageOfMenus("auto", "english", "finnish") == "english");    // no texts for it
+  CHECK(texts::LanguageOfMenus("auto", "english", "") == "english");
+  CHECK(texts::LanguageOfMenus("english", "english", "polish") == "english");  // chosen by hand
+  CHECK(texts::LanguageOfMenus("french", "french", "polish") == "french");
+  CHECK(texts::LanguageOfMenus("spanish_latam", "spanish", "polish") == "spanish");
+  CHECK(texts::LanguageOfMenus("german", "english", "polish") == "german");    // chosen, but not on the disc
+  CHECK(texts::LanguageOfMenus("4", "french", "polish") == "french");          // a raw number
+
   // Every file in the program can be used as it is.
   for (const texts::BuiltInFile* file = texts::kBuiltInFiles; file->language; ++file) {
     std::vector<std::string> refused;

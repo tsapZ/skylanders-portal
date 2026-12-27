@@ -11,6 +11,7 @@
 #include <cstring>
 #include <filesystem>
 #include <initializer_list>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 
@@ -20,6 +21,7 @@
 
 #include "portal/tab_row.h"
 #include "portal/data_folder.h"
+#include "portal/system_locale.h"
 #include "portal/texts.h"
 #include "portal_rex/font_file.h"
 #include "portal_rex/game_font.h"
@@ -27,8 +29,8 @@
 #include "portal_rex/portal_menu_input.h"
 
 REXCVAR_DEFINE_STRING(menu_language, "auto", "Game",
-                      "Language of our own menus and messages: auto (as the game), or english, german or one there is a "
-                      "lang/<language>.txt for. The game itself keeps its language.");
+                      "Language of our own menus and messages: auto (as the game, or as Windows if the disc lacks that language), "
+                      "or english, german or one there is a lang/<language>.txt for. The game itself keeps its language.");
 
 namespace skylanders {
 namespace {
@@ -665,9 +667,20 @@ std::string TextLanguage() {
     return out;
   };
   const std::string console = texts::LanguageOfConsole(number("user_language"), number("user_country"));
-  if (console != "english") return console;
-  const std::string setting = rex::cvar::GetFlagByName("language");
-  return setting == "german" ? setting : console;
+  // A number given directly (--user_language, or in the settings file): that is what was asked for. The apps set the flag in
+  // code, which leaves its source at the default.
+  using rex::cvar::Source;
+  if (const Source from = rex::cvar::GetFlagSource("user_language"); from != Source::kDefault && from != Source::kProgram) {
+    return console;
+  }
+  // The setting the game started with: one changed in the menu (kRuntime) applies to the game from the next start only, and
+  // the menus go with the game.
+  static std::mutex mutex;
+  static std::string setting;
+  static const std::string system = SystemTextLanguage();
+  const std::lock_guard lock(mutex);
+  if (setting.empty() || rex::cvar::GetFlagSource("language") != Source::kRuntime) setting = rex::cvar::GetFlagByName("language");
+  return texts::LanguageOfMenus(setting, console, system);
 }
 
 }  // namespace skylanders::menu_draw

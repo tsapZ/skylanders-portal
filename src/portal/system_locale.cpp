@@ -4,6 +4,16 @@
 #include <cctype>
 #include <cstdlib>
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 namespace skylanders {
 
 namespace {
@@ -75,6 +85,34 @@ std::string LanguageFromLocale(const SystemLocale& locale, bool split_spanish_la
 
 std::string PosixSystemLanguage(bool split_spanish_latam) {
   return LanguageFromLocale(CurrentPosixLocale(), split_spanish_latam);
+}
+
+std::string TextLanguageFromLocale(const SystemLocale& locale) {
+  if (locale.language == "pl") return "polish";
+  const std::string language = LanguageFromLocale(locale);
+  return language == "english" && locale.language != "en" ? std::string() : language;
+}
+
+std::string SystemTextLanguage() {
+#ifdef _WIN32
+  switch (PRIMARYLANGID(GetUserDefaultUILanguage())) {
+    case LANG_ENGLISH: return "english";
+    case LANG_GERMAN: return "german";
+    case LANG_FRENCH: return "french";
+    case LANG_ITALIAN: return "italian";
+    case LANG_SPANISH: return "spanish";
+    case LANG_DUTCH: return "dutch";
+    case LANG_PORTUGUESE: return "portuguese";
+    case LANG_POLISH: return "polish";
+    case LANG_SWEDISH: return "swedish";
+    case LANG_NORWEGIAN: return "norwegian";
+    case LANG_DANISH: return "danish";
+    case LANG_FINNISH: return "finnish";
+    default: return {};
+  }
+#else
+  return TextLanguageFromLocale(CurrentPosixLocale());
+#endif
 }
 
 }  // namespace skylanders
