@@ -83,6 +83,11 @@ int main() {
   for (int i = 0; i < 50; ++i) umlauts += "\xC3\xA4";
   Check(near_to(toast::Seconds(umlauts, 2.4f), 2.4f), "letters, not bytes");
 
+  // Where it begins.
+  Check(near_to(toast::Top(false, false, 60), 60) && near_to(toast::Top(false, true, 140), 140), "as always");
+  Check(near_to(toast::Top(true, false, 60), toast::kEdgeTop), "over a menu of the game: at the edge");
+  Check(near_to(toast::Top(true, true, 140), 140), "never over the wishes");
+
   std::printf(failures ? "%d failed\n" : "toast_text: all good\n", failures);
   return failures ? 1 : 0;
 }

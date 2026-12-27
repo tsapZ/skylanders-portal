@@ -108,6 +108,9 @@ const char* NotNowText() {
             "Der Fotomodus geht, w\xC3\xA4hrend du spielst: im Level oder in der Oberwelt, nicht in einem "
             "Gespr\xC3\xA4" "ch oder Men\xC3\xBC");
 }
+// Why the mode doesn't open, or ended: often said over the game's pause menu, so above its heading.
+void Say(const char* text) { ShowPortalToast(text, true); }
+
 const char* NotHereText() { return Tr("The photo mode doesn't work here", "Der Fotomodus geht hier nicht"); }
 
 // How a picture ended, in both languages.
@@ -286,7 +289,7 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
     if (done_) return;
     if (const char* why = g_end_why.exchange(nullptr)) {
       REXLOG_WARN("Photo mode: ends ({})", why);
-      ShowPortalToast(g_end_not_now.load() ? NotNowText() : NotHereText());
+      Say(g_end_not_now.load() ? NotNowText() : NotHereText());
       return Close();
     }
     if (Online()) {
@@ -300,7 +303,7 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
     const bool elsewhere = dev::LevelVisits() != level_visits_;
     if (stall_.Stopped(g_frames.load(), since) || elsewhere) {
       REXLOG_WARN("Photo mode: ends, the game draws {}", elsewhere ? "another level" : "no scene");
-      ShowPortalToast(NotHereText());
+      Say(NotHereText());
       return Close();
     }
     SetScale(io.DisplaySize.y / 1080.0f);
@@ -533,12 +536,12 @@ std::unique_ptr<PhotoModeDialog> g_dialog;
 void OpenPhotoMode() {
   if (g_dialog || !g_drawer || menu_input::MenuOpen()) return;
   if (Online()) {
-    ShowPortalToast(Tr("The photo mode doesn't work while you play together online",
-                       "Der Fotomodus geht nicht, w\xC3\xA4hrend ihr online zusammen spielt"));
+    Say(Tr("The photo mode doesn't work while you play together online",
+           "Der Fotomodus geht nicht, w\xC3\xA4hrend ihr online zusammen spielt"));
     return;
   }
   if (!g_game.in_play || !g_game.in_play()) {
-    ShowPortalToast(NotNowText());
+    Say(NotNowText());
     return;
   }
   g_dialog = std::make_unique<PhotoModeDialog>(g_drawer, [] {

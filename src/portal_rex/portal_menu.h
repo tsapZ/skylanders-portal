@@ -317,10 +317,11 @@ void LevelFinished(std::string_view level, uint32_t stars = 0, uint32_t all_star
 
 // For the settings menu's Problem melden (problem_note.h), UI thread: the game's picture as it is
 // now (the guest output, without the menus over it) as RGBA, false without one; the figures on the
-// emulated portal ("Chop Chop (player 1), ..."); and a short message at the top of the screen.
+// emulated portal ("Chop Chop (player 1), ..."); and a short message at the top of the screen. `edge`: right at the
+// screen's edge, for one that comes over the game's pause menu and would cover its heading.
 bool CaptureGamePicture(int& width, int& height, std::vector<uint8_t>& rgba);
 std::string PortalFiguresText();
-void ShowPortalToast(std::string text);
+void ShowPortalToast(std::string text, bool edge = false);
 // The same from any thread (a game hook's hint), in English or German as the menus are: the message goes to the UI
 // thread. Spyro's Adventure's "Player 3: press A to join" (Core of Light #183). `whole`: it stays its whole time, the
 // next message waits for it.
