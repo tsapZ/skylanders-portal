@@ -7378,8 +7378,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       OpenOlderHint(chosen_paths, chosen);
       return;
     }
-    // A guest with lists of their own plays one of this PC's: none of the last played of this PC's player with that number.
-    if (!real_half && !(two_libraries_ && NetworkGuestMarks(guest_slot_))) AddRecent(user_, paths);
+    // A guest with figures of their own plays one of this PC's: none of the last played of this PC's player with that number.
+    if (!real_half && !two_libraries_) AddRecent(user_, paths);
     pending_paths_ = paths;
     restore_ = false;
     ResumeGame();  // before the swap: the game takes it as usual
@@ -10414,12 +10414,12 @@ struct GuestSkylander {
 };
 
 // Those of guest slot `guest` that this game takes and that go on whole: a guest puts on one figure at a time, so no half of
-// a Swapper, and nothing that stands beside a Skylander. Empty when their own lists didn't come (NetworkGuestMarks): the
-// quick swap and the wheel are the host's player's then, as they were before. The same Skylanders as in the menu's
-// "own figures" (Library::GuestCount says whether there are any). UI thread (GuestEntry).
+// a Swapper, and nothing that stands beside a Skylander. Empty for a guest without any: only then are the quick swap and the
+// wheel made of the lists of this PC's player with that number (a player, 2026-12-27: the friends' wheel showed the host's).
+// The same Skylanders as in the menu's "own figures" (Library::GuestCount). UI thread (GuestEntry).
 std::vector<GuestSkylander> GuestSkylanders(int guest) {
   std::vector<GuestSkylander> out;
-  if (guest < 0 || !NetworkGuestMarks(guest)) return out;
+  if (guest < 0) return out;
   for (const portal::GuestLibraryFigure& listed : portal::GuestLibraryOf(NetworkGuestFigures(guest))) {
     if (portal::GetSwapperHalf(*listed.sky) != SwapperHalf::kNone || !GameTakes(*listed.sky) || IsItem(listed.sky) ||
         StandsBeside(*listed.sky) || (IsNintendoOnly(*listed.sky) && !REXCVAR_GET(portal_menu_nintendo))) {
@@ -10448,9 +10448,9 @@ std::string GuestSkylanderName(int guest, const GuestSkylander& own) {
 
 // QuickSwap for a co-op guest: among their own figures, by their own last played ones.
 void GuestQuickSwap(DeviceId device, uint32_t user, int guest, const std::vector<GuestSkylander>& own) {
-  const std::optional<portal::GuestMarks> marks = NetworkGuestMarks(guest);
+  const portal::GuestMarks marks = NetworkGuestPlayed(guest);
   const int32_t on = NetworkGuestFigureOn(guest);
-  for (const portal::GuestMarkEntry& entry : marks ? marks->recent : std::vector<portal::GuestMarkEntry>{}) {
+  for (const portal::GuestMarkEntry& entry : marks.recent) {
     const GuestSkylander* next = GuestSkylanderAt(own, entry);
     if (!next || next->figure.index == on || OtherPlayerWith(user, {}, {next->sky})) continue;
     if (run::Nuzlocke() && run::Locked(*next->sky)) continue;
@@ -10616,8 +10616,8 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
   SwapWheelDialog(rex::ui::ImGuiDrawer* drawer, DeviceId device, uint32_t user, bool beside, std::function<void()> on_done)
       : ImGuiDialog(drawer), device_(device), user_(user), beside_(beside), on_done_(std::move(on_done)) {
     pages_.emplace_back();
-    // A co-op guest's is made of their own figures and by their own lists. Without those (an older add-on) it is the first page
-    // of the host's player with that number, as before.
+    // A co-op guest's is made of their own figures and by their own lists. Only a guest without figures, who plays with the
+    // host's, has the first page of the host's player with that number.
     guest_slot_ = GuestSlotOf(device_);
     if (guest_slot_ >= 0) own_ = GuestSkylanders(guest_slot_);
     if (!beside_) own_.empty() ? Fill() : FillOwn();
@@ -10645,6 +10645,11 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
   bool empty() const {
     // Magic items, traps and vehicles are the host's and in a guest's menu; their second wheel stayed an empty ring.
     if (beside_) return !HasPages() || guest_slot_ >= 0;
+    // A guest who hasn't played this game yet: the elements' pages come in a moment.
+    return FirstPageEmpty() && (own_.empty() || !HasPages());
+  }
+
+  bool FirstPageEmpty() const {
     const Places& first = pages_.front().places;
     return std::none_of(first.begin(), first.end(), [](const Place& p) { return !p.figures.empty(); });
   }
@@ -10795,8 +10800,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
 
   // The first page of a guest, as Fill makes a player's own: their pins and last played ones, each where it sits at home.
   void FillOwn() {
-    const std::optional<portal::GuestMarks> marks = NetworkGuestMarks(guest_slot_);
-    if (!marks) return;
+    const portal::GuestMarks marks = NetworkGuestPlayed(guest_slot_);
     std::map<std::string, std::pair<portal::GuestMarkEntry, Place>> known;
     const auto key_of = [](const portal::GuestMarkEntry& entry) {
       return entry.empty() ? std::string() : std::to_string(entry.figures[0]) + "|" + std::to_string(entry.figures[1]);
@@ -10811,9 +10815,9 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
       }
       return out;
     };
-    const std::vector<std::string> pinned = keys(marks->pinned, true), recent = keys(marks->recent, false);
+    const std::vector<std::string> pinned = keys(marks.pinned, true), recent = keys(marks.recent, false);
     portal::WheelSlots before;
-    for (size_t i = 0; i < before.size(); ++i) before[i] = key_of(marks->wheel[i]);
+    for (size_t i = 0; i < before.size(); ++i) before[i] = key_of(marks.wheel[i]);
     const portal::WheelSlots slots = portal::FillWheel(before, pinned, recent);
     std::array<portal::GuestMarkEntry, portal::kWheelSlots> now{};
     for (size_t i = 0; i < slots.size(); ++i) {
@@ -10869,6 +10873,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
       }
       pages_.push_back(std::move(made));
     }
+    if (page_ == 0 && pages_.size() > 1 && FirstPageEmpty()) page_ = 1;  // nothing played here yet
     menu_input::SetPageButtonsHidden(user_, pages_.size() > 1);
     REXLOG_DEBUG("Swap wheel: player {}: {} pages of a co-op guest's {} own Skylanders", PlayerIndexOfUser(user_) + 1,
                  pages_.size(), own_.size());
@@ -11409,6 +11414,12 @@ class SwapRowOverlay final : public rex::ui::ImGuiDialog {
     std::vector<std::filesystem::path> on_portal;
     for (int slot : PlayerSkylanderSlots(user)) {
       if (auto source = GetSoftwarePortal()->Source(slot)) on_portal.push_back(source->lexically_normal());
+    }
+    // A co-op guest with figures of their own swaps to those (SwapWheelDialog): not what this PC's lists say.
+    if (!on_portal.empty()) {
+      const auto device = menu_input::DeviceForUser(user);
+      const int guest = device ? GuestSlotOf(device->id) : -1;
+      if (guest >= 0 && !NetworkGuestFigures(guest).empty()) on_portal.clear();
     }
     const bool pins = REXCVAR_GET(portal_swap_row_from) == "pinned";
     std::string seen = pins ? "p" : "r";
