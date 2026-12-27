@@ -1290,7 +1290,7 @@ void TestSavedStars() {
   nuz.nuzlocke = true;
   nuz.open = "Spyro;Eruptor;Zook";
   nuz.done = LevelKey(game, "Level_201") + ";" + LevelKey(game, "Level_206");
-  nuz.stars = "Giants/Level_201:1";
+  nuz.stars = "Giants/Level_201:1;Giants/:1";
   Fall(nuz, "Eruptor", "Level_201", 3);
   Fall(nuz, "Zook", "Level_201", 3);
   got = TakeSavedStars(nuz, game, {{"Level_201", 7, 7}, {"Level_206", 7, 7}}, more, random);
