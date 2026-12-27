@@ -29,6 +29,10 @@
 #include <rex/ui/imgui_dialog.h>
 #include <rex/ui/imgui_drawer.h>
 #include <rex/ui/keybinds.h>
+#if __has_include(<rex/ui/session_health.h>)
+#include <rex/ui/session_health.h>
+#define SKYLANDERS_SESSION_HEALTH 1
+#endif
 #include <rex/ui/windowed_app_context.h>
 
 #if defined(_WIN32)
@@ -52,6 +56,13 @@ using namespace menu_draw;
 using Clock = std::chrono::steady_clock;
 
 const char* Tr(const char* en, const char* de) { return GermanText() ? de : en; }
+
+// How evenly the pictures came up to this moment: the FPS lines of the log may be ten minutes old.
+void LogSession() {
+#ifdef SKYLANDERS_SESSION_HEALTH
+  rex::ui::LogSessionHealth("problem noted");
+#endif
+}
 
 // The message after a note without a report file (F12 without a picture, or the file couldn't be written).
 const char* NotedText() {
@@ -585,6 +596,7 @@ class ProblemNoteDialog final : public rex::ui::ImGuiDialog {
     saved_ = true;
     const std::string& name = saved.name;
     std::string report_error;
+    LogSession();  // before the report takes the log along
     const std::filesystem::path report = WriteGameProblemReport(ProgramName(), report_error);
     REXLOG_WARN("Problem noted by the player: {}{}{} ({}.txt)", kind, words_[0] ? ": " : "",
                 words_, name);
@@ -701,6 +713,7 @@ void QuickProblemNote() {
     g_kept_pictures.push_back({base, saved.picture_file, saved.picture_done});
   }
   REXLOG_WARN("Problem noted by the player: quick note ({}.txt)", name);
+  LogSession();
   if (!place.empty()) REXLOG_INFO("Where (problem note): {}", place);
   ShowPortalToast(saved.picture ? KeptText() : NotedText());
 }
