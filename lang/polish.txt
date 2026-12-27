@@ -181,7 +181,7 @@ pl: ukończony etap
 en: levels finished
 pl: × ukończony etap
 en: in the run,
-pl: w rozgrywce,
+pl: w drużynie,
 en: fallen
 pl: poza grą
 en: Run over: everyone fell. Start a new run
@@ -1233,9 +1233,9 @@ pl: Tryb gry zmienił się w międzyczasie. Nic nie usunięto.
 en: Hold to close
 pl: Przytrzymaj, aby zamknąć
 en: Restored the backup from %s. The figure keeps it for itself (see Backups).
-pl: Przywrócono kopię z %s. Figurka zachowa ją dla siebie (patrz Kopie zapasowe).
+pl: Przywrócono kopię z %s. Figurka na razie nie łączy postępów (patrz Kopie zapasowe).
 en: Restored the backup from %s. If you turn Shared progress on again, the figure keeps it for itself (see Backups).
-pl: Przywrócono kopię z %s. Jeśli znów włączysz Wspólne postępy, figurka zachowa ją dla siebie (patrz Kopie zapasowe).
+pl: Przywrócono kopię z %s. Gdy znów włączysz Wspólne postępy, ta figurka ich nie połączy (patrz Kopie zapasowe).
 en: Share progress again
 pl: Znów łącz postępy
 en: This figure shares its progress again, from the next time you put it on.
@@ -1801,7 +1801,7 @@ pl: Jak na konsoli
 en: As on the console: the picture of the Xbox 360, at 30 FPS.
 pl: Jak na konsoli: obraz z Xbox 360, 30 FPS.
 en: From Performance to Quality to Best, each step roughly halves the frame rate.
-pl: Od Wydajności przez Jakość do Najlepiej: każdy krok to mniej więcej o połowę mniej klatek na sekundę.
+pl: Od "Wydajność" przez "Jakość" do "Najlepiej": za każdym razem mniej więcej o połowę mniej klatek na sekundę.
 en: Resolution
 pl: Rozdzielczość
 en: How finely the game draws its picture. 1x is close to the console.
@@ -2147,7 +2147,7 @@ pl: Back+LB
 en: Gather players
 pl: Zbierz graczy
 en: Brings the other players to the one who presses it, e.g. when player 3 got left behind. Only with a third player.
-pl: Przenosi pozostałych graczy do tego, kto naciśnie przycisk, np. gdy gracz 3 został w tyle. Tylko przy trzecim graczu.
+pl: Przenosi pozostałych graczy do tego, kto naciśnie przycisk, np. gdy gracz 3 został w tyle. Tylko gdy gra trzeci gracz.
 en: Back+L3
 pl: Back+L3
 en: Settings menu
