@@ -569,7 +569,7 @@ std::string ShardsMissingText(uint32_t missing, bool german) {
 }
 
 std::string WareText(std::string_view element, uint32_t price, bool german) {
-  return With({"%s Skylander. Joins your run for %s.", "Element %s. Schlie\xC3\x9Ft sich f\xC3\xBCr %s deinem Durchlauf an."}, german,
+  return With({"%s Skylander. Joins your run for %s.", "Element %s. Kommt f\xC3\xBCr %s mit."}, german,
               {std::string(element), ShardsWord(price, german)});
 }
 

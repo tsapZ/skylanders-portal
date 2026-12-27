@@ -266,7 +266,7 @@ void TestMessages() {
   CHECK(ShardsMissingText(25, true) == "Zu wenig Lichtsplitter: Es fehlen noch 25.");
   CHECK(ShardsMissingText(1, true) == "Zu wenig Lichtsplitter: Es fehlt noch 1.");
   CHECK(WareText("Magic", 100, false) == "Magic Skylander. Joins your run for 100 Light Shards.");
-  CHECK(WareText("Magie", 100, true) == "Element Magie. Schlie\xC3\x9Ft sich f\xC3\xBCr 100 Lichtsplitter deinem Durchlauf an.");
+  CHECK(WareText("Magie", 100, true) == "Element Magie. Kommt f\xC3\xBCr 100 Lichtsplitter mit.");
   CHECK(WareText("Undead", 1, false) == "Undead Skylander. Joins your run for 1 Light Shard.");
 
   LockedWays ways;
