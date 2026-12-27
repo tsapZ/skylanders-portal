@@ -378,8 +378,6 @@ en: finish new levels
 it: completa nuovi livelli
 en: look in the shop
 it: guarda nel negozio
-en: turn on a way in Options > Game mode
-it: scegli come arrivano i nuovi in Opzioni > Modalità di gioco
 en: or
 it: o
 en: %s is still locked: %s.
@@ -418,8 +416,6 @@ en: Finished levels
 it: Livelli completati
 en: Soul Gems
 it: Gemme dell'anima
-en: From your next run on; this one stays as it is
-it: Dalla prossima partita; questa resta com'è
 en: New run
 it: Nuova partita
 en: Share the rules as a code
@@ -2411,3 +2407,113 @@ it: Nessuno
 en: Move
 de: Laufen
 it: Cammina
+
+[run_way_text.cpp]
+en: Fixed
+it: Fisse
+en: Nobody new joins. For other rules start a new run
+it: Non arriva nessuno. Per altre regole inizia una nuova partita
+en: Rules
+it: Regole
+en: To look at. A new run can have others
+it: Solo da guardare. Una nuova partita può averne altre
+en: A new run begins with these rules
+it: Una nuova partita inizia con queste regole
+en: your rules bring nobody here (Options > Game mode)
+it: con le tue regole qui non arriva nessuno (Opzioni > Modalità di gioco)
+
+[run_way_text.h]
+en: Fixed until you start a new run.
+it: Fisse fino alla tua prossima partita.
+en: Counts once you choose Start, for all players and all six games.
+it: Vale quando scegli Start, per tutti i giocatori e tutti e sei i giochi.
+
+[problem_note.cpp]
+en: Picture or graphics
+it: Immagine o grafica
+en: Portal or figures
+it: Portale o statuine
+en: Freezes or crashes
+it: Si blocca o si chiude
+en: Saves
+it: Salvataggi
+en: Something else
+it: Altro
+en: Not sure
+it: Non lo so
+en: Just now
+it: Proprio adesso
+en: Since the level began
+it: Da quando è iniziato il livello
+en: Since an update
+it: Da un aggiornamento
+en: Not tried
+it: Non provato
+en: Yes, it comes back every time
+it: Sì, torna ogni volta
+en: No, it was gone
+it: No, era sparito
+
+[settings_menu.cpp]
+en: not connected
+it: non collegato
+
+[settings_pages.cpp]
+en: What opens the portal menu on a controller (keyboard: F6). Applies to every controller.
+it: Cosa apre il menu del portale su un controller (tastiera: F6). Vale per tutti i controller.
+en: If the Xbox button also opens the Xbox Game Bar, turn the Game Bar off in Windows.
+it: Se il tasto Xbox apre anche la Xbox Game Bar, disattiva la Game Bar in Windows.
+en: Portal overview
+it: Panoramica del portale
+en: Opens the portal overview: see what is on the portal and take each figure or the magic item off on its own (keyboard: F5).
+it: Apre la panoramica del portale: vedi cosa c'è sul portale e togli una alla volta le statuine o l'oggetto magico (tastiera: F5).
+en: Quick swap
+it: Scambio rapido
+en: Puts the Skylander you played before back on the portal without opening the portal menu; press it again to swap back (keyboard: F2).
+it: Rimette sul portale lo Skylander con cui giocavi prima, senza aprire il menu del portale; premi di nuovo per tornare all'altro (tastiera: F2).
+en: Player menu
+it: Menu dei giocatori
+en: Opens the player menu: which controller plays as which player (keyboard: F9).
+it: Apre il menu dei giocatori: quale controller va con quale giocatore (tastiera: F9).
+en: Gather players
+it: Raduna i giocatori
+en: Brings the other players to the one who presses it, e.g. when player 3 got left behind. Only with a third player.
+it: Porta gli altri giocatori da chi lo preme, per esempio quando il giocatore 3 è rimasto indietro. Solo con un terzo giocatore.
+en: Settings menu
+it: Menu delle impostazioni
+en: Opens this menu (keyboard: F4). With Back+X, Quick swap has no button.
+it: Apre questo menu (tastiera: F4). Con Back+X, Scambio rapido non ha più un tasto.
+en: Free camera
+it: Telecamera libera
+en: Two more cameras besides the game's own: a third-person camera behind your Skylander and one you turn yourself. LT + R3 switches between the three; LT + right stick (or the right mouse button) turns the camera. During dialogue and cutscenes the game uses its own camera.
+it: Altre due telecamere oltre a quella del gioco: una dietro il tuo Skylander e una che giri tu. LT + R3 passa dall'una all'altra; LT + levetta destra (o il tasto destro del mouse) gira la telecamera. Nei dialoghi e nei filmati il gioco usa la sua.
+en: Field of view
+it: Campo visivo
+en: How much you see at once with the third-person camera and the one you turn yourself. Higher shows more to the sides.
+it: Quanto vedi in una volta con la telecamera dietro il tuo Skylander e con quella che giri tu. Più alto, vedi di più ai lati.
+en: The game's own camera stays as it is.
+it: La telecamera del gioco resta com'è.
+en: Turning speed
+it: Velocità di rotazione
+en: How fast the right stick turns the camera.
+it: Quanto velocemente la levetta destra gira la telecamera.
+en: Invert left / right
+it: Inverti sinistra / destra
+en: Right on the right stick (or the mouse) turns the camera the other way.
+it: Verso destra, la levetta destra (o il mouse) gira la telecamera dall'altra parte.
+en: Invert up / down
+it: Inverti su / giù
+en: Up on the right stick (or the mouse) turns the camera the other way.
+it: Verso l'alto, la levetta destra (o il mouse) gira la telecamera dall'altra parte.
+en: Mouse look
+it: Telecamera col mouse
+en: Hold the right mouse button and move the mouse to turn the camera.
+it: Tieni premuto il tasto destro del mouse e muovilo per girare la telecamera.
+en: Third person: distance
+it: Terza persona: distanza
+en: How far the third-person camera stays behind your Skylander.
+it: Quanto resta lontana la telecamera dal tuo Skylander.
+en: Third person: camera angle
+it: Terza persona: angolo della telecamera
+en: How far the third-person camera looks down at your Skylander, in degrees.
+it: Di quanti gradi la telecamera guarda il tuo Skylander dall'alto.
