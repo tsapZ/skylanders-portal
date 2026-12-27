@@ -9,6 +9,7 @@
 #include <rex/logging.h>
 
 #include "portal/settings_lines.h"
+#include "portal/whole_file.h"
 
 namespace skylanders {
 namespace {
@@ -25,6 +26,11 @@ void WriteSetting(const std::filesystem::path& path, std::string_view category,
   std::vector<std::string> lines;
   {
     std::ifstream in(path, std::ios::binary);
+    std::error_code ec;
+    if (!in && std::filesystem::exists(path, ec)) {  // held by another program: written now, every other setting would go
+      REXLOG_WARN("Settings: cannot read {}, {} is not kept", PathUtf8(path), name);
+      return;
+    }
     std::string line;
     while (std::getline(in, line)) lines.push_back(line);
   }
@@ -36,12 +42,9 @@ void WriteSetting(const std::filesystem::path& path, std::string_view category,
   // gets settings_version: a new file has had every one-time update, else a Fast render path chosen into it would
   // count as an older setup's at the next start (settings_schema.h: UpdateOldSettings).
   portal::SetSettingLine(lines, category, name, toml_value, kSettingsVersion);
-  std::ofstream out(path, std::ios::binary | std::ios::trunc);
-  if (!out) {
-    REXLOG_WARN("Settings: cannot write {}", PathUtf8(path));
-    return;
-  }
-  for (const std::string& line : lines) out << line << (crlf ? "\r\n" : "\n");
+  std::string text;
+  for (const std::string& line : lines) text += line + (crlf ? "\r\n" : "\n");
+  if (std::string why; !portal::WriteWholeFile(path, text, &why)) REXLOG_WARN("Settings: cannot write {}: {}", PathUtf8(path), why);
 }
 
 bool StoreSetting(const std::filesystem::path& path, std::string_view name,

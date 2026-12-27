@@ -1,5 +1,7 @@
 #include "portal/data_folder.h"
 
+#include "portal/whole_file.h"
+
 #include <array>
 #include <chrono>
 #include <cstdlib>
@@ -160,11 +162,9 @@ bool SetDataFolder(const fs::path& folder) {
     return !fs::exists(pointer, ec);
   }
   fs::create_directories(pointer.parent_path(), ec);
-  std::ofstream out(pointer, std::ios::binary | std::ios::trunc);
-  if (!out) return false;
-  // With a byte order mark: the launcher's uninstaller (Inno Setup) then reads it as UTF-8.
-  out << "\xEF\xBB\xBF" << Utf8(folder) << "\r\n";
-  return bool(out);
+  // With a byte order mark: the launcher's uninstaller (Inno Setup) then reads it as UTF-8. Never left empty: the games would look in
+  // the default folder and every save would seem gone.
+  return portal::WriteWholeFile(pointer, "\xEF\xBB\xBF" + Utf8(folder) + "\r\n");
 }
 
 bool IsGameFolderName(const fs::path& name) {

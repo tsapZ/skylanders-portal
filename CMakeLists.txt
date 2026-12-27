@@ -51,6 +51,7 @@ endif()
 # game that runs already on a data folder (FindDataFolderHolder). shared_files.cpp and what it needs: a figure the
 # launcher resets or replaces keeps out of the games' Shared progress (LeaveOutOfSharedProgress).
 set(SKYLANDERS_PORTAL_FIGURE_SOURCES
+    src/portal/whole_file.cpp
     src/portal/data_folder.cpp
     src/portal/edited_figures.cpp
     src/portal/figure_catalog.cpp
@@ -149,6 +150,7 @@ add_library(skylanders_portal_core STATIC
     src/portal/save_area.cpp
     src/portal/save_wait.cpp
     src/portal/figure_saver.cpp
+    src/portal/whole_file.cpp
     src/portal/run_seller.cpp
     src/portal/shop_page.cpp
     src/portal/save_medals.cpp
@@ -198,7 +200,7 @@ if(SKYLANDERS_PORTAL_TESTS)
               settings_lines_test setting_look_test picture_preset_test swap_wheel_test screen_place_test object_toy_test
               health_ledger_test enlarge_picture_test toy_gate_test figure_wish_test toast_text_test figure_edit_test edited_figures_test shared_progress_test
               shared_files_test shared_files_review_test run_seller_test run_code_test run_way_text_test shop_page_test soul_gem_frame_test older_hint_test gem_picture_test
-              photo_camera_test photo_file_test photo_gate_test photo_view_test photo_walls_test save_net_test save_wait_test figure_saver_test)
+              photo_camera_test photo_file_test photo_gate_test photo_view_test photo_walls_test save_net_test save_wait_test figure_saver_test whole_file_test)
         add_executable(skylanders_${t} tests/${t}.cpp)
         target_include_directories(skylanders_${t} PRIVATE tests)
         target_link_libraries(skylanders_${t} PRIVATE skylanders_portal_core)
