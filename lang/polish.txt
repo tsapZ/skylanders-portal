@@ -1849,7 +1849,7 @@ pl: Wł.: ostrzejszy.
 en: Automatic (recommended): sharper too, and better than On when your screen is larger than the picture.
 pl: Automatycznie (zalecane): też ostrzejszy, a gdy ekran jest większy niż obraz, wygląda lepiej niż przy Wł.
 en: Costs almost nothing. The methods behind it are called CAS and FSR.
-pl: Prawie nic nie kosztuje. Te metody nazywają się CAS i FSR.
+pl: Prawie nie spowalnia gry. Te metody nazywają się CAS i FSR.
 en: Sharpening strength
 pl: Siła wyostrzania
 en: How strongly "Sharpening" works.
@@ -1905,7 +1905,7 @@ pl: Wył.: jak na konsoli. Gra ma ten efekt, ale nigdy go nie używa.
 en: Weak to Strong: the shine is on. The game was never tuned for it.
 pl: Od Słabo do Mocno: blask jest włączony. Gra nigdy nie była do niego dopasowana.
 en: Costs nothing. Many games call this bloom.
-pl: Nic nie kosztuje. W wielu grach nazywa się to bloom.
+pl: Nie spowalnia gry. W wielu grach nazywa się to bloom.
 en: Off (original)
 pl: Wył. (oryginał)
 en: Weak
@@ -2005,7 +2005,7 @@ pl: Ile obrazów na sekundę gra pokazuje najwyżej: im więcej, tym płynniej. 
 en: Best: as many as your screen can show (60, 144 ...). If your PC can't reach that, the game runs as fast as it can.
 pl: Najlepiej: tyle, ile pokaże twój ekran (60, 144 ...). Jeśli komputer nie daje rady, gra działa tak szybko, jak może.
 en: A few effects run faster above 30: the shine over "Press Start" and the light on the portal screen.
-pl: Kilka efektów działa powyżej 30 szybciej: blask nad "Press Start" i światło na ekranie portalu.
+pl: Powyżej 30 kilka efektów działa szybciej: blask nad "Press Start" i światło na ekranie portalu.
 en: 30 (original)
 pl: 30 (oryginał)
 en: VSync
@@ -2213,7 +2213,7 @@ pl: Wył.: trzecia figurka to "za dużo", jak w oryginale.
 en: Fourth player (experimental)
 pl: Czwarty gracz (eksperymentalne)
 en: A fourth Skylander on the portal plays as player 4, with the fourth controller. Needs "Third player" on, and is just as experimental. A magic item or an adventure pack still fits beside four players.
-pl: Czwarty Skylander na portalu gra jako gracz 4, czwartym padem. Wymaga włączonego "Trzeci gracz" i jest tak samo eksperymentalne. Magiczny przedmiot albo zestaw przygodowy zmieści się jeszcze obok czterech graczy.
+pl: Czwarty Skylander na portalu gra jako gracz 4, czwartym padem. Działa tylko razem z "Trzeci gracz" i jest tak samo eksperymentalne. Magiczny przedmiot albo zestaw przygodowy zmieści się jeszcze obok czterech graczy.
 en: Off: a fourth figure is 'too many'.
 pl: Wył.: czwarta figurka to "za dużo".
 en: Invincible
@@ -2227,7 +2227,7 @@ pl: Każde trafienie twoich Skylanderów jest krytyczne.
 en: Elemental power everywhere
 pl: Moc żywiołu wszędzie
 en: Your Skylanders get their element's bonus in every area, as if each area were theirs.
-pl: Twoi Skylanderzy mają premię swojego żywiołu w każdym miejscu, jakby wszystkie były ich.
+pl: Twoi Skylanderzy mają premię swojego żywiołu w każdym miejscu, jakby każde należało do ich żywiołu.
 en: Unused voice lines
 pl: Nieużywane kwestie
 en: Gill Grunt's hose starts with an animation, a valve sound and a voice line that are in the game's files but never used. Takes effect from the next level on.
@@ -2311,7 +2311,7 @@ pl: Wł. (zalecane): obraz pozostaje przy tym ostry, także przy rozdzielczości
 en: Off: as on the console, but blurry from 2x on.
 pl: Wył.: jak na konsoli, ale od 2x nieostro.
 en: Costs nothing.
-pl: Nic nie kosztuje.
+pl: Nie spowalnia gry.
 en: Motion blur
 pl: Rozmycie ruchu
 en: Smears the picture when something moves fast or the camera turns quickly.
@@ -2405,7 +2405,7 @@ pl: Paczki Boom 5000
 en: With the game's title update, the Boom 5000 in the Academy sells its packs for Gearbits again, without Xbox Live. What is in a pack is drawn by this port's own rule. The parts are kept beside your save, for each save slot.
 pl: Z aktualizacją gry (title update) Boom 5000 w Akademii znów sprzedaje paczki za Gearbits, bez Xbox Live. To, co jest w paczce, losuje ten port według własnej zasady. Części są przechowywane obok twojego zapisu, osobno dla każdego miejsca zapisu.
 en: The texts at the machine are in English or French only.
-pl: Teksty na tej maszynie są tylko po angielsku albo francusku.
+pl: Teksty na tym automacie są tylko po angielsku albo francusku.
 en: In a few spots (the duck game in Golden Arcade, for one) it drops to 30 for a moment: they only work that way.
 pl: W kilku miejscach (na przykład w grze z kaczkami w Golden Arcade) liczba klatek spada na chwilę do 30: tylko tak one działają.
 en: Each disc has two or four of these. If you pick one your disc doesn't have, you get the disc's first language.
