@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <utility>
 
 #include "portal/figure_file.h"
 #include "portal/figure_info.h"
