@@ -12471,6 +12471,21 @@ void PortalScreenComing(uint32_t user) {
 
 std::atomic<bool> g_picture_cache_stop{false};
 
+void FinishFigureSaves(bool hurry) {
+  portal::SoftwarePortal* software = GetSoftwarePortal();
+  if (!software) return;
+  std::vector<int> slots;
+  for (int slot = 0; slot < portal::kMaxFigures; ++slot) {
+    if (software->HasFigure(slot)) slots.push_back(slot);
+  }
+  // Held by a menu (HoldGame), the game would never get to it. Nothing holds it again: the program ends after this.
+  g_game_time.Go(Clock::now());
+  rex::system::SetGuestFramesHeld(false);
+  LiftWait wait(slots, "closing the game, every figure");
+  const auto until = Clock::now() + std::chrono::milliseconds(hurry ? 3000 : 7000);
+  while (!wait.Over() && Clock::now() < until) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+}
+
 void ShutdownPortalMenu() {
   // When the game ends by itself; closing its window has done this before (OnWindowCloseRequested), then it does nothing.
   FinishBeforeClosing("the game has ended");

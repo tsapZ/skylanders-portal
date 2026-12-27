@@ -13,11 +13,21 @@ using namespace std::chrono_literals;
 
 int main() {
   {
-    // The toy first; the health kept is the one after the wait for it.
+    // The toy and the figures first, neither waiting for the other; the health kept is the one after both.
     std::string order;
     int health = 100, kept = 0;
-    skylanders::portal::ClosingWork{[&] { order += 't', health = 60; }, [&] { order += 'h', kept = health; }, [&] { order += 'l'; }}();
-    CHECK(order == "thl");
+    std::atomic<bool> toys{false}, figures{false};
+    const auto meet = [](std::atomic<bool>& mine, std::atomic<bool>& other) {
+      mine = true;
+      for (int i = 0; i < 5000 && !other; ++i) std::this_thread::sleep_for(1ms);
+      return other.load();
+    };
+    bool toys_met = false, figures_met = false;
+    skylanders::portal::ClosingWork{[&] { toys_met = meet(toys, figures), health = 60; },
+                                    [&] { figures_met = meet(figures, toys); },
+                                    [&] { order += 'h', kept = health; }, [&] { order += 'l'; }}();
+    CHECK(toys_met && figures_met);
+    CHECK(order == "hl");
     CHECK(kept == 60);
   }
   const auto now = [] { return std::chrono::steady_clock::now(); };

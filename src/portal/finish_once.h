@@ -10,12 +10,15 @@
 
 namespace skylanders::portal {
 
-// What a game finishes, in this order: the toy being written first, as it is the one that is only half there; then the
-// health of "No healing", so what was lost while the toy was waited for is in it; the portal's lights last.
+// What a game finishes, in this order: the toy being written first, as it is the one that is only half there, and beside it
+// the figures the game still has something for, as each has its own wait; then the health of "No healing", so what was lost
+// meanwhile is in it; the portal's lights last.
 struct ClosingWork {
-  std::function<void()> toys, health, lights;
+  std::function<void()> toys, figures, health, lights;
   void operator()() const {
+    std::thread beside(figures);
     toys();
+    beside.join();
     health();
     lights();
   }

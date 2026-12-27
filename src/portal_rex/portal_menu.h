@@ -110,6 +110,11 @@ void SetOlderSkylanderHint(OlderSkylanderHint hint);
 // A window that is closed never comes here: closing.h.
 void ShutdownPortalMenu();
 
+// When the game closes (FinishBeforeClosing, closing.h): asks the game to write what the figures on the portal gained and
+// waits for it, at most 7 seconds (`hurry`: 3). Over at once with nothing to write. Not the toys on a real portal, as with the
+// menu: only the game's own rhythm writes them. A menu that holds the game lets it go for this. Any thread.
+void FinishFigureSaves(bool hurry);
+
 // A figure's picture.
 struct FigureImage {
   int width = 0;
