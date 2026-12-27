@@ -12431,6 +12431,8 @@ std::vector<int> LoneFiguresInTheWay(SwapperHalf half) {
   return gone;
 }
 
+std::optional<uint32_t> WishFor(const SkylanderInfo& sky, uint32_t uid);
+
 // The run's rules for the toys on the real portal (portal/hybrid/toy_gate.h): the menu's own for its figures, with its
 // messages. UI thread.
 portal::ToyGate& RealToyGate() {
@@ -12468,6 +12470,8 @@ portal::ToyGate& RealToyGate() {
             if (!second && !LoneFiguresInTheWay(portal::GetSwapperHalf(sky)).empty()) return 0u;
             return portal::PlayerOfToy(portal::GetSwapperHalf(sky), FiguresOfPlayers(), taken, menu).value_or(0);
           },
+      .asked = [](const portal::RealToy& toy,
+                  const SkylanderInfo& sky) { return WishFor(sky, portal::RealPortalBridge::UidOf(toy.data)); },
       .busy =
           [](uint32_t user, const SkylanderInfo& sky) {
             const std::vector<SwapperHalf> on = FiguresOfPlayers()[user];
@@ -12485,7 +12489,6 @@ portal::ToyGate& RealToyGate() {
   return gate;
 }
 
-std::optional<uint32_t> WishFor(const SkylanderInfo& sky, uint32_t uid);
 bool SameHalfGoes(uint32_t user, int toy_slot, SwapperHalf half, std::function<bool()> sure);
 void MenuFiguresGo(uint32_t user, std::vector<int> gone, std::string what, std::function<bool()> sure);
 

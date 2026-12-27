@@ -131,6 +131,7 @@ struct Table {
   size_t team_size = 0;                // 0: no limit
   std::set<uint32_t> busy;             // players with another Skylander on
   std::vector<uint32_t> free_players{0, 1};
+  std::map<std::string, uint32_t> wishes;  // who asked for a character
   bool crystal_locked = false;
   std::vector<std::string> said;
   std::vector<std::string> joined;
@@ -170,6 +171,10 @@ struct Table {
             }
             return 0u;
           },
+      .asked = [this](const RealToy&, const SkylanderInfo& sky) -> std::optional<uint32_t> {
+        const auto it = wishes.find(std::string(CharacterName(sky)));
+        return it == wishes.end() ? std::nullopt : std::optional<uint32_t>(it->second);
+      },
       .busy = [this](uint32_t player, const SkylanderInfo&) { return busy.contains(player); },
       .team_full =
           [this](uint32_t player, const SkylanderInfo& lead, std::string& why) {
@@ -858,6 +863,37 @@ int main() {
     t.RunFor(milliseconds(1000));
     CHECK(t.Count() == 2);
     CHECK(t.joined_players == (std::vector<uint32_t>{0, 1}));
+  }
+
+  // Player 2 asked for the toy: judged for them, not for player 1, whose team is full, and it is one of player 2's team.
+  {
+    Table t(dir());
+    t.team_size = 1;
+    t.team = {"Spyro"};
+    t.wishes = {{std::string(CharacterName(*gill)), 1}};
+    t.real.portal.PlaceFigure(0, Toy(*gill, 16));
+    t.RunFor(milliseconds(1000));
+    CHECK(t.Count() == 1 && t.said.empty());
+    CHECK(t.joined_players == std::vector<uint32_t>{1});
+  }
+  // It stood there refused as player 1's, then player 2 asks: it comes in, also beside the Skylander player 2 has on. A
+  // locked one stays out, whoever asks.
+  {
+    Table t(dir());
+    t.team_size = 1;
+    t.team = {"Spyro"};
+    t.real.portal.PlaceFigure(0, Toy(*gill, 16));
+    t.RunFor(milliseconds(1000));
+    CHECK(t.Count() == 0);
+    t.busy = {1};
+    t.locked = {std::string(CharacterName(*gill))};
+    t.wishes = {{std::string(CharacterName(*gill)), 1}};
+    t.RunFor(milliseconds(1000));
+    CHECK(t.Count() == 0);
+    t.locked.clear();
+    t.RunFor(milliseconds(1000));
+    CHECK(t.Count() == 1);
+    CHECK(t.joined_players == std::vector<uint32_t>{1});
   }
 
   // Refused, then the player puts another Skylander on through the menu (as the message says): the toy isn't the second

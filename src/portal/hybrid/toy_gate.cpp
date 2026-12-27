@@ -117,6 +117,11 @@ void ToyGate::JudgeOne(std::vector<Member*>& members, std::vector<ToyTaken>& tak
     if (!player) player = m->seen->player;
   }
   const auto held = std::find_if(members.begin(), members.end(), [](const Member* m) { return !m->toy->in_game; });
+  std::optional<uint32_t> asked;
+  for (const Member* m : members) {
+    if (!asked && rules_.asked && !m->toy->in_game && !m->seen->admitted) asked = rules_.asked(*m->toy, *m->sky);
+  }
+  if (asked) player = asked;
   if (!player && held != members.end()) player = rules_.player(*(*held)->sky, taken);
   for (Member* m : members) m->seen->player = player;
 
@@ -165,7 +170,7 @@ void ToyGate::JudgeOne(std::vector<Member*>& members, std::vector<ToyTaken>& tak
 
   // Allowed now, and refused before: not next to the Skylander its player has on, nor under an open menu.
   const bool was_refused = std::any_of(comes.begin(), comes.end(), [](const Member* m) { return m->seen->refused; });
-  if (was_refused && rules_.busy(*player, *comes.front()->sky)) {
+  if (was_refused && !asked && rules_.busy(*player, *comes.front()->sky)) {
     keep_out(false);
     return;
   }

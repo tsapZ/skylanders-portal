@@ -94,6 +94,9 @@ class ToyGate {
     std::function<bool(const SkylanderInfo& sky, std::string& why)> rests;
     // Whose Skylander the toy will be (PlayerOfToy). `taken`: players who have, or are about to get, a toy the gate let in.
     std::function<uint32_t(const SkylanderInfo& sky, const std::vector<ToyTaken>& taken)> player;
+    // Who asked for this toy (portal/figure_wish.h), also after it stood there refused: it is theirs, and comes in although
+    // they have another Skylander on, which goes off for it. Not set, or nullopt: `player` says whose it is.
+    std::function<std::optional<uint32_t>(const RealToy& toy, const SkylanderInfo& sky)> asked;
     // The player has another Skylander on (the other half of a Swapper isn't one) or a menu is open.
     std::function<bool(uint32_t player, const SkylanderInfo& sky)> busy;
     // The player's team for this level has no room for a Skylander led by `lead`.
