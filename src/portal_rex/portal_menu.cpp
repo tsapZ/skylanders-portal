@@ -4035,11 +4035,34 @@ const SkylanderInfo* PortalSidekick(uint32_t user) {
   return FigureIn(slot);
 }
 
+// The player whose vehicle this file is, if it isn't `user`: SoftwarePortal refuses a file that is on already, and this
+// player's own vehicle would be off by then. Traps, sidekicks and items share one slot and belong to nobody.
+std::optional<uint32_t> OtherPlayersVehicle(uint32_t user, const std::filesystem::path& path) {
+  portal::SoftwarePortal* software = GetSoftwarePortal();
+  if (!software || GameCompanionKind() != CompanionKind::kVehicle) return std::nullopt;
+  for (uint32_t other = 0; other < g_vehicle_slots.size(); ++other) {
+    const int slot = g_vehicle_slots[other];
+    if (other == user || slot < 0 || !software->HasFigure(slot)) continue;
+    const auto source = software->Source(slot);
+    std::error_code ec;
+    if (source && (source->lexically_normal() == path.lexically_normal() || std::filesystem::equivalent(*source, path, ec))) {
+      return other;
+    }
+  }
+  return std::nullopt;
+}
+
 // Puts an item (or the sidekick) on the portal in place of the previous one; no path just
 // takes the previous one off. A different slot each time, so the game sees the old one leave.
 void PutExtraFigure(int& slot, uint32_t user, const std::optional<std::filesystem::path>& path) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   if (!software) return;
+  // Chosen by two players before either was on: the first has it, the other keeps the one from before.
+  if (path && OtherPlayersVehicle(user, *path)) {
+    REXLOG_INFO("Portal menu: {} is another player's by now, player {} keeps the one before", portal::FigureLogName(*path),
+                PlayerIndexOfUser(user) + 1);
+    return;
+  }
   const int old_slot = slot;
   if (slot >= 0 && software->HasFigure(slot)) RemoveFigureFromSlot(slot);
   slot = -1;
@@ -4069,14 +4092,17 @@ void SetPortalSidekick(uint32_t user, const std::optional<std::filesystem::path>
 // and taking the item off in the same moment made the game ask for a Skylander again. So the
 // figure goes back first, and the item follows once the game is no longer busy with figures
 // (SetGameBusyProvider), at least 0.7 s later and at most 10 s. A sidekick change goes the same
-// way, together with an item change if both are pending.
+// way, together with an item change if both are pending. Each player's vehicle change waits for itself: two swap wheels can
+// close within the same second.
 struct PendingItem {
   uint32_t user = 0;
   bool item = false;  // an item change is pending
   std::optional<std::filesystem::path> path;  // nullopt: take it off
-  bool sidekick = false;  // a sidekick change by sidekick_user is pending
-  uint32_t sidekick_user = 0;
-  std::optional<std::filesystem::path> sidekick_path;
+  struct Sidekick {
+    uint32_t user = 0;
+    std::optional<std::filesystem::path> path;  // nullopt: take it off
+  };
+  std::vector<Sidekick> sidekicks;  // one at most, except for vehicles: one per player
   uint64_t serial = 0;
 };
 std::mutex g_item_mutex;
@@ -4116,7 +4142,7 @@ void ItemThread() {
       if (g_item_app_context) {
         g_item_app_context->CallInUIThread([item] {
           if (item.item) SetPortalItem(item.user, item.path);
-          if (item.sidekick) SetPortalSidekick(item.sidekick_user, item.sidekick_path);
+          for (const PendingItem::Sidekick& sidekick : item.sidekicks) SetPortalSidekick(sidekick.user, sidekick.path);
         });
       }
       break;
@@ -4142,11 +4168,11 @@ void ScheduleItemChange(uint32_t user, std::optional<std::filesystem::path> path
 }
 
 void ScheduleSidekickChange(uint32_t user, std::optional<std::filesystem::path> path) {
+  const bool own_slot = GameCompanionKind() == CompanionKind::kVehicle;
   std::lock_guard lock(g_item_mutex);
   PendingItem& change = PendingChange();
-  change.sidekick = true;
-  change.sidekick_user = user;
-  change.sidekick_path = std::move(path);
+  std::erase_if(change.sidekicks, [&](const PendingItem::Sidekick& other) { return !own_slot || other.user == user; });
+  change.sidekicks.push_back({user, std::move(path)});
 }
 
 void StopItemThread() {
@@ -6824,6 +6850,12 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       }
       if (OnRealPortal(*path)) {
         ShowToast(T(Text::kOnRealPortal));
+        return;
+      }
+      if (const auto other = OtherPlayersVehicle(user_, *path)) {
+        char line[160];
+        std::snprintf(line, sizeof(line), T(Text::kTaken), PlayerIndexOfUser(*other) + 1);
+        ShowToast(line);
         return;
       }
       sidekick_path_ = path;
@@ -10437,7 +10469,8 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
         Place& place = made.places[i] = it->second;
         place.on = std::any_of(place.paths.begin(), place.paths.end(),
                                [&](const std::filesystem::path& path) { return on.contains(path.lexically_normal()); });
-        place.taken = !made.Extra() && OtherPlayerWith(user_, place.paths, place.figures).has_value();
+        place.taken = (made.Extra() ? OtherPlayersVehicle(user_, place.paths.front())
+                                    : OtherPlayerWith(user_, place.paths, place.figures)).has_value();
       }
       pages_.push_back(std::move(made));
     }
@@ -10465,6 +10498,10 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     if (OnRealPortal(place.paths.front())) return ShowToast(T(Text::kOnRealPortal));
     if (std::string why; run::LockedMessage(sky, German(), why)) return ShowToast(why, 3.5f);
     char text[160];
+    if (const auto other = item ? std::nullopt : OtherPlayersVehicle(user_, place.paths.front())) {
+      std::snprintf(text, sizeof(text), T(Text::kTaken), PlayerIndexOfUser(*other) + 1);
+      return ShowToast(text);
+    }
     std::snprintf(text, sizeof(text), T(Text::kQuickSwapTo), NameOf(place).c_str());
     ShowToast(text);
     REXLOG_INFO("Swap wheel: player {} puts on {}", PlayerIndexOfUser(user_) + 1, sky.name);
