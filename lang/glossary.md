@@ -3,52 +3,53 @@
 The words for the things of the games. "Game" is a word the French game itself uses (Spyro's Adventure's disc, read
 2026-12-27); "ours" is our choice until a player of the later games in French corrects it. Behind an Italian, Dutch, Spanish or Portuguese word stands where it is from:
 SSA (Spyro's Adventure's disc), GI (Giants' disc), IM (Imaginators' disc, all read 2026-12-27) or ours.
+No disc here has Polish: its words are all ours, "(disc)" marks a name that stays as the English disc has it.
 
-| English | French | From | Italian | Dutch | Spanish | Portuguese |
-|---|---|---|---|---|---|---|
-| Portal of Power | Portail de Pouvoir | ours | Portale del Potere (IM) | Portal of Power (SSA) | Portal de Poder (IM; SSA: Portal of Power) | Portal of Power (GI) |
-| portal | portail | game | portale (IM) | portal (SSA) | Portal (IM) | portal (GI) |
-| Soul Gem | gemme d'âme | game | Gemma dell'anima (IM) | zieljuweel, zieljuwelen (SSA) | Gema del alma (SSA, IM) | Joia da Alma (GI) |
-| Heroic Challenge | défi héroïque | game | Sfida eroica (SSA) | heldenuitdaging (SSA) | desafío heroico (SSA) | Desafio Heroico (GI) |
-| challenge | défi | game | sfida (SSA) | uitdaging (SSA) | desafío (SSA) | desafio (GI) |
-| level (a place, and a Skylander's) | niveau | game | livello (SSA) | level (SSA) | nivel (SSA) | fase (a place; ours, GI: Nível), nível (a Skylander's; GI) |
-| chapter | chapitre | game | capitolo (SSA) | hoofdstuk (SSA) | capítulo (SSA) | capítulo (GI) |
-| upgrade | amélioration | game | potenziamento (IM) | upgrade (SSA) | mejora (SSA) | melhoria (GI) |
-| gold | or | game | oro (SSA) | goud (SSA) | oro (SSA) | ouro (GI) |
-| experience | XP | game | XP, esperienza (SSA; IM says PE) | XP (SSA) | PX, experiencia (SSA) | XP, experiência (GI) |
-| hat | chapeau | game | cappello (SSA) | hoofddeksel (SSA) | sombrero (SSA) | chapéu (GI) |
-| health (max health) | vie (santé max) | game | energia (IM) | gezondheid (max. gezondheid) (SSA) | salud (salud máxima) (SSA) | saúde (saúde máxima) (GI) |
-| save | sauvegarde, sauvegarder | game | salvataggio, salvare (IM) | opslagbestand, opslaan (SSA) | guardado (IM), guardar | save (ours, what Brazilian players say), salvar (GI) |
-| controller | manette | game | controller (IM) | controller (SSA) | mando (IM) | controle (GI) |
-| player | joueur | game | giocatore (IM) | speler (SSA) | jugador (SSA) | jogador (GI) |
-| to unlock | débloquer | game | sbloccare (IM) | vrijspelen (SSA) | desbloquear (IM) | desbloquear (GI) |
-| Magic, Water, Air, Fire, Earth, Life, Tech | Magie, Eau, Air, Feu, Terre, Vie, Tech | game | Magia, Acqua, Aria, Fuoco, Terra, Vita, Tecnica (IM) | Magie, Water, Lucht, Vuur, Aarde, Leven, Tech (SSA) | Magia, Agua, Aire, Fuego, Tierra, Vida, Tecnología (SSA) | Magia, Água, Ar, Fogo, Terra, Vida, Tecnologia (GI) |
-| Undead | Mort-vivant | game | Non-morti (IM) | Ondood (SSA) | Muertos (SSA) | Morto-vivo (GI) |
-| Light, Dark | Lumière, Ténèbres | ours | Luce, Buio (IM) | Licht, Duister (ours) | Luz, Oscuridad (IM) | Luz, Trevas (ours) |
-| trap | piège | ours | Trappola (IM) | val, vallen (ours) | trampa (IM) | armadilha (GI) |
-| villain | méchant | ours | Cattivo (IM) | schurk (ours) | villano (IM) | vilão (GI) |
-| sidekick | acolyte | ours | Collaboratore (IM) | hulpje (ours) | ayudante (IM) | ajudante (ours) |
-| magic item | objet magique | ours | oggetto magico (IM) | magisch voorwerp (SSA) | objeto mágico (SSA) | item mágico (GI) |
-| creation crystal | cristal de création | ours | Cristallo creazione (IM) | creatiekristal (ours) | cristal de creación (IM) | cristal de criação (ours) |
-| adventure pack, battle pack | pack Aventure, pack Bataille | ours | pacchetto Avventura (IM), pacchetto Battaglia (ours) | avonturenpakket, strijdpakket (ours; SSA's battle mode is Strijd) | paquete de aventura (IM), paquete de batalla (ours) | pacote de aventura, pacote de batalha (ours) |
-| Swapper | Swap Force | ours | Swap Force (ours) | Swapper (ours) | Swap Force (ours) | Swap Force (ours) |
-| Giant | Géant | ours | Gigante (ours) | Giant (ours) | Gigante (ours) | Gigante (GI) |
-| toy, figure | jouet, figurine | ours | giocattolo (IM), statuina (ours) | poppetje (SSA), figuur (ours) | juguete (SSA), figura (ours) | brinquedo (GI), figura (ours) |
-| to summon, to recall | invoquer, rappeler | ours | evocare (IM), richiamare (ours) | oproepen (SSA), terugroepen (ours) | invocar (IM), retirar (SSA) | invocar (ours; GI: convocar), retirar (GI) |
-| run (Soul Gem run) | partie (partie Gemmes d'âme) | ours | partita (partita Gemme dell'anima) (ours) | run (zieljuwelenrun) (ours) | partida (partida de Gemas del alma) (ours) | partida (partida de Joias da Alma) (ours) |
-| Light Shards | éclats de lumière | ours | Schegge di luce (ours) | lichtscherven (ours) | Fragmentos de luz (ours) | Fragmentos de Luz (ours) |
-| to fall (a Skylander out of health for good) | tomber | ours | cadere (ours) | vallen, gevallen (ours) | caer (ours) | cair, fora (ours) |
-| shop, seller | boutique, vendeur | ours | negozio, venditore (ours) | winkel, verkoper (ours) | tienda (IM), vendedor (ours) | loja (GI), vendedor (ours) |
-| swap wheel | roue d'échange | ours | ruota di scambio (ours) | wisselwiel (ours) | rueda de cambio (ours) | roda de troca (trocar: GI) |
-| shared progress | progression partagée | ours | progressi condivisi (ours) | gedeelde voortgang (voortgang: SSA) | progreso compartido (ours) | progresso compartilhado (ours) |
-| cheats | triche | ours | trucchi (ours) | cheats (ours) | trucos (ours) | trapaças (ours) |
-| settings (the menu), a setting | paramètres, réglage | ours | Impostazioni (SSA), impostazione | Instellingen (SSA), instelling | Ajustes (SSA), ajuste | Configurações (GI), configuração |
-| graphics (the page), picture | graphismes, image | ours | grafica, immagine (ours) | Grafisch, beeld (ours); afbeelding for a file | gráficos, imagen (ours) | gráficos, imagem (ours) |
-| Rocket, Spin, Dig, Bounce, Sneak, Teleport, Speed, Climb (Swap Force) | Fusée, Rotation, Creuser, Rebond, Furtivité, Téléportation, Vitesse, Escalade | ours | Razzo, Rotazione, Scavo, Rimbalzo, Furtività, Teletrasporto, Velocità, Arrampicata (ours) | Raket, Draaien, Graven, Stuiteren, Sluipen, Teleporteren, Snelheid, Klimmen (ours) | Cohete, Giro, Excavación, Rebote, Sigilo, Teletransporte, Velocidad, Escalada (ours) | Foguete, Giro, Escavação, Salto, Furtividade, Teletransporte, Velocidade, Escalada (ours) |
-| Land, Sky, Sea Vehicle | Véhicule terrestre, aérien, marin | ours | Mezzo terrestre, volante, marino (IM) | Landvoertuig, Luchtvoertuig, Zeevoertuig (ours) | Vehículo terrestre, aéreo, marino (IM) | Veículo Terrestre, Aéreo, Aquático (ours) |
-| Knight, Ninja, Bazooker, Quickshot, Sorcerer, Brawler, Sentinel, Swashbuckler, Bowslinger, Smasher | Chevalier, Ninja, Bazooker, Tireur, Sorcier, Bagarreur, Sentinelle, Bretteur, Archer, Cogneur | ours | Cavaliere, Ninja, Bazookista, Pistolero, Stregone, Attaccabrighe, Sentinella, Avventuriero, Arciere, Picchiatore (IM) | Ridder, Ninja, Bazooker, Scherpschutter, Tovenaar, Vechter, Schildwacht, Zwaardvechter, Boogschutter, Beuker (ours) | Caballero, Ninja, Bazucador, Tirador, Hechicero, Luchador, Centinela, Espadachín, Arquero, Aporreador (IM) | Cavaleiro, Ninja, Bazuqueiro, Pistoleiro, Feiticeiro, Lutador, Sentinela, Espadachim, Arqueiro, Esmagador (ours) |
-| Trap Master, Nightmare | Maître des Pièges, Cauchemar | ours | Trap Master (ours), Incubo (IM) | Trap Master, Nachtmerrie (ours) | Trap Master (ours), Pesadilla (IM) | Trap Master, Pesadelo (ours) |
-| backup | copie de secours | ours | backup (ours) | back-up (ours) | copia de seguridad (ours) | backup (ours) |
+| English | French | From | Italian | Dutch | Spanish | Portuguese | Polish |
+|---|---|---|---|---|---|---|---|
+| Portal of Power | Portail de Pouvoir | ours | Portale del Potere (IM) | Portal of Power (SSA) | Portal de Poder (IM; SSA: Portal of Power) | Portal of Power (GI) | Portal of Power (disc) |
+| portal | portail | game | portale (IM) | portal (SSA) | Portal (IM) | portal (GI) | portal |
+| Soul Gem | gemme d'âme | game | Gemma dell'anima (IM) | zieljuweel, zieljuwelen (SSA) | Gema del alma (SSA, IM) | Joia da Alma (GI) | Soul Gem, Soul Gemy, Soul Gemów (disc) |
+| Heroic Challenge | défi héroïque | game | Sfida eroica (SSA) | heldenuitdaging (SSA) | desafío heroico (SSA) | Desafio Heroico (GI) | Heroic Challenge (disc) |
+| challenge | défi | game | sfida (SSA) | uitdaging (SSA) | desafío (SSA) | desafio (GI) | wyzwanie |
+| level (a place, and a Skylander's) | niveau | game | livello (SSA) | level (SSA) | nivel (SSA) | fase (a place; ours, GI: Nível), nível (a Skylander's; GI) | etap (a place), poziom (a Skylander's) |
+| chapter | chapitre | game | capitolo (SSA) | hoofdstuk (SSA) | capítulo (SSA) | capítulo (GI) | rozdział |
+| upgrade | amélioration | game | potenziamento (IM) | upgrade (SSA) | mejora (SSA) | melhoria (GI) | ulepszenie |
+| gold | or | game | oro (SSA) | goud (SSA) | oro (SSA) | ouro (GI) | złoto |
+| experience | XP | game | XP, esperienza (SSA; IM says PE) | XP (SSA) | PX, experiencia (SSA) | XP, experiência (GI) | XP, doświadczenie |
+| hat | chapeau | game | cappello (SSA) | hoofddeksel (SSA) | sombrero (SSA) | chapéu (GI) | kapelusz |
+| health (max health) | vie (santé max) | game | energia (IM) | gezondheid (max. gezondheid) (SSA) | salud (salud máxima) (SSA) | saúde (saúde máxima) (GI) | zdrowie (maksymalne zdrowie) |
+| save | sauvegarde, sauvegarder | game | salvataggio, salvare (IM) | opslagbestand, opslaan (SSA) | guardado (IM), guardar | save (ours, what Brazilian players say), salvar (GI) | zapis, zapisać |
+| controller | manette | game | controller (IM) | controller (SSA) | mando (IM) | controle (GI) | pad |
+| player | joueur | game | giocatore (IM) | speler (SSA) | jugador (SSA) | jogador (GI) | gracz |
+| to unlock | débloquer | game | sbloccare (IM) | vrijspelen (SSA) | desbloquear (IM) | desbloquear (GI) | odblokować |
+| Magic, Water, Air, Fire, Earth, Life, Tech | Magie, Eau, Air, Feu, Terre, Vie, Tech | game | Magia, Acqua, Aria, Fuoco, Terra, Vita, Tecnica (IM) | Magie, Water, Lucht, Vuur, Aarde, Leven, Tech (SSA) | Magia, Agua, Aire, Fuego, Tierra, Vida, Tecnología (SSA) | Magia, Água, Ar, Fogo, Terra, Vida, Tecnologia (GI) | Magia, Woda, Powietrze, Ogień, Ziemia, Życie, Technika |
+| Undead | Mort-vivant | game | Non-morti (IM) | Ondood (SSA) | Muertos (SSA) | Morto-vivo (GI) | Nieumarli |
+| Light, Dark | Lumière, Ténèbres | ours | Luce, Buio (IM) | Licht, Duister (ours) | Luz, Oscuridad (IM) | Luz, Trevas (ours) | Światło, Ciemność |
+| trap | piège | ours | Trappola (IM) | val, vallen (ours) | trampa (IM) | armadilha (GI) | pułapka |
+| villain | méchant | ours | Cattivo (IM) | schurk (ours) | villano (IM) | vilão (GI) | złoczyńca |
+| sidekick | acolyte | ours | Collaboratore (IM) | hulpje (ours) | ayudante (IM) | ajudante (ours) | pomocnik |
+| magic item | objet magique | ours | oggetto magico (IM) | magisch voorwerp (SSA) | objeto mágico (SSA) | item mágico (GI) | magiczny przedmiot |
+| creation crystal | cristal de création | ours | Cristallo creazione (IM) | creatiekristal (ours) | cristal de creación (IM) | cristal de criação (ours) | Creation Crystal (disc), kryształ |
+| adventure pack, battle pack | pack Aventure, pack Bataille | ours | pacchetto Avventura (IM), pacchetto Battaglia (ours) | avonturenpakket, strijdpakket (ours; SSA's battle mode is Strijd) | paquete de aventura (IM), paquete de batalla (ours) | pacote de aventura, pacote de batalha (ours) | zestaw przygodowy, zestaw bitewny |
+| Swapper | Swap Force | ours | Swap Force (ours) | Swapper (ours) | Swap Force (ours) | Swap Force (ours) | Swapper (disc) |
+| Giant | Géant | ours | Gigante (ours) | Giant (ours) | Gigante (ours) | Gigante (GI) | Gigant |
+| toy, figure | jouet, figurine | ours | giocattolo (IM), statuina (ours) | poppetje (SSA), figuur (ours) | juguete (SSA), figura (ours) | brinquedo (GI), figura (ours) | zabawka, figurka |
+| to summon, to recall | invoquer, rappeler | ours | evocare (IM), richiamare (ours) | oproepen (SSA), terugroepen (ours) | invocar (IM), retirar (SSA) | invocar (ours; GI: convocar), retirar (GI) | przywołać, odesłać |
+| run (Soul Gem run) | partie (partie Gemmes d'âme) | ours | partita (partita Gemme dell'anima) (ours) | run (zieljuwelenrun) (ours) | partida (partida de Gemas del alma) (ours) | partida (partida de Joias da Alma) (ours) | rozgrywka (rozgrywka Soul Gem) |
+| Light Shards | éclats de lumière | ours | Schegge di luce (ours) | lichtscherven (ours) | Fragmentos de luz (ours) | Fragmentos de Luz (ours) | odłamki światła |
+| to fall (a Skylander out of health for good) | tomber | ours | cadere (ours) | vallen, gevallen (ours) | caer (ours) | cair, fora (ours) | odpaść, poza grą |
+| shop, seller | boutique, vendeur | ours | negozio, venditore (ours) | winkel, verkoper (ours) | tienda (IM), vendedor (ours) | loja (GI), vendedor (ours) | sklep, sprzedawca |
+| swap wheel | roue d'échange | ours | ruota di scambio (ours) | wisselwiel (ours) | rueda de cambio (ours) | roda de troca (trocar: GI) | koło wymiany |
+| shared progress | progression partagée | ours | progressi condivisi (ours) | gedeelde voortgang (voortgang: SSA) | progreso compartido (ours) | progresso compartilhado (ours) | wspólne postępy |
+| cheats | triche | ours | trucchi (ours) | cheats (ours) | trucos (ours) | trapaças (ours) | cheaty |
+| settings (the menu), a setting | paramètres, réglage | ours | Impostazioni (SSA), impostazione | Instellingen (SSA), instelling | Ajustes (SSA), ajuste | Configurações (GI), configuração | Ustawienia, ustawienie |
+| graphics (the page), picture | graphismes, image | ours | grafica, immagine (ours) | Grafisch, beeld (ours); afbeelding for a file | gráficos, imagen (ours) | gráficos, imagem (ours) | grafika, obraz |
+| Rocket, Spin, Dig, Bounce, Sneak, Teleport, Speed, Climb (Swap Force) | Fusée, Rotation, Creuser, Rebond, Furtivité, Téléportation, Vitesse, Escalade | ours | Razzo, Rotazione, Scavo, Rimbalzo, Furtività, Teletrasporto, Velocità, Arrampicata (ours) | Raket, Draaien, Graven, Stuiteren, Sluipen, Teleporteren, Snelheid, Klimmen (ours) | Cohete, Giro, Excavación, Rebote, Sigilo, Teletransporte, Velocidad, Escalada (ours) | Foguete, Giro, Escavação, Salto, Furtividade, Teletransporte, Velocidade, Escalada (ours) | Rakieta, Obrót, Kopanie, Odbicie, Skradanie, Teleportacja, Szybkość, Wspinaczka |
+| Land, Sky, Sea Vehicle | Véhicule terrestre, aérien, marin | ours | Mezzo terrestre, volante, marino (IM) | Landvoertuig, Luchtvoertuig, Zeevoertuig (ours) | Vehículo terrestre, aéreo, marino (IM) | Veículo Terrestre, Aéreo, Aquático (ours) | Pojazd lądowy, powietrzny, morski |
+| Knight, Ninja, Bazooker, Quickshot, Sorcerer, Brawler, Sentinel, Swashbuckler, Bowslinger, Smasher | Chevalier, Ninja, Bazooker, Tireur, Sorcier, Bagarreur, Sentinelle, Bretteur, Archer, Cogneur | ours | Cavaliere, Ninja, Bazookista, Pistolero, Stregone, Attaccabrighe, Sentinella, Avventuriero, Arciere, Picchiatore (IM) | Ridder, Ninja, Bazooker, Scherpschutter, Tovenaar, Vechter, Schildwacht, Zwaardvechter, Boogschutter, Beuker (ours) | Caballero, Ninja, Bazucador, Tirador, Hechicero, Luchador, Centinela, Espadachín, Arquero, Aporreador (IM) | Cavaleiro, Ninja, Bazuqueiro, Pistoleiro, Feiticeiro, Lutador, Sentinela, Espadachim, Arqueiro, Esmagador (ours) | Rycerz, Ninja, Bazukier, Strzelec, Czarodziej, Zabijaka, Strażnik, Szermierz, Łucznik, Osiłek |
+| Trap Master, Nightmare | Maître des Pièges, Cauchemar | ours | Trap Master (ours), Incubo (IM) | Trap Master, Nachtmerrie (ours) | Trap Master (ours), Pesadilla (IM) | Trap Master, Pesadelo (ours) | Trap Master, Nightmare (disc) |
+| backup | copie de secours | ours | backup (ours) | back-up (ours) | copia de seguridad (ours) | backup (ours) | kopia zapasowa |
 
 French: "tu", as in the games, also for several players ("en ligne", not "vous jouez"). A name put in can be a woman's or
 a thing's: "%s tombe", "%s reste à débloquer", not "%s est tombé". A non-breaking space stands before : ; ? ! % and inside « ».
@@ -81,3 +82,13 @@ not "%s está bloqueado". "partida" is always a run; what the game stores is a "
 as "real" also means royal. Skylanders, Senseis and Imaginators take the -s. Joia da Alma, Fragmento de Luz and the elements have a capital ("Armadilha de
 Água"); portal, armadilha, vilão, ajudante and melhoria don't. The hub is the "base". FPS for the frame rate. A decimal comma: "1,5 segundo". A mod is "o mod".
 A Skylander one played is "usado", a game "jogado". No space before %: "12%". "Off (recommended)" is "Recomendado: Não": "Não (recomendado)" reads as "not recommended".
+
+Polish: "ty", and nothing that tells whether the player is a boy or a girl: "Nie udało się zapisać", "Zapisano", not "zapisałeś". On and Off are "Wł." and
+"Wył.", as in many games; in a sentence "włączone" and "wyłączone". A level as a place is an "etap", so "poziom" is always a Skylander's. A name put
+in stays as it is and can be a woman's or a thing's: "%s odpada", "%s czeka na odblokowanie", "Odesłano: %s", not "%s odpadł". Polish has three
+forms after a number (1 etap, 2 etapy, 5 etapów): put the number behind a colon ("Soul Gemy: %zu") or write "× ukończony etap". The words for people
+have one form from 2 on ("%u Skylanderów", "%u pomocników"), and Light Shards come in fives and tens only, so "odłamków światła" always fits. Skylander
+is a person: Skylandera, Skylanderzy, Skylanderów; Sensei doesn't change. What the English disc calls by a name keeps it (Soul Gem, Portal of Power,
+Creation Crystal, Heroic Challenge, Wow Pow, Gearbits, Traptanium, Nightmare); plain words are translated. "rozgrywka" is always a run; what the game stores is
+a "zapis". The hub is the "baza", a controller a "pad", a stick a "gałka", LT a "spust", LB a "bumper". No space before %: "12%". A decimal comma:
+"1,5 sekundy". A mod is "mod, moda". The picture in a problem report is a "zrzut ekranu", one of the photo mode a "zdjęcie".
