@@ -207,7 +207,7 @@ es: Cuando uno cae
 en: Extra rules
 es: Reglas adicionales
 en: Run code
-es: Código de la partida
+es: Código de partida
 en: Rules
 es: Reglas
 en: Start
@@ -237,7 +237,7 @@ es: Primero las gemas que te faltaron
 en: Seller in the hub
 es: Vendedor en el hub
 en: Magic items locked at first
-es: Objetos mágicos bloqueados al principio
+es: Objetos mágicos bloqueados al inicio
 en: Adventure packs
 es: Paquetes de aventura
 en: Gone only in this game
@@ -1553,7 +1553,7 @@ es: Supr: vuelve a la predeterminada.
 en: Y saves.
 es: Y guarda.
 en: Reset all keys
-es: Restablecer todas las teclas
+es: Restablecer las teclas
 en: Puts every key on this page back to its default. Y saves, B leaves them as they were.
 es: Devuelve todas las teclas de esta página a su valor predeterminado. Y guarda, B las deja como estaban.
 en: Button layout
