@@ -5894,7 +5894,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   // The first page, or the group that is open.
   std::vector<PageRow> ModeRows(const portal::run::ModeValues& values) const {
     const run_way_text::Offers offers{.gem_random = true, .seller = REXCVAR_GET(run_seller_offered),
-                                      .no_healing = run::NoHealingOffered(), .stars = REXCVAR_GET(run_stars_offered)};
+                                      .no_healing = run::NoHealingOffered(), .stars = REXCVAR_GET(run_stars_offered),
+                                      .gates = run::OpenGatesOffered()};
     return mode_group_ ? run_way_text::GroupRows(*mode_group_, values, offers) : run_way_text::FirstPage(values, offers);
   }
 
@@ -5991,6 +5992,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       case PageRow::kVersionsApart: REXLOG_INFO("Portal menu: run: versions on their own {}", on); break;
       case PageRow::kTeamSize: REXLOG_INFO("Portal menu: team size per level {}", page.Number(setting)); break;
       case PageRow::kNoHealing: REXLOG_INFO("Portal menu: no healing {}", on); break;
+      case PageRow::kGatesOpen: REXLOG_INFO("Portal menu: elemental gates open for everyone {}", on); break;
       default: break;
     }
   }

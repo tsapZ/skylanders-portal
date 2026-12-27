@@ -512,6 +512,10 @@ void TestChallengeRules() {
   CHECK(NextTeamSize(Settings("false", "false", "0", "false"), 1) == 1 && NextTeamSize(Settings("false", "false", "0", "false"), -1) == 6);
 
   CHECK(SetNoHealing(Settings("false", "false", "2", "false"), true) == Settings("false", "false", "2", "true"));
+  // The gates open in a run or by a Challenge's rules, never in the normal game; the switch alone makes no Challenge.
+  CHECK(GatesOpenIn(true, true, 0, false) && GatesOpenIn(true, false, 2, false) && GatesOpenIn(true, false, 0, true));
+  CHECK(!GatesOpenIn(true, false, 0, false) && !GatesOpenIn(false, true, 2, true));
+  CHECK(ModeOf({{"run_gates_open", "true"}}) == Mode::kNormal);
   CHECK(SetNoHealing(Settings("false", "false", "2", "true"), false) == Settings("false", "false", "2", "false"));
   // Its only rule goes: a limit instead, or it would be the normal game. A run needs none.
   CHECK(SetNoHealing(Settings("false", "false", "0", "true"), false) == Settings("false", "false", "3", "false"));

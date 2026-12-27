@@ -164,6 +164,7 @@ std::string GroupValue(PageRow group, const ModeValues& values, bool german) {
     case PageRow::kExtraRules:
       if (HasNumber(values, "run_team_size")) on.push_back(TeamSizeText(values, german));
       add(On(values, "run_no_healing"), {"no healing", "keine Heilung"});
+      add(On(values, "run_gates_open"), {"gates open", "Tore offen"});
       return Parts(on, {"None", "Keine"}, german);
     default: return {};
   }
@@ -292,6 +293,7 @@ std::string_view SettingOf(PageRow row) {
     case PageRow::kVersionsApart: return "run_versions_apart";
     case PageRow::kTeamSize: return "run_team_size";
     case PageRow::kNoHealing: return "run_no_healing";
+    case PageRow::kGatesOpen: return "run_gates_open";
     default: return {};
   }
 }
@@ -336,6 +338,7 @@ std::vector<PageRow> GroupRows(PageRow group, const ModeValues& values, const Of
       if (mode == Mode::kNormal) break;  // no rules at all (the owner, 2026-12-24); with one it is a Challenge
       add(PageRow::kTeamSize);
       add(PageRow::kNoHealing, offers.no_healing);
+      add(PageRow::kGatesOpen, offers.gates);
       break;
     default: break;
   }
@@ -388,6 +391,7 @@ std::string RowLabel(PageRow row, const ModeValues& values, bool german) {
     case PageRow::kVersionsApart: return tr("Versions fall one by one", "Versionen fallen einzeln");
     case PageRow::kTeamSize: return tr("Different Skylanders per level", "Verschiedene Skylander pro Level");
     case PageRow::kNoHealing: return tr("No healing", "Keine Heilung");
+    case PageRow::kGatesOpen: return tr("Elemental Gates open for everyone", "Elementartore offen f\xC3\xBCr alle");
   }
   return {};
 }
@@ -438,7 +442,7 @@ std::string RowInfo(PageRow row, const PageState& state, bool german) {
     case PageRow::kWhenOneFalls:
       // Falling off a ledge doesn't count: said once, here and with the mode.
       return tr("When one is out of health: what happens then", "Wenn einer ersch\xC3\xB6pft ist: Was dann passiert");
-    case PageRow::kExtraRules: return tr("Make it harder, if you like", "Mach es schwerer, wenn du willst");
+    case PageRow::kExtraRules: return tr("Harder or easier, as you like", "Schwerer oder leichter, wie du willst");
     case PageRow::kRunCode: return tr("Your rules as a code for friends", "Deine Regeln als Code f\xC3\xBCr Freunde");
     case PageRow::kNewRun:
       return tr("Your run starts again, in all six games", "Dein Durchlauf beginnt neu, in allen sechs Spielen");
@@ -489,6 +493,13 @@ std::string RowInfo(PageRow row, const PageState& state, bool german) {
       return tr("How many different ones each player may use in a level", "So viele darf jeder Spieler in einem Level einsetzen");
     case PageRow::kNoHealing:
       return tr("Food heals nobody; a new level gives a quarter", "Kein Essen heilt; ein neues Level gibt ein Viertel");
+    case PageRow::kGatesOpen:
+      if (state.game == "Trap Team") {
+        return tr("In a run or a Challenge everyone opens them, not only Trap Masters of that element",
+                  "Im Durchlauf und in der Herausforderung \xC3\xB6" "ffnet sie jeder, nicht nur ein Trap Master des Elements");
+      }
+      return tr("In a run or a Challenge every Skylander opens them, whatever their element",
+                "Im Durchlauf und in der Herausforderung \xC3\xB6" "ffnet sie jeder Skylander, egal welches Element");
   }
   return {};
 }
@@ -499,7 +510,8 @@ bool RowIdle(PageRow row, const PageState& state) {
 
 std::string RulesText(const ModeValues& values, bool german) {
   const Offers offers{On(values, "run_gem_random"), On(values, "run_seller"), On(values, "run_no_healing"),
-                      false};  // the stars' rules: not told before every game has them
+                      false,  // the stars' rules: not told before every game has them
+                      On(values, "run_gates_open")};
   std::string out;
   for (const PageRow group : {PageRow::kNewSkylanders, PageRow::kShardsAndShop, PageRow::kLockedAtFirst, PageRow::kWhenOneFalls,
                               PageRow::kExtraRules}) {

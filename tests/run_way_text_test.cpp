@@ -44,7 +44,7 @@ const ModeValues kGemRun = Values({"run_soul_gems"}), kNuz = Values({"run_nuzloc
 
 using enum PageRow;
 constexpr PageRow kRules[] = {kWay, kGemRandom, kGemFinish, kLevelRandom, kPick, kStarsMore, kRedraw, kShop, kShopEvery, kStarShards, kShopMissed, kSeller, kItemsLocked, kPacks, kFallHere, kSecondChance,
-                              kVersionsApart, kTeamSize, kNoHealing};
+                              kVersionsApart, kTeamSize, kNoHealing, kGatesOpen};
 constexpr PageRow kGroups[] = {kNewSkylanders, kShardsAndShop, kLockedAtFirst, kWhenOneFalls, kExtraRules};
 
 using Rows = std::vector<PageRow>;
@@ -55,6 +55,11 @@ void TestFirstPage() {
   ModeValues challenge = ChangeMode(Values(), Mode::kChallenge);
   CHECK((FirstPage(challenge, now) == Rows{kMode, kTeamSize, kRunCode}));
   CHECK((FirstPage(challenge, {.no_healing = true}) == Rows{kMode, kExtraRules, kRunCode}));
+  // The gates: in a Challenge and in every run, where the game can open them.
+  CHECK((GroupRows(kExtraRules, challenge, {.gates = true}) == Rows{kTeamSize, kGatesOpen}));
+  CHECK((GroupRows(kExtraRules, kGemRun, {.gates = true}) == Rows{kTeamSize, kGatesOpen}));
+  CHECK((GroupRows(kExtraRules, kNuz, {.no_healing = true, .gates = true}) == Rows{kTeamSize, kNoHealing, kGatesOpen}));
+  CHECK((GroupRows(kExtraRules, kNuz, now) == Rows{kTeamSize}) && GroupRows(kExtraRules, Values(), {.gates = true}).empty());
   // A group with one row left is that row.
   CHECK((FirstPage(kGemRun, now) == Rows{kMode, kNewSkylanders, kShardsAndShop, kLockedAtFirst, kTeamSize, kRunCode, kNewRun}));
   CHECK((FirstPage(kNuz, now) == Rows{kMode, kNewSkylanders, kShardsAndShop, kLockedAtFirst, kWhenOneFalls, kTeamSize, kRunCode, kNewRun}));
@@ -97,7 +102,7 @@ void TestEveryRow() {
           CHECK(!RowLabel(row, values, german).empty());
           const std::string info = RowInfo(row, state, german);
           CHECK(!info.empty() && !Has(info, "%") && !Has(info, "\xE2\x80\x94"));
-          CHECK(Letters(info) <= (row == kGemRandom ? 220 : row == kTeamSize ? 60 : 50));
+          CHECK(Letters(info) <= (row == kGemRandom ? 220 : row == kGatesOpen ? 110 : row == kTeamSize ? 60 : 50));
           CHECK(setting || kind == RowKind::kGroup ? !RowValue(row, values, german).empty() : RowValue(row, values, german).empty());
         }
         if (row != kTeamSize) continue;
@@ -234,6 +239,11 @@ void TestGroupsInShort() {
   const std::string rules = RulesText(extra, false);
   CHECK(Has(rules, "New ones by: Finished levels\n") && rules.ends_with("Different Skylanders per level: at most 3\nNo healing: On"));
   CHECK(!Has(rules, "Soul Gem: ") && RulesText(Values(), false).empty());
+  CHECK(!Has(rules, "Elemental Gates"));
+  Set(extra, "run_gates_open", "true");
+  CHECK(RulesText(extra, false).ends_with("\nElemental Gates open for everyone: On"));
+  CHECK(RowValue(kExtraRules, extra, false) == "At most 3, no healing, gates open");
+  CHECK(Has(RowInfo(kGatesOpen, State(kNuz, "Trap Team"), false), "Trap Masters") && !Has(RowInfo(kGatesOpen, State(kNuz), false), "Trap"));
 }
 
 void TestMessages() {
