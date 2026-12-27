@@ -125,17 +125,35 @@ bool OneOf(char c, std::string_view set) { return set.find(c) != std::string_vie
 // explains a lost save), but not a figure's name.
 bool HomeStart(std::string_view text) { return text.starts_with("%USERPROFILE%") || text.starts_with("$HOME/"); }
 
+// The game's own disc in the SDK's lines: its folders are the same for everybody, and they say which file was missing.
+bool DiscPath(std::string_view text, size_t pos) {
+  for (std::string_view before : {"path='", "VFS: '", "ResolvePath("}) {
+    if (text.substr(0, pos).ends_with(before)) return true;
+  }
+  return false;
+}
+
 // Where an absolute path starts at `pos`: "C:\..." or "C:/..." (a drive letter on its own, so neither "game:\" nor
-// "https://"), or a Linux drive's folder.
+// "https://"), a network folder ("\\NAS\..."), Windows' long form ("\\?\C:\..."), or a Linux drive's folder.
 bool PathStart(std::string_view text, size_t pos) {
   if (pos > 0 && (WordByte(text[pos - 1]) || OneOf(text[pos - 1], "/\\:"))) return false;
   const std::string_view rest = text.substr(pos);
+  // The others begin with a slash, which also stands in the middle of a path: "C:/Games (2)/data/a.iso" is one, not two.
+  const bool at_word = pos == 0 || OneOf(text[pos - 1], " \t\r\n\"'=(,|");
+  if (at_word && rest.size() > 3 && OneOf(rest[0], "/\\") && rest[1] == rest[0]) {
+    const size_t name = rest.find_first_not_of(rest[0]);
+    if (name != std::string_view::npos && !rest.substr(name).starts_with("Device") &&
+        (WordByte(rest[name]) || (rest[0] == '\\' && rest.substr(name).starts_with("?\\")))) {
+      return true;
+    }
+  }
   if (rest.size() > 3 && LowerAscii(rest[0]) >= 'a' && LowerAscii(rest[0]) <= 'z' && rest[1] == ':' &&
       OneOf(rest[2], "/\\")) {
     return true;
   }
-  for (std::string_view folder : {"/run/media/", "/media/", "/mnt/", "/home/"}) {
-    if (rest.starts_with(folder)) return true;
+  for (std::string_view folder : {"/run/media/", "/run/user/", "/media/", "/mnt/", "/home/", "/var/home/", "/root/", "/data/",
+                                  "/srv/", "/opt/"}) {
+    if (at_word && rest.starts_with(folder)) return true;
   }
   return false;
 }
@@ -148,7 +166,7 @@ std::string WithoutFolders(const std::string& text) {
   size_t pos = 0;
   while (pos < text.size()) {
     const bool home = HomeStart(std::string_view(text).substr(pos));
-    if (!home && !PathStart(text, pos)) {
+    if (!home && (!PathStart(text, pos) || DiscPath(text, pos))) {
       out += text[pos++];
       continue;
     }
@@ -157,7 +175,15 @@ std::string WithoutFolders(const std::string& text) {
     const bool quoted = pos > 0 && text[pos - 1] == '\'';
     const auto ends = [&](size_t at) {
       if (text[at] == '\'') return quoted && (at + 1 >= text.size() || !WordByte(text[at + 1]));
-      return OneOf(text[at], "\"<>|*?\r\n\t") || PathStart(text, at);
+      // Words the SDK's log and the launcher's have put in place of a name don't end the path they stand in.
+      const std::string_view here = std::string_view(text).substr(at);
+      if (here.starts_with("<user>") || here.starts_with("<computer>")) return false;
+      if (text[at] == '>' && (std::string_view(text).substr(0, at + 1).ends_with("<user>") ||
+                              std::string_view(text).substr(0, at + 1).ends_with("<computer>"))) {
+        return false;
+      }
+      if (text[at] == '?' && at - pos < 5 && text[at - 1] == '\\') return false;  // "\\?\"
+      return OneOf(text[at], "\"<>|*?\r\n\t") || PathStart(text, at) || HomeStart(here);
     };
     size_t end = pos + 1;
     while (end < text.size() && !ends(end)) ++end;
@@ -173,9 +199,10 @@ std::string WithoutFolders(const std::string& text) {
     std::string_view last = path.substr(cut + 1);
     if (!home) out += "<path>";
     out += home ? path.substr(0, cut + 1) : path.substr(from, cut + 1 - from);
-    for (std::string_view type : {".dump", ".bin", ".sky", ".nfc"}) {
-      const size_t dot = last.find(type);
-      if (dot == std::string_view::npos) continue;
+    for (std::string_view type : {".dump", ".dmp", ".bin", ".sky", ".nfc"}) {
+      size_t dot = 0;
+      while (dot + type.size() <= last.size() && !SameIgnoringAsciiCase(last.substr(dot, type.size()), type)) ++dot;
+      if (dot + type.size() > last.size()) continue;
       out += "<figure>";
       last = last.substr(dot);
       break;
@@ -407,6 +434,66 @@ std::string WithoutDeviceNames(std::string text) {
   return text;
 }
 
+// The folder of any user: a name behind "\Users\" or "/home/" is somebody's, also the short form Windows makes of a long one
+// ("C:\Users\TIMBEI~1\AppData", in every setup's log), which no private word matches.
+std::string WithoutUserFolders(std::string text) {
+  constexpr std::string_view kFolders[] = {"users", "home"};
+  for (size_t pos = 1; pos < text.size(); ++pos) {
+    if (!OneOf(text[pos - 1], "/\\")) continue;
+    size_t name = 0;
+    for (std::string_view folder : kFolders) {
+      const std::string_view rest = std::string_view(text).substr(pos);
+      if (StartsWithIgnoringAsciiCase(rest, folder) && rest.size() > folder.size() && OneOf(rest[folder.size()], "/\\")) {
+        name = pos + folder.size();
+      }
+    }
+    if (!name) continue;
+    while (name < text.size() && OneOf(text[name], "/\\")) ++name;  // doubled in a settings file
+    size_t end = name;
+    while (end < text.size() && !OneOf(text[end], "/\\\"'<>|*?:;,\r\n\t")) ++end;
+    if (end == name) continue;  // "<user>" already
+    const std::string_view who = std::string_view(text).substr(name, end - name);
+    if (who.starts_with("%") || who == "Public" || who == "Default" || who == "All Users") continue;
+    text.replace(name, end - name, "<user>");
+  }
+  return text;
+}
+
+// "OneDrive - Somewhere Ltd": where somebody works or learns.
+std::string WithoutCompany(std::string text) {
+  constexpr std::string_view kDrive = "OneDrive - ";
+  for (size_t pos = 0; (pos = text.find(kDrive, pos)) != std::string::npos;) {
+    pos += kDrive.size();
+    size_t end = pos;
+    while (end < text.size() && !OneOf(text[end], "/\\\"'<>|*?\r\n\t")) ++end;
+    if (end > pos) text.replace(pos, end - pos, "<name>");
+  }
+  return text;
+}
+
+// The profile's name the launcher starts a game with, which older versions also kept in the settings file.
+std::string WithoutOwnName(std::string text) {
+  constexpr std::string_view kSetting = "user_name";
+  for (size_t pos = 0; (pos = text.find(kSetting, pos)) != std::string::npos;) {
+    pos += kSetting.size();
+    size_t value = pos;
+    while (value < text.size() && text[value] == ' ') ++value;
+    if (value >= text.size() || text[value] != '=') continue;
+    ++value;
+    while (value < text.size() && text[value] == ' ') ++value;
+    const size_t line = std::min(text.find_first_of("\r\n", value), text.size());
+    size_t end = line;
+    if (value < line && text[value] == '"') {
+      end = std::min(text.find('"', ++value), line);
+    } else {
+      for (std::string_view next : {" --", "\"", ", ", " ("}) end = std::min(end, text.find(next, value));
+    }
+    if (end > value) text.replace(value, end - value, "<own>");
+    pos = value;
+  }
+  return text;
+}
+
 // What the player did last, a line each with its time ("  12:37:40 Movie: skipped at frame 46 of 1032"): levels, skipped
 // movies, figures, controllers, changed settings. All of it is in the log, spread over thousands of lines. The level only
 // when it is another one than before.
@@ -447,12 +534,16 @@ std::string LastEvents(std::string_view log) {
 void AddPart(std::string& report, const std::string& name, const std::string& text,
              const std::vector<std::pair<std::string, std::string>>& private_words) {
   report += "===== " + name + " =====\n";
-  const std::string private_text = WithoutDeviceNames(WithoutFolders(Private(text, private_words)));
+  const std::string private_text = CleanReportText(Private(text, private_words));
   report += private_text;
   if (!private_text.empty() && private_text.back() != '\n') report += '\n';
 }
 
 }  // namespace
+
+std::string CleanReportText(const std::string& text) {
+  return WithoutDeviceNames(WithoutFolders(WithoutCompany(WithoutUserFolders(WithoutOwnName(text)))));
+}
 
 std::string SessionSummary(const std::string& program, const std::vector<std::string>& logs, const std::string& note) {
   if (logs.empty()) return {};

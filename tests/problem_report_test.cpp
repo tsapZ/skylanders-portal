@@ -1,4 +1,5 @@
 #include <chrono>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -193,6 +194,47 @@ int main() {
     CHECK(text.find("audio endpoint '<name>': 2 ch, 48000 Hz\n") != std::string::npos);
     CHECK(text.find("Somebody") == std::string::npos && text.find("someone") == std::string::npos);
     CHECK(PartText(tidy_report, "testgame/testgame.toml") == "disc = \"<path>\\\\default.xex\"\n");
+  }
+
+  // What no private word matches (review 2026-12-27). Every name here is made up.
+  {
+    const auto same = [](const char* text, const char* clean) {
+      const std::string got = CleanReportText(text);
+      if (got != clean) std::printf("  got  %s\n  want %s\n", got.c_str(), clean);
+      CHECK(got == clean);
+      const std::string twice = CleanReportText(got);  // a second time changes nothing
+      if (twice != got) std::printf("  once  %s\n  twice %s\n", got.c_str(), twice.c_str());
+      CHECK(twice == got);
+    };
+    // The short form of a user's folder, in every setup's log.
+    same("Created temporary directory: C:\\Users\\TIMBEI~1\\AppData\\Local\\Temp\\is-1A.tmp", "Created temporary directory: <path>\\is-1A.tmp");
+    same("home C:\\Users\\TIMBEI~1", "home <path>\\<user>");
+    same("dir = \"C:\\\\Users\\\\timbe\"", "dir = \"<path>\\\\<user>\"");
+    same("wine Z:\\home\\lena\\x.iso, /var/home/lena/y.iso", "wine <path>\\x.iso, <path>/y.iso");
+    same("C:\\Users\\Public\\a.lnk and %USERPROFILE%\\Desktop\\b.txt", "<path>\\a.lnk and %USERPROFILE%\\Desktop\\b.txt");
+    // A word already in place of a name doesn't end the path.
+    same("from D:\\<user>\\Lena Beispiel\\Lena Knight.dump", "from <path>\\<figure>.dump");
+    same("on D:\\<computer>\\Lena\\x.iso", "on <path>\\x.iso");
+    // Network folders, the long form, more of Linux.
+    same("disc import: \\\\NAS-BEISPIEL\\tim\\x.iso", "disc import: <path>\\x.iso");
+    same("disc import: //NAS-BEISPIEL/tim/x.iso", "disc import: <path>/x.iso");
+    same("open '\\\\?\\D:\\Lena\\x.iso'", "open '<path>\\x.iso'");
+    same("/run/user/1000/gvfs/smb-share:server=nas,share=lena/x.iso", "<path>/x.iso");
+    same("C:/Lena (2)/data/x.iso", "<path>/x.iso");
+    same("\"D:\\\\Lena (2)\\\\x.iso\"", "\"<path>\\\\x.iso\"");
+    // Any figure file's name.
+    same("D:\\a\\Lena Knight.dmp", "<path>\\<figure>.dmp");
+    same("D:\\a\\Lena Knight.DUMP", "<path>\\<figure>.DUMP");
+    // Who the player is and where they work.
+    same("user_name = \"Lena\"\nvsync = true", "user_name = \"<own>\"\nvsync = true");
+    same("start --user_name=Lena B --vsync=true", "start --user_name=<own> --vsync=true");
+    same("%USERPROFILE%\\OneDrive - Beispiel GmbH\\Documents", "%USERPROFILE%\\OneDrive - <name>\\Documents");
+    // What is nobody's stays: the game's own disc, web addresses, comments, ratios.
+    same("path='D:\\character\\x.bld'", "path='D:\\character\\x.bld'");
+    same("ResolvePath(E:\\) failed - device not found", "ResolvePath(E:\\) failed - device not found");
+    same("VFS: 'D:\\a\\b.bik' -> [no device]", "VFS: 'D:\\a\\b.bik' -> [no device]");
+    same("see https://example.org/a/b // note, 16/9", "see https://example.org/a/b // note, 16/9");
+    same("vsync = true  # // off\n\\Device\\Harddisk0\\Partition1", "vsync = true  # // off\n\\Device\\Harddisk0\\Partition1");
   }
 
   // The summary: from the logs alone, the newest first.
