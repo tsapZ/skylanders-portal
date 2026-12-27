@@ -6,6 +6,19 @@
 
 namespace skylanders::portal {
 
+std::optional<FigureSaver::Stamp> FigureSaver::StampOf(const std::filesystem::path& file) {
+  std::error_code time_ec, size_ec;
+  const Stamp stamp{std::filesystem::last_write_time(file, time_ec), std::filesystem::file_size(file, size_ec)};
+  if (time_ec || size_ec) return std::nullopt;
+  return stamp;
+}
+
+bool FigureSaver::ChangedSince(const Kept& kept, const std::filesystem::path& file, const std::optional<FigureData>& held) {
+  if (!held) return false;
+  if (kept.before) return *held != *kept.before;
+  return kept.stamp && StampOf(file) != kept.stamp;
+}
+
 // `data` as a new copy among the file's backups; empty when that failed. mutex_ held.
 std::filesystem::path FigureSaver::NewCopy(const std::filesystem::path& file, const FigureData& data, Clock::time_point now,
                                            SaveError* failure) {
@@ -86,9 +99,9 @@ bool FigureSaver::Save(const std::filesystem::path& file, const FigureData& data
     kept_.erase(file);
     return true;
   }
-  const auto [it, first] = kept_.try_emplace(file, Kept{data, std::nullopt, now + kFirstWait, kFirstWait});
+  const auto [it, first] = kept_.try_emplace(file, Kept{data, std::nullopt, std::nullopt, now + kFirstWait, kFirstWait});
   it->second.data = data;
-  if (first) it->second.before = LoadFigureFile(file);
+  if (first && !(it->second.before = LoadFigureFile(file))) it->second.stamp = StampOf(file);
   return false;
 }
 
@@ -97,9 +110,7 @@ std::optional<FigureData> FigureSaver::Unsaved(const std::filesystem::path& file
   const auto it = kept_.find(file);
   if (it == kept_.end()) return std::nullopt;
   // Put back from a backup or edited since: the file is the newer one (TryAgain drops this one).
-  if (it->second.before) {
-    if (const auto held = LoadFigureFile(file); held && *held != *it->second.before) return std::nullopt;
-  }
+  if (ChangedSince(it->second, file, LoadFigureFile(file))) return std::nullopt;
   return it->second.data;
 }
 
@@ -120,7 +131,7 @@ std::vector<std::filesystem::path> FigureSaver::TryAgain(Clock::time_point now, 
       continue;
     }
     const std::optional<FigureData> held = LoadFigureFile(it->first);
-    if (held && kept.before && *held != *kept.before) {
+    if (ChangedSince(kept, it->first, held)) {
       if (backup_dir_ && *held != kept.data) {
         if (NewCopy(it->first, kept.data, now, nullptr).empty()) {
           ++it;

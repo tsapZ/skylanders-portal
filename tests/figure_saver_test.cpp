@@ -4,6 +4,14 @@
 #include <fstream>
 #include <vector>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 #include "portal/figure_saver.h"
 #include "test_util.h"
 
@@ -98,6 +106,28 @@ int main() {
       CHECK(LoadFigureFile(place.file) == Filled(9));
       CHECK(!saver.Busy());
     }
+  }
+#endif
+#ifdef _WIN32
+  // Held so that it couldn't even be read: put back from a backup since, that stays; not changed, it takes what was kept.
+  for (const bool restored : {false, true}) {
+    Place place;
+    FigureSaver saver;
+    const HANDLE held = CreateFileW(place.file.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    CHECK(held != INVALID_HANDLE_VALUE);
+    CHECK(!LoadFigureFile(place.file));
+    CHECK(!saver.Save(place.file, Filled(2), 1, nullptr, start));
+    CHECK(saver.Unsaved(place.file) == Filled(2));
+    CHECK(saver.TryAgain(start + 5s).empty());
+    CloseHandle(held);
+    if (restored) {
+      CHECK(SaveFigureFileAtomic(place.file, Filled(9)));
+      fs::last_write_time(place.file, fs::last_write_time(place.file) + 1s);  // the test is quicker than the system's clock
+    }
+    CHECK(saver.Unsaved(place.file).has_value() == !restored);
+    CHECK(saver.TryAgain(start + 60s).size() == (restored ? 0u : 1u));
+    CHECK(LoadFigureFile(place.file) == Filled(restored ? 9 : 2));
+    CHECK(!saver.Unsaved(place.file));
   }
 #endif
   // Deleted by the player: not made anew.

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -58,9 +59,11 @@ class FigureSaver {
   static constexpr std::chrono::minutes kSameOther{5};
 
  private:
+  using Stamp = std::pair<std::filesystem::file_time_type, std::uintmax_t>;
   struct Kept {
     FigureData data;
     std::optional<FigureData> before;  // what the file held when it refused, if it could be read
+    std::optional<Stamp> stamp;        // else its time and size then
     Clock::time_point next;
     std::chrono::seconds wait;
   };
@@ -68,6 +71,9 @@ class FigureSaver {
     std::filesystem::path copy;
     Clock::time_point last;
   };
+  static std::optional<Stamp> StampOf(const std::filesystem::path& file);
+  // Whether somebody else wrote the file since it refused `kept`; `held`: what is in it now.
+  static bool ChangedSince(const Kept& kept, const std::filesystem::path& file, const std::optional<FigureData>& held);
   bool Write(const std::filesystem::path& file, const FigureData& data, int tries, SaveError* failure, Clock::time_point now);
   std::filesystem::path NewCopy(const std::filesystem::path& file, const FigureData& data, Clock::time_point now,
                                 SaveError* failure);
