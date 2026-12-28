@@ -126,6 +126,16 @@ void NoteFigurePlace(std::string_view name, float x, float y, float z) {
   *place = {*point, now, toy};
 }
 
+FigureMatch MatchFigure(std::string_view name, uint32_t user) {
+  const std::vector<uint16_t> toys = ToysOfPlayer(user);
+  if (toys.empty() || name.empty()) return FigureMatch::kNo;
+  const auto known = portal::ToyOfObjectName(name);
+  if (!known) return name[0] >= '0' && name[0] <= '9' ? FigureMatch::kNo : FigureMatch::kPerhaps;
+  const bool on = std::any_of(toys.begin(), toys.end(),
+                              [&](uint16_t t) { return t == *known || portal::FolderToy(t) == *known; });
+  return on ? FigureMatch::kYes : FigureMatch::kNo;
+}
+
 void UsePlayerPlaces() {
   SetPlayerScreenPoint(&PlaceOf);
 }
