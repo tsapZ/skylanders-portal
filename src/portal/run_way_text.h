@@ -16,13 +16,14 @@
 #include <vector>
 
 #include "portal/run_logic.h"
+#include "portal/texts.h"
 
 namespace skylanders::run_way_text {
 
 struct Line {
   const char* english;
   const char* german;
-  constexpr const char* In(bool in_german) const { return in_german ? german : english; }
+  const char* In(bool in_german) const { return texts::Pick(in_german, english, german); }
 };
 
 // `line` with each "%s" replaced by the next of `values`.
@@ -50,7 +51,7 @@ const Line& ModeText(portal::run::Mode mode, const portal::run::ModeValues& valu
 
 struct RunNumbers {
   bool begun = false;
-  bool gems = false;         // a Nuzlocke run that has begun: its new Skylanders come by Soul Gems
+  bool goes = false;         // logic::RunGoes: its rules are fixed
   bool lost = false;         // everyone fell
   bool lost_here = false;    // with `lost`: in this game only
   bool first_taken = false;  // a Nuzlocke run: somebody has a first Skylander, so the elements aren't drawn again
@@ -62,11 +63,16 @@ struct RunNumbers {
 // `run` as `game` sees it (ViewOf); `game` empty: not known, as in the launcher. `values`: whether and when there is a shop.
 RunNumbers NumbersOf(const portal::run::RunState& run, std::string_view game, const portal::run::ModeValues& values);
 
+// What the page is for. kOpen: everything can be changed, the run (if there is one) begins with the first progress. kFixed: the
+// run goes, its rules are only to be looked at. kSetup: the rules of a new run before it starts; the old one is still there.
+enum class Stage { kOpen, kFixed, kSetup };
+
 // Everything a text on the page can depend on.
 struct PageState {
   portal::run::ModeValues values;  // what the page says now
   RunNumbers run;                  // of the page's mode
   std::string game;                // as the run's functions name it, "Spyro's Adventure"; empty in the launcher
+  Stage stage = Stage::kOpen;
 };
 
 // "5 levels finished"
@@ -86,6 +92,8 @@ enum class PageRow {
   kItemsLocked, kPacks,                            // Locked at first
   kFallHere, kSecondChance, kVersionsApart,        // When one falls
   kTeamSize, kNoHealing, kGatesOpen,               // Extra rules
+  kRules,                                          // all of them in one list, while a run goes (the games' page)
+  kStartRun,                                       // the new run begins
 };
 // What A does there: the next mode, open a group, turn a switch, the next of several values, open something else.
 enum class RowKind { kMode, kGroup, kSwitch, kSteps, kOpen };
@@ -101,8 +109,9 @@ struct Offers {
   bool stars = false;  // the game tells the stars of a level
   bool gates = false;  // the game can open its elemental gates for everyone
 };
-// The rows of the first page. A group that has only one row here is no group: that row stands in its place.
-std::vector<PageRow> FirstPage(const portal::run::ModeValues& values, const Offers& offers);
+// The rows of the first page. A group that has only one row here is no group: that row stands in its place. While a run goes
+// the page is short: the mode, the shop, the rules behind one row, the code and a new run. For a new run: its rules and Start.
+std::vector<PageRow> FirstPage(const portal::run::ModeValues& values, const Offers& offers, Stage stage = Stage::kOpen);
 // The rows of `group`; empty for a row that is none.
 std::vector<PageRow> GroupRows(PageRow group, const portal::run::ModeValues& values, const Offers& offers);
 
@@ -111,6 +120,8 @@ std::string RowLabel(PageRow row, const portal::run::ModeValues& values, bool ge
 std::string RowValue(PageRow row, const portal::run::ModeValues& values, bool german);
 // What the row does, for the place under the list. The mode's can have two lines.
 std::string RowInfo(PageRow row, const PageState& state, bool german);
+// The row's setting is a rule of the run that goes: A does nothing there.
+bool RowFixed(PageRow row, const PageState& state);
 // The switch does nothing with the others as they are.
 bool RowIdle(PageRow row, const PageState& state);
 // The rules of `values` in words, a line each, for a code from a friend.
@@ -122,6 +133,10 @@ inline constexpr Line kChange{"Change", "\xC3\x84ndern"};
 // Under the list of the games' page; the launcher's counts at once, but not in a game that runs.
 inline constexpr Line kCountsOnClose{"Counts when you close this page, for all players and all six games.",
                                      "Gilt, sobald du die Seite schlie\xC3\x9Ft, f\xC3\xBCr alle Spieler und alle sechs Spiele."};
+// In its place under the rules of a run that goes, and under those of a new run.
+inline constexpr Line kFixed{"Fixed until you start a new run.", "Steht fest, bis du einen neuen Durchlauf beginnst."};
+inline constexpr Line kCountsOnStart{"Counts once you choose Start, for all players and all six games.",
+                                     "Gilt, sobald du Start w\xC3\xA4hlst, f\xC3\xBCr alle Spieler und alle sechs Spiele."};
 inline constexpr Line kCountsInGame{"The running game takes this over when you open its portal menu.",
                                     "Das laufende Spiel \xC3\xBC" "bernimmt das, sobald du sein Portal-Men\xC3\xBC \xC3\xB6" "ffnest."};
 // The row of the options that opens the page: "Now on: Soul Gem run".
@@ -129,7 +144,6 @@ inline constexpr Line kNowOn{"Now on: %s", "An ist: %s"};
 
 inline constexpr Line kLevels{"Finished levels", "Geschaffte Level"};
 inline constexpr Line kGems{"Soul Gems", "Seelensteine"};
-inline constexpr Line kNextRun{"From your next run on; this one stays as it is", "Erst ab dem n\xC3\xA4" "chsten Durchlauf, dieser bleibt so"};
 
 // --- a new run ---
 

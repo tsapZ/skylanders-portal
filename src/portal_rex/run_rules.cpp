@@ -21,6 +21,7 @@
 #include "dev/where.h"
 #include "portal/figure_info.h"
 #include "portal/run_logic.h"
+#include "portal/texts.h"
 #include "portal_rex/no_healing.h"
 #include "portal_rex/run_files.h"
 #include "portal_rex/settings_file.h"
@@ -257,12 +258,16 @@ const logic::RunState& StateForNews() {
 
 bool g_untold = false;  // Untold
 
+logic::ModeValues NowValues();  // the settings of the game mode as they are
+
 // Writes `state` as the run file, through a temporary file (g_mutex held). Kept for the session
 // even when there's no folder or the write fails; that is tried again.
 void Write(const logic::RunState& state) {
-  g_file.state = state;
+  const logic::RunState before = std::exchange(g_file.state, state);
   g_file.state.nuzlocke = Nuzlocke();
   g_file.state.only = g_playable;
+  // The first progress: what the run goes by from here on (KeepToRules).
+  if (logic::KeepRulesFrom(g_file.state, before, NowValues())) REXLOG_INFO("Run: it goes now, its rules are fixed");
   g_file.read = true;
   g_file.readable = true;
   ++g_file.generation;
@@ -505,9 +510,8 @@ namespace {
 // The mode file as FollowMode saw it last. UI thread.
 std::filesystem::path g_mode_path;
 std::string g_mode_text;
-}  // namespace
 
-void FollowMode() {
+void TakeModeFile() {
   const std::filesystem::path path = ProfileFile("game_mode.txt");
   if (path.empty()) return;
   const std::string text = ReadAll(path).value_or(std::string());
@@ -522,7 +526,63 @@ void FollowMode() {
   g_file.checked = {};  // the other kind of run has another file
 }
 
+// The run that is on goes: its own rules count, whatever the settings say by now (an older Core of Light or game changed them, a
+// settings file by hand, or the mode was another one meanwhile, which takes a limit away). A run from before the rules were in its
+// file gets them noted as they are: it goes on as it was.
+void KeepToRules() {
+  if (!Active()) return;
+  const logic::ModeValues now = NowValues();
+  logic::ModeValues wanted;
+  {
+    std::lock_guard lock(g_mutex);
+    g_file.checked = {};
+    logic::RunState state = State();
+    if (!g_file.readable || !logic::RunGoes(state)) return;
+    if (logic::KeepRules(state, now)) Write(state);
+    wanted = logic::WithRules(now, state);
+  }
+  if (wanted == now) return;
+  const std::filesystem::path path = ProfileFile("game_mode.txt");
+  const std::optional<std::string> before = path.empty() ? std::nullopt : ReadAll(path);
+  std::string text = before.value_or(std::string());
+  for (const auto& [name, value] : wanted) {
+    const std::string was = rex::cvar::GetFlagByName(name);
+    if (was == value) continue;
+    REXLOG_INFO("Run: {} is {} again, not {}: a rule of the run that goes", name, value, was);
+    StoreSetting({}, name, value);
+    text = logic::SetModeLine(text, name, value);
+  }
+  // Without the file each game goes by its own settings, and the run's rules by the run's file.
+  if (before && text != *before && Replace(path, text)) {
+    g_mode_path = path;
+    g_mode_text = text;
+  }
+}
+}  // namespace
+
+void FollowMode() {
+  TakeModeFile();
+  KeepToRules();
+}
+
 namespace {
+
+// Before a gem, a finished level or a fall counts. With two games open the other one may have started a new run with other rules
+// (or Core of Light changed them) since this menu was open last: this game's old settings would count for it, and with its first
+// progress they became the new run's for good. UI thread.
+void RulesBeforeProgress() {
+  if (!Active()) return;
+  bool take = false;
+  if (const std::filesystem::path path = ProfileFile("game_mode.txt"); !path.empty()) {
+    const std::optional<std::string> text = ReadAll(path);
+    std::lock_guard lock(g_mutex);
+    g_file.checked = {};
+    const logic::RunState& state = State();
+    take = text && g_file.readable && logic::RulesCountNow(state, NowValues(), *text);
+  }
+  if (take) TakeModeFile();  // only what changed since the last look
+  KeepToRules();             // a run that goes: the rules in its file, which the other game may have fixed
+}
 
 std::mutex g_page_mutex;  // g_page: the menu's thread changes it, a game that closes may store it from another
 std::optional<logic::ModePage> g_page;
@@ -568,9 +628,14 @@ std::string TellChallenge(bool german) {
   return logic::ChallengeText(REXCVAR_GET(run_team_size), german);
 }
 
+namespace {
+logic::RunState RunOf(bool nuzlocke);
+}
+
 void OpenModePage() {
+  logic::RunState soul_gems = RunOf(false), nuzlocke = RunOf(true);
   std::lock_guard page_lock(g_page_mutex);
-  g_page.emplace(NowValues());
+  g_page.emplace(NowValues(), std::move(soul_gems), std::move(nuzlocke));
 }
 
 const logic::ModePage* Page() { return g_page ? &*g_page : nullptr; }
@@ -583,26 +648,34 @@ void EditModePage(const std::function<void(logic::ModePage&)>& edit) {
 PageStored CloseModePage() {
   std::lock_guard page_lock(g_page_mutex);
   if (!g_page) return PageStored::kUnchanged;
-  const logic::ModePage page = *std::exchange(g_page, std::nullopt);
+  logic::ModePage page = *std::exchange(g_page, std::nullopt);
+  page.CancelSetup();  // a new run that wasn't started
   const logic::ModeValues changes = page.Changes();
   if (changes.empty()) return PageStored::kUnchanged;
-  // Turned on: everybody starts healthy, whatever an earlier time with it left in the file.
-  if (page.TurnsOn("run_no_healing")) HealthStartOver();
+  // Turned on: everybody starts healthy, whatever an earlier time with it left in the file. Not when it only comes back with a
+  // run that waited, or a look at another mode would heal everybody.
+  if (page.TurnsOn("run_no_healing") && !page.fixed()) HealthStartOver();
   for (const auto& [name, value] : changes) {
     if (rex::cvar::GetFlagByName(name) != value) StoreSetting({}, name, value);
   }
   const bool kept = WriteModePage(page);
-  if (kept) FollowMode();  // the file as it is now, with what another program changed in it meanwhile
-  std::lock_guard lock(g_mutex);
-  g_file.checked = {};  // the other kind of run has another file
+  if (kept) TakeModeFile();  // as it is now, with what another program changed in it meanwhile
+  {
+    std::lock_guard lock(g_mutex);
+    g_file.checked = {};  // the other kind of run has another file
+  }
+  if (!page.started()) KeepToRules();  // else NewRun comes now, and the rules are the new run's
   return kept ? PageStored::kKept : PageStored::kNotKept;
 }
 
 void KeepModePage() {
   std::lock_guard page_lock(g_page_mutex);
-  if (!g_page || g_page->Changes().empty()) return;
-  if (g_page->TurnsOn("run_no_healing")) HealthStartOver();
-  if (WriteModePage(*g_page)) REXLOG_INFO("Run: the game mode chosen on the open page is stored");
+  if (!g_page) return;
+  logic::ModePage page = *g_page;
+  page.CancelSetup();
+  if (page.Changes().empty()) return;
+  if (page.TurnsOn("run_no_healing") && !page.fixed()) HealthStartOver();
+  if (WriteModePage(page)) REXLOG_INFO("Run: the game mode chosen on the open page is stored");
 }
 
 void KeepRun() {
@@ -637,21 +710,27 @@ logic::RunState WaitingRun(bool nuzlocke) {
   return seen.state;
 }
 
+// The run of that kind, whether its mode is on or not.
+logic::RunState RunOf(bool nuzlocke) {
+  if (!Active() || Nuzlocke() != nuzlocke) return WaitingRun(nuzlocke);
+  std::lock_guard lock(g_mutex);
+  return State();
+}
+
 }  // namespace
 
 run_way_text::PageState CurrentPageState() {
   run_way_text::PageState out;
   out.values = g_page ? g_page->values() : NowValues();
   out.game = ThisGame();
+  if (g_page && g_page->setup()) {
+    out.stage = run_way_text::Stage::kSetup;
+    return out;  // the new run has no numbers yet
+  }
   const logic::Mode mode = logic::ModeOf(out.values);
   if (mode != logic::Mode::kSoulGems && mode != logic::Mode::kNuzlocke) return out;
-  const bool nuzlocke = mode == logic::Mode::kNuzlocke;
-  if (Active() && Nuzlocke() == nuzlocke) {
-    std::lock_guard lock(g_mutex);
-    out.run = run_way_text::NumbersOf(State(), out.game, out.values);
-  } else {
-    out.run = run_way_text::NumbersOf(WaitingRun(nuzlocke), out.game, out.values);
-  }
+  out.run = run_way_text::NumbersOf(RunOf(mode == logic::Mode::kNuzlocke), out.game, out.values);
+  if (g_page ? g_page->fixed() : out.run.goes) out.stage = run_way_text::Stage::kFixed;
   return out;
 }
 
@@ -780,6 +859,7 @@ FellHow Fell(const portal::SkylanderInfo& figure, std::string_view place, uint32
   if (!Nuzlocke() || !InPlay() || logic::IsVersusLevel(dev::CurrentLevel())) return FellHow::kNot;
   const portal::SkylanderInfo& sky = RunFigure(figure);
   if (KeyOf(sky).empty()) return FellHow::kNot;
+  RulesBeforeProgress();
   const std::string_view name = portal::CharacterName(sky);
   const std::string game = ThisGame();
   std::string life;
@@ -875,7 +955,7 @@ bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& w
     }
     const std::string extra = ExtraName(std::string(logic::ExtraOf(sky)), german);
     why = german ? fmt::format("{} ist noch gesperrt: Schaff neue Level.", extra)
-                 : fmt::format("{} is still locked: finish new levels.", extra);
+                 : texts::Fill(texts::T("{} is still locked: finish new levels."), {extra});
     return true;
   }
   if (!CharacterLocked(sky)) return false;
@@ -895,7 +975,7 @@ bool LockedMessage(const portal::SkylanderInfo& sky, bool german, std::string& w
     }
     if (fell) {
       why = german ? fmt::format("{} ist in diesem Durchlauf gefallen.", name)
-                   : fmt::format("{} fell in this run.", name);
+                   : texts::Fill(texts::T("{} fell in this run."), {name});
     } else if (!begun) {
       why = run_way_text::kChooseFirst.In(german);
     } else {
@@ -937,7 +1017,7 @@ bool CrystalLockedMessage(const portal::SkylanderInfo& sky, const portal::Figure
   if (!c) return false;
   // A Sensei comes free by its Soul Gem or, without one in this game, with a first level finish.
   why = german ? fmt::format("Dieser Imaginator ist noch gesperrt: Schalte zuerst einen {}-Sensei frei.", c->name_de)
-               : fmt::format("This Imaginator is still locked: unlock a {} Sensei first.", c->name_en);
+               : texts::Fill(texts::T("This Imaginator is still locked: unlock a {} Sensei first."), {texts::T(c->name_en, c->name_de)});
   return true;
 }
 
@@ -952,7 +1032,7 @@ bool TeamRefuses(uint32_t user, const portal::SkylanderInfo& lead, bool german, 
   std::lock_guard lock(g_mutex);
   g_teams.Follow(dev::CurrentLevel(), dev::LevelVisits());
   if (!g_teams.Refuses(user, key, size_t(size))) return false;
-  why = logic::TeamFullText(size, german);
+  why = logic::TeamFullText(size, german, Active() && logic::RunGoes(State()));
   return true;
 }
 
@@ -1030,6 +1110,7 @@ std::string SoulGemFound(std::string_view skylander, bool from_save) {
                 level.empty() ? std::string("no level yet") : level);
     return {};
   }
+  RulesBeforeProgress();
   std::lock_guard lock(g_mutex);
   logic::RunState state = StateForNews();
   if (!g_file.readable) {
@@ -1118,6 +1199,7 @@ std::vector<std::string> LevelFinished(std::string_view level, uint32_t stars, u
   g_only_gems = g_untold = false;
   g_level_coins = 0;
   if (!Active()) return freed;
+  RulesBeforeProgress();
   const std::string game = ThisGame();
   std::lock_guard lock(g_mutex);
   logic::RunState state = StateForNews();
@@ -1295,10 +1377,7 @@ bool AnyLevelFinished() {
 
 uint32_t LuckFor(logic::Mode mode) {
   if (mode != logic::Mode::kSoulGems && mode != logic::Mode::kNuzlocke) return 0;
-  const bool nuzlocke = mode == logic::Mode::kNuzlocke;
-  if (!Active() || Nuzlocke() != nuzlocke) return WaitingRun(nuzlocke).luck;
-  std::lock_guard lock(g_mutex);
-  return State().luck;
+  return RunOf(mode == logic::Mode::kNuzlocke).luck;
 }
 
 void NewRun(uint32_t luck) {
@@ -1317,10 +1396,7 @@ void NewRun(uint32_t luck) {
 
 bool Begun(logic::Mode mode) {
   if (mode != logic::Mode::kSoulGems && mode != logic::Mode::kNuzlocke) return false;
-  const bool nuzlocke = mode == logic::Mode::kNuzlocke;
-  if (!Active() || Nuzlocke() != nuzlocke) return logic::RunBegun(WaitingRun(nuzlocke));
-  std::lock_guard lock(g_mutex);
-  return logic::RunBegun(State());
+  return logic::RunBegun(RunOf(mode == logic::Mode::kNuzlocke));
 }
 
 bool UnderWay() { return Begun(CurrentMode()); }

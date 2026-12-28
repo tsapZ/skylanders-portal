@@ -11,6 +11,7 @@
 
 #include "portal/figure_catalog.h"
 #include "portal/figure_info.h"
+#include "portal/texts.h"
 
 namespace skylanders::portal::run {
 namespace {
@@ -182,6 +183,7 @@ RunState ParseRunState(std::string_view text) {
     if (line.starts_with("starters=")) state.starters = std::min<uint32_t>(Number(line.substr(9)), 99);
     if (line.starts_with("redrawn=")) state.redrawn = std::min<uint32_t>(Number(line.substr(8)), 99);
     if (line.starts_with("way=")) state.gems = line.substr(4) == "gems";
+    if (line.starts_with("rules=")) state.rules = std::string(line.substr(6));
     start = end + 1;
   }
   return state;
@@ -210,6 +212,7 @@ std::string FormatRunState(const RunState& state) {
   if (state.starters) out += "starters=" + std::to_string(state.starters) + "\n";
   if (state.redrawn) out += "redrawn=" + std::to_string(state.redrawn) + "\n";
   if (state.gems) out += "way=gems\n";
+  if (!state.rules.empty()) out += "rules=" + state.rules + "\n";
   return out;
 }
 
@@ -765,8 +768,15 @@ bool RunBegun(const RunState& state) {
   return state.starters != 0 || !state.open.empty() || !state.fallen.empty() || !state.done.empty();
 }
 
+bool RunGoes(const RunState& state) {
+  // A Nuzlocke run's first Skylanders, one a player, come out of the packs; anybody else came by progress.
+  const size_t first = state.nuzlocke ? size_t(std::popcount(state.starters)) : 0;
+  return !state.done.empty() || !state.fallen.empty() || !state.away.empty() || !state.versions.empty() || state.chances > 0 ||
+         !state.gems_opened.empty() || SplitList(state.open).size() > first;
+}
+
 void ChooseWay(RunState& state, bool gems) {
-  if (state.nuzlocke && !RunBegun(state)) state.gems = gems;
+  if (state.nuzlocke && !RunGoes(state)) state.gems = gems;
 }
 
 bool FindGem(RunState& state, std::string_view game, std::string_view name) {
@@ -1090,6 +1100,57 @@ std::vector<bool> VersionsToList(const std::vector<bool>& owned, const std::vect
   return list;
 }
 
+bool IsRunRule(std::string_view name, bool nuzlocke) {
+  if (name == "run_soul_gems" || name == "run_nuzlocke" || name == "run_seller") return false;
+  // What the other kind of run alone goes by: this one leaves it as the player has it.
+  for (const std::string_view other : {"run_nuzlocke_gems", "run_redraw", "run_fall_here", "run_second_chance", "run_versions_apart"}) {
+    if (name == other) return nuzlocke;
+  }
+  for (const std::string_view other : {"run_gem_random", "run_shop_missed"}) {
+    if (name == other) return !nuzlocke;
+  }
+  return std::find(std::begin(kModeSettings), std::end(kModeSettings), name) != std::end(kModeSettings);
+}
+
+ModeValues WithRules(ModeValues values, const RunState& run) {
+  if (!RunGoes(run)) return values;
+  for (const std::string& rule : SplitList(run.rules)) {
+    const size_t equals = rule.find('=');
+    if (equals == std::string::npos || equals + 1 == rule.size()) continue;
+    const std::string_view name = std::string_view(rule).substr(0, equals);
+    if (IsRunRule(name, run.nuzlocke)) SetValue(values, name, std::string_view(rule).substr(equals + 1));
+  }
+  if (run.nuzlocke) SetValue(values, "run_nuzlocke_gems", run.gems ? "true" : "false");
+  return values;
+}
+
+bool KeepRules(RunState& state, const ModeValues& values) {
+  if (!RunGoes(state)) return false;
+  const std::vector<std::string> known = SplitList(state.rules);
+  const std::string before = state.rules;
+  for (const auto& [name, value] : values) {
+    if (value.empty() || !IsRunRule(name, state.nuzlocke)) continue;
+    const std::string start = name + "=";
+    if (std::any_of(known.begin(), known.end(), [&](const std::string& rule) { return rule.starts_with(start); })) continue;
+    const std::string now = name == "run_nuzlocke_gems" ? (state.gems ? "true" : "false") : value;
+    state.rules += (state.rules.empty() ? "" : ";") + start + now;
+  }
+  return state.rules != before;
+}
+
+bool KeepRulesFrom(RunState& state, const RunState& before, const ModeValues& values) {
+  if (state.nuzlocke && RunGoes(state) && !RunGoes(before)) state.gems = ValueOf(values, "run_nuzlocke_gems") == "true";
+  return KeepRules(state, values);
+}
+
+bool RulesCountNow(const RunState& state, const ModeValues& now, std::string_view text) {
+  const ModeValues file = ParseModeFile(text);
+  if (file.empty() || RunGoes(state)) return false;
+  ModeValues then = now;
+  for (const auto& [name, value] : file) SetValue(then, name, value);
+  return ModeOf(then) == ModeOf(now);
+}
+
 Mode ModeOf(const ModeValues& values) {
   if (ValueOf(values, "run_nuzlocke") == "true") return Mode::kNuzlocke;
   if (ValueOf(values, "run_soul_gems") == "true") return Mode::kSoulGems;
@@ -1137,15 +1198,15 @@ ModeValues SetNoHealing(ModeValues values, bool on) {
 namespace {
 
 std::string WhereToChange(bool german) {
-  return german ? " \xC3\x84ndern: Optionen > Spielmodus." : " Change it: Options > Game mode.";
+  return german ? " \xC3\x84ndern: Optionen > Spielmodus." : texts::T(" Change it: Options > Game mode.");
 }
 
 }  // namespace
 
-std::string TeamFullText(int size, bool german) {
-  const std::string most = std::to_string(size);
-  if (german) return "H\xC3\xB6" "chstens " + most + (size == 1 ? "" : " verschiedene") + " Skylander pro Level." + WhereToChange(true);
-  return "At most " + most + (size == 1 ? " Skylander" : " different Skylanders") + " per level." + WhereToChange(false);
+std::string TeamFullText(int size, bool german, bool fixed) {
+  const std::string most = std::to_string(size), where = fixed ? std::string() : WhereToChange(german);
+  if (german) return "H\xC3\xB6" "chstens " + most + (size == 1 ? "" : " verschiedene") + " Skylander pro Level." + where;
+  return texts::Fill(texts::T(size == 1 ? "At most %s Skylander per level." : "At most %s different Skylanders per level."), {most}) + where;
 }
 
 bool ChallengeUntold(const ModeValues& values, std::string_view text) {
@@ -1157,22 +1218,73 @@ bool ChallengeUntold(const ModeValues& values, std::string_view text) {
 std::string ChallengeText(int size, bool german) {
   const std::string most = std::to_string(size);
   if (german) return "Herausforderung ist an: h\xC3\xB6" "chstens " + most + " Skylander pro Level." + WhereToChange(true);
-  return "Challenge is on: at most " + most + (size == 1 ? " Skylander" : " Skylanders") + " per level." + WhereToChange(false);
+  return texts::Fill(texts::T(size == 1 ? "Challenge is on: at most %s Skylander per level." : "Challenge is on: at most %s Skylanders per level."),
+                     {most}) +
+         WhereToChange(false);
+}
+
+ModePage::ModePage(ModeValues opened, RunState soul_gems, RunState nuzlocke)
+    : soul_gems_(std::move(soul_gems)), nuzlocke_(std::move(nuzlocke)), opened_(std::move(opened)) {
+  soul_gems_.nuzlocke = false;
+  nuzlocke_.nuzlocke = true;
+  now_ = Kept(opened_);
+}
+
+ModeValues ModePage::Kept(ModeValues values) const {
+  const Mode mode = ModeOf(values);
+  if (mode == Mode::kSoulGems) return WithRules(std::move(values), soul_gems_);
+  if (mode == Mode::kNuzlocke) return WithRules(std::move(values), nuzlocke_);
+  return values;
+}
+
+bool ModePage::fixed() const {
+  if (setup_ || started_) return false;
+  return (mode() == Mode::kSoulGems && RunGoes(soul_gems_)) || (mode() == Mode::kNuzlocke && RunGoes(nuzlocke_));
+}
+
+bool ModePage::Held(std::string_view name) const { return fixed() && IsRunRule(name, mode() == Mode::kNuzlocke); }
+
+void ModePage::Setup() {
+  if (!setup_) before_ = now_;
+  setup_ = true;
+}
+
+void ModePage::Setup(const ModeValues& code) {
+  Setup();
+  for (const auto& [name, value] : code) SetValue(now_, name, value);
+}
+
+void ModePage::CancelSetup() {
+  if (setup_) now_ = before_;
+  setup_ = false;
+}
+
+void ModePage::Start() {
+  if (!setup_) return;
+  setup_ = false;
+  started_ = true;
 }
 
 bool ModePage::On(std::string_view name) const { return ValueOf(now_, name) == "true"; }
 
 int ModePage::Number(std::string_view name) const { return int(run::Number(ValueOf(now_, name))); }
 
-void ModePage::Set(std::string_view name, std::string_view value) { SetValue(now_, name, value); }
+void ModePage::Set(std::string_view name, std::string_view value) {
+  if (!Held(name)) SetValue(now_, name, value);
+}
+
+void ModePage::SwitchNoHealing() {
+  if (!Held("run_no_healing")) now_ = SetNoHealing(now_, !On("run_no_healing"));
+}
 
 void ModePage::Take(const ModeValues& values) {
-  for (const auto& [name, value] : values) Set(name, value);
+  CancelSetup();
+  for (const auto& [name, value] : values) SetValue(now_, name, value);
 }
 
 void ModePage::StepMode(bool nuzlocke) {
   const Mode to = NextMode(mode(), nuzlocke);
-  now_ = to == ModeOf(opened_) ? opened_ : ChangeMode(opened_, to);
+  now_ = Kept(to == ModeOf(opened_) ? opened_ : ChangeMode(opened_, to));
 }
 
 ModeValues ModePage::Changes() const {
@@ -1328,6 +1440,7 @@ struct ElementExtras {
   Element element;
   std::string_view trap, crystal, german;
 };
+// texts: 1, 2
 constexpr ElementExtras kElementExtras[] = {
     {Element::kMagic, "Magic Trap", "Magic Creation Crystal", "Magie"},
     {Element::kWater, "Water Trap", "Water Creation Crystal", "Wasser"},
@@ -1448,7 +1561,7 @@ std::string ExtraName(std::string_view extra, bool german) {
     if (extra == e.trap) return std::string(e.german) + "-Falle";
     if (extra == e.crystal) return std::string(e.german) + "kreationskristall";
   }
-  return std::string(extra);
+  return german ? std::string(extra) : texts::T(std::string(extra));
 }
 
 std::vector<std::string> ExtrasTold(const std::vector<std::string>& extras,
@@ -1459,7 +1572,7 @@ std::vector<std::string> ExtrasTold(const std::vector<std::string>& extras,
   }
   const auto tell = [&](const std::vector<std::string>& some, size_t by_name, const char* en, const char* de) {
     if (some.size() > by_name) {
-      told.push_back(std::to_string(some.size()) + " " + (german ? de : en));
+      told.push_back(std::to_string(some.size()) + " " + texts::Pick(german, en, de));
       return;
     }
     for (const std::string& extra : some) told.push_back(name(extra));

@@ -35,6 +35,7 @@
 #include "portal/data_folder.h"
 #include "portal/photo_file.h"
 #include "portal/photo_gate.h"
+#include "portal/texts.h"
 #include "portal_rex/discord_presence.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/network_pad.h"
@@ -63,7 +64,7 @@ namespace {
 using namespace menu_draw;
 using Clock = std::chrono::steady_clock;
 
-const char* Tr(const char* en, const char* de) { return GermanText() ? de : en; }
+const char* Tr(const char* en, const char* de) { return texts::Pick(GermanText(), en, de); }
 
 constexpr float kDeadzone = 0.18f;
 constexpr float kMouseRadians = 0.0022f;  // a pixel of the mouse
@@ -121,6 +122,7 @@ const char* NotHereText() { return Tr("The photo mode doesn't work here", "Der F
 struct Outcome {
   const char *en, *de;
 };
+// texts: Outcome
 constexpr Outcome kFailed{"The picture couldn't be saved", "Das Bild konnte nicht gespeichert werden"};
 constexpr Outcome kSaved{"Picture saved", "Bild gespeichert"};
 constexpr Outcome kSavedAside{"Picture saved in the game's data folder", "Bild im Datenordner des Spiels gespeichert"};

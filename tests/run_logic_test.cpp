@@ -23,6 +23,8 @@ Random Counting() {
   return [next] { return (*next)++; };
 }
 
+bool Has(std::string_view text, std::string_view part) { return text.find(part) != std::string_view::npos; }
+
 size_t Locked(std::string_view game, std::string_view open) {
   size_t left = 0;
   for (const std::string& name : RewardCandidates(game)) left += ListHas(open, name) ? 0 : 1;
@@ -257,7 +259,7 @@ void TestWaySetting() {
   CHECK(!FindGem(before, "Giants", "Jet-Vac"));
   CHECK(!ParseRunState("way=levels\n").gems && !ParseRunState("way=\n").gems);
 
-  // Not begun yet, packs dealt or not: the setting counts. Begun: no more.
+  // Before the run goes, packs dealt, opened or not: the setting counts. From its first progress on no more.
   RunState s;
   s.nuzlocke = true;
   CHECK(!RunBegun(s));
@@ -266,9 +268,13 @@ void TestWaySetting() {
   ChooseWay(s, false);
   CHECK(!s.gems && !RunBegun(s));
   ChooseWay(s, true);
-  CHECK(!OpenPack(s, 0, 0).empty() && RunBegun(s));
+  CHECK(!OpenPack(s, 0, 0).empty() && RunBegun(s) && !RunGoes(s));
   ChooseWay(s, false);
-  CHECK(s.gems);
+  CHECK(!s.gems);
+  ChooseWay(s, true);
+  FinishLevel(s, "Giants", "Level_201", {}, {}, Counting());
+  ChooseWay(s, false);
+  CHECK(RunGoes(s) && s.gems);
   RunState back = ParseRunState(FormatRunState(s));
   back.nuzlocke = true;
   CHECK(back.gems && FormatRunState(back).ends_with("way=gems\n") && IsWholeRunText(FormatRunState(back)));
@@ -1304,7 +1310,253 @@ void TestSavedStars() {
   CHECK((got.back == std::vector<std::string>{"Zook", "Eruptor"}) && nuz.fallen.empty() && !got.more);
 }
 
+// When a run goes: with its first progress, not with a look at its packs or gems.
+void TestRunGoes() {
+  for (const bool nuzlocke : {false, true}) {
+    RunState s;
+    s.nuzlocke = nuzlocke;
+    CHECK(!RunGoes(s));
+    s.luck = 7;
+    SeedGems(s, "Giants", Counting());  // the menu looked who is in which gem
+    s.extras = "Fire Creation Crystal";  // the first crystal stood on the portal
+    CHECK(!RunGoes(s));
+    FinishLevel(s, "Giants", "Level_201", {}, {}, Counting());
+    CHECK(RunGoes(s) && RunGoes(ParseRunState(FormatRunState(s))));
+  }
+  // A Soul Gem, also one with nobody in it.
+  RunState gem;
+  CHECK(FindGem(gem, "Giants", "Hot Dog") && RunGoes(gem));
+  RunState empty;
+  empty.gems_opened = "Giants/Hot Dog";
+  CHECK(RunGoes(empty));
+  // A Nuzlocke run: every player's pack is no progress, a gem after it is, and so is a fall, in one game too, or a chance used.
+  RunState s;
+  s.nuzlocke = true;
+  for (uint32_t player = 0; player < 4; ++player) {
+    CHECK(DealPacks(s, "Giants", player, Counting()) && !RunGoes(s));
+    CHECK(!OpenPack(s, player, 0).empty() && !RunGoes(s));
+  }
+  const std::string first = SplitList(s.open).front();
+  RunState chance = s, here = s, version = s, found = s;
+  CHECK(TakeSecondChance(chance, first) && RunGoes(chance));
+  CHECK(Fall(here, first, {}, 0, "Giants") && RunGoes(here));
+  const RunState file = WholeOf(here, "Giants");
+  CHECK(RunGoes(file) && RunGoes(ViewOf(file, "Giants")) && RunGoes(ViewOf(file, "Swap Force")));
+  version.versions = "Giants/Legendary Spyro";
+  CHECK(RunGoes(version));
+  found.gems = true;
+  for (const std::string& name : GemSkylanders("Giants")) {
+    if (FindGem(found, "Giants", name)) break;
+  }
+  CHECK(RunGoes(found));
+}
+
+// Every setting of the page as a new profile has it, for a mode.
+ModeValues AllSettings(bool soul_gems, bool nuzlocke) {
+  ModeValues values;
+  for (const std::string_view name : kModeSettings) {
+    const bool on = (name == "run_soul_gems" && soul_gems) || (name == "run_nuzlocke" && nuzlocke) || name == "run_level_random" ||
+                    name == "run_shop_missed" || name == "run_star_shards";
+    values.emplace_back(name, name == "run_team_size" || name == "run_packs"     ? "0"
+                              : name == "run_shop_every" || name == "run_redraw" ? "1"
+                              : on                                               ? "true"
+                                                                                 : "false");
+  }
+  return values;
+}
+
+std::string ValueIn(const ModeValues& values, std::string_view name) {
+  for (const auto& [key, value] : values) {
+    if (key == name) return value;
+  }
+  return {};
+}
+
+// A run that goes keeps the rules it began with, in its file.
+void TestKeepRules() {
+  const auto set = [](ModeValues& values, std::string_view name, std::string_view value) {
+    for (auto& [key, now] : values) {
+      if (key == name) now = value;
+    }
+  };
+  ModeValues values = AllSettings(true, false);
+  set(values, "run_shop", "true");
+  set(values, "run_team_size", "3");
+  RunState s;
+  CHECK(!KeepRules(s, values) && s.rules.empty() && WithRules(values, s) == values);  // not yet
+  s.done = "Giants/Level_201";
+  s.rules = "run_shop=false";
+  CHECK(!RunGoes(RunState{}) && ValueIn(WithRules(values, s), "run_shop") == "false");
+  s.rules.clear();
+  CHECK(KeepRules(s, values) && !KeepRules(s, values));
+  // Changed since, by whatever: back as they were. The mode is no rule, nor is the seller.
+  ModeValues other = AllSettings(true, false);
+  set(other, "run_level_pick", "true");
+  set(other, "run_seller", "true");
+  CHECK(!KeepRules(s, other));
+  const ModeValues back = WithRules(other, s);
+  CHECK(ValueIn(back, "run_shop") == "true" && ValueIn(back, "run_team_size") == "3" && ValueIn(back, "run_level_pick") == "false");
+  CHECK(ValueIn(back, "run_seller") == "true" && ModeOf(back) == Mode::kSoulGems);
+  CHECK(!Has(s.rules, "run_soul_gems") && !Has(s.rules, "run_seller") && !Has(s.rules, "run_fall_here"));  // that is Nuzlocke's own
+  // In the file, whole, and read back.
+  const std::string text = FormatRunState(s);
+  CHECK(IsWholeRunText(text) && Has(text, "\nrules=run_") && ParseRunState(text).rules == s.rules);
+  // A version from before: it doesn't know the line, reads the rest as ever and leaves it out; then the rules are noted again.
+  const std::string old = "open=\ndone=Giants/Level_201\n";
+  CHECK(text.starts_with(old));
+  RunState from_before = ParseRunState(old);
+  CHECK(RunGoes(from_before) && WithRules(other, from_before) == other);  // the rules it has are the ones the settings say
+  CHECK(FormatRunState(from_before) == old);
+  CHECK(KeepRules(from_before, other) && ValueIn(WithRules(values, from_before), "run_level_pick") == "true");
+  // A setting of a later version: noted when it comes, and one this version doesn't know stays in the file.
+  RunState later = s;
+  later.rules = "run_shop=true;run_new_thing=4";
+  CHECK(KeepRules(later, other) && later.rules.starts_with("run_shop=true;run_new_thing=4;run_"));
+  CHECK(ValueIn(WithRules(other, later), "run_shop") == "true" && ValueIn(WithRules(other, later), "run_new_thing").empty());
+
+  // A Nuzlocke run goes by the way it began with, whatever its setting was turned to for the next one until 2026-12-27.
+  RunState nuz;
+  nuz.nuzlocke = nuz.gems = true;
+  nuz.starters = 1;
+  nuz.open = "Bash";
+  nuz.done = "Giants/Level_201";
+  const ModeValues by_levels = AllSettings(false, true);
+  CHECK(ValueIn(WithRules(by_levels, nuz), "run_nuzlocke_gems") == "true");
+  CHECK(KeepRules(nuz, by_levels) && Has(nuz.rules, "run_nuzlocke_gems=true") && !Has(nuz.rules, "run_gem_random"));
+  for (const std::string_view name : kModeSettings) {
+    const bool mode = name == "run_soul_gems" || name == "run_nuzlocke" || name == "run_seller";
+    CHECK((IsRunRule(name, false) || IsRunRule(name, true)) != mode);
+  }
+  CHECK(!IsRunRule("", true) && !IsRunRule("run_new_thing", false));
+}
+
+// The first progress fixes the rules that were chosen last (review 2026-12-27).
+void TestFirstProgress() {
+  ModeValues by_gems = AllSettings(false, true);
+  for (auto& [name, value] : by_gems) {
+    if (name == "run_nuzlocke_gems") value = "true";
+  }
+  // The first Skylander came while the run went by levels, then the page was turned to Soul Gems, then he falls.
+  RunState taken;
+  taken.nuzlocke = true;
+  taken.starters = 1;
+  taken.open = "Bash";
+  for (const bool saved : {false, true}) {
+    RunState now = taken;
+    CHECK(saved ? TakeSecondChance(now, "Bash") : Fall(now, "Bash"));
+    CHECK(KeepRulesFrom(now, taken, by_gems) && now.gems && Has(now.rules, "run_nuzlocke_gems=true"));
+    // From here on it stays, whatever the setting says.
+    RunState later = now;
+    later.done = "Giants/Level_201";
+    CHECK(!KeepRulesFrom(later, now, AllSettings(false, true)) && later.gems);
+  }
+  // No progress yet: nothing is fixed. One that went before there were rules in the file keeps its way.
+  RunState still = taken;
+  CHECK(!KeepRulesFrom(still, taken, by_gems) && !still.gems && still.rules.empty());
+  RunState old = taken;
+  old.done = "Giants/Level_201";
+  const RunState was = old;
+  CHECK(KeepRulesFrom(old, was, by_gems) && !old.gems && Has(old.rules, "run_nuzlocke_gems=false"));
+
+  // Another game started this run anew with a limit: that counts here before the first progress.
+  const ModeValues mine = AllSettings(true, false);
+  const std::string file = "run_soul_gems=true\nrun_nuzlocke=false\nrun_team_size=2\n";
+  CHECK(RulesCountNow(RunState{}, mine, file));
+  CHECK(!RulesCountNow(RunState{}, mine, "") && !RulesCountNow(RunState{}, mine, "challenge_told=true\n"));
+  CHECK(!RulesCountNow(RunState{}, mine, "run_soul_gems=false\nrun_team_size=2\n"));  // another mode: when the menu opens
+  CHECK(!RulesCountNow(RunState{}, mine, "run_soul_gems=true\nrun_nuzlocke=true\n"));
+  RunState goes;
+  goes.done = "Giants/Level_201";
+  CHECK(!RulesCountNow(goes, mine, file));
+}
+
+// The page while a run goes, for Normal and back, and for a new run.
+void TestFixedPage() {
+  using enum Mode;
+  ModeValues opened = AllSettings(true, false);
+  for (auto& [name, value] : opened) {
+    if (name == "run_shop" || name == "run_no_healing") value = "true";
+    if (name == "run_team_size") value = "3";
+  }
+  RunState gems;
+  {
+    ModePage page(opened, gems, {});  // no progress yet: everything can be changed
+    page.Switch("run_shop");
+    CHECK(!page.fixed() && !page.On("run_shop"));
+  }
+  gems.done = "Giants/Level_201";
+  CHECK(KeepRules(gems, opened));
+  ModePage page(opened, gems, {});
+  CHECK(page.fixed() && page.Changes().empty());
+  page.Switch("run_shop");
+  page.StepTeamSize();
+  page.StepShopEvery();
+  page.StepPacks();
+  page.SwitchNoHealing();
+  CHECK(page.Changes().empty());
+  page.Switch("run_seller");  // no rule
+  CHECK(page.Changes() == ModeValues({{"run_seller", "true"}}));
+  page.Switch("run_seller");
+
+  // Another mode is always possible. The other run doesn't go: its rules are free. Once round changes nothing.
+  page.StepMode(true);
+  CHECK(page.mode() == kNuzlocke && !page.fixed());
+  page.Switch("run_second_chance");
+  CHECK(page.On("run_second_chance"));
+  page.StepMode(true);
+  CHECK(page.mode() == kNormal && !page.fixed() && page.Number("run_team_size") == 0);
+  // Normal is stored, and later the run's mode again: its limit and "No healing" are back, and nobody is healed by that.
+  const ModeValues normal = page.values();
+  ModePage again(normal, gems, {});
+  again.StepMode(true);
+  CHECK(again.mode() == kChallenge && !again.fixed());
+  again.StepMode(true);
+  CHECK(again.mode() == kSoulGems && again.fixed() && again.values() == opened);
+  CHECK(again.Number("run_team_size") == 3 && again.TurnsOn("run_no_healing"));
+  again.StepMode(false);
+  CHECK(again.values() == normal && again.Changes().empty());
+  // Opened with settings somebody changed meanwhile: the run's rules are what the page says and stores.
+  ModeValues changed = opened;
+  for (auto& [name, value] : changed) {
+    if (name == "run_shop") value = "false";
+  }
+  CHECK(ModePage(changed, gems, {}).Changes() == ModeValues({{"run_shop", "true"}}));
+
+  // A new run: its rules start as they are, can be changed, and count with Start only.
+  ModePage fresh(opened, gems, {});
+  fresh.Setup();
+  CHECK(fresh.setup() && !fresh.fixed() && fresh.values() == opened);
+  fresh.Switch("run_shop");
+  fresh.StepTeamSize();
+  CHECK(!fresh.On("run_shop") && fresh.Number("run_team_size") == 4);
+  fresh.CancelSetup();
+  CHECK(!fresh.setup() && fresh.fixed() && fresh.values() == opened && fresh.Changes().empty());
+  fresh.Setup();
+  fresh.Switch("run_shop");
+  fresh.Start();
+  CHECK(fresh.started() && !fresh.setup() && !fresh.fixed() && fresh.Changes() == ModeValues({{"run_shop", "false"}}));
+  // A code fills them in, of the other run too, also twice; leaving goes back to the page before.
+  ModePage code(opened, gems, {});
+  code.Setup({{"run_soul_gems", "false"}, {"run_nuzlocke", "true"}, {"run_shop", "false"}});
+  code.Setup({{"run_team_size", "5"}});
+  CHECK(code.setup() && code.mode() == kNuzlocke && code.Number("run_team_size") == 5);
+  code.CancelSetup();
+  CHECK(code.values() == opened);
+  // One for a Challenge: the run waits.
+  code.Take(AllSettings(false, false));
+  code.Take({{"run_team_size", "2"}});
+  CHECK(code.mode() == kChallenge && !code.fixed() && code.Number("run_team_size") == 2);
+  code.Start();  // nothing was prepared
+  CHECK(!code.started());
+
+  CHECK(TeamFullText(3, false, true) == "At most 3 different Skylanders per level.");
+}
+
 int main() {
+  TestRunGoes();
+  TestKeepRules();
+  TestFirstProgress();
+  TestFixedPage();
   TestVersionsToList();
   TestSavedStars();
   TestStars();

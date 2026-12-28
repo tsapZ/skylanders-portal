@@ -108,7 +108,7 @@ fs::path DataFolderPointer() {
   return appdata / "Skylanders" / "data-folder.txt";
 }
 
-fs::path PortableFolder() {
+fs::path ProgramFolder() {
   fs::path exe_path;
 #ifdef _WIN32
   std::wstring exe(MAX_PATH, L'\0');
@@ -127,8 +127,11 @@ fs::path PortableFolder() {
   exe_path = fs::read_symlink("/proc/self/exe", symlink_ec);
   if (symlink_ec) return {};
 #endif
-  if (exe_path.empty()) return {};
-  fs::path dir = exe_path.parent_path();
+  return exe_path.parent_path();
+}
+
+fs::path PortableFolder() {
+  fs::path dir = ProgramFolder();
   std::error_code ec;
   for (int up = 0; up <= 3 && !dir.empty(); ++up) {
     if (fs::is_regular_file(dir / kPortableMarker, ec)) return dir;

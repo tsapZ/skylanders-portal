@@ -29,6 +29,13 @@ void TestParsing() {
   CHECK(skylanders::LanguageFromLocale(skylanders::ParsePosixLocale("da_DK.UTF-8")) == "danish");
   CHECK(skylanders::LanguageFromLocale(skylanders::ParsePosixLocale("fi_FI.UTF-8")) == "finnish");
   CHECK(skylanders::LanguageFromLocale(skylanders::ParsePosixLocale("ja_JP.UTF-8")) == "english");
+
+  // For our own texts: Polish too, and nothing for a language not in the list.
+  CHECK(skylanders::TextLanguageFromLocale(skylanders::ParsePosixLocale("pl_PL.UTF-8")) == "polish");
+  CHECK(skylanders::TextLanguageFromLocale(skylanders::ParsePosixLocale("pt_BR.UTF-8")) == "portuguese");
+  CHECK(skylanders::TextLanguageFromLocale(skylanders::ParsePosixLocale("en_GB.UTF-8")) == "english");
+  CHECK(skylanders::TextLanguageFromLocale(skylanders::ParsePosixLocale("ja_JP.UTF-8")).empty());
+  CHECK(skylanders::TextLanguageFromLocale(skylanders::ParsePosixLocale("C")).empty());
 }
 
 }  // namespace

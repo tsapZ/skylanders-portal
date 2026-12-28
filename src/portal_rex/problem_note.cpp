@@ -41,6 +41,7 @@
 #include "dev/where.h"
 #include "portal/jpeg_file.h"
 #include "portal/report_zip.h"
+#include "portal/texts.h"
 #include "portal/whole_file.h"
 #include "portal_rex/last_seconds.h"
 #include "portal_rex/menu_draw.h"
@@ -59,7 +60,7 @@ namespace {
 using namespace menu_draw;
 using Clock = std::chrono::steady_clock;
 
-const char* Tr(const char* en, const char* de) { return GermanText() ? de : en; }
+const char* Tr(const char* en, const char* de) { return texts::Pick(GermanText(), en, de); }
 
 rex::ui::ImGuiDrawer* g_drawer = nullptr;
 rex::ui::WindowedAppContext* g_app_context = nullptr;
@@ -94,6 +95,7 @@ struct Kind {
   const char* en;
   const char* de;
 };
+// texts: 0 with 1
 constexpr Kind kKinds[] = {
     {"Picture or graphics", "Grafikfehler"},
     {"Sound", "Ton"},
@@ -104,6 +106,7 @@ constexpr Kind kKinds[] = {
     {"Something else", "Etwas anderes"},
 };
 // The two questions after the kind, one press each; the first answer is the one for "I don't know".
+// texts: 0 with 1
 constexpr Kind kSince[] = {
     {"Not sure", "Wei\xC3\x9F nicht"},
     {"Just now", "Gerade eben"},
@@ -111,6 +114,7 @@ constexpr Kind kSince[] = {
     {"Since an update", "Seit einem Update"},
     {"Always", "Schon immer"},
 };
+// texts: 0 with 1
 constexpr Kind kAgain[] = {
     {"Not tried", "Nicht probiert"},
     {"Yes, it comes back every time", "Ja, es kommt jedes Mal wieder"},
