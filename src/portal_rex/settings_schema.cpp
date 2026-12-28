@@ -141,6 +141,8 @@ namespace {
 // Set by LoadChosenGpuPlugin when the native renderer was chosen but couldn't be loaded (the Xenos one runs in its
 // place, on Direct3D 12 where there is one): from then on the games set the Xenos defaults as usual.
 std::atomic<bool> g_native_fell_back{false};
+// The same for gpu_backend = "vulkan" on Windows: this start runs on Direct3D 12 (the SDK's gpu_start_guard).
+std::atomic<bool> g_vulkan_left_out{false};
 
 // Asks portal/renderer_choice.h with the settings as they are now.
 template <typename Question>
@@ -154,6 +156,7 @@ auto Ask(Question question) {
   choice.automatic_native = REXCVAR_GET(automatic_renderer) == "native";
   const std::string card = rex::cvar::GetFlagByName("d3d12_adapter");
   choice.card_chosen = !card.empty() && card != "-1";
+  choice.vulkan_left_out = g_vulkan_left_out.load(std::memory_order_relaxed);
   return question(choice);
 }
 
@@ -163,6 +166,7 @@ struct RendererNames {
   std::string native[2] = {"New Vulkan", "Neues Vulkan"};
 #if defined(_WIN32)
   std::string standard[2] = {"DirectX 12", "DirectX 12"};
+  std::string vulkan[2] = {"Vulkan", "Vulkan"};  // the standard renderer's other one
 #else
   std::string standard[2] = {"Vulkan", "Vulkan"};
 #endif
@@ -178,7 +182,11 @@ std::string LeftOutText(int language) {
   const portal::LeftOut why = fallback->failure == GpuFailure::kNoVulkan   ? portal::LeftOut::kNoVulkan
                               : fallback->failure == GpuFailure::kNoDevice ? portal::LeftOut::kUnable
                                                                            : portal::LeftOut::kFailed;
-  return portal::LeftOutNote(why, fallback->by_hand, language == 1, g_names.native[language], g_names.standard[language],
+  const std::string* left_out = g_names.native;
+#if defined(_WIN32)
+  if (fallback->renderer == rex::system::GuardedRenderer::kVulkan) left_out = g_names.vulkan;
+#endif
+  return portal::LeftOutNote(why, fallback->by_hand, language == 1, left_out[language], g_names.standard[language],
                              g_names.where[language]);
 }
 
@@ -205,7 +213,10 @@ static void FitRendererRow(const SettingsPage& page, Setting& s) {
 #else
     constexpr std::string_view kStandard = "vulkan";
 #endif
-    std::string* const names = o.value == "native" ? g_names.native : o.value == kStandard ? g_names.standard : nullptr;
+    std::string* names = o.value == "native" ? g_names.native : o.value == kStandard ? g_names.standard : nullptr;
+#if defined(_WIN32)
+    if (o.value == "vulkan") names = g_names.vulkan;
+#endif
     if (!names) continue;
     names[0] = portal::PlainName(texts::T(o.en, o.de));
     names[1] = portal::PlainName(o.de);
@@ -352,15 +363,22 @@ void LoadChosenGpuPlugin(rex::RuntimeConfig& config) {
   }
 #endif
   // The launcher's look at the settings makes no graphics device and remembers nothing.
-  if (SettingsSchemaRequested()) rex::system::SetGpuDeviceCheck({});
-  // The program has to end when the native renderer fails this late, so no note in the game can say it.
+  if (SettingsSchemaRequested()) {
+    rex::system::SetGpuDeviceCheck({});
+    rex::system::SetGpuDirect3D12Check({});
+  }
+  // The program has to end when a guarded renderer fails this late, so no note in the game can say it.
   rex::system::SetGpuStartFailedText([] {
     const int language = menu_draw::GermanText() ? 1 : 0;
-    const std::string& native = g_names.native[language];
+#if defined(_WIN32)
+    const std::string& failed = (NativeRenderer() ? g_names.native : g_names.vulkan)[language];
+#else
+    const std::string& failed = g_names.native[language];
+#endif
     const std::string& standard = g_names.standard[language];
     return texts::Fill(texts::Pick(language == 1, "%s could not start. Start the game again: it uses %s then.",
                                    "%s konnte nicht starten. Starte das Spiel noch einmal: Es nimmt dann %s."),
-                       {native, standard});
+                       {failed, standard});
   });
   if (NativeRenderer()) config.gpu_plugin = "native";
   if (config.gpu_plugin.empty()) config.gpu_plugin = "xenos";
@@ -384,6 +402,12 @@ void LoadChosenGpuPlugin(rex::RuntimeConfig& config) {
     return;
   }
   config.graphics = rex::system::LoadGpuPlugin(config.gpu_plugin, rex::cvar::GetFlagByName("gpu_backend"));
+  // "vulkan" whose last start ended before a picture: the SDK took Direct3D 12 for this one, the setting stays.
+  const auto fallback = rex::system::GetGpuFallback();
+  if (fallback && fallback->renderer == rex::system::GuardedRenderer::kVulkan) {
+    REXLOG_WARN("Renderer: Vulkan did not start last time, using Direct3D 12 this time");
+    g_vulkan_left_out.store(true, std::memory_order_relaxed);
+  }
 }
 
 void UpdateOldSettings(const std::filesystem::path& settings_path) {

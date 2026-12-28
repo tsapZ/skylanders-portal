@@ -56,7 +56,7 @@ void ApplyGraphicsDefaults();
 bool NativeRenderer();
 
 // Whether the game draws with Vulkan: gpu_backend = "vulkan", the native renderer, or no Direct3D 12 here (Linux).
-// False on Windows once the native one was left out: the standard one then runs on Direct3D 12.
+// False on Windows once the native one or Vulkan was left out: the standard one then runs on Direct3D 12.
 bool VulkanRenderer();
 
 // Whether the renderer takes the SDK's texture patches (button_prompts.h, sharper_pictures.h): the standard one with
@@ -69,7 +69,7 @@ bool TexturePatchesWork();
 void FitPagesToSystem(std::vector<SettingsPage>& pages);
 
 // Tells the player once, on the screen and in his language, that the standard renderer runs because the native one failed or
-// can't run here (rex/system/gpu_start_guard.h). After FitPagesToSystem, once the menus exist: RegisterSettingsMenu
+// can't run here, or DirectX 12 because Vulkan's last start showed no picture (rex/system/gpu_start_guard.h). After FitPagesToSystem, once the menus exist: RegisterSettingsMenu
 // calls it. UI thread.
 void TellRendererLeftOut();
 
@@ -80,7 +80,8 @@ bool PlainPicture();
 
 // Loads the GPU plugin for that choice into config.graphics, unless one is there: the native one on Vulkan, else
 // config.gpu_plugin ("xenos" when empty) on gpu_backend. When the native one can't be loaded,
-// the Xenos one on "any" instead (Direct3D 12 on Windows), with a line in the log, not the SDK's fatal message. Call in
+// the Xenos one on "any" instead (Direct3D 12 on Windows), with a line in the log, not the SDK's fatal message. "vulkan"
+// becomes Direct3D 12 on Windows for the one start after a start that ended before a picture. Call in
 // OnPreSetup, so the plugin's settings exist before the game's defaults set them.
 void LoadChosenGpuPlugin(rex::RuntimeConfig& config);
 
