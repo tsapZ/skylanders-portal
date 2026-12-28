@@ -726,10 +726,8 @@ en: Takes effect at the next start.
 fi: Tulee voimaan seuraavassa käynnistyksessä.
 en: Open the mods folder
 fi: Avaa modikansio
-en: A mod is a folder in here with a mod.toml and a files folder whose files take
-fi: Modi on tässä kansiossa oleva kansio, jossa on mod.toml ja kansio files. Sen tiedostot korvaavat
-en: the place of the disc's at the same path (as under rom).
-fi: levyn tiedostot samassa polussa (kuten kansiossa rom).
+en: A mod is a folder in here with a mod.toml and a files folder whose files take the place of the disc's at the same path (as under rom).
+fi: Modi on tässä kansiossa oleva kansio, jossa on mod.toml ja kansio files. Sen tiedostot korvaavat levyn tiedostot samassa polussa (kuten kansiossa rom).
 en: Mods come from players, not from this project: use the ones you trust.
 fi: Modit tekevät pelaajat, eivät tämän projektin tekijät: käytä vain modeja, joihin luotat.
 
@@ -1489,7 +1487,7 @@ fi: LT
 en: RT
 fi: RT
 en: Camera
-fi: Camera
+fi: Kamera
 en: Guide
 fi: Guide
 en: A button

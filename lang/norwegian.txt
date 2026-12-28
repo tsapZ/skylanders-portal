@@ -726,10 +726,8 @@ en: Takes effect at the next start.
 no: Gjelder fra neste start.
 en: Open the mods folder
 no: Åpne mod-mappen
-en: A mod is a folder in here with a mod.toml and a files folder whose files take
-no: En mod er en mappe her med en mod.toml og en mappe files, der filene erstatter
-en: the place of the disc's at the same path (as under rom).
-no: filene på platen med samme sti (som under rom).
+en: A mod is a folder in here with a mod.toml and a files folder whose files take the place of the disc's at the same path (as under rom).
+no: En mod er en mappe her med en mod.toml og en mappe files, der filene erstatter filene på platen med samme sti (som under rom).
 en: Mods come from players, not from this project: use the ones you trust.
 no: Modder kommer fra spillere, ikke fra dette prosjektet: bruk dem du stoler på.
 

@@ -726,10 +726,8 @@ en: Takes effect at the next start.
 pt: Vale na próxima vez que o jogo abrir.
 en: Open the mods folder
 pt: Abrir a pasta de mods
-en: A mod is a folder in here with a mod.toml and a files folder whose files take
-pt: Um mod é uma pasta aqui dentro com um mod.toml e uma pasta files, cujos arquivos ficam
-en: the place of the disc's at the same path (as under rom).
-pt: no lugar dos do disco no mesmo caminho (como em rom).
+en: A mod is a folder in here with a mod.toml and a files folder whose files take the place of the disc's at the same path (as under rom).
+pt: Um mod é uma pasta aqui dentro com um mod.toml e uma pasta files, cujos arquivos ficam no lugar dos do disco no mesmo caminho (como em rom).
 en: Mods come from players, not from this project: use the ones you trust.
 pt: Os mods são feitos por jogadores, não por este projeto: use aqueles em que você confia.
 

@@ -204,6 +204,7 @@ add_library(skylanders_portal_core STATIC
     src/portal/trap_villain.cpp
     src/portal/twin_pads.cpp
     src/portal/xam_bridge.cpp
+    src/portal_rex/font_letters.cpp
     "${REXSDK_DIR}/thirdparty/aes_128/aes.c"
     "${REXSDK_DIR}/thirdparty/libmspack/cabextract/md5.c"
 )
@@ -223,7 +224,7 @@ if(SKYLANDERS_PORTAL_TESTS)
               figure_catalog_test figure_crypto_test figure_stats_test audio_test xam_bridge_test
               trap_villain_test g726_test figure_info_test real_portal_bridge_test toy_save_test traffic_log_test
               old_portal_light_test finish_once_test prompt_icons_test run_logic_test save_medals_test save_stars_test soul_gem_names_test mod_list_test
-              vv_save_test vv_tracker_bits_test menu_favourites_test problem_report_test centred_picture_test case_path_test font_file_test
+              vv_save_test vv_tracker_bits_test menu_favourites_test problem_report_test centred_picture_test case_path_test font_file_test font_letters_test
               soul_gem_cache_test soul_gem_view_test slot_saves_test player_ring_test script_numbers_test tab_row_test imaginator_picture_test
               player_columns_test twin_pads_test gone_pads_test data_folder_test one_copy_test network_figures_test guest_library_test guest_marks_test network_pad_test
               settings_lines_test setting_look_test picture_preset_test swap_wheel_test screen_place_test object_toy_test

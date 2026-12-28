@@ -144,11 +144,11 @@ SettingsPage ModsPage(std::string_view game) {
   Setting open;
   open.en = "Open the mods folder";
   open.de = "Mods-Ordner \xC3\xB6" "ffnen";
-  open.help_en = "A mod is a folder in here with a mod.toml and a files folder whose files take\n"
+  open.help_en = "A mod is a folder in here with a mod.toml and a files folder whose files take "
                  "the place of the disc's at the same path (as under rom).\n"
                  "\n"
                  "Mods come from players, not from this project: use the ones you trust.";
-  open.help_de = "Ein Mod ist ein Ordner hier drin mit einer mod.toml und einem Ordner files,\n"
+  open.help_de = "Ein Mod ist ein Ordner hier drin mit einer mod.toml und einem Ordner files, "
                  "dessen Dateien die der Disc am selben Pfad ersetzen (wie unter rom).\n"
                  "\n"
                  "Mods kommen von Spielern, nicht von diesem Projekt: Nimm die, denen du traust.";

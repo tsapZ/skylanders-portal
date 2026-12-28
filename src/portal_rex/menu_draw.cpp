@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bitset>
 #include <cfloat>
 #include <charconv>
 #include <chrono>
@@ -24,6 +25,7 @@
 #include "portal/system_locale.h"
 #include "portal/texts.h"
 #include "portal_rex/font_file.h"
+#include "portal_rex/font_letters.h"
 #include "portal_rex/game_font.h"
 #include "portal_rex/input_pictures.h"
 #include "portal_rex/portal_menu_input.h"
@@ -48,6 +50,10 @@ namespace {
 
 ImFont* g_font_title = nullptr;
 ImFont* g_font_bold = nullptr;
+// The letters U+00C0 to U+017F the game's title font lacks and its text font has. SuperChargers' title font has no a with umlaut and no
+// e with grave among others, and the Windows font's in the middle of a word stood out: such a text is drawn in the text font.
+// Empty for a title font without small letters (Swap Force, Imaginators): there every word is the Windows font's anyway.
+std::bitset<0x180> g_title_lacks;
 // Baked large so they stay sharp when drawn smaller on 1080p and 1440p.
 constexpr float kTitleBakeSize = 72.0f;
 constexpr float kBoldBakeSize = 44.0f;
@@ -216,6 +222,33 @@ const ImFontLoader* BitmapLoader() {
 const ImWchar kWindowsRanges[] = {0x0020, 0x00FF, 0x0100, 0x017F, 0x2000, 0x206F,
                                   0x2190, 0x21FF, 0x25A0, 0x25FF, 0};
 
+// Fills g_title_lacks (see there).
+void NoteTitleLetters(const GameFont* title, const GameFont* body) {
+  g_title_lacks.reset();
+  if (!title || !body) return;
+  const auto letters = [](const GameFont& font) {
+    std::bitset<0x180> has;
+    for (const GameFontGlyph& g : font.glyphs) {
+      if (g.codepoint < has.size()) has.set(g.codepoint);
+    }
+    return has;
+  };
+  const std::bitset<0x180> in_title = letters(*title), in_body = letters(*body);
+  if (!in_title['a'] || !in_title['o']) return;
+  for (size_t c = 0xC0; c < g_title_lacks.size(); ++c) g_title_lacks[c] = in_body[c] && !in_title[c];
+}
+
+// The font for a text: the title font, or the text font where the title font lacks one of the text's letters.
+ImFont* FontFor(ImFont* font, std::string_view text) {
+  if (font != g_font_title || !g_font_bold || g_title_lacks.none()) return font;
+  for (size_t i = 0; i + 1 < text.size(); ++i) {
+    const auto lead = uint8_t(text[i]);
+    if (lead < 0xC3 || lead > 0xC5) continue;  // U+00C0 to U+017F are two bytes
+    if (g_title_lacks[size_t(lead & 0x1F) << 6 | (uint8_t(text[i + 1]) & 0x3F)]) return g_font_bold;
+  }
+  return font;
+}
+
 // The game's font with a system/bundled TTF merged in for glyphs it lacks, or the fallback TTF alone.
 ImFont* AddFont(ImFontAtlas* atlas, const std::shared_ptr<const GameFont>& game, const char* name,
                 std::initializer_list<const char*> fallback_ttfs, float size) {
@@ -258,6 +291,9 @@ ImFont* AddFont(ImFontAtlas* atlas, const std::shared_ptr<const GameFont>& game,
 }  // namespace
 
 void AddFonts(ImFontAtlas* atlas) {
+  g_game_fonts.title = WithOwnLetters(std::move(g_game_fonts.title));
+  g_game_fonts.body = WithOwnLetters(std::move(g_game_fonts.body));
+  NoteTitleLetters(g_game_fonts.title.get(), g_game_fonts.body.get());
 #ifdef _WIN32
   g_font_title = AddFont(atlas, g_game_fonts.title, "game font: title",
                          {"C:\\Windows\\Fonts\\seguibl.ttf"}, kTitleBakeSize);
@@ -347,7 +383,7 @@ ImU32 PlayerColor(uint32_t user) {
 
 void Label(ImDrawList* dl, ImFont* font, float size, ImVec2 pos, ImU32 col, std::string_view text,
            float wrap) {
-  dl->AddText(font, size, pos, col, text.data(), text.data() + text.size(), wrap);
+  dl->AddText(FontFor(font, text), size, pos, col, text.data(), text.data() + text.size(), wrap);
 }
 
 void OutlinedLabel(ImDrawList* dl, ImFont* font, float size, ImVec2 pos, ImU32 col,
@@ -363,7 +399,7 @@ void OutlinedLabel(ImDrawList* dl, ImFont* font, float size, ImVec2 pos, ImU32 c
 }
 
 ImVec2 TextSize(ImFont* font, float size, std::string_view text, float wrap) {
-  return font->CalcTextSizeA(size, FLT_MAX, wrap, text.data(), text.data() + text.size());
+  return FontFor(font, text)->CalcTextSizeA(size, FLT_MAX, wrap, text.data(), text.data() + text.size());
 }
 
 // ImGui's multi-colour rectangles have square corners, so the rounded shape is drawn in white and

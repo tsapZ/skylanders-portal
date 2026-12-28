@@ -378,7 +378,7 @@ std::string RowLabel(PageRow row, const ModeValues& values, bool german) {
   const auto tr = [&](const char* en, const char* de) { return std::string(texts::Pick(german, en, de)); };
   switch (row) {
     case PageRow::kMode: return tr("Mode: ", "Modus: ") + ModeName(logic::ModeOf(values)).In(german);
-    case PageRow::kOpenShop: return "Shop";
+    case PageRow::kOpenShop: return tr("Shop", "Shop");
     case PageRow::kNewSkylanders: return tr("New Skylanders", "Neue Skylander");
     case PageRow::kShardsAndShop: return tr("Light Shards and shop", "Lichtsplitter und Shop");
     case PageRow::kLockedAtFirst: return tr("Locked at first", "Anfangs gesperrt");

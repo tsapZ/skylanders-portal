@@ -708,10 +708,8 @@ en: Takes effect at the next start.
 it: Ha effetto dal prossimo avvio.
 en: Open the mods folder
 it: Apri la cartella delle mod
-en: A mod is a folder in here with a mod.toml and a files folder whose files take
-it: Una mod è una cartella qui dentro, con un mod.toml e una cartella files i cui file
-en: the place of the disc's at the same path (as under rom).
-it: prendono il posto di quelli del disco nello stesso percorso (come sotto rom).
+en: A mod is a folder in here with a mod.toml and a files folder whose files take the place of the disc's at the same path (as under rom).
+it: Una mod è una cartella qui dentro, con un mod.toml e una cartella files i cui file prendono il posto di quelli del disco nello stesso percorso (come sotto rom).
 en: Mods come from players, not from this project: use the ones you trust.
 it: Le mod vengono dai giocatori, non da questo progetto: usa quelle di cui ti fidi.
 
