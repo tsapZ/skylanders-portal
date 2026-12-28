@@ -2004,8 +2004,8 @@ en: Skips the movie at the start of a new game (Eon, about a minute).
 fr: Passe la vidéo au début d'une nouvelle partie (Eon, environ une minute).
 en: Skip dialogue with B
 fr: Passer les dialogues avec B
-en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip. Takes effect from the next level on.
-fr: B passe tous les dialogues et toutes les cinématiques dans les niveaux, même ceux que le jeu ne laisse pas passer. S'applique à partir du prochain niveau.
+en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip.
+fr: B passe tous les dialogues et toutes les cinématiques dans les niveaux, même ceux que le jeu ne laisse pas passer.
 en: Where the figures come from.
 fr: D'où viennent les figurines.
 en: Automatic: the portal menu (Xbox button) has every figure, and a real Portal of Power works too as soon as it's plugged in.

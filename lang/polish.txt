@@ -2022,8 +2022,8 @@ en: Skips the movie at the start of a new game (Eon, about a minute).
 pl: Pomija film na początku nowej gry (Eon, około minuty).
 en: Skip dialogue with B
 pl: Pomijanie dialogów (B)
-en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip. Takes effect from the next level on.
-pl: B pomija wszystkie dialogi i przerywniki w etapach, nawet te, których gra nie pozwala pominąć. Działa od następnego etapu.
+en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip.
+pl: B pomija wszystkie dialogi i przerywniki w etapach, nawet te, których gra nie pozwala pominąć.
 en: Where the figures come from.
 pl: Skąd biorą się figurki.
 en: Automatic: the portal menu (Xbox button) has every figure, and a real Portal of Power works too as soon as it's plugged in.

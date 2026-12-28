@@ -1980,8 +1980,8 @@ en: Skips the movie at the start of a new game (Eon, about a minute).
 it: Salta il filmato all'inizio di un nuovo salvataggio (Eon, circa un minuto).
 en: Skip dialogue with B
 it: Salta i dialoghi con B
-en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip. Takes effect from the next level on.
-it: B salta tutti i dialoghi e le scene nei livelli, anche quelli che il gioco non ti lascia saltare. Ha effetto dal prossimo livello.
+en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip.
+it: B salta tutti i dialoghi e le scene nei livelli, anche quelli che il gioco non ti lascia saltare.
 en: Where the figures come from.
 it: Da dove vengono le statuine.
 en: Automatic: the portal menu (Xbox button) has every figure, and a real Portal of Power works too as soon as it's plugged in.
