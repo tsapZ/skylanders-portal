@@ -397,6 +397,7 @@ enum class Text {
   kOlderTurnOn,
   kOlderLeave,
   kOlderNever,
+  kChestNeedsUpdate,
   kCount,
 };
 
@@ -616,6 +617,7 @@ constexpr const char* kEnglish[] = {
     "Turn the switch on",
     "Leave it as it is",
     "Leave it, and don't show this again",
+    "This chest needs the title update 1.1.0.",
 };
 constexpr const char* kGerman[] = {
     "MAGISCHES PORTAL",
@@ -846,6 +848,7 @@ constexpr const char* kGerman[] = {
     "Schalter einschalten",
     "So lassen",
     "So lassen und nicht mehr anzeigen",
+    "Diese Truhe braucht das Titel-Update 1.1.0.",
 };
 static_assert(std::size(kEnglish) == size_t(Text::kCount));
 static_assert(std::size(kGerman) == size_t(Text::kCount));
@@ -1509,6 +1512,11 @@ void SetOption(std::string_view name, const std::string& value) {
 // SetOlderSkylanderHint, and whether the hint was shown since the game was started. UI thread only.
 OlderSkylanderHint g_older_hint;
 bool g_older_hint_shown = false;
+
+bool g_title_update_missing = false;  // SetTitleUpdateMissing
+
+// A chest the running game has no rewards for: it says "already emptied", which is wrong.
+bool ChestNeedsUpdate(const SkylanderInfo& sky) { return g_title_update_missing && portal::NeedsTitleUpdate(sky); }
 
 bool SettingOn(const std::string& name) {
   const std::string value = rex::cvar::GetFlagByName(name);
@@ -7233,6 +7241,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       }
       item_path_ = path;
       REXLOG_INFO("Portal menu: player {} puts on {}", player_ + 1, item.name);
+      if (ChestNeedsUpdate(item)) {  // it goes on all the same
+        ShowToast(T(Text::kChestNeedsUpdate), 5.0f, true);
+        REXLOG_INFO("Portal menu: {} opens only with the title update", item.name);
+      }
     }
     item_change_ = true;
     if (GameWaitsForSkylander() && (item_path_ || held_extra_)) {
@@ -8441,6 +8453,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const OwnedFigure* owned = FileOf(shown);
     if (item || !owned || !owned->stats || IsCompanion(shown)) {  // no level on a trap or vehicle
       version_line({}, 0);
+      // An item has no version line, so this stands in its row.
+      if (ChestNeedsUpdate(*shown)) Label(dl, BoldFont(), S(22), {x, y}, kGold, T(Text::kChestNeedsUpdate), width);
       return;
     }
     const portal::FigureStats& stats = *owned->stats;
@@ -9183,6 +9197,9 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     if (const std::string version = VersionLine(figures); !version.empty()) {
       Label(dl, BoldFont(), S(18), {a.x + S(22), y - S(4)}, kWhite, version);
       y += S(28);
+    }
+    if (ChestNeedsUpdate(*main)) {
+      Label(dl, BoldFont(), S(18), {a.x + S(22), y - S(4)}, kGold, T(Text::kChestNeedsUpdate), wrap);
     }
     const OwnedFigure* owned = FileOf(main);
     if (owned && !item && owned->stats) {
@@ -13706,6 +13723,8 @@ void KeepSkylanderOnWhileMenuOpen(bool keep) { g_keep_on_open.store(keep); }
 void PauseGameWhileMenuOpen(bool pause) { g_pause_with_menu.store(pause); }
 
 void SetOlderSkylanderHint(OlderSkylanderHint hint) { g_older_hint = std::move(hint); }
+
+void SetTitleUpdateMissing(bool missing) { g_title_update_missing = missing; }
 
 void LevelFinished(std::string_view level, uint32_t stars, uint32_t all_stars) {
   if (!g_app_context || !run::Active()) return;

@@ -108,6 +108,10 @@ struct OlderSkylanderHint {
 };
 void SetOlderSkylanderHint(OlderSkylanderHint hint);
 
+// Imaginators without its title update 1.1.0: the menu says at the chests that can't open there (portal/figure_info.h
+// NeedsTitleUpdate) what they need, on the figure's panel and once more when one goes on. Set once, before the game runs.
+void SetTitleUpdateMissing(bool missing);
+
 // Frees the menu's textures; call before the immediate drawer goes away (ReXApp::OnShutdown).
 // A window that is closed never comes here: closing.h.
 void ShutdownPortalMenu();

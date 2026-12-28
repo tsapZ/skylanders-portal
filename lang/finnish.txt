@@ -2572,3 +2572,7 @@ en: Does nothing here: only the Windows version has it.
 fi: Ei vaikuta täällä mihinkään: tämän osaa vain Windows-versio.
 en: %s could not start. Start the game again: it uses %s then.
 fi: %s ei käynnistynyt. Käynnistä peli uudelleen: silloin käytössä on %s.
+
+[portal_menu.cpp]
+en: This chest needs the title update 1.1.0.
+fi: Tämä arkku vaatii päivityksen 1.1.0.

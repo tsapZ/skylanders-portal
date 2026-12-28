@@ -169,6 +169,14 @@ int main() {
   CHECK(ChestCardName("Blue Chest 1 (Cursed Tiki Temple)") == "Blue Chest (Cursed Tiki Temple)");
   CHECK(ChestCardName("Bronze Mystery Chest 12") == "Bronze Mystery Chest 12");
   CHECK(ChestCardName("Platinum Treasure Chest") == "Platinum Treasure Chest");
+  // The two packs' chests and nothing else in the catalog, the other chests included.
+  size_t need_update = 0;
+  for (const SkylanderInfo& sky : AllSkylanders()) {
+    if (!NeedsTitleUpdate(sky)) continue;
+    ++need_update;
+    CHECK(sky.name.starts_with("Blue Chest"));
+  }
+  CHECK(need_update == 2);
   CHECK(DisplayName("Eon\xE2\x80\x99s Elite Boomer") == "Eon's Elite Boomer");
   // The marks of the special toys, a variant's as its base figure's.
   auto kind = [](std::string_view name) {

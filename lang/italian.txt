@@ -2581,3 +2581,7 @@ en: Does nothing here: only the Windows version has it.
 it: Qui non ha effetto: lo può fare solo la versione Windows.
 en: %s could not start. Start the game again: it uses %s then.
 it: %s non è riuscito ad avviarsi. Avvia di nuovo il gioco: userà %s.
+
+[portal_menu.cpp]
+en: This chest needs the title update 1.1.0.
+it: Questo forziere richiede l'aggiornamento 1.1.0.

@@ -113,4 +113,10 @@ std::string DisplayName(std::string_view catalog_name);
 inline constexpr uint16_t kChestId = 235;
 std::string ChestCardName(std::string name);
 
+// Whether it is one of the two level packs' blue chests (Cursed Tiki Temple, Lost Imaginite Mines). Imaginators knows their
+// rewards only with its title update 1.1.0; without it the game says "already emptied" to an unopened one (Imaginators #35).
+constexpr bool NeedsTitleUpdate(const SkylanderInfo& sky) {
+  return sky.id == kChestId && (sky.variant == 0x5017 || sky.variant == 0x5019);
+}
+
 }  // namespace skylanders::portal

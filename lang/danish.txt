@@ -2572,3 +2572,7 @@ en: Does nothing here: only the Windows version has it.
 da: Gør ingenting her: kun Windows-versionen har det.
 en: %s could not start. Start the game again: it uses %s then.
 da: %s kunne ikke starte. Start spillet igen: så bruger det %s.
+
+[portal_menu.cpp]
+en: This chest needs the title update 1.1.0.
+da: Denne kiste kræver opdateringen 1.1.0.

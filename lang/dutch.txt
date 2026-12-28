@@ -2581,3 +2581,7 @@ en: Does nothing here: only the Windows version has it.
 nl: Doet hier niets: alleen de Windows-versie kan dit.
 en: %s could not start. Start the game again: it uses %s then.
 nl: %s kon niet starten. Start het spel opnieuw: het gebruikt dan %s.
+
+[portal_menu.cpp]
+en: This chest needs the title update 1.1.0.
+nl: Deze kist heeft de titelupdate 1.1.0 nodig.
