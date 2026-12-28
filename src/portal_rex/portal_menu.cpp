@@ -3509,7 +3509,7 @@ std::vector<std::string> StatsLines(const portal::FigureStats& s) {
       std::snprintf(text, sizeof(text), "%04u-%02u-%02u", unsigned(d.year), unsigned(d.month),
                     unsigned(d.day));
     }
-    line = std::string(T(Text::kLastPlayed)) + ": " + text;
+    line = std::string(T(Text::kLastPlayed)) + texts::Colon() + text;
     std::string platforms;
     static const char* const kPlatforms[] = {"Wii", "Xbox 360", "PS3"};
     for (int i = 0; i < 3; ++i) {
@@ -3518,7 +3518,7 @@ std::vector<std::string> StatsLines(const portal::FigureStats& s) {
     if (!platforms.empty()) line += " " + std::string(T(Text::kPlayedOn)) + " " + platforms;
     lines.push_back(line);
   }
-  if (!s.nickname.empty()) lines.push_back(std::string(T(Text::kNickname)) + ": " + s.nickname);
+  if (!s.nickname.empty()) lines.push_back(std::string(T(Text::kNickname)) + texts::Colon() + s.nickname);
   return lines;
 }
 
@@ -6560,8 +6560,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     ImVec2 a, b;
     DrawOverlayPanel(dl, area0, area1, {w, head + float(visible) * step + below}, a, b);
     std::string heading = T(Text::kGameMode);
-    if (mode_group_) heading += ": " + run_way_text::RowLabel(*mode_group_, state.values, german);
-    else if (setup) heading = std::string(run_way_text::kNewRun.In(german)) + ": " + run_way_text::ModeName(portal::run::ModeOf(state.values)).In(german);
+    if (mode_group_) heading += texts::Colon() + run_way_text::RowLabel(*mode_group_, state.values, german);
+    else if (setup) heading = std::string(run_way_text::kNewRun.In(german)) + texts::Colon() + run_way_text::ModeName(portal::run::ModeOf(state.values)).In(german);
     Label(dl, BoldFont(), S(28), {a.x + S(28), a.y + S(22)}, kGold, heading);
     if (visible < rows.size()) {  // more rows than places: which one this is
       const std::string at = std::to_string(option_ + 1) + " / " + std::to_string(rows.size());
@@ -7129,7 +7129,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
           continue;
         }
         case OptionRow::Kind::kGame:
-          label = std::string(T(Text::kShowGames)) + ": " + row.game;
+          label = std::string(T(Text::kShowGames)) + texts::Colon() + row.game;
           on = GameShown(row.game);
           break;
         case OptionRow::Kind::kOwnedOnly:
@@ -9574,7 +9574,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       }
       if (owned) {
         Label(dl, BoldFont(), S(15), {tx, b.y - S(36)}, Rgba(160, 170, 205),
-              std::string(T(Text::kFile)) + ": " + FileName(owned), tw);
+              std::string(T(Text::kFile)) + texts::Colon() + FileName(owned), tw);
       }
       return;
     }
@@ -9597,7 +9597,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     if (!FileName(owned).empty()) {
       Label(dl, BoldFont(), S(15), {lx, b.y - S(36)}, Rgba(160, 170, 205),
-            std::string(T(Text::kFile)) + ": " + FileName(owned), left_w - S(10));
+            std::string(T(Text::kFile)) + texts::Colon() + FileName(owned), left_w - S(10));
     }
 
     // Right column: the upgrade tree.
@@ -9725,7 +9725,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     const float foot = b.y - S(34);
     if (!FileName(owned).empty()) {
       Label(dl, BoldFont(), S(17), {a.x, b.y - S(22)}, Rgba(130, 142, 185),
-            std::string(T(Text::kFile)) + ": " + FileName(owned), width);
+            std::string(T(Text::kFile)) + texts::Colon() + FileName(owned), width);
     }
     const auto paragraph = [&](float size, ImU32 colour, const std::string& text) {
       Label(dl, BoldFont(), size, {a.x, y}, colour, text, width * 0.92f);
@@ -11709,7 +11709,7 @@ std::string EntryName(const PortalEntry& e, bool for_log = false) {
   }
   std::string name = known.empty() ? std::string("?") : for_log ? ComboName(known) : ShownComboName(known);
   // A trap with who it holds (TrapTeamRecomp #17).
-  if (e.trap) name += ": " + TrapVillainText(*e.trap);
+  if (e.trap) name += texts::Colon() + TrapVillainText(*e.trap);
   return name;
 }
 

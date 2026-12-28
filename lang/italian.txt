@@ -2417,7 +2417,7 @@ it: con le tue regole qui non arriva nessuno (Opzioni > Modalità di gioco)
 en: Fixed until you start a new run.
 it: Fisse fino alla tua prossima partita.
 en: Counts once you choose Start, for all players and all six games.
-it: Vale quando scegli Start, per tutti i giocatori e tutti e sei i giochi.
+it: Vale quando scegli Inizia, per tutti i giocatori e tutti e sei i giochi.
 
 [problem_note.cpp]
 en: Picture or graphics
@@ -2546,3 +2546,8 @@ en: For something that looks wrong and stays that way. Gives the graphics card e
 it: Per qualcosa che si vede male e resta così. La scheda grafica riceve di nuovo tutto ciò che compone l'immagine, il gioco continua.
 en: Better report the problem first: the report checks this by itself, and afterwards it may be gone.
 it: Meglio segnalare prima il problema: la segnalazione fa da sola questo controllo, e dopo il difetto potrebbe essere sparito.
+
+[run_way_text.cpp]
+en: Start
+de: Starten
+it: Inizia

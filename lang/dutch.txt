@@ -2417,7 +2417,7 @@ nl: met je regels komt hier niemand bij (Opties > Spelmodus)
 en: Fixed until you start a new run.
 nl: Ligt vast tot je een nieuwe run begint.
 en: Counts once you choose Start, for all players and all six games.
-nl: Geldt zodra je Start kiest, voor alle spelers en alle zes de spellen.
+nl: Geldt zodra je Starten kiest, voor alle spelers en alle zes de spellen.
 
 [problem_note.cpp]
 en: Picture or graphics
@@ -2546,3 +2546,8 @@ en: For something that looks wrong and stays that way. Gives the graphics card e
 nl: Voor iets wat er verkeerd uitziet en zo blijft. De grafische kaart krijgt alles waaruit het beeld bestaat opnieuw, het spel gaat door.
 en: Better report the problem first: the report checks this by itself, and afterwards it may be gone.
 nl: Meld het probleem liever eerst: de melding controleert dit zelf, en daarna is het misschien weg.
+
+[run_way_text.cpp]
+en: Start
+de: Starten
+nl: Starten

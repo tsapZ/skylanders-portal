@@ -73,8 +73,11 @@ int main() {
   texts::SetLanguage("german");
   CHECK(std::string(texts::T("Off")) == "Off");
   CHECK(std::string(kept) == "Gracz! 2");
+  texts::SetLanguage("french");
+  CHECK(std::string(texts::Colon()) == "\xC2\xA0: ");
   texts::SetLanguage("../../secrets");
   CHECK(texts::Language().empty());
+  CHECK(std::string(texts::Colon()) == ": ");
 
   // The language of the game's Xbox 360 numbers.
   CHECK(texts::LanguageOfConsole(4, 0) == "french");

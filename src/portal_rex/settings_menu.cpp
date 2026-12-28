@@ -1644,7 +1644,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       const char* bind = KeyboardBindOf(setting.cvar);
       if (!bind) return;
       const ImU32 colour = kColours[lines.size() % std::size(kColours)];
-      std::string text = Tr(setting.en, setting.de) + ": ";
+      std::string text = Tr(setting.en, setting.de) + std::string(texts::Colon());
       const std::vector<std::string> keys = SplitKeys(rex::cvar::GetFlagByName(bind));
       for (size_t i = 0; i < keys.size(); ++i) {
         text += (i ? " / " : "") + input_pictures::KeyLegend(keys[i], g_german);
@@ -1704,7 +1704,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     if (IsOverview(s)) {
       for (const Setting& other : Page()->settings) {
         if (!other.buttons || other.cvar.empty()) continue;
-        Group group{ParseButtonEntries(ValueOf(other.cvar)), Tr(other.en, other.de) + ": "};
+        Group group{ParseButtonEntries(ValueOf(other.cvar)), Tr(other.en, other.de) + std::string(texts::Colon())};
         for (size_t i = 0; i < group.entries.size(); ++i) {
           group.label += (i ? " / " : "") + EntryName(group.entries[i]);
         }

@@ -538,7 +538,7 @@ std::string RulesText(const ModeValues& values, bool german) {
   std::string out;
   for (const PageRow group : kRuleGroups) {
     for (const PageRow row : GroupRows(group, values, offers)) {
-      out += (out.empty() ? "" : "\n") + RowLabel(row, values, german) + ": " + RowValue(row, values, german);
+      out += (out.empty() ? "" : "\n") + RowLabel(row, values, german) + texts::Colon() + RowValue(row, values, german);
     }
   }
   return out;

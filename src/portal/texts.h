@@ -28,6 +28,9 @@ const char* T(const char* english, const char* german_text);
 std::string T(const std::string& english);
 std::string T(const std::string& english, const std::string& german_text);
 
+// Between a label and its value, put together in the code ("Mode: Normal"): French has a space before it,
+// one that never breaks the line.
+const char* Colon();
 inline const char* Pick(bool german, const char* english, const char* german_text) {
   return german ? german_text : T(english, german_text);
 }
