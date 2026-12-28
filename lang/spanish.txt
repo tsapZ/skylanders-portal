@@ -2136,8 +2136,8 @@ en: Opens this menu (keyboard: F4). With Back+X, Quick swap has no button.
 es: Abre este menú (teclado: F4). Con Back+X, Cambio rápido se queda sin botón.
 en: Back+RB
 es: Back+RB
-en: Play with keyboard and mouse as a controller. The left mouse button is X, the right one Y (the attacks).
-es: Juega con el teclado y el ratón como si fueran un mando. El botón izquierdo del ratón es X y el derecho Y (los ataques).
+en: Play with keyboard and mouse as a controller. A left click is the first attack, a right click the second.
+es: Juega con el teclado y el ratón como si fueran un mando. El clic izquierdo es el primer ataque y el derecho, el segundo.
 en: Keyboard plays as
 es: El teclado juega como
 en: Which player the keyboard controls. Controllers are assigned in the player menu (L3 + R3).

@@ -2094,8 +2094,8 @@ en: Back+L3
 fr: Back+L3
 en: Back+RB
 fr: Back+RB
-en: Play with keyboard and mouse as a controller. The left mouse button is X, the right one Y (the attacks).
-fr: Jouer au clavier et à la souris comme avec une manette. Le bouton gauche de la souris est X, le droit Y (les attaques).
+en: Play with keyboard and mouse as a controller. A left click is the first attack, a right click the second.
+fr: Jouer au clavier et à la souris comme avec une manette. Le clic gauche est la première attaque, le clic droit la deuxième.
 en: Keyboard plays as
 fr: Joueur au clavier
 en: Which player the keyboard controls. Controllers are assigned in the player menu (L3 + R3).

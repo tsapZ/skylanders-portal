@@ -2136,8 +2136,8 @@ en: Opens this menu (keyboard: F4). With Back+X, Quick swap has no button.
 da: Åbner denne menu (tastatur: F4). Med Back+X har Hurtigt skift ingen knap.
 en: Back+RB
 da: Back+RB
-en: Play with keyboard and mouse as a controller. The left mouse button is X, the right one Y (the attacks).
-da: Spil med tastatur og mus som controller. Venstre museknap er X, højre er Y (angrebene).
+en: Play with keyboard and mouse as a controller. A left click is the first attack, a right click the second.
+da: Spil med tastatur og mus som controller. Venstreklik er det første angreb, højreklik det andet.
 en: Keyboard plays as
 da: Tastaturet spiller som
 en: Which player the keyboard controls. Controllers are assigned in the player menu (L3 + R3).

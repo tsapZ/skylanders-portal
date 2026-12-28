@@ -44,6 +44,7 @@
 #include <rex/ui/keybinds.h>
 #include <rex/ui/windowed_app_context.h>
 
+#include "portal/key_binds.h"
 #include "portal/picture_size.h"
 #include "portal/setting_look.h"
 #include "portal/texts.h"
@@ -665,6 +666,9 @@ rex::ui::VirtualKey VirtualKeyOf(ImGuiKey key) {
     case ImGuiKey_KeypadSubtract: return VK::kSubtract;
     case ImGuiKey_KeypadMultiply: return VK::kMultiply;
     case ImGuiKey_KeypadDivide: return VK::kDivide;
+    case ImGuiKey_MouseLeft: return VK::kLButton;
+    case ImGuiKey_MouseRight: return VK::kRButton;
+    case ImGuiKey_MouseMiddle: return VK::kMButton;
     default: return VK::kNone;
   }
 }
@@ -1095,9 +1099,18 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         return;
       }
       const std::string name = rex::ui::VirtualKeyToString(VirtualKeyOf(key));
-      if (name.empty()) continue;  // a controller's or the mouse's, or one the SDK can't bind
-      EditSetting(listen_cvar_, name);
-      REXLOG_INFO("Settings menu: {} = {}", listen_cvar_, name);
+      if (name.empty()) continue;  // a controller's, or one the SDK can't bind
+      // A click only takes the place of a click, and one row has it: on two it would press both buttons.
+      if (portal::key_binds::IsClick(name)) {
+        for (const KeyRow& row : kKeyRows) {
+          if (listen_cvar_ == row.cvar || !rex::cvar::GetFlagInfo(row.cvar)) continue;
+          const std::string before = ValueOf(row.cvar), after = portal::key_binds::Without(before, name);
+          if (portal::key_binds::Split(before) != portal::key_binds::Split(after)) EditSetting(row.cvar, after);
+        }
+      }
+      const std::string value = portal::key_binds::With(ValueOf(listen_cvar_), name);
+      EditSetting(listen_cvar_, value);
+      REXLOG_INFO("Settings menu: {} = {}", listen_cvar_, value);
       listen_cvar_.clear();
       return;
     }

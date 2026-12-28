@@ -2136,8 +2136,8 @@ en: Opens this menu (keyboard: F4). With Back+X, Quick swap has no button.
 sv: Öppnar den här menyn (tangentbord: F4). Med Back+X har Snabbyte ingen knapp.
 en: Back+RB
 sv: Back+RB
-en: Play with keyboard and mouse as a controller. The left mouse button is X, the right one Y (the attacks).
-sv: Spela med tangentbord och mus som handkontroll. Vänster musknapp är X, höger är Y (attackerna).
+en: Play with keyboard and mouse as a controller. A left click is the first attack, a right click the second.
+sv: Spela med tangentbord och mus som handkontroll. Vänsterklick är den första attacken, högerklick den andra.
 en: Keyboard plays as
 sv: Tangentbordet spelar som
 en: Which player the keyboard controls. Controllers are assigned in the player menu (L3 + R3).
