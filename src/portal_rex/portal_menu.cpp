@@ -10517,7 +10517,8 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     if (read_ && read_->done.load(std::memory_order_acquire)) {
       const std::shared_ptr<const WheelRead> now = std::exchange(read_, nullptr);
       // Not under the player's hand: with a page turned or somebody chosen, what is there stays until the next opening.
-      if (!shown_read_ || (page_ == 0 && !chosen_ && !now->Same(*shown_read_))) AddPages(*now, true);
+      // The second wheel with nothing in the kept reading: the new one says so and closes, also when it is the same.
+      if (!shown_read_ || nothing_beside_ || (page_ == 0 && !chosen_ && !now->Same(*shown_read_))) AddPages(*now, true);
       shown_read_ = now;
     }
     if (done_) return;
@@ -10763,10 +10764,12 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     const std::vector<portal::WheelPage> found = portal::WheelPages(figures);
     if (beside_) {  // no page of its own in front
       if (found.empty()) {
+        nothing_beside_ = true;
         if (!newest) return;  // the new reading may have some
         ShowToast(NothingBeside());
         return Close();
       }
+      nothing_beside_ = false;
       pages_.clear();
     } else {
       pages_.erase(pages_.begin() + 1, pages_.end());
@@ -11054,6 +11057,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
   int page_ = 0;
   std::shared_ptr<WheelRead> read_;  // until its pages are in
   std::shared_ptr<const WheelRead> shown_read_;  // whose pages are shown
+  bool nothing_beside_ = false;  // the second wheel: that reading had no page for it
   std::optional<uint16_t> buttons_;  // in the last frame
   std::optional<int> chosen_;
   std::optional<ImVec2> middle_;
