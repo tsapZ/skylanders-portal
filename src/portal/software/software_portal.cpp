@@ -228,8 +228,13 @@ Report SoftwarePortal::StatusReportLocked() {
   return r;
 }
 
+void SoftwarePortal::HoldSwapperHalves(bool on) {
+  std::lock_guard<std::mutex> lock(mu_);
+  hold_halves_ = on;
+}
+
 void SoftwarePortal::AnnounceOrHoldLocked(Slot& s) {
-  const SwapperHalf half = HalfOf(s.data);
+  const SwapperHalf half = hold_halves_ ? HalfOf(s.data) : SwapperHalf::kNone;
   if (half != SwapperHalf::kNone) {
     const auto now = std::chrono::steady_clock::now();
     for (const Slot& o : slots_) {

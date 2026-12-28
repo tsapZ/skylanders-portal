@@ -1127,6 +1127,7 @@ void SwitchPortalMode(std::string_view mode_text) {
   }
 
   skylanders::portal::SoftwarePortal* software = SetUpSoftwarePortal();
+  software->HoldSwapperHalves(true);
   ReplayGameSetup(software);  // before anything can see it
   g_usb_portal.store(nullptr);
   g_software_portal.store(software);

@@ -121,6 +121,10 @@ class SoftwarePortal : public PortalDevice {
       std::function<void(const char* op, int slot, int block, const uint8_t* data, size_t n)>
           callback);
 
+  // The second half of a Swapper is told to the game later when it comes at a bad moment (AnnounceOrHoldLocked). Off until
+  // the game's own portal turns it on.
+  void HoldSwapperHalves(bool on);
+
  private:
   enum class SlotState : uint8_t { kEmpty = 0, kReady = 1, kRemoving = 2, kAdded = 3 };
   struct Slot {
@@ -185,6 +189,7 @@ class SoftwarePortal : public PortalDevice {
   std::deque<Reply> replies_;
   std::array<Slot, kMaxFigures> slots_{};
   bool active_ = false;
+  bool hold_halves_ = false;
   uint8_t counter_ = 0;
   std::atomic<uint32_t> looks_{0};  // NoteGameLooked; 0 while nobody tells
   std::vector<std::filesystem::path> saving_;  // of the writes in the write callback now
