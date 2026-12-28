@@ -815,6 +815,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       Start();
     }
     SetScale(io.DisplaySize.y / 1080.0f);
+    click_taken_ = !listen_cvar_.empty();
     if (!listen_cvar_.empty()) {
       ListenForKey();
     } else {
@@ -1082,6 +1083,9 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
 
   // A key row waits for its key: the first key pressed becomes the bind; Esc (or a controller's B)
   // keeps the old one, Delete puts the default back.
+  // A left click for this menu. While a key row waits the click is that row's, and it must not press what is under it too.
+  bool Clicked() const { return !click_taken_ && ImGui::IsMouseClicked(0); }
+
   void ListenForKey() {
     const Actions a = ReadActions();
     for (int k = ImGuiKey_NamedKey_BEGIN; k < ImGuiKey_NamedKey_END; ++k) {
@@ -1204,7 +1208,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       if (ImGui::IsMouseHoveringRect(r0, r1)) {
         const ImGuiIO& io = ImGui::GetIO();
         if (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f) ask_choice_ = i;
-        if (ImGui::IsMouseClicked(0)) {
+        if (Clicked()) {
           ChooseAsk(i);
           return;
         }
@@ -1238,7 +1242,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       if (ImGui::IsMouseHoveringRect(r0, r1)) {
         const ImGuiIO& io = ImGui::GetIO();
         if (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f) confirm_choice_ = i;
-        if (ImGui::IsMouseClicked(0)) {
+        if (Clicked()) {
           ChooseConfirm(i);
           return;
         }
@@ -1379,7 +1383,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
           const ImVec2 ts = TextSize(BoldFont(), S(21), go);
           Label(dl, BoldFont(), S(21), {r1.x - S(24) - ts.x, CapCentredY(row_mid, S(21))}, kGold, go);
         }
-        if (!confirm_ && !ask_ && ImGui::IsMouseHoveringRect(r0, r1) && ImGui::IsMouseClicked(0)) {
+        if (!confirm_ && !ask_ && ImGui::IsMouseHoveringRect(r0, r1) && Clicked()) {
           RunAction(s);
           return;
         }
@@ -1446,7 +1450,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         dl->AddPolyline(pts, 3, arrow, 0, S(3));
       }
       if (!confirm_ && !ask_ && listen_cvar_.empty() && ImGui::IsMouseHoveringRect(v0, v1) &&
-          ImGui::IsMouseClicked(0)) {
+          Clicked()) {
         row_ = i;
         if (s.key_bind) {
           listen_cvar_ = s.cvar;
@@ -1627,7 +1631,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         }
         Label(dl, BoldFont(), SmallText(), {x + S(14), NewLook() ? CapCentredY(y + S(17), SmallText()) : y + S(6)},
               !current ? kWhite : NewLook() ? kGold : kInk, text);
-        if (over && !current && ImGui::IsMouseClicked(0)) wanted = index < 0 ? int(i) + 1 : int(i) - index;
+        if (over && !current && Clicked()) wanted = index < 0 ? int(i) + 1 : int(i) - index;
         x += ts.x + S(40);
       }
       y += S(54);
@@ -1889,6 +1893,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
   int confirm_choice_ = 0;
   bool ask_ = false;               // an action row's question (Setting::confirm_en)
   std::string listen_cvar_;        // a key row waiting for its key (Setting::key_bind)
+  bool click_taken_ = false;       // a key row waited when this frame began
   int ask_choice_ = 1;
   std::string ask_en_, ask_de_;
   std::function<void()> ask_action_;
