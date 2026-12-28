@@ -208,7 +208,20 @@ std::string T(const std::string& english, const std::string& german_text) { retu
 const char* Colon() { return Language() == "french" ? "\xC2\xA0: " : ": "; }
 
 std::string PlainSpaces(std::string text) {
-  for (size_t at = 0; (at = text.find("\xC2\xA0", at)) != std::string::npos; ++at) text.replace(at, 2, " ");
+  static constexpr std::pair<const char*, char> kPlain[] = {
+      {"\xC2\xA0", ' '},
+      {"\xC4\x85", 'a'}, {"\xC4\x84", 'A'},
+      {"\xC4\x87", 'c'}, {"\xC4\x86", 'C'},
+      {"\xC4\x99", 'e'}, {"\xC4\x98", 'E'},
+      {"\xC5\x82", 'l'}, {"\xC5\x81", 'L'},
+      {"\xC5\x84", 'n'}, {"\xC5\x83", 'N'},
+      {"\xC5\x9B", 's'}, {"\xC5\x9A", 'S'},
+      {"\xC5\xBA", 'z'}, {"\xC5\xB9", 'Z'},
+      {"\xC5\xBC", 'z'}, {"\xC5\xBB", 'Z'},
+  };
+  for (const auto& [letter, plain] : kPlain) {
+    for (size_t at = 0; (at = text.find(letter, at)) != std::string::npos; ++at) text.replace(at, 2, 1, plain);
+  }
   return text;
 }
 

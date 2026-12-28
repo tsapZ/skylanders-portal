@@ -40,6 +40,8 @@ int main() {
   CHECK(texts::SamePlaces("{} fell", "{} est tomb\xC3\xA9"));
   CHECK(!texts::SamePlaces("{} fell", "{:>99999} est tomb\xC3\xA9"));
   CHECK(texts::Fill("%s and {}, %s", {"a", "%s"}) == "a and %s, ");
+  // "Zywiol, Dolaczy" with its Polish letters; the games' fonts have the o with an accent
+  CHECK(texts::PlainSpaces("\xC5\xBBywio\xC5\x82 Do\xC5\x82\xC4\x85" "czy \xC3\xB3") == "Zywiol Dolaczy \xC3\xB3");
   CHECK(texts::PlainSpaces("Oui\xC2\xA0!\xC2\xA0\xC2\xA0\xC3\xA9") == "Oui !  \xC3\xA9");
 
   // The lookup, with a file beside the program over the built-in one. In a language that never gets a lang/<language>.txt, so only

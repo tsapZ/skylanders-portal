@@ -40,7 +40,8 @@ inline const char* Pick(bool german, const char* english, const char* german_tex
 std::string Fill(std::string_view text, std::initializer_list<std::string> values);
 
 // `text` with plain spaces for non-breaking ones (French has them before : ! ?), for a text a game draws with its own font:
-// Spyro's Adventure's has no such letter, and its French texts don't use it.
+// Spyro's Adventure's has no such letter, and its French texts don't use it. The Polish letters become plain ones too (a for the a
+// with a tail, l for the l with a stroke): the games were never sold in Polish, their fonts lack them. The o with an accent stays.
 std::string PlainSpaces(std::string text);
 
 // --- languages ---
