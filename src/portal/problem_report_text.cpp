@@ -16,7 +16,7 @@ namespace {
 // The report keeps the newest few logs and notes, and only the end of a log, so a long session
 // still makes a report a player can attach.
 constexpr size_t kMaxLogs = 4;
-constexpr size_t kMaxNotes = 3;
+constexpr size_t kMaxNotes = 4;  // the report's own and the three pictures kept with F12
 constexpr std::uintmax_t kMaxLogBytes = 512 * 1024;
 // So much of a log is read before its repeated lines are collapsed.
 constexpr std::uintmax_t kMaxLogRead = 4 * 1024 * 1024;
@@ -956,7 +956,7 @@ std::string BuildGameReport(const fs::path& work_dir, const fs::path& exe_dir,
                             const std::vector<std::pair<std::string, std::string>>& private_words) {
   std::string report;
   AddPart(report, "info",
-          "Game: " + program + "\nMade by the game's Report a problem (without Core of Light)",
+          "Game: " + program + "\nMade by the game's Report a problem (without Core of Light)\nAttached to a GitHub issue, everybody can open this file. It holds this text and pictures of the game, no game files.",
           private_words);
 
   // The summary, what the player noted, then the session it is about, then the rest.

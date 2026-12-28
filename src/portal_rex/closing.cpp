@@ -33,7 +33,7 @@ namespace {
 // The toy's save has its own limits in these (portal_rex.cpp kToySaveLimit, kToySaveLongest). Windows gives a program five
 // seconds when it shuts down.
 constexpr std::chrono::milliseconds kClosingLimit{8500}, kHurryLimit{4500};
-constexpr std::chrono::milliseconds kPicturesLimit{2000}, kPhotosLimit{4000};  // a photo at 4x is packed for some seconds
+constexpr std::chrono::milliseconds kPicturesLimit{4000}, kPhotosLimit{4000};  // a photo at 4x is packed for some seconds
 
 // For tests: `close` in an input script closes the window as the player does; `quit` is a sudden end, like a crash.
 struct CloseCommand {
@@ -75,9 +75,9 @@ void FinishBeforeClosing(const char* why, bool hurry) {
                           },
                           &TurnRealPortalLightsOff},
       hurry ? kHurryLimit : kClosingLimit);
-  // After the toys, and not when Windows shuts down: a report written just now keeps its pictures.
+  // After the toys, and not when Windows shuts down: a report made just now is still written.
   if (!hurry && !FinishProblemPictures(kPicturesLimit)) {
-    REXLOG_WARN("Closing ({}): a picture of the problem report was not finished in time", why);
+    REXLOG_WARN("Closing ({}): the problem report was not finished in time", why);
   }
   if (!hurry && !FinishPhotos(kPhotosLimit)) {
     REXLOG_WARN("Closing ({}): a picture of the photo mode was not finished in time", why);

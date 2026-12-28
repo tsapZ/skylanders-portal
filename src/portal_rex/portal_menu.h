@@ -328,6 +328,12 @@ void LevelFinished(std::string_view level, uint32_t stars = 0, uint32_t all_star
 // emulated portal ("Chop Chop (player 1), ..."); and a short message at the top of the screen. `edge`: right at the
 // screen's edge, for one that comes over the game's pause menu and would cover its heading.
 bool CaptureGamePicture(int& width, int& height, std::vector<uint8_t>& rgba);
+// The same picture small and without waiting for the graphics card, from one thread of its own (last_seconds.cpp): Start asks for
+// a copy, at most `max_width` wide, Take gives it once the card is done, some frames later, and false until then. Start does
+// nothing while the one before is still there to be taken. HasSmallGamePictures: whether this SDK can do it.
+bool HasSmallGamePictures();
+bool StartSmallGamePicture(int max_width);
+bool TakeSmallGamePicture(int& width, int& height, std::vector<uint8_t>& rgba);
 std::string PortalFiguresText();
 void ShowPortalToast(std::string text, bool edge = false);
 // The same from any thread (a game hook's hint), in English or German as the menus are: the message goes to the UI

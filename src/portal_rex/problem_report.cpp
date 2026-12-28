@@ -2,7 +2,6 @@
 
 #include <cstdlib>
 #include <ctime>
-#include <fstream>
 #include <iterator>
 #include <system_error>
 
@@ -133,8 +132,13 @@ std::vector<std::pair<std::string, std::string>> PrivateWords() {
   return words;
 }
 
-fs::path WriteGameProblemReport(const std::string& program, std::string& error) {
-  error.clear();
+std::string GameProblemReport(const std::string& program) {
+  std::error_code ec;
+  const fs::path work_dir = fs::current_path(ec);
+  return BuildGameReport(ec ? fs::path() : work_dir, ExeFolder(), program, PrivateWords());
+}
+
+fs::path NewReportFile(const std::string& program, const std::tm& when) {
   // Scripted test runs set SKYLANDERS_REPORT_DIR, so a test's report lands in its scratch folder and
   // not on the owner's desktop (RULES.md: tests never touch the owner's data).
   fs::path folder;
@@ -143,35 +147,16 @@ fs::path WriteGameProblemReport(const std::string& program, std::string& error) 
   } else {
     folder = ReportFolder();
   }
-  if (folder.empty()) {
-    error = "there is no folder to write the report to";
-    return {};
-  }
-  const std::time_t now = std::time(nullptr);
-  std::tm when{};
-#if defined(_WIN32)
-  localtime_s(&when, &now);
-#else
-  localtime_r(&now, &when);
-#endif
+  if (folder.empty()) return {};
+  std::string name(GameFolderForExe(program));
+  if (name.empty()) name = program;
   char stamp[32] = {};
-  std::strftime(stamp, sizeof(stamp), "%Y-%m-%d-%H%M%S", &when);  // with seconds: two reports in one minute stay apart
-  const fs::path path = folder / (std::string("Skylanders-problem-report-") + stamp + ".txt");
+  std::strftime(stamp, sizeof(stamp), " report %Y-%m-%d %H%M%S", &when);
+  name += stamp;
+  fs::path file = folder / (name + ".zip");
   std::error_code ec;
-  const fs::path work_dir = fs::current_path(ec);
-  const std::string report = BuildGameReport(ec ? fs::path() : work_dir, ExeFolder(), program, PrivateWords());
-  std::ofstream out(path, std::ios::binary | std::ios::trunc);
-  if (!out) {
-    error = "cannot write " + Utf8Path(path);
-    return {};
-  }
-  out << report;
-  out.close();
-  if (!out) {
-    error = "cannot write " + Utf8Path(path);
-    return {};
-  }
-  return path;
+  for (int number = 2; fs::exists(file, ec); ++number) file = folder / (name + "-" + std::to_string(number) + ".zip");
+  return file;
 }
 
 }  // namespace skylanders
