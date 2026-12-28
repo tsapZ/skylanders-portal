@@ -136,7 +136,7 @@ using rex::input::X_INPUT_STATE;
 using skylanders::menu_input::ButtonAction;
 using Clock = std::chrono::steady_clock;
 
-constexpr size_t kActionCount = 9;
+constexpr size_t kActionCount = 10;
 constexpr size_t kBuiltInActions = 7;  // the ones with a setting of their own here; the rest come from the game
 
 class MenuInputDriver;
@@ -552,6 +552,7 @@ std::optional<ButtonAction> ObserveLocked(DeviceRecord& record, const X_INPUT_GA
     // his own Skylander's (co-op security review 2026-12-13).
     if (record.guest && (entry.action == ButtonAction::kSettingsMenu || entry.action == ButtonAction::kPlayerMenu ||
                          entry.action == ButtonAction::kItemOff || entry.action == ButtonAction::kCoopLobby ||
+                         entry.action == ButtonAction::kPhotoMode ||  // it stops the game for everyone
                          entry.action == ButtonAction::kBesideWheel)) {  // the files on this PC are the host's
       continue;
     }

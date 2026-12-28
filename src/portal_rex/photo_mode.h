@@ -60,6 +60,10 @@ bool FinishPhotos(std::chrono::milliseconds limit);
 // The settings menu's row that opens it.
 Setting PhotoModeSetting();
 
+// The row for photo_mode_buttons, the controller buttons that open it (none by default), for the page with the other
+// button combinations.
+Setting PhotoModeButtonsSetting();
+
 // Open now: the game stands still and leaves out its display. Any thread, cheap.
 bool PhotoModeOpen();
 

@@ -73,6 +73,7 @@ enum class ButtonAction {
   kBesideWheel,   // portal_swap_wheel_beside_buttons (BesideWheelButtons): the same for magic items, traps, vehicles, sidekicks
   kGather,        // the game's own setting (SetButtonEntries): every player to the one who pressed it
   kCoopLobby,     // Back + LB while a co-op add-on is there: the launcher opens its lobby, the game sees nothing
+  kPhotoMode,     // photo_mode_buttons (photo_mode.cpp), empty by default
 };
 
 // The second wheel's buttons; empty when there is none, also when it has the first wheel's: that one keeps everything then.
