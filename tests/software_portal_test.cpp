@@ -37,7 +37,66 @@ static void FigureOnForTest() {
   CHECK(!portal.FigureOnFor(-1, 0ms));
 }
 
+// A Swapper's second half a moment after the first is told to the game only when the first has had its time (SwapForceRecomp #92).
+static void SwapperHalvesTest() {
+  using namespace std::chrono_literals;
+  const auto toy = [](uint16_t id) {
+    FigureData data{};
+    data[0x10] = uint8_t(id);
+    data[0x11] = uint8_t(id >> 8);
+    return data;
+  };
+  const FigureData top = toy(2004), bottom = toy(1004), plain = toy(3000);  // Blast Zone's halves, Scratch
+  const auto state = [](SoftwarePortal& portal, int slot) {
+    const Report r = portal.Read();
+    return (r[1 + slot / 4] >> (2 * (slot % 4))) & 3;
+  };
+  const auto portal_on = [](SoftwarePortal& portal) {
+    portal.Write(Cmd({'A', 0x01}));
+    portal.Read();
+  };
+  {  // right after each other: both at once
+    SoftwarePortal portal;
+    portal_on(portal);
+    CHECK(portal.PlaceFigure(0, top) && portal.PlaceFigure(1, bottom));
+    CHECK(state(portal, 1) == 3);
+  }
+  for (const bool top_first : {true, false}) {  // 0.1 s apart: held back, then shown
+    SoftwarePortal portal;
+    portal_on(portal);
+    CHECK(portal.PlaceFigure(0, top_first ? top : bottom));
+    std::this_thread::sleep_for(100ms);
+    CHECK(portal.PlaceFigure(1, top_first ? bottom : top));
+    CHECK(portal.HasFigure(1));
+    CHECK(state(portal, 1) == 0);
+    CHECK(!portal.FiguresSettled(0ms, 0ms));
+    std::this_thread::sleep_for(450ms);
+    CHECK(state(portal, 1) == 3);
+  }
+  {  // taken off before the game knew of it: the game never hears of it
+    SoftwarePortal portal;
+    portal_on(portal);
+    CHECK(portal.PlaceFigure(0, top));
+    std::this_thread::sleep_for(100ms);
+    CHECK(portal.PlaceFigure(1, bottom) && portal.RemoveFigure(1));
+    CHECK(state(portal, 1) == 0);
+    std::this_thread::sleep_for(450ms);
+    CHECK(state(portal, 1) == 0);
+  }
+  {  // everybody else at once, and two tops too
+    SoftwarePortal portal;
+    portal_on(portal);
+    CHECK(portal.PlaceFigure(0, top));
+    std::this_thread::sleep_for(100ms);
+    CHECK(portal.PlaceFigure(1, plain) && portal.PlaceFigure(2, top));
+    CHECK(state(portal, 1) == 3);
+    CHECK(state(portal, 2) == 3);
+  }
+}
+
 int main() {
+  SwapperHalvesTest();
+
   // Ready ('R') is answered with 52 02 1B, then idle reads are status reports.
   {
     SoftwarePortal p;
