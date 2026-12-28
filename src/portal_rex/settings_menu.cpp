@@ -51,6 +51,7 @@
 #include "portal_rex/portal_menu_input.h"
 #include "portal_rex/portal_rex.h"
 #include "portal_rex/picture_check.h"
+#include "portal_rex/last_seconds.h"
 #include "portal_rex/problem_note.h"
 #include "portal_rex/settings_file.h"
 #include "portal_rex/settings_schema.h"
@@ -2154,16 +2155,16 @@ void AddQuitSettings(SettingsPage& page) {
       quick_key + " in the game keeps the picture of that very moment, without this menu. Your next report takes the last three "
       "along.\n"
       "\n"
-      "It puts a report file (this game's settings and logs) and the pictures on your desktop. Nothing is sent by itself: attach "
-      "them to your Discord post or GitHub issue.";
+      "It puts one file (a ZIP) on your desktop: this game's settings and logs, and the pictures. Nothing is sent by itself: drag it "
+      "into your Discord post or GitHub issue.";
   report.help_de =
       "Speichert das Bild von genau jetzt und welche Art Problem es ist (auf Wunsch mit ein paar "
       "Worten von der Tastatur).\n" +
       quick_key + " im Spiel merkt sich das Bild von genau dem Moment, ohne dieses Men\xC3\xBC. Dein n\xC3\xA4" "chster Bericht nimmt "
       "die letzten drei mit.\n"
       "\n"
-      "Bericht (Einstellungen und Logs dieses Spiels) und Bilder landen auf deinem Desktop. Von allein wird nichts verschickt: "
-      "H\xC3\xA4ng sie an deinen Discord- oder GitHub-Beitrag.";
+      "Auf deinem Desktop landet eine einzige Datei (ein ZIP): Einstellungen und Logs dieses Spiels und die Bilder. Von allein wird "
+      "nichts verschickt: Zieh sie in deinen Discord- oder GitHub-Beitrag.";
   report.action = [] { OpenProblemNote(); };
   Setting quit;
   quit.en = "Quit the game";
@@ -2192,6 +2193,20 @@ void AddQuitSettings(SettingsPage& page) {
   restart.action = [] { RestartGame(); };
   if (!REXCVAR_GET(started_by_launcher)) top.push_back(std::move(restart));
   top.push_back(std::move(report));
+  // The last seconds before a report (last_seconds.h).
+  Setting last_seconds;
+  last_seconds.cvar = "report_last_seconds";
+  last_seconds.en = "Last 20 seconds for reports";
+  last_seconds.de = "Letzte 20 Sekunden f\xC3\xBCr Berichte";
+  last_seconds.help_en = "Keeps two small pictures of the game a second, only in memory and only for the last 20 seconds. A problem "
+                         "report puts them into its file, so a moment that is already over can still be seen.\n"
+                         "\n"
+                         "Without a report they are never saved, and nothing is sent by itself.";
+  last_seconds.help_de = "Merkt sich zwei kleine Bilder vom Spiel pro Sekunde, nur im Arbeitsspeicher und nur die letzten 20 Sekunden. "
+                         "Ein Problembericht legt sie in seine Datei, damit man auch einen Moment sieht, der schon vorbei ist.\n"
+                         "\n"
+                         "Ohne Bericht werden sie nie gespeichert, und von allein wird nichts verschickt.";
+  if (CanKeepLastSeconds()) top.push_back(std::move(last_seconds));
   // The picture check's reload (picture_check.h) for the player: where a wrong picture was only old data, it is right again.
   Setting reload;
   reload.en = "Reload the picture";

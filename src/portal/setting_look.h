@@ -198,6 +198,7 @@ inline Look LookOf(std::string_view cvar, std::string_view english) {
       {"unused_voice_lines", {kSpeech, kNoHeading}},
       {"Achievements", {kCup, kNoHeading}},
       {"Report a problem", {kPaper, kHelp}},
+      {"report_last_seconds", {kPaper, kHelp}},
       {"All settings (for developers)", {kSliders, kHelp}},
       {"Open the mods folder", {kFolder, kHelp}},
       {"Open the player menu", {kPerson, kNoHeading}},

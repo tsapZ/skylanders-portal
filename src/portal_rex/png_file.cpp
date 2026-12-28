@@ -166,7 +166,7 @@ bool WritePng(const std::filesystem::path& path, int width, int height, const ui
 #endif
 }
 
-bool ReadPng(const std::filesystem::path& path, int& width, int& height, std::vector<uint8_t>& rgba) {
+bool ReadPng(const std::filesystem::path& path, int& width, int& height, std::vector<uint8_t>& rgba, int max_side) {
 #ifdef _WIN32
   // On a thread that has COM already (the UI thread), this returns RPC_E_CHANGED_MODE and COM
   // is usable as it is.
@@ -183,7 +183,7 @@ bool ReadPng(const std::filesystem::path& path, int& width, int& height, std::ve
       SUCCEEDED(decoder->GetFrame(0, &frame)) && SUCCEEDED(factory->CreateFormatConverter(&converter)) &&
       SUCCEEDED(converter->Initialize(frame, GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0,
                                       WICBitmapPaletteTypeCustom)) &&
-      SUCCEEDED(converter->GetSize(&w, &h)) && w > 0 && h > 0 && w <= 4096 && h <= 4096) {
+      SUCCEEDED(converter->GetSize(&w, &h)) && w > 0 && h > 0 && w <= UINT(max_side) && h <= UINT(max_side)) {
     rgba.resize(size_t(w) * h * 4);
     ok = SUCCEEDED(converter->CopyPixels(nullptr, w * 4, UINT(rgba.size()), rgba.data()));
   }
@@ -210,7 +210,7 @@ bool ReadPng(const std::filesystem::path& path, int& width, int& height, std::ve
   int w = 0, h = 0, channels = 0;
   stbi_uc* decoded = stbi_load_from_memory(encoded.data(), int(encoded.size()), &w, &h, &channels, 4);
   if (!decoded) return false;
-  const bool ok = w > 0 && h > 0 && w <= kMaxPngDimension && h <= kMaxPngDimension;
+  const bool ok = w > 0 && h > 0 && w <= max_side && h <= max_side;
   if (ok) {
     width = w;
     height = h;
