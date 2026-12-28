@@ -4,12 +4,26 @@
 #include <system_error>
 #include <initializer_list>
 
+#include "portal/figure_catalog.h"
+#include "portal/figure_file.h"
+#include "portal/figure_info.h"
+
 namespace skylanders::portal {
 
 namespace {
 
 // A new figure shows as "added" for this many status reports before it settles to "ready".
 constexpr int kAddedReports = 8;
+
+// A Swapper's second half within the first of these after the other one goes on with it; later than that it waits until the
+// second is over (AnnounceOrHoldLocked).
+constexpr auto kHalvesTogether = std::chrono::milliseconds(30);
+constexpr auto kHalvesApart = std::chrono::milliseconds(500);
+
+SwapperHalf HalfOf(const FigureData& data) {
+  const SkylanderInfo* sky = FindSkylander(ReadFigureId(data), ReadFigureVariant(data));
+  return sky ? GetSwapperHalf(*sky) : SwapperHalf::kNone;
+}
 
 Report MakeReport(std::initializer_list<uint8_t> bytes) {
   Report r{};
@@ -178,6 +192,9 @@ void SoftwarePortal::EndLoadingLocked(int slot) {
 }
 
 Report SoftwarePortal::StatusReportLocked() {
+  for (Slot& s : slots_) {
+    if (active_ && s.announce_at && std::chrono::steady_clock::now() >= *s.announce_at) AnnounceLocked(s);
+  }
   uint32_t states = 0;
   if (active_) {
     for (int i = 0; i < kMaxFigures; ++i) {
@@ -202,7 +219,28 @@ Report SoftwarePortal::StatusReportLocked() {
   return r;
 }
 
+void SoftwarePortal::AnnounceOrHoldLocked(Slot& s) {
+  const SwapperHalf half = HalfOf(s.data);
+  if (half != SwapperHalf::kNone) {
+    const auto now = std::chrono::steady_clock::now();
+    for (const Slot& o : slots_) {
+      if (&o == &s || !o.present || o.swap_pending || o.announce_at) continue;
+      const SwapperHalf other = HalfOf(o.data);
+      if (other == SwapperHalf::kNone || other == half) continue;
+      const auto since = now - o.added_at;
+      if (since <= kHalvesTogether || since >= kHalvesApart) continue;
+      s.state = SlotState::kEmpty;
+      s.added_at = o.added_at + kHalvesApart;
+      s.read_at.reset();
+      s.announce_at = s.added_at;
+      return;
+    }
+  }
+  AnnounceLocked(s);
+}
+
 void SoftwarePortal::AnnounceLocked(Slot& s) {
+  s.announce_at.reset();
   s.state = SlotState::kAdded;
   s.reports_left = kAddedReports;
   s.added_at = std::chrono::steady_clock::now();
@@ -218,8 +256,9 @@ void SoftwarePortal::ApplySwapLocked(Slot& s) {
   s.source = std::move(s.next_source);
   s.next_data = FigureData{};
   s.next_source.reset();
+  s.announce_at.reset();
   if (active_) {
-    AnnounceLocked(s);
+    AnnounceOrHoldLocked(s);
   } else {
     s.state = SlotState::kEmpty;
   }
@@ -316,7 +355,7 @@ bool SoftwarePortal::PlaceLocked(int slot, const FigureData& data, std::optional
   // A swap while the game watches: writes it still sends for the old figure (right after a villain
   // capture, say) would land in the new figure's file (Core of Light #60, TheBiemGamer). The old one
   // is reported as removing for one status report first, its writes still going to its own file.
-  if (active_ && s.present) {
+  if (active_ && s.present && !s.announce_at) {  // one the game wasn't told of yet is simply replaced
     s.swap_pending = true;
     s.next_data = data;
     s.next_source = std::move(source);
@@ -330,8 +369,9 @@ bool SoftwarePortal::PlaceLocked(int slot, const FigureData& data, std::optional
   s.written_at.reset();
   s.data = data;
   s.source = std::move(source);
+  s.announce_at.reset();
   if (active_) {
-    AnnounceLocked(s);
+    AnnounceOrHoldLocked(s);
   } else {
     s.state = SlotState::kEmpty;  // shown as added once the game activates the portal
   }
@@ -350,7 +390,8 @@ bool SoftwarePortal::RemoveFigure(int slot) {
   s.swap_pending = false;
   s.next_data = FigureData{};
   s.next_source.reset();
-  s.state = active_ ? SlotState::kRemoving : SlotState::kEmpty;
+  s.state = active_ && !s.announce_at ? SlotState::kRemoving : SlotState::kEmpty;
+  s.announce_at.reset();
   return true;
 }
 
@@ -365,7 +406,7 @@ bool SoftwarePortal::FiguresSettled(std::chrono::milliseconds after_read, std::c
   std::lock_guard<std::mutex> lock(mu_);
   if (!active_) return false;  // nobody watches: what is on now is announced all at once later
   for (const Slot& s : slots_) {
-    if (s.swap_pending) return false;
+    if (s.swap_pending || s.announce_at) return false;
     if (!s.present) continue;
     if (s.read_at ? now - *s.read_at < after_read : now - s.added_at < unread_limit) return false;
   }

@@ -129,6 +129,8 @@ class SoftwarePortal : public PortalDevice {
     // as removing for one status report, its writes still going to its own file, then this one
     // comes in as added.
     bool swap_pending = false;
+    // On, but the game isn't told before then (HoldBackLocked): the second half of a Swapper.
+    std::optional<std::chrono::steady_clock::time_point> announce_at;
     FigureData next_data{};
     std::optional<std::filesystem::path> next_source;
     // A copy still being read from a real portal (PlaceLoadingFigure): the blocks it has.
@@ -146,6 +148,11 @@ class SoftwarePortal : public PortalDevice {
 
   // The slot's figure is reported as added from now on.
   static void AnnounceLocked(Slot& s);
+  // The same, or a moment later: a Swapper's half whose other half the game has just been told of. Swap Force looks for both
+  // halves right as the first one comes; one that follows within 0.1 to 0.25 s falls into the picture of the two elements, and
+  // the game then asks for a Skylander again (SwapForceRecomp #92, measured 2026-12-28: at once and from 0.4 s on is fine).
+  // A real portal's halves are read one after the other, and a co-op guest's come over the network, so they can fall in there.
+  void AnnounceOrHoldLocked(Slot& s);
   // Puts a pending swap's figure into the slot (as added while active).
   void ApplySwapLocked(Slot& s);
   // Answers the reads waiting for `slot` (only those for `block` if it is >= 0): with the block
