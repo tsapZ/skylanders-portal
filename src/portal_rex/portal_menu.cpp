@@ -9957,8 +9957,38 @@ std::atomic<rex::ui::WindowedAppContext*> g_menu_thread_context{nullptr};  // Ca
 // Whether the wishes can be seen: not over a menu, where they would cover its tabs for a minute.
 bool WishesShown() { return !g_wishes.All().empty() && !menu_input::MenuOpen(); }
 
-// What the players ask for, at the top of the screen for everybody, until each has it, withdraws it, leaves, or its time is
-// over (portal/figure_wish.h).
+// The asking players who were in the game while their wish stood: it is at their health bar then, and stays there when their
+// Skylander goes off for the toy. UI thread only.
+std::array<bool, rex::input::kMaxGuestUsers> g_wish_at_bar{};
+bool WishAtBar(uint32_t user) {
+  if (user >= g_wish_at_bar.size()) return false;
+  if (!g_wish_at_bar[user]) g_wish_at_bar[user] = !PlayerSkylanderSlots(user).empty();
+  return g_wish_at_bar[user];
+}
+
+// How many wishes stand at the top of the screen, where the messages go below them.
+size_t WishesOnTop() {
+  if (!WishesShown()) return 0;
+  return size_t(std::ranges::count_if(g_wishes.All(), [](const portal::FigureWish& wish) { return !WishAtBar(wish.player); }));
+}
+
+// The middle of a wish's lower edge above this player's health bar (portal/figure_wish.h WishSideOf).
+ImVec2 WishPlace(const ImGuiIO& io, uint32_t player) {
+  const float y = S(REXCVAR_GET(portal_swap_row).empty() ? portal::kWishAboveBar : portal::kWishAboveSwapRow);
+  if (player == 2 && RunningGame() == "Giants") {
+    // Giants makes its row for player 4 only; without one player 3's bar is in the middle.
+    bool four = false;
+    for (uint32_t user = 0; user < g_player_slots.size(); ++user) {
+      four = four || (PlayerIndexOfUser(user) == 3 && !PlayerSkylanderSlots(user).empty());
+    }
+    if (!four) return {io.DisplaySize.x / 2, y};
+  }
+  const portal::WishSide side = portal::WishSideOf(player);
+  return {side.left ? S(side.in) : io.DisplaySize.x - S(side.in), y};
+}
+
+// What the players ask for, for everybody to see, until each has it, withdraws it, leaves, or its time is over
+// (portal/figure_wish.h): above the asking player's own health bar, at the top of the screen while they aren't in the game.
 class WishBars final : public rex::ui::ImGuiDialog {
  public:
   WishBars(rex::ui::ImGuiDrawer* drawer, std::function<void()> on_done) : ImGuiDialog(drawer), on_done_(std::move(on_done)) {}
@@ -9975,12 +10005,18 @@ class WishBars final : public rex::ui::ImGuiDialog {
       REXLOG_INFO("Portal menu: player {}'s wish is over (they or the real portal are gone)", PlayerIndexOfUser(user) + 1);
       return false;
     });
+    for (uint32_t user = 0; user < g_wish_at_bar.size(); ++user) {
+      if (!g_wishes.Of(user)) g_wish_at_bar[user] = false;
+    }
     if (g_wishes.All().empty()) {
       std::exchange(on_done_, nullptr)();
       return;
     }
     if (!WishesShown()) return;
     SetScale(io.DisplaySize.y / 1080.0f);
+    // Above every window, as the messages.
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const int first = dl->VtxBuffer.Size;
     std::vector<WishLook> bars;
     for (const portal::FigureWish& wish : g_wishes.All()) {
       WishLook bar;
@@ -9995,11 +10031,12 @@ class WishBars final : public rex::ui::ImGuiDialog {
         dl->AddCircleFilled(c, r, ElementColor(sky ? ElementOf(*sky) : Element::kNone, 0.42f), 48);
         DrawFigurePicture(dl, {c.x - r, c.y - r}, {c.x + r, c.y + r}, sky, r);
       };
-      bars.push_back(std::move(bar));
+      if (WishAtBar(wish.player)) {
+        DrawWishAtBar(dl, WishPlace(io, bar.player), bar);
+      } else {
+        bars.push_back(std::move(bar));
+      }
     }
-    // Above every window, as the messages.
-    ImDrawList* dl = ImGui::GetForegroundDrawList();
-    const int first = dl->VtxBuffer.Size;
     DrawWishBars(dl, io.DisplaySize.x, bars);
     FadeVertices(dl, first, std::min(1.0f, std::chrono::duration<float>(now - start_).count() / 0.15f));
   }
@@ -10054,9 +10091,9 @@ class Toast final : public rex::ui::ImGuiDialog {
     const ImVec2 ts{widest, line_height + step * float(lines_.size() - 1)};
     const bool stone = NewLook();
     const float pad = S(stone ? 52 : 30);
-    const bool wishes = WishesShown();
-    const float under = WishBarsTop() + (wishes ? WishBarsHeight(g_wishes.All().size()) : 0);
-    const float top = S(toast_text::Top(edge_, wishes, under / S(1)));
+    const size_t wishes = WishesOnTop();
+    const float under = WishBarsTop() + WishBarsHeight(wishes);
+    const float top = S(toast_text::Top(edge_, wishes > 0, under / S(1)));
     const ImVec2 a{(io.DisplaySize.x - ts.x) / 2 - pad, top};
     const ImVec2 b{a.x + ts.x + 2 * pad, a.y + ts.y + S(stone ? 32 : 24)};
     if (stone) {
@@ -12470,6 +12507,8 @@ std::vector<int> LoneFiguresInTheWay(SwapperHalf half) {
   return gone;
 }
 
+std::optional<uint32_t> WishFor(const SkylanderInfo& sky, uint32_t uid);
+
 // The run's rules for the toys on the real portal (portal/hybrid/toy_gate.h): the menu's own for its figures, with its
 // messages. UI thread.
 portal::ToyGate& RealToyGate() {
@@ -12507,6 +12546,8 @@ portal::ToyGate& RealToyGate() {
             if (!second && !LoneFiguresInTheWay(portal::GetSwapperHalf(sky)).empty()) return 0u;
             return portal::PlayerOfToy(portal::GetSwapperHalf(sky), FiguresOfPlayers(), taken, menu).value_or(0);
           },
+      .asked = [](const portal::RealToy& toy,
+                  const SkylanderInfo& sky) { return WishFor(sky, portal::RealPortalBridge::UidOf(toy.data)); },
       .busy =
           [](uint32_t user, const SkylanderInfo& sky) {
             const std::vector<SwapperHalf> on = FiguresOfPlayers()[user];
@@ -12524,7 +12565,6 @@ portal::ToyGate& RealToyGate() {
   return gate;
 }
 
-std::optional<uint32_t> WishFor(const SkylanderInfo& sky, uint32_t uid);
 bool SameHalfGoes(uint32_t user, int toy_slot, SwapperHalf half, std::function<bool()> sure);
 void MenuFiguresGo(uint32_t user, std::vector<int> gone, std::string what, std::function<bool()> sure);
 
