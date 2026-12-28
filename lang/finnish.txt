@@ -2022,8 +2022,8 @@ en: Skips the movie at the start of a new game (Eon, about a minute).
 fi: Ohittaa uuden pelin alussa näkyvän elokuvan (Eon, noin minuutti).
 en: Skip dialogue with B
 fi: Ohita keskustelut B:llä
-en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip. Takes effect from the next level on.
-fi: B ohittaa kaikki kenttien keskustelut ja välinäytökset, myös ne, joita peli ei anna ohittaa. Voimassa seuraavasta kentästä alkaen.
+en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip.
+fi: B ohittaa kaikki kenttien keskustelut ja välinäytökset, myös ne, joita peli ei anna ohittaa.
 en: Where the figures come from.
 fi: Mistä figuurit tulevat.
 en: Automatic: the portal menu (Xbox button) has every figure, and a real Portal of Power works too as soon as it's plugged in.

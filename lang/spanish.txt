@@ -2022,8 +2022,8 @@ en: Skips the movie at the start of a new game (Eon, about a minute).
 es: Salta el vídeo que aparece al empezar un guardado nuevo (Eon, alrededor de un minuto).
 en: Skip dialogue with B
 es: Saltar diálogos con B
-en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip. Takes effect from the next level on.
-es: B salta todos los diálogos y escenas de los niveles, incluso los que el juego no deja saltar. Se aplica desde el próximo nivel.
+en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip.
+es: B salta todos los diálogos y escenas de los niveles, incluso los que el juego no deja saltar.
 en: Where the figures come from.
 es: De dónde salen las figuras.
 en: Automatic: the portal menu (Xbox button) has every figure, and a real Portal of Power works too as soon as it's plugged in.

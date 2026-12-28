@@ -1980,8 +1980,8 @@ en: Skips the movie at the start of a new game (Eon, about a minute).
 nl: Slaat het filmpje aan het begin van een nieuw spel over (Eon, ongeveer een minuut).
 en: Skip dialogue with B
 nl: Dialogen overslaan met B
-en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip. Takes effect from the next level on.
-nl: B slaat alle dialogen en tussenfilmpjes in de levels over, ook die je van het spel niet mag overslaan. Geldt vanaf het volgende level.
+en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip.
+nl: B slaat alle dialogen en tussenfilmpjes in de levels over, ook die je van het spel niet mag overslaan.
 en: Where the figures come from.
 nl: Waar de figuren vandaan komen.
 en: Automatic: the portal menu (Xbox button) has every figure, and a real Portal of Power works too as soon as it's plugged in.

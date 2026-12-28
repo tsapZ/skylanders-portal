@@ -210,8 +210,8 @@ en: Skips the movie at the start of a new game (Eon, about a minute).
 de: Überspringt den Film beim Start eines neuen Spiels (Eon, etwa eine Minute).
 en: Skip dialogue with B
 de: Dialoge mit B überspringen
-en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip. Takes effect from the next level on.
-de: B überspringt jedes Gespräch und jede Zwischensequenz in den Leveln, auch die, die das Spiel sonst nicht überspringen lässt. Ab dem nächsten Level.
+en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip.
+de: B überspringt jedes Gespräch und jede Zwischensequenz in den Leveln, auch die, die das Spiel sonst nicht überspringen lässt.
 en: Portal
 de: Portal
 en: Where the figures come from.\nAutomatic: the portal menu (Xbox button) has every figure, and a real Portal of Power works too as soon as it's plugged in.\nVirtual: only the menu; a real portal is ignored.\nReal portal only: no menu.\nNone: no portal at all.\n\nAutomatic keeps a copy of each real figure in Documents\\Skylanders\\Figures\\real before the game writes to it. Real portal only makes no copies.\n\nChanges when you close this menu: your Skylanders come off the portal for a moment.
