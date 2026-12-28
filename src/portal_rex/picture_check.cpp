@@ -17,7 +17,6 @@
 #include "portal/picture_grid.h"
 #include "portal_rex/png_file.h"
 #include "portal_rex/portal_menu.h"
-#include "portal_rex/settings_schema.h"
 
 namespace skylanders {
 namespace {
@@ -188,7 +187,7 @@ void ShutdownPictureCheck() {
 
 bool CanReloadPicture() {
 #if defined(SKYLANDERS_REFRESH_TEST)
-  return !VulkanRenderer();  // the SDK has it for Direct3D 12 only so far
+  return true;
 #else
   return false;
 #endif
