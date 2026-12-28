@@ -375,13 +375,14 @@ constexpr size_t kMaxKeptPictures = 3;
 // that all of them fit. Empty when there is none.
 constexpr size_t kBigPicture = 4 * 1024 * 1024;
 constexpr int kSmallWidth = 1280;
+constexpr int kGamePictureSide = 16384;  // 4x is 5120 wide, more on a wide screen
 portal::ReportFile PictureForReport(const std::filesystem::path& png, const std::string& name, bool whole) {
   std::string bytes = ReadBytes(png);
   if (bytes.empty()) return {};
   if (!whole || bytes.size() > kBigPicture) {
     int width = 0, height = 0;
     std::vector<uint8_t> rgba;
-    if (ReadPng(png, width, height, rgba)) {
+    if (ReadPng(png, width, height, rgba, kGamePictureSide)) {
       if (!whole) portal::ShrinkToWidth(width, height, rgba, kSmallWidth);
       if (std::string jpeg = portal::EncodeJpeg(width, height, rgba, whole ? 92 : 85); !jpeg.empty()) {
         return {name + ".jpg", std::make_shared<const std::string>(std::move(jpeg))};
