@@ -769,6 +769,7 @@ void OpenProblemNote() {
 
 bool FinishProblemPictures(std::chrono::milliseconds limit) {
   g_closing.store(true);
+  StopPictureCheck();  // it waits for frames that may never come now
   const auto until = std::chrono::steady_clock::now() + limit;
   while (g_pictures_under_way.load() > 0 || PictureCheckUnderWay()) {
     if (std::chrono::steady_clock::now() >= until) return false;

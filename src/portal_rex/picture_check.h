@@ -33,7 +33,9 @@ class PictureCheck {
 
 // Whether a check still has something to write.
 bool PictureCheckUnderWay();
-// The game closes. UI thread.
+// The game closes: a check under way ends at its next step. Any thread.
+void StopPictureCheck();
+// The same, and waits for it. UI thread.
 void ShutdownPictureCheck();
 
 // Has everything the graphics card took from the game's memory loaded again; the settings menu's "Reload the picture". Only where

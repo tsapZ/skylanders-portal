@@ -71,6 +71,7 @@ class Check final : public PictureCheck {
     std::vector<uint8_t> after;
     bool found = false;
     std::string lines = Look(width, height, after, found);
+    if (g_stop.load()) lines = "Picture check: not finished, the game was closed\n";
     if (!lines.empty()) REXLOG_INFO("Picture check: {}", lines.substr(0, lines.find('\n')));
     Finish(std::move(lines));
     const bool packed = !after.empty() && (found || keep_picture_) && !Stopped() && WritePng(picture_, width, height, after.data());
@@ -178,8 +179,10 @@ std::shared_ptr<PictureCheck> PictureCheck::Start(const std::filesystem::path& n
 
 bool PictureCheckUnderWay() { return g_under_way.load() > 0; }
 
+void StopPictureCheck() { g_stop.store(true); }
+
 void ShutdownPictureCheck() {
-  g_stop.store(true);
+  StopPictureCheck();
   if (g_thread.joinable()) g_thread.join();
 }
 
