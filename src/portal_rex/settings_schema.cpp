@@ -177,6 +177,7 @@ namespace {
 constexpr std::pair<const char*, const char*> kPlain[] = {
     {"resolution_scale", "1"},        {"scene_size", ""},
     {"gpu_native_surfaces", "false"}, {"gpu_lazy_resolve_copies", "false"},
+    {"gpu_native_resolves", "false"},  // the third one only DirectX 12 has (TrapTeamRecomp #40)
     {"present_effect", "bilinear"},   {"present_dither", "false"},
     {"swap_post_effect", "none"},     {"anisotropic_override", "-1"},
     {"sharper_pictures", "false"},    {"hd_textures", "false"},
