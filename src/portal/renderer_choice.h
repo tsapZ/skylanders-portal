@@ -16,6 +16,7 @@ struct RendererChoice {
   bool has_d3d12 = true;          // Windows
   bool automatic_native = false;  // automatic_renderer: Automatic takes the native renderer
   bool card_chosen = false;       // the player picked a graphics card for Direct3D 12 (d3d12_adapter)
+  bool vulkan_left_out = false;   // vulkan was chosen, but its last start showed no picture: Direct3D 12 runs this time
 };
 
 constexpr bool NativeChosen(const RendererChoice& c) { return c.backend == "native" || c.plugin == "native"; }
@@ -33,9 +34,9 @@ constexpr bool WantsNative(const RendererChoice& c) { return NativeChosen(c) || 
 constexpr bool RunsNative(const RendererChoice& c) { return WantsNative(c) && !c.native_left_out; }
 
 // The backend for the standard renderer. In native's place "any" (Direct3D 12 where there is one), not Vulkan: native
-// is left out because Vulkan didn't work.
+// is left out because Vulkan didn't work. The same when the standard renderer's Vulkan is left out itself.
 constexpr std::string_view StandardBackend(const RendererChoice& c) {
-  return WantsNative(c) ? std::string_view("any") : c.backend;
+  return WantsNative(c) || c.vulkan_left_out ? std::string_view("any") : c.backend;
 }
 
 constexpr bool RunsVulkan(const RendererChoice& c) {
@@ -46,15 +47,15 @@ constexpr bool RunsVulkan(const RendererChoice& c) {
 // and in the native one, not in the standard one with Vulkan.
 constexpr bool PatchesTextures(const RendererChoice& c) { return RunsNative(c) || !RunsVulkan(c); }
 
-// Why the standard renderer runs in the native one's place.
+// Why the standard renderer runs in the native one's place, or Direct3D 12 in Vulkan's.
 enum class LeftOut {
   kNoVulkan,  // the PC has no Vulkan at all
   kUnable,    // it has no graphics card or driver that can do it
   kFailed,    // it failed in a start or a session before
 };
 
-// The one line on the screen that tells the player, in his language. `native` and `standard` are the renderers' names in
-// the menu, `where` the place of the setting ("F4 > Graphics > DirectX or Vulkan"). Empty when there is nothing to
+// The one line on the screen that tells the player, in his language. `native` (the one left out, also the standard Vulkan)
+// and `standard` are the renderers' names in the menu, `where` the place of the setting ("F4 > Graphics > DirectX or Vulkan"). Empty when there is nothing to
 // tell: he never asked for Vulkan, and this PC has none.
 inline std::string LeftOutNote(LeftOut why, bool by_hand, bool german, const std::string& native,
                                const std::string& standard, const std::string& where) {

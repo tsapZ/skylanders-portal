@@ -150,10 +150,12 @@ std::string SettingsText() {
   for (const char* name : kNames) {
     if (!rex::cvar::GetFlagInfo(name)) continue;  // not in this game
     text += (text.empty() ? "" : ", ") + std::string(name) + "=" + rex::cvar::GetFlagByName(name);
-    // The setting doesn't say what really runs when Automatic chose, or when native had to be left out.
+    // The setting doesn't say what really runs when Automatic chose, or when one had to be left out.
     if (std::string_view(name) == "gpu_backend") {
       if (const auto fallback = rex::system::GetGpuFallback()) {
-        text += " (native left out, the standard renderer runs: " + fallback->reason + ")";
+        const bool vulkan = fallback->renderer == rex::system::GuardedRenderer::kVulkan;
+        text += (vulkan ? " (vulkan left out, Direct3D 12 runs: " : " (native left out, the standard renderer runs: ") +
+                fallback->reason + ")";
       } else if (NativeRenderer() && rex::cvar::GetFlagByName(name) != "native") {
         text += " (native runs)";
       }

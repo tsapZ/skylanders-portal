@@ -29,6 +29,14 @@ int main() {
   CHECK(!PatchesTextures(vulkan));
   CHECK(StandardBackend(vulkan) == "vulkan");
 
+  // Its last start showed no picture: Direct3D 12 this time, so everything that is Direct3D 12's works.
+  RendererChoice no_vulkan = vulkan;
+  no_vulkan.vulkan_left_out = true;
+  CHECK(!RunsNative(no_vulkan));
+  CHECK(!RunsVulkan(no_vulkan));
+  CHECK(PatchesTextures(no_vulkan));
+  CHECK(StandardBackend(no_vulkan) == "any");
+
   // Native, chosen in the menu or by hand: Vulkan, but it patches textures.
   for (const RendererChoice c : {RendererChoice{"native", ""}, RendererChoice{"any", "native"},
                                  RendererChoice{"d3d12", "native"}, RendererChoice{"vulkan", "native"}}) {
@@ -105,6 +113,9 @@ int main() {
       CHECK(note.find(where) != std::string::npos);
     }
   }
+  // The standard renderer's Vulkan uses the same sentence.
+  CHECK(LeftOutNote(LeftOut::kFailed, true, false, "Vulkan", "DirectX 12", where) ==
+        "Vulkan did not start, so this time the game uses DirectX 12 (F4 > Graphics > DirectX or Vulkan)");
   CHECK(PlainName("New Vulkan (experimental)") == "New Vulkan");
   CHECK(PlainName("DirectX 12") == "DirectX 12");
   return Finish("renderer_choice");
