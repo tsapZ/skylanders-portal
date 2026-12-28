@@ -68,8 +68,6 @@ struct State {
   portal::NetworkFiguresDataBlock* data = nullptr;   // the same, when it has the part with what the figures hold
   portal::NetworkFiguresMarksBlock* marks_block = nullptr;  // the same, when it has the part with the guest's own lists
   std::optional<portal::GuestMarks> marks;  // the guest's lists as they came, with what changed here since
-  portal::GuestMarks played;                // without those: what they played here (NetworkGuestPlayed)
-  uint32_t played_list = 0;                 // the figure list (list_sequence) its places are from
   uint32_t marks_seen = 0;                  // the add-on's count they are from
   uint32_t marks_game = 0;                  // the game they were asked for; 0: not asked yet
   std::optional<portal::FigureData> guest;       // the guest's figure while it is on, as written last
@@ -470,16 +468,17 @@ std::optional<portal::GuestMarks> NetworkGuestMarks(int guest) {
 #endif
 }
 
-portal::GuestMarks NetworkGuestPlayed(int guest) {
+uint32_t NetworkGuestListCount(int guest) {
 #if REX_PLATFORM_WIN32
-  if (guest < 0 || guest >= kNetworkPadSlots) return {};
+  if (guest < 0 || guest >= kNetworkPadSlots) return 0;
   State& state = GetState(guest);
   std::lock_guard lock(state.mutex);
-  if (state.marks) return *state.marks;
-  return state.block && state.block->list_sequence == state.played_list ? state.played : portal::GuestMarks{};
+  if (!state.block) return 0;
+  // Odd while the add-on writes: the count it will have then.
+  return (std::atomic_ref<uint32_t>(state.block->list_sequence).load(std::memory_order_acquire) + 1) & ~1u;
 #else
   (void)guest;
-  return {};
+  return 0;
 #endif
 }
 
@@ -488,31 +487,11 @@ void ChangeNetworkGuestMarks(int guest, const portal::GuestMarkChange& change) {
   if (guest < 0 || guest >= kNetworkPadSlots) return;
   State& state = GetState(guest);
   std::lock_guard lock(state.mutex);
-  if (!state.marks && state.block && change.kind == portal::GuestMarkKind::kPlayed) {
-    if (const uint32_t list = state.block->list_sequence; list != state.played_list) {  // another guest, or a new list
-      state.played = {};
-      state.played_list = list;
-    }
-    portal::ChangeGuestMarks(state.played, change);
-    return;
-  }
   if (!state.marks || !state.marks_block || !portal::ChangeGuestMarks(*state.marks, change)) return;
   portal::WriteGuestMarkChange(*state.marks_block, change);
 #else
   (void)guest;
   (void)change;
-#endif
-}
-
-void KeepNetworkGuestWheel(int guest, const std::array<portal::GuestMarkEntry, portal::kWheelSlots>& wheel) {
-#if REX_PLATFORM_WIN32
-  if (guest < 0 || guest >= kNetworkPadSlots) return;
-  State& state = GetState(guest);
-  std::lock_guard lock(state.mutex);
-  (state.marks ? *state.marks : state.played).wheel = wheel;
-#else
-  (void)guest;
-  (void)wheel;
 #endif
 }
 

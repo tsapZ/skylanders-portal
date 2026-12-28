@@ -9,7 +9,6 @@
 
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -43,14 +42,11 @@ void PickNetworkFigure(int guest, uint32_t user, const portal::NetworkGuestFigur
 // Guest slot `guest`'s own favourites, picked versions, pins and last played ones (portal/guest_marks.h); none until they came,
 // and with an older add-on on either side: then their menu is as before. Any thread.
 std::optional<portal::GuestMarks> NetworkGuestMarks(int guest);
-// The same, or for a guest whose own lists didn't come the figures they played since they joined (nothing else is in it then).
-// For the swap wheel and the quick swap of a guest with figures of their own, which are never made of this PC's lists.
-portal::GuestMarks NetworkGuestPlayed(int guest);
-// One change in the guest's menu: here at once, and through the add-on into the guest's own files. Without marks only a figure
-// they played is kept, for NetworkGuestPlayed.
+// How often the add-on wrote guest slot `guest`'s figure list, 0 without its block: with another count it is another guest, or the
+// places in the list are others. Any thread.
+uint32_t NetworkGuestListCount(int guest);
+// One change in the guest's menu: here at once, and through the add-on into the guest's own files. Nothing without marks.
 void ChangeNetworkGuestMarks(int guest, const portal::GuestMarkChange& change);
-// Where the figures sit in the guest's wheel, for its next time; only here.
-void KeepNetworkGuestWheel(int guest, const std::array<portal::GuestMarkEntry, portal::kWheelSlots>& wheel);
 
 // The guest slot whose figure this is on portal slot `portal_slot`, -1 for none. By the slot it went on, not by its tag
 // alone: two guests may play copies of one figure. The slot stays the figure's while the portal menu holds it lifted
