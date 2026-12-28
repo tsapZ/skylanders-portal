@@ -7,6 +7,9 @@
 // the driver on a thread of its own, where only a stall is that long. So one step of this clock is 50 ms at most; a wait then
 // always spans several steps. From 20 FPS on nothing changes.
 //
+// The emulated portal counts the steps here too: a toy that takes another one's place is reported only after the game has
+// seen the place empty (SoftwarePortal::NoteGameLooked).
+//
 // The name is that of the [[midasm_hook]] in each game's config/default.toml.
 
 #include <rex/logging.h>
@@ -14,7 +17,11 @@
 
 #include <atomic>
 
+#include "portal/software/software_portal.h"
+#include "portal_rex/portal_rex.h"
+
 void PortalDriverClockHook(PPCRegister& f1) {
+  if (skylanders::portal::SoftwarePortal* software = skylanders::GetSoftwarePortal()) software->NoteGameLooked();
   constexpr double kLongestStep = 0.05;  // seconds
   if (!(f1.f64 > kLongestStep)) return;
   static std::atomic<bool> logged{false};

@@ -92,10 +92,171 @@ static void SwapperHalvesTest() {
     CHECK(state(portal, 1) == 3);
     CHECK(state(portal, 2) == 3);
   }
+  {  // one half on a place just left (the game has to see it empty first), the other on a free one: the late one is held back too
+    SoftwarePortal portal;
+    portal_on(portal);
+    portal.NoteGameLooked();
+    CHECK(portal.PlaceFigure(0, plain));
+    CHECK(state(portal, 0) == 3);
+    CHECK(portal.RemoveFigure(0));
+    CHECK(portal.PlaceFigure(0, top) && portal.PlaceFigure(1, bottom));
+    CHECK(state(portal, 0) == 2);  // Scratch is still reported as gone
+    CHECK(state(portal, 1) == 3);
+    std::this_thread::sleep_for(100ms);
+    for (uint32_t i = 0; i < SoftwarePortal::kGoneLooks; ++i) portal.NoteGameLooked();
+    CHECK(state(portal, 0) == 0);
+    portal.Write(Cmd({'Q', 0x00, 0x01}));  // and the game's reads of the place find nothing yet
+    CHECK(portal.Read()[1] == 0x00);
+    std::this_thread::sleep_for(450ms);
+    CHECK(state(portal, 0) == 3);
+  }
+  {  // held back on a place just left: that one is reported as gone all the same, and the game's steps count too
+    SoftwarePortal portal;
+    portal_on(portal);
+    portal.NoteGameLooked();
+    CHECK(portal.PlaceFigure(0, plain) && portal.PlaceFigure(1, bottom));
+    CHECK(state(portal, 0) == 3);
+    std::this_thread::sleep_for(100ms);
+    CHECK(portal.RemoveFigure(0) && portal.PlaceFigure(0, top));
+    CHECK(state(portal, 0) == 2);
+    CHECK(state(portal, 0) == 0);
+    std::this_thread::sleep_for(450ms);
+    CHECK(state(portal, 0) == 0);
+    for (uint32_t i = 0; i < SoftwarePortal::kGoneLooks; ++i) portal.NoteGameLooked();
+    CHECK(state(portal, 0) == 3);
+  }
+}
+
+static int StateOf(const Report& status, int slot) {
+  CHECK(status[0] == 0x53);
+  return (status[1 + slot / 4] >> (2 * (slot % 4))) & 3;
+}
+
+// A toy that takes the place of one the game is still reading (Trap Team, two swaps 0.7 s apart): the game has to see the
+// place empty for some of its steps before the new one is reported, however many reports it takes in between.
+static void DoubleSwapTest() {
+  constexpr int kEmpty = 0, kRemoving = 2, kAdded = 3;
+  constexpr int kSteps = int(SoftwarePortal::kGoneLooks);
+  const std::filesystem::path path_a = "figure_a.dump";
+  const std::filesystem::path path_b = "figure_b.dump";
+  const std::filesystem::path path_c = "figure_c.dump";
+  FigureData a{}, b{}, c{};
+  a[16] = 0xA1;
+  b[16] = 0xB2;
+  c[16] = 0xC3;
+  // How many steps the game takes with the place empty until the new toy is reported.
+  const auto steps_until_added = [&](SoftwarePortal& p) {
+    for (int step = 0; step < 100; ++step) {
+      for (int report = 0; report < 5; ++report) {  // Trap Team takes several reports a step
+        const int state = StateOf(p.Read(), 0);
+        if (state == kAdded) return step;
+        CHECK(state == kEmpty);
+      }
+      p.NoteGameLooked();
+    }
+    return -1;
+  };
+  const auto put_on = [&](SoftwarePortal& p, const FigureData& data, const std::filesystem::path& path) {
+    p.Write(Cmd({'A', 0x01}));
+    p.Read();
+    p.NoteGameLooked();
+    CHECK(p.PlaceFigure(0, data, path));
+    CHECK(StateOf(p.Read(), 0) == kAdded);  // nothing was there before: at once
+  };
+
+  // A swap onto the taken place, in the middle of a read.
+  {
+    SoftwarePortal p;
+    std::vector<std::optional<std::filesystem::path>> saved;
+    p.SetWriteCallback([&](int, const FigureData&, const std::optional<std::filesystem::path>& source) { saved.push_back(source); });
+    put_on(p, a, path_a);
+    p.Write(Cmd({'Q', 0x00, 0x01}));
+    CHECK(p.PlaceFigure(0, b, path_b));
+    Report read = p.Read();  // asked before it went: still the old one's block
+    CHECK(read[1] == 0x10 && read[3] == 0xA1);
+    CHECK(StateOf(p.Read(), 0) == kRemoving);
+    CHECK(p.HasFigure(0) && p.Source(0) == path_b && !p.FigureOnFor(0, std::chrono::milliseconds(0)));
+    CHECK(!p.FiguresSettled(std::chrono::milliseconds(0), std::chrono::milliseconds(0)));
+    // The game's commands for the old one don't reach the new one or its file.
+    p.Write(Cmd({'Q', 0x00, 0x01}));
+    CHECK(p.Read()[1] == 0x00);
+    p.Write(Cmd({'W', 0x00, 0x01, 0xEE}));
+    CHECK(p.Read()[1] == 0x00);
+    CHECK(saved.empty() && p.Figure(0) == b);
+    CHECK(steps_until_added(p) == kSteps);
+    p.Write(Cmd({'Q', 0x00, 0x01}));
+    read = p.Read();
+    CHECK(read[1] == 0x10 && read[3] == 0xB2);
+    p.Write(Cmd({'W', 0x00, 0x01, 0xEE}));
+    CHECK(p.Read()[1] == 0x10);
+    CHECK(saved.size() == 1 && saved[0] == path_b);
+  }
+  // Off and on again before the portal reported it, or while the game stood still: the game must see that too.
+  for (const int reports : {0, 1, 50}) {
+    SoftwarePortal p;
+    put_on(p, a, path_a);
+    CHECK(p.RemoveFigure(0));
+    for (int i = 0; i < reports; ++i) CHECK(StateOf(p.Read(), 0) == (i ? kEmpty : kRemoving));
+    CHECK(p.PlaceFigure(0, b, path_b));
+    if (!reports) CHECK(StateOf(p.Read(), 0) == kRemoving);
+    CHECK(steps_until_added(p) == kSteps);
+  }
+  // The ordinary change (portal menu, wheel, quick swap: 0.35 s and more between the two): not a report later than before.
+  {
+    SoftwarePortal p;
+    put_on(p, a, path_a);
+    CHECK(p.RemoveFigure(0));
+    CHECK(StateOf(p.Read(), 0) == kRemoving);
+    for (int i = 0; i < kSteps; ++i) p.NoteGameLooked();
+    CHECK(p.PlaceFigure(0, b, path_b));
+    CHECK(StateOf(p.Read(), 0) == kAdded);
+    CHECK(p.PlaceFigure(5, c, path_c));  // another place never waits
+    CHECK(StateOf(p.Read(), 5) == kAdded);
+  }
+  // Three in a row: the one in the middle was never reported, so it leaves nothing behind.
+  {
+    SoftwarePortal p;
+    put_on(p, a, path_a);
+    CHECK(p.PlaceFigure(0, b, path_b));
+    CHECK(StateOf(p.Read(), 0) == kRemoving);
+    p.NoteGameLooked();
+    CHECK(p.PlaceFigure(0, c, path_c));
+    CHECK(p.Source(0) == path_c);
+    CHECK(steps_until_added(p) == kSteps - 1);
+    CHECK(p.Figure(0) == c);
+  }
+  // The new one off again before it was reported: the place just stays empty.
+  {
+    SoftwarePortal p;
+    put_on(p, a, path_a);
+    CHECK(p.PlaceFigure(0, b, path_b));
+    CHECK(StateOf(p.Read(), 0) == kRemoving);
+    CHECK(p.RemoveFigure(0) && !p.HasFigure(0));
+    for (int i = 0; i < 20; ++i) {
+      CHECK(StateOf(p.Read(), 0) == kEmpty);
+      p.NoteGameLooked();
+    }
+    CHECK(p.PlaceFigure(0, a, path_a));
+    CHECK(StateOf(p.Read(), 0) == kAdded);
+  }
+  // The portal switched off and on by the game in between: what is on is announced at once.
+  {
+    SoftwarePortal p;
+    put_on(p, a, path_a);
+    CHECK(p.PlaceFigure(0, b, path_b));
+    CHECK(StateOf(p.Read(), 0) == kRemoving);
+    p.Write(Cmd({'A', 0x00}));
+    p.Write(Cmd({'A', 0x01}));
+    p.Read();
+    p.Read();
+    CHECK(StateOf(p.Read(), 0) == kAdded);
+    CHECK(p.Source(0) == path_b);
+  }
 }
 
 int main() {
   SwapperHalvesTest();
+  DoubleSwapTest();
 
   // Ready ('R') is answered with 52 02 1B, then idle reads are status reports.
   {
