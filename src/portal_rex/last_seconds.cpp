@@ -22,7 +22,8 @@
 #include "portal_rex/portal_menu.h"
 #include "portal_rex/portal_menu_input.h"
 
-REXCVAR_DEFINE_BOOL(report_last_seconds, false, "General",
+// On by default: no cost to measure on a laptop with an Iris Xe (2026-12-28, Spyro at 39 and 45 FPS, 16 times 15 s off and on in turn).
+REXCVAR_DEFINE_BOOL(report_last_seconds, true, "General",
                     "Keep the last 20 seconds as small pictures in memory, for a problem report");
 
 namespace skylanders {
