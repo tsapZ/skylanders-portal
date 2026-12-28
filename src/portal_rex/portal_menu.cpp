@@ -10226,7 +10226,8 @@ std::filesystem::path WheelFile(uint32_t user) {
 std::function<std::optional<ScreenPoint>(uint32_t)> g_player_point;  // SetPlayerScreenPoint; UI thread only
 
 // The player's figure files, read on a thread of its own when a wheel opens: a folder can hold hundreds of them, and the
-// game's picture would stand still meanwhile.
+// game's picture would stand still meanwhile. That takes seconds on some PCs (a player, 2026-12-28: "hold it a few seconds
+// longer until the pages show up"), so the last reading is kept and shown at once; the new one takes its place when it is in.
 struct WheelRead {
   struct File {
     std::filesystem::path path;
@@ -10235,8 +10236,21 @@ struct WheelRead {
     std::optional<portal::FigureStats> stats;
     std::optional<portal::TrapContents> trap;
   };
-  std::vector<File> files;       // the thread's until `done`
+  std::vector<File> files;       // the thread's until `done`, never changed after it
   std::atomic<bool> done{false};
+
+  static inline std::mutex last_mutex;
+  static inline std::shared_ptr<const WheelRead> last;  // a finished one; under last_mutex
+
+  static std::shared_ptr<const WheelRead> Last() {
+    std::lock_guard lock(last_mutex);
+    return last;
+  }
+  // The same files, each as it was: its pages would be the same ones.
+  bool Same(const WheelRead& other) const {
+    return std::equal(files.begin(), files.end(), other.files.begin(), other.files.end(),
+                      [](const File& a, const File& b) { return a.path == b.path && a.changed == b.changed; });
+  }
 
   static std::shared_ptr<WheelRead> Start() {
     auto read = std::make_shared<WheelRead>();
@@ -10247,6 +10261,8 @@ struct WheelRead {
         read->files.push_back({entry.path, *data, entry.mtime, portal::ParseFigureStats(*data), portal::ReadTrapVillain(*data)});
       }
       read->done.store(true, std::memory_order_release);
+      std::lock_guard lock(last_mutex);
+      last = read;
     }).detach();
     return read;
   }
@@ -10276,7 +10292,11 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     if (!beside_) Fill();
     menu_input::SetRightStickHidden(user_, true);
     // The files on this PC aren't a co-op guest's own: theirs is the first page, as before.
-    if (HasPages() && !empty() && !menu_input::IsDeviceGuest(device_)) read_ = WheelRead::Start();
+    if (HasPages() && !empty() && !menu_input::IsDeviceGuest(device_)) {
+      shown_read_ = WheelRead::Last();
+      read_ = WheelRead::Start();
+      if (shown_read_) AddPages(*shown_read_, false);
+    }
   }
   static std::string NothingBeside() {
     return German() ? "Hier gibt es noch nichts f\xC3\xBCr dieses Rad" : "There is nothing for this wheel here yet";
@@ -10310,13 +10330,18 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     if (!menu_input::IsActionChord(beside_ ? menu_input::ButtonAction::kBesideWheel : menu_input::ButtonAction::kSwapWheel,
                                    pad->buttons)) {
       let_go_ = Clock::now();
-      if (chosen_ && !Shown()[*chosen_].figures.empty() && !Shown()[*chosen_].on) {
+      if (chosen_ && !Shown()[*chosen_].figures.empty() && (!Shown()[*chosen_].on || Recalls(Shown()[*chosen_]))) {
         waiting_ = true;
         return;
       }
       return Close();
     }
-    if (read_ && read_->done.load(std::memory_order_acquire)) AddPages();
+    if (read_ && read_->done.load(std::memory_order_acquire)) {
+      const std::shared_ptr<const WheelRead> now = std::exchange(read_, nullptr);
+      // Not under the player's hand: with a page turned or somebody chosen, what is there stays until the next opening.
+      if (!shown_read_ || (page_ == 0 && !chosen_ && !now->Same(*shown_read_))) AddPages(*now, true);
+      shown_read_ = now;
+    }
     if (done_) return;
     TurnPages(uint16_t(pad->buttons));
     chosen_ = portal::PointAt(float(int16_t(pad->thumb_rx)) / 32767.0f, float(int16_t(pad->thumb_ry)) / 32767.0f, chosen_);
@@ -10353,6 +10378,9 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
   bool HasCompanions() const { return HasExtras() && REXCVAR_GET(portal_swap_wheel_companions); }
   bool HasElements() const { return !beside_ && REXCVAR_GET(portal_swap_wheel_elements); }
   bool HasPages() const { return HasItems() || HasCompanions() || HasElements(); }
+
+  // The magic item that is on already: choosing it again takes it off (tropicalpunchy, Discord, 2026-12-28).
+  bool Recalls(const Place& place) const { return place.on && Open().group == kItems; }
 
   static std::string NameOf(const Place& place) { return place.name.empty() ? ShownComboName(place.figures) : place.name; }
 
@@ -10434,11 +10462,10 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     return ElementRank(element);
   }
 
-  // The pages behind the first, once the files are read.
-  void AddPages() {
+  // The pages behind the first, from the files of a reading, in place of an earlier one's. `newest`: not the kept one.
+  void AddPages(const WheelRead& read, bool newest) {
     const auto start = Clock::now();
-    const std::vector<WheelRead::File> files = std::move(read_->files);
-    read_.reset();
+    const std::vector<WheelRead::File>& files = read.files;
     portal::SoftwarePortal* software = GetSoftwarePortal();
     if (!software) return;
     const std::vector<std::string> games = AllowedGames(), shown = ShownGames(games);
@@ -10532,10 +10559,13 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     const std::vector<portal::WheelPage> found = portal::WheelPages(figures);
     if (beside_) {  // no page of its own in front
       if (found.empty()) {
+        if (!newest) return;  // the new reading may have some
         ShowToast(NothingBeside());
         return Close();
       }
       pages_.clear();
+    } else {
+      pages_.erase(pages_.begin() + 1, pages_.end());
     }
     for (const portal::WheelPage& page : found) {
       Page made;
@@ -10573,8 +10603,14 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     const SkylanderInfo& sky = *place.figures.front();
     if (RealPortalHas(item ? IsItem : IsCompanion)) return ShowToast(T(item ? Text::kRealItem : Text::kRealSidekick));
     if (OnRealPortal(place.paths.front())) return ShowToast(T(Text::kOnRealPortal));
-    if (std::string why; run::LockedMessage(sky, German(), why)) return ShowToast(why, 3.5f);
     char text[160];
+    if (item && Recalls(place)) {
+      std::snprintf(text, sizeof(text), T(Text::kOverviewTook), NameOf(place).c_str());
+      ShowToast(text);
+      REXLOG_INFO("Swap wheel: player {} takes off {}", PlayerIndexOfUser(user_) + 1, sky.name);
+      return ScheduleItemChange(user_, std::nullopt);
+    }
+    if (std::string why; run::LockedMessage(sky, German(), why)) return ShowToast(why, 3.5f);
     if (const auto other = item ? std::nullopt : OtherPlayersVehicle(user_, place.paths.front())) {
       std::snprintf(text, sizeof(text), T(Text::kTaken), PlayerIndexOfUser(*other) + 1);
       return ShowToast(text);
@@ -10717,7 +10753,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
         DrawFigurePicture(dl, {q.x - s, q.y - s}, {q.x + s, q.y + s}, place.figures[1], s);
         dl->AddCircle(q, s, Rgba(77, 121, 180, 255), 24, S(2));
       }
-      if (place.on || place.taken) dl->AddCircleFilled(p, r, Rgba(10, 24, 62, 140), 32);
+      if ((place.on && !(chosen && Recalls(place))) || place.taken) dl->AddCircleFilled(p, r, Rgba(10, 24, 62, 140), 32);
       if (chosen) dl->AddCircle(p, r + S(2), kGold, 32, S(4));
       if (place.pinned) {
         const ImVec2 q{p.x + r * 0.72f, p.y - r * 0.72f};
@@ -10729,7 +10765,8 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     if (chosen_ && !Shown()[*chosen_].figures.empty()) {
       const Place& place = Shown()[*chosen_];
       const Element element = ElementOf(*place.figures.front());
-      const std::vector<std::string> lines = NameLines(NameOf(place));
+      std::vector<std::string> lines = NameLines(NameOf(place));
+      if (Recalls(place)) lines.push_back(T(Text::kTakeOff));  // what letting go does
       // The sign over the name; with four lines and more it makes room.
       const ImVec2 sign{c.x, std::min(c.y - S(34), c.y + S(16) - float(lines.size()) * S(13) - S(17))};
       if (element != Element::kNone || !Open().Extra() || !DrawSymbol(dl, sign, S(17), ExtraSymbol(), Rgba(255, 255, 255, 255))) {
@@ -10812,6 +10849,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
   std::vector<Page> pages_;  // the first one always (an empty one in the second wheel until then); the others once the files are read
   int page_ = 0;
   std::shared_ptr<WheelRead> read_;  // until its pages are in
+  std::shared_ptr<const WheelRead> shown_read_;  // whose pages are shown
   std::optional<uint16_t> buttons_;  // in the last frame
   std::optional<int> chosen_;
   std::optional<ImVec2> middle_;
@@ -10850,6 +10888,12 @@ class SwapRowOverlay final : public rex::ui::ImGuiDialog {
     if (!challenge_looked_ && dev::HasPlayer()) {
       challenge_looked_ = true;
       if (std::string line = run::TellChallenge(German()); !line.empty()) ShowToast(std::move(line), 8.0f, true);
+      // The first wheel of the session has its pages at once too.
+      if (GetSoftwarePortal() && !WheelRead::Last() &&
+          (REXCVAR_GET(portal_swap_wheel_items) || REXCVAR_GET(portal_swap_wheel_companions) ||
+           REXCVAR_GET(portal_swap_wheel_elements))) {
+        WheelRead::Start();
+      }
     }
     const std::string when = REXCVAR_GET(portal_swap_row);
     if (when.empty() || !GetSoftwarePortal()) return;
