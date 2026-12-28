@@ -201,7 +201,7 @@ struct Note {
   std::string kind;   // kKinds' English name, or the quick note's
   std::string words;  // typed by the player, may be empty
   std::string since, again;  // kSince' and kAgain's English text; empty in a quick note
-  std::string portal, place, settings, screens, helpers;
+  std::string portal, place, settings, screens, helpers, memory;
   std::tm when{};
   long long ran = 0;  // seconds since the program started
   bool has_picture = false;
@@ -244,6 +244,13 @@ void RemoveUnwantedList() {
   if (!g_unwanted_list.empty()) std::filesystem::remove(std::exchange(g_unwanted_list, {}), ec);
 }
 
+// Whether the game wants more than the graphics card holds, or draws far more than the window shows (Core of Light #339).
+// `picture`: the game's, none before it draws.
+std::string MemoryAndSizes(portal::PixelSize picture) {
+  return portal::GraphicsMemoryText(GraphicsCardMemory(), rex::cvar::GetFlagByName("scene_size"),
+                                    rex::cvar::GetFlagByName("resolution_scale"), picture, GameWindowSize());
+}
+
 // A note of this moment: the picture first, as close to the key press as can be, then the place,
 // the portal and the settings. `keep_reloaded`: the picture check's second picture is kept in any case. UI thread.
 Note TakeNote(std::string kind, bool keep_reloaded) {
@@ -257,6 +264,7 @@ Note TakeNote(std::string kind, bool keep_reloaded) {
   note.settings = SettingsText();
   note.screens = ScreensText();
   note.helpers = HelpersText();
+  note.memory = MemoryAndSizes({note.picture_w, note.picture_h});
   const std::time_t now = std::time(nullptr);
 #if defined(_WIN32)
   localtime_s(&note.when, &now);
@@ -340,7 +348,8 @@ SavedNote SaveNote(Note note, bool for_report = false) {
     if (!note.place.empty()) out << "Where: " << note.place << "\n";
     if (!note.screens.empty()) out << "Screens: " << note.screens << "\n";
     if (!note.helpers.empty()) out << "Overlays and helpers in the game: " << note.helpers << "\n";
-    out << "Settings: " << note.settings << "\n"
+    out << "Graphics memory: " << note.memory << "\n"
+        << "Settings: " << note.settings << "\n"
         << "Picture: "
         << (packing ? name + ".png" : note.has_picture ? std::string("none (the last ones were still being saved)")
                                                        : std::string("none"))
@@ -728,6 +737,7 @@ void RegisterProblemNote(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppConte
   StartLastSeconds();
   // For a report without a note; the helpers load into the game later, so they are in the notes only.
   if (const std::string screens = ScreensText(); !screens.empty()) REXLOG_INFO("Screens: {}", screens);
+  REXLOG_INFO("Graphics memory: {}", MemoryAndSizes({}));  // only the start: the game uses little yet
   REXLOG_INFO("Settings that differ from the defaults: {}", ChangedSettingsText());
   // F12: the quick note. F12 is free in the games (the SDK has F3, F4, F7 and the backtick; the
   // menus F2, F4, F5, F6, F8, F9); F10 is a Windows menu key and Print a Windows screenshot key.

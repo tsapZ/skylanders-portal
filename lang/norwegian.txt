@@ -2576,3 +2576,7 @@ no: %s kunne ikke starte. Start spillet på nytt: da bruker det %s.
 [portal_menu.cpp]
 en: This chest needs the title update 1.1.0.
 no: Denne kisten krever oppdateringen 1.1.0.
+
+[settings_menu.cpp]
+en: With this choice it draws about {}, your screen shows {}. More than the screen shows costs a lot of speed and brings little.
+no: Med dette valget tegner det omtrent {}, skjermen din viser {}. Mer enn skjermen viser, koster mye fart og gir lite.

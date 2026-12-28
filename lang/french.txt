@@ -2585,3 +2585,7 @@ fr: %s n'a pas pu démarrer. Relance le jeu : il utilisera alors %s.
 [portal_menu.cpp]
 en: This chest needs the title update 1.1.0.
 fr: Ce coffre nécessite la mise à jour 1.1.0.
+
+[settings_menu.cpp]
+en: With this choice it draws about {}, your screen shows {}. More than the screen shows costs a lot of speed and brings little.
+fr: Avec ce choix, il dessine environ {}, ton écran affiche {}. Dépasser ce que l'écran affiche ralentit beaucoup et apporte peu.

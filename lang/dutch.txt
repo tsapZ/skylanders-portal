@@ -2585,3 +2585,7 @@ nl: %s kon niet starten. Start het spel opnieuw: het gebruikt dan %s.
 [portal_menu.cpp]
 en: This chest needs the title update 1.1.0.
 nl: Deze kist heeft de titelupdate 1.1.0 nodig.
+
+[settings_menu.cpp]
+en: With this choice it draws about {}, your screen shows {}. More than the screen shows costs a lot of speed and brings little.
+nl: Met deze keuze tekent het ongeveer {}, je scherm toont {}. Meer dan het scherm toont kost veel snelheid en levert weinig op.

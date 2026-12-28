@@ -2585,3 +2585,7 @@ it: %s non è riuscito ad avviarsi. Avvia di nuovo il gioco: userà %s.
 [portal_menu.cpp]
 en: This chest needs the title update 1.1.0.
 it: Questo forziere richiede l'aggiornamento 1.1.0.
+
+[settings_menu.cpp]
+en: With this choice it draws about {}, your screen shows {}. More than the screen shows costs a lot of speed and brings little.
+it: Con questa scelta disegna circa {}, il tuo schermo mostra {}. Superare ciò che lo schermo mostra rallenta molto e serve a poco.

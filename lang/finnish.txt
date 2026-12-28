@@ -2576,3 +2576,7 @@ fi: %s ei käynnistynyt. Käynnistä peli uudelleen: silloin käytössä on %s.
 [portal_menu.cpp]
 en: This chest needs the title update 1.1.0.
 fi: Tämä arkku vaatii päivityksen 1.1.0.
+
+[settings_menu.cpp]
+en: With this choice it draws about {}, your screen shows {}. More than the screen shows costs a lot of speed and brings little.
+fi: Tällä valinnalla peli piirtää noin {}, näyttösi näyttää {}. Näyttöä suurempi kuva hidastaa paljon ja hyödyttää vähän.

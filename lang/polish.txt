@@ -2570,3 +2570,7 @@ pl: %s nie mógł wystartować. Uruchom grę jeszcze raz: użyje wtedy: %s.
 [portal_menu.cpp]
 en: This chest needs the title update 1.1.0.
 pl: Ta skrzynia wymaga aktualizacji 1.1.0.
+
+[settings_menu.cpp]
+en: With this choice it draws about {}, your screen shows {}. More than the screen shows costs a lot of speed and brings little.
+pl: Przy tym wyborze gra rysuje około {}, twój ekran pokazuje {}. Więcej, niż pokazuje ekran, mocno spowalnia grę, a daje niewiele.

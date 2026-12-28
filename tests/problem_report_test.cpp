@@ -364,6 +364,10 @@ int main() {
               .find("Controllers: 1. Some Pad (054C:0CE6, USB); 2. Some Pad (054C:0CE6, Bluetooth), left out: the same "
                     "controller as 1\n") != std::string::npos);
 
+    CHECK(summary.find("Graphics memory") == std::string::npos);  // an older game's log
+    CHECK(SessionSummary("testgame", {at + "Graphics memory: 4096 MB on the card; 3D scene 1280x720 at 4x\n"}, "")
+              .find("Graphics memory at the start: 4096 MB on the card; 3D scene 1280x720 at 4x\n") != std::string::npos);
+
     // The last events with their time: each level once, no other lines, the newest 20.
     CHECK(summary.find("Last events:\n  03:04:05 Level: Level_1\n  03:04:05 Level: Level_2\n") != std::string::npos);
     std::string played = "[2026-12-22 23:12:57.109] [info] [core] [t1] Where: Level_1 at 1.0 2.0 3.0\n"

@@ -2576,3 +2576,7 @@ da: %s kunne ikke starte. Start spillet igen: så bruger det %s.
 [portal_menu.cpp]
 en: This chest needs the title update 1.1.0.
 da: Denne kiste kræver opdateringen 1.1.0.
+
+[settings_menu.cpp]
+en: With this choice it draws about {}, your screen shows {}. More than the screen shows costs a lot of speed and brings little.
+da: Med dette valg tegner det cirka {}, din skærm viser {}. Mere, end skærmen viser, koster meget fart og giver kun lidt.

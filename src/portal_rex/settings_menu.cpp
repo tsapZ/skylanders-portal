@@ -44,6 +44,7 @@
 #include <rex/ui/keybinds.h>
 #include <rex/ui/windowed_app_context.h>
 
+#include "portal/picture_size.h"
 #include "portal/setting_look.h"
 #include "portal/texts.h"
 #include "portal_rex/input_pictures.h"
@@ -751,6 +752,8 @@ int IndexOf(const Setting& s) {
 
 std::atomic<bool> g_settings_open{false};
 
+portal::PixelSize GameScreenSize();
+
 bool ApplyLater(const Setting& s) {
   if (s.restart) return true;
   if (s.cvar.empty()) return false;
@@ -944,6 +947,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
 
   void Start() {
     g_settings_open = true;
+    screen_ = GameScreenSize();
     g_state.edits.clear();
     g_state.before.clear();
     // Start with the picture of what opened the menu.
@@ -1462,6 +1466,27 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     return h;
   }
 
+  // What the chosen Resolution costs, under its explanation (Core of Light #339). The console's own size is only known to
+  // the game, whose "Base resolution" row names it ("Original (1040x620)").
+  std::string DrawnSizeText(const Setting& s) const {
+    portal::PixelSize console;
+    if (const Setting* scene = FindSetting("scene_size")) {
+      for (const SettingOption& option : scene->options) {
+        if (option.value.empty()) console = portal::SizeIn(option.en);
+      }
+    }
+    const portal::PixelSize drawn =
+        portal::DrawnSize(portal::SizeIn(ValueOf("scene_size")), console, NativeRenderer() || !VulkanRenderer(),
+                          std::atoi(CurrentValue(s).c_str()));
+    if (!drawn || !screen_) return {};
+    return "\n" + texts::Fill(texts::Pick(g_german,
+                                          "With this choice it draws about {}, your screen shows {}. More than the screen "
+                                          "shows costs a lot of speed and brings little.",
+                                          "Mit dieser Wahl zeichnet es etwa {}, dein Bildschirm zeigt {}. Mehr als der "
+                                          "Bildschirm zeigt, kostet viel Tempo und bringt wenig."),
+                              {portal::SizeText(drawn), portal::SizeText(screen_)});
+  }
+
   // A setting's explanation, with what stands in its way before it.
   std::string HelpText(const Setting& s) const {
     // The overview's text is about the controller; with the keyboard in use it says what the
@@ -1473,8 +1498,9 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         "Alle Men\xC3\xBC-Tasten auf der Tastatur und die Tasten, mit denen du spielst: Bei jeder steht, welche "
         "Controller-Taste sie ist. "
         "\xC3\x84ndern kannst du sie auf der Seite Tastatur.";
-    const std::string help =
+    std::string help =
         keyboard_view_ && IsOverview(s) ? Tr(kKeyboardHelpEn, kKeyboardHelpDe) : Tr(s.help_en, s.help_de);
+    if (s.cvar == "resolution_scale") help += DrawnSizeText(s);
     if (s.launcher_only) {
       return Tr("Changed in Core of Light: the game's settings, before it starts. ",
                 "Wird in Core of Light ge\xC3\xA4ndert: Einstellungen des Spiels, vor dem Start. ") +
@@ -1540,11 +1566,14 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       Label(dl, BoldFont(), help_size, {a.x + S(24), y}, kDim, help, wrap);
       y += TextSize(BoldFont(), help_size, help, wrap).y + S(22);
     }
-    // What the resolution's steps do: the same picture at 1x and at the chosen step beside each other, where there is room.
-    const float example_h = (b.x - a.x - S(48)) * 302.0f / 640.0f;
-    if (NewLook() && s->cvar == "resolution_scale" && y + example_h + S(170) < b.y) {
+    // What the resolution's steps do: the same picture at 1x and at the chosen step beside each other, where there is room
+    // above the choices; a long text makes it a little smaller.
+    const float whole_h = (b.x - a.x - S(48)) * 302.0f / 640.0f;
+    const float below_h = S(20) + ChoicesHeight(*s, 0, b.x - a.x - S(48)) + (ApplyLater(*s) ? S(48) : 0.0f);
+    const float example_h = std::min(whole_h, b.y - y - below_h);
+    if (NewLook() && s->cvar == "resolution_scale" && example_h > whole_h * 0.6f) {
       if (const ImTextureID sheet = ResolutionStepsTexture()) {
-        const float x0 = a.x + S(24), x1 = b.x - S(24), mid = (x0 + x1) / 2;
+        const float mid = (a.x + b.x) / 2, half = example_h * 320.0f / 302.0f, x0 = mid - half, x1 = mid + half;
         const int step = std::clamp(std::atoi(CurrentValue(*s).c_str()), 1, 4);
         const float u0 = float((step - 1) % 2) * 0.5f, v0 = float((step - 1) / 2) * 0.5f, in = 0.001f;
         dl->AddImage(sheet, {x0, y}, {mid, y + example_h}, {in, in}, {0.25f, 0.5f - in});
@@ -1842,6 +1871,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
   bool first_frame_ = true;
   bool waiting_for_release_ = true;
   bool waiting_for_menu_ = false;  // another menu is still closing
+  portal::PixelSize screen_;       // GameScreenSize when the menu opened
   bool confirm_ = false;           // asking about unsaved changes
   int confirm_choice_ = 0;
   bool ask_ = false;               // an action row's question (Setting::confirm_en)
@@ -2376,16 +2406,9 @@ std::vector<MonitorScreen> ScreensInSdlOrder() {
   return screens;
 }
 
-}  // namespace
-
-bool SettingsMenuOpen() { return g_settings_open; }
-
-void ResolutionFromScreenIfAutomatic() {
-  if (!rex::cvar::GetFlagByName("settings_schema").empty()) return;  // the launcher shows the file's value
-  if (!rex::cvar::GetFlagByName("resolution").empty() || !CvarOn("fullscreen")) return;
-  // The mode in pixels of the screen the game opens on (`monitor`, MonitorSetting; else the
-  // primary one), whatever its scaling (under Gamescope: its output). A second screen with another
-  // size or shape would otherwise get the main one's picture.
+// The mode in pixels of the screen the game opens on (`monitor`, MonitorSetting; else the primary one), whatever its scaling
+// (under Gamescope: its output). None when the system doesn't say.
+portal::PixelSize GameScreenSize() {
   int width = 0, height = 0;
   const int chosen = std::atoi(rex::cvar::GetFlagByName("monitor").c_str());
   const std::vector<MonitorScreen> screens = ScreensInSdlOrder();
@@ -2401,14 +2424,26 @@ void ResolutionFromScreenIfAutomatic() {
     DEVMODEW mode = {};
     mode.dmSize = sizeof(mode);
     if (!EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &mode) || !mode.dmPelsWidth || !mode.dmPelsHeight) {
-      return;
+      return {};
     }
     width = int(mode.dmPelsWidth);
     height = int(mode.dmPelsHeight);
   }
 #endif
-  if (width <= 0 || height <= 0) return;
-  const std::string size = std::to_string(width) + "x" + std::to_string(height);
+  return {width, height};
+}
+
+}  // namespace
+
+bool SettingsMenuOpen() { return g_settings_open; }
+
+void ResolutionFromScreenIfAutomatic() {
+  if (!rex::cvar::GetFlagByName("settings_schema").empty()) return;  // the launcher shows the file's value
+  if (!rex::cvar::GetFlagByName("resolution").empty() || !CvarOn("fullscreen")) return;
+  // Not simply the main screen: a second one with another size or shape would get that one's picture.
+  const portal::PixelSize screen = GameScreenSize();
+  if (!screen) return;
+  const std::string size = portal::SizeText(screen);
   rex::cvar::SetFlagByName("resolution", size.c_str());
   REXLOG_INFO("Settings menu: resolution automatic in fullscreen, the screen's {}", size);
 }

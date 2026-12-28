@@ -2576,3 +2576,7 @@ es: %s no ha podido arrancar. Inicia el juego otra vez: entonces usará %s.
 [portal_menu.cpp]
 en: This chest needs the title update 1.1.0.
 es: Este cofre necesita la actualización 1.1.0.
+
+[settings_menu.cpp]
+en: With this choice it draws about {}, your screen shows {}. More than the screen shows costs a lot of speed and brings little.
+es: Con esta opción dibuja unos {}, tu pantalla muestra {}. Superar lo que muestra la pantalla cuesta mucha velocidad y aporta poco.

@@ -2576,3 +2576,7 @@ sv: %s kunde inte starta. Starta spelet igen: då använder det %s.
 [portal_menu.cpp]
 en: This chest needs the title update 1.1.0.
 sv: Den här kistan kräver uppdateringen 1.1.0.
+
+[settings_menu.cpp]
+en: With this choice it draws about {}, your screen shows {}. More than the screen shows costs a lot of speed and brings little.
+sv: Med det här valet ritar det ungefär {}, din skärm visar {}. Mer än skärmen visar kostar mycket fart och ger lite.

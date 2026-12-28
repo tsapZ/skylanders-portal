@@ -907,6 +907,8 @@ std::string SessionSummary(const std::string& program, const std::vector<std::st
   add("Graphics card", card);
   add("Render path", After(LastWith(log, " render target cache: "), " render target cache: "));
   add("Vulkan features missing", After(FirstWith(log, "Vulkan features missing: "), "Vulkan features missing: "));
+  // From the start of the game; a note has the same line of its own moment.
+  add("Graphics memory at the start", After(LastWith(log, "Graphics memory: "), "Graphics memory: "));
   add("Screens", After(LastWith(log, "Screens: "), "Screens: "));
   // Every controller with its USB id, how it is connected and whether it was left out (portal_menu_input.cpp).
   add("Controllers", After(LastWith(log, "Input: controllers: "), "Input: controllers: "));

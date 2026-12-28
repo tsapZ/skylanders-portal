@@ -2576,3 +2576,7 @@ pt: %s não conseguiu iniciar. Inicie o jogo de novo: ele vai usar %s.
 [portal_menu.cpp]
 en: This chest needs the title update 1.1.0.
 pt: Este baú precisa da atualização 1.1.0.
+
+[settings_menu.cpp]
+en: With this choice it draws about {}, your screen shows {}. More than the screen shows costs a lot of speed and brings little.
+pt: Com esta escolha ele desenha cerca de {}, sua tela mostra {}. Mais do que a tela mostra custa muita velocidade e traz pouco.
