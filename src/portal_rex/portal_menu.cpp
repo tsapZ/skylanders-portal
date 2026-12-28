@@ -74,6 +74,8 @@
 #include "portal_rex/achievements_ui.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/menu_parts.h"
+#include "portal_rex/last_seconds.h"
+#include "portal_rex/picture_check.h"
 #include "portal_rex/player_menu.h"
 #include "portal_rex/element_shape.h"
 #include "portal_rex/figure_wish_look.h"
@@ -13742,6 +13744,9 @@ void FinishFigureSaves(bool hurry) {
 void ShutdownPortalMenu() {
   // When the game ends by itself; closing its window has done this before (OnWindowCloseRequested), then it does nothing.
   FinishBeforeClosing("the game has ended");
+  // Their threads take pictures through the drawer, which goes at the end of this.
+  ShutdownLastSeconds();
+  ShutdownPictureCheck();
   ShutdownDevOverlay();
   g_picture_cache_stop = true;
   g_portrait_thread.Wait();
