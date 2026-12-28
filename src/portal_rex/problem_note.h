@@ -6,9 +6,10 @@
 // Sonstiges) and a few words typed on the keyboard if there is one go into the game's logs folder,
 // problem-<date>.txt and .png, with the game, how long it ran, the figures on the portal, the place
 // and the settings that matter for the picture; the log gets a line at that moment. The Core of
-// Light launcher's Problem melden takes the newest of them along. The report goes on the desktop
-// (problem_report.h) with the picture beside it, and up to three pictures kept with F12 before. Every note also finds out
-// whether the picture is only old data on the graphics card (picture_check.h).
+// Light launcher's Problem melden takes the newest of them along. The report goes on the desktop as one ZIP
+// (portal/report_zip.h): the text (problem_report.h), the picture, up to three pictures kept with F12 before, and the last seconds
+// before each (last_seconds.h). Every note also finds out whether the picture is only old data on the graphics card
+// (picture_check.h).
 
 #include <chrono>
 #include <string>
@@ -39,8 +40,8 @@ std::string QuickProblemNoteKey();
 std::string SettingForLog(const std::string& name, const std::string& value);
 void ShutdownProblemNote();
 
-// Waits until the pictures of a report are written and copied, at most `limit`: a game closed right after its report would
-// lose them. True when there was nothing left. Any thread.
+// The game closes: waits until a report and its pictures are written, at most `limit`. A report still waiting for something goes
+// without it. True when there was nothing left. Any thread.
 bool FinishProblemPictures(std::chrono::milliseconds limit);
 
 }  // namespace skylanders

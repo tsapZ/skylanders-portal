@@ -35,38 +35,34 @@ class Check final : public PictureCheck {
     picture_ += "-reloaded.png";
   }
 
-  std::string LinesOrLater(const std::filesystem::path& later, std::string heading) override {
+  void AddLinesTo(const std::filesystem::path& note_text) override {
     std::lock_guard lock(mutex_);
-    if (!lines_) later_.emplace_back(later, std::move(heading));
-    return lines_.value_or(std::string());
+    note_text_ = note_text;
+    if (lines_) WriteLines();
   }
 
-  void CopyPictureTo(const std::filesystem::path& file) override {
+  bool Over() const override {
     std::lock_guard lock(mutex_);
-    if (state_ == State::kPacked) {
-      Copy(file);
-    } else if (state_ == State::kRunning) {
-      copies_.push_back(file);
-    }
+    return lines_ && state_ != State::kRunning;
+  }
+
+  std::filesystem::path Picture() const override {
+    std::lock_guard lock(mutex_);
+    return state_ == State::kPacked ? picture_ : std::filesystem::path();
   }
 
   void Drop() override {
     std::lock_guard lock(mutex_);
     dropped_.store(true);
-    later_.clear();
-    copies_.clear();
+    note_text_.clear();
     std::error_code ec;
     if (state_ == State::kPacked) std::filesystem::remove(picture_, ec);
   }
 
   void Finish(std::string lines) {
     std::lock_guard lock(mutex_);
-    for (const auto& [file, heading] : later_) {
-      std::ofstream out(file, std::ios::binary | std::ios::app);
-      out << heading << lines;
-    }
-    later_.clear();
     lines_ = std::move(lines);
+    if (!note_text_.empty()) WriteLines();
   }
 
   // On a thread of its own.
@@ -82,10 +78,6 @@ class Check final : public PictureCheck {
     state_ = packed ? State::kPacked : State::kNone;
     std::error_code ec;
     if (packed && dropped_.load()) std::filesystem::remove(picture_, ec);
-    for (const std::filesystem::path& file : copies_) {
-      if (packed) Copy(file);
-    }
-    copies_.clear();
   }
 
   void SkipPicture() { state_ = State::kNone; }
@@ -95,10 +87,9 @@ class Check final : public PictureCheck {
 
   bool Stopped() const { return dropped_.load() || g_stop.load(); }
 
-  void Copy(const std::filesystem::path& file) {
-    std::error_code ec;
-    std::filesystem::copy_file(picture_, file, std::filesystem::copy_options::overwrite_existing, ec);
-    if (ec) REXLOG_WARN("Problem report: the picture after the reload could not be put next to it ({})", ec.message());
+  void WriteLines() {
+    std::ofstream out(note_text_, std::ios::binary | std::ios::app);
+    out << *lines_;
   }
 
   template <typename Done>
@@ -160,11 +151,10 @@ class Check final : public PictureCheck {
   const portal::PictureGrid before1_;
   const bool keep_picture_;
   std::atomic<bool> dropped_{false};
-  std::mutex mutex_;  // guards the rest
+  mutable std::mutex mutex_;  // guards the rest
   State state_ = State::kRunning;
   std::optional<std::string> lines_;
-  std::vector<std::pair<std::filesystem::path, std::string>> later_;
-  std::vector<std::filesystem::path> copies_;
+  std::filesystem::path note_text_;
 };
 
 }  // namespace

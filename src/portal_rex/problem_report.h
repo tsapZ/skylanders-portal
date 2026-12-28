@@ -5,6 +5,7 @@
 // src/portal/problem_report_text.cpp, which the core unit tests can build without ReXGlue (so does
 // PosixPrivateWords); the desktop file and PrivateWords are here because they ask the system.
 
+#include <ctime>
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -47,8 +48,10 @@ std::vector<std::pair<std::string, std::string>> PosixPrivateWords(std::string h
                                                                    const std::string& user,
                                                                    const std::string& host);
 
-// Writes BuildGameReport to the desktop (on Linux ~/Documents) as
-// Skylanders-problem-report-<date>.txt; an empty path with `error` set when it can't be written.
-std::filesystem::path WriteGameProblemReport(const std::string& program, std::string& error);
+// BuildGameReport for this game as it runs. Any thread.
+std::string GameProblemReport(const std::string& program);
+// Where this report goes: "Giants report 2026-12-28 143205.zip" on the desktop (on Linux in ~/Documents), a name that is free.
+// Empty when there is no folder for it.
+std::filesystem::path NewReportFile(const std::string& program, const std::tm& when);
 
 }  // namespace skylanders

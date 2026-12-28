@@ -1368,20 +1368,14 @@ en: Next
 nl: Volgende
 en: Cancel
 nl: Annuleren
-en: Report saved on your desktop, the pictures follow.
-nl: Melding op je bureaublad opgeslagen, de screenshots volgen.
-en: Report saved on your desktop, the picture follows.
-nl: Melding op je bureaublad opgeslagen, de screenshot volgt.
 en: Report saved on your desktop.
 nl: Melding op je bureaublad opgeslagen.
-en: Report saved in your Documents folder, the pictures follow.
-nl: Melding in je map Documenten opgeslagen, de screenshots volgen.
-en: Report saved in your Documents folder, the picture follows.
-nl: Melding in je map Documenten opgeslagen, de screenshot volgt.
 en: Report saved in your Documents folder.
 nl: Melding in je map Documenten opgeslagen.
-en: Drop it into your Discord post or GitHub issue.
-nl: Sleep het bestand in je Discord-bericht of GitHub-issue.
+en: Drag this one file into your Discord post or GitHub issue.
+nl: Sleep dit ene bestand in je Discord-bericht of GitHub-issue.
+en: Saving the report...
+nl: De melding wordt opgeslagen...
 
 [run_files.cpp]
 en: Your run is saved now.
@@ -1646,8 +1640,14 @@ en: Keeps the picture of this moment and what kind of problem it is (and a few w
 nl: Bewaart een screenshot van dit moment en wat voor probleem het is (en een paar woorden die je op het toetsenbord typt, als je wilt).
 en: in the game keeps the picture of that very moment, without this menu. Your next report takes the last three along.
 nl: in het spel bewaart een screenshot van precies dat moment, zonder dit menu. Je volgende melding neemt de laatste drie mee.
-en: It puts a report file (this game's settings and logs) and the pictures on your desktop. Nothing is sent by itself: attach them to your Discord post or GitHub issue.
-nl: Dit zet een meldingsbestand (instellingen en logs van dit spel) en de screenshots op je bureaublad. Er wordt niets vanzelf verstuurd: voeg ze toe aan je Discord-bericht of GitHub-issue.
+en: It puts one file (a ZIP) on your desktop: this game's settings and logs, and the pictures. Nothing is sent by itself: drag it into your Discord post or GitHub issue.
+nl: Dit zet één bestand (een ZIP) op je bureaublad: de instellingen en logs van dit spel, en de screenshots. Er wordt niets vanzelf verstuurd: sleep het in je Discord-bericht of GitHub-issue.
+en: Last 20 seconds for reports
+nl: Laatste 20 seconden voor meldingen
+en: Keeps two small pictures of the game a second, only in memory and only for the last 20 seconds. A problem report puts them into its file, so a moment that is already over can still be seen.
+nl: Bewaart twee kleine screenshots van het spel per seconde, alleen in het geheugen en alleen van de laatste 20 seconden. Een probleemmelding zet ze in haar bestand, zodat een moment dat al voorbij is nog te zien is.
+en: Without a report they are never saved, and nothing is sent by itself.
+nl: Zonder melding worden ze nooit opgeslagen, en er wordt niets vanzelf verstuurd.
 en: Reload the picture
 nl: Beeld opnieuw laden
 en: For something that looks wrong and stays that way. Gives the graphics card everything the picture is made of again, the game goes on.

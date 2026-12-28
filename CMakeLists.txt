@@ -159,12 +159,16 @@ add_library(skylanders_portal_core STATIC
     src/portal/enlarge_picture.cpp
     src/portal/gone_pads.cpp
     src/portal/health_ledger.cpp
+    src/portal/jpeg_file.cpp
     src/portal/old_portal_light.cpp
     src/portal/picture_grid.cpp
+    src/portal/picture_ring.cpp
     src/portal/player_ring.cpp
     src/portal/portal_claim.cpp
     src/portal/portal_mode.cpp
     src/portal/problem_report_text.cpp
+    src/portal/report_zip.cpp
+    src/portal/zip_file.cpp
     src/portal/prompt_icons.cpp
     src/portal/prompt_tables.cpp
     src/portal/run_code.cpp
@@ -225,7 +229,7 @@ if(SKYLANDERS_PORTAL_TESTS)
               health_ledger_test enlarge_picture_test toy_gate_test figure_wish_test toast_text_test figure_edit_test edited_figures_test shared_progress_test
               shared_files_test shared_files_review_test run_seller_test run_code_test run_way_text_test shop_page_test soul_gem_frame_test older_hint_test gem_picture_test
               photo_camera_test photo_file_test photo_gate_test photo_view_test photo_walls_test save_net_test save_wait_test figure_saver_test whole_file_test
-              late_news_test texts_test own_beside_toy_test picture_grid_test)
+              late_news_test texts_test own_beside_toy_test picture_grid_test picture_ring_test report_zip_test)
         add_executable(skylanders_${t} tests/${t}.cpp)
         target_include_directories(skylanders_${t} PRIVATE tests)
         target_link_libraries(skylanders_${t} PRIVATE skylanders_portal_core)
@@ -236,6 +240,10 @@ if(SKYLANDERS_PORTAL_TESTS)
     if(Python3_Interpreter_FOUND)
         add_test(NAME skylanders_language_files_test
                  COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_CURRENT_SOURCE_DIR}/lang/check.py")
+        # A problem report's ZIP opened by a reader that isn't ours.
+        add_test(NAME skylanders_report_zip_opens_test
+                 COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/report_zip_test.py"
+                         "$<TARGET_FILE:skylanders_report_zip_test>")
     endif()
     # Where the player is needs the SDK for its log only: tests/stubs has that header, empty.
     add_executable(skylanders_where_test tests/where_test.cpp src/dev/where.cpp)
@@ -258,6 +266,11 @@ if(SKYLANDERS_PORTAL_TESTS)
             target_link_libraries(skylanders_${t} PRIVATE skylanders_alchemy)
             add_test(NAME skylanders_${t} COMMAND skylanders_${t})
         endforeach()
+        # Read back with the same stb_image.
+        add_executable(skylanders_jpeg_file_test tests/jpeg_file_test.cpp)
+        target_include_directories(skylanders_jpeg_file_test PRIVATE tests "${SKYLANDERS_ALCHEMY_STB}")
+        target_link_libraries(skylanders_jpeg_file_test PRIVATE skylanders_portal_core)
+        add_test(NAME skylanders_jpeg_file_test COMMAND skylanders_jpeg_file_test)
         # Between the two libraries: the games compile it into skylanders_portal_rex.
         add_executable(skylanders_ui_pictures_test tests/ui_pictures_test.cpp src/portal/ui_pictures.cpp)
         target_include_directories(skylanders_ui_pictures_test PRIVATE tests)
@@ -307,6 +320,7 @@ if(TARGET rex::runtime)
         src/portal_rex/pc_facts.cpp
         src/portal_rex/problem_note.cpp
         src/portal_rex/picture_check.cpp
+        src/portal_rex/last_seconds.cpp
         src/portal_rex/problem_report.cpp
         src/portal_rex/movie_skip.cpp
         src/portal_rex/file_watch.cpp

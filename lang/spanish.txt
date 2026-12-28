@@ -1384,20 +1384,14 @@ en: Next
 es: Siguiente
 en: Cancel
 es: Cancelar
-en: Report saved on your desktop, the pictures follow.
-es: Informe guardado en tu escritorio, ahora se guardan las imágenes.
-en: Report saved on your desktop, the picture follows.
-es: Informe guardado en tu escritorio, ahora se guarda la imagen.
 en: Report saved on your desktop.
 es: Informe guardado en tu escritorio.
-en: Report saved in your Documents folder, the pictures follow.
-es: Informe guardado en tu carpeta Documentos, ahora se guardan las imágenes.
-en: Report saved in your Documents folder, the picture follows.
-es: Informe guardado en tu carpeta Documentos, ahora se guarda la imagen.
 en: Report saved in your Documents folder.
 es: Informe guardado en tu carpeta Documentos.
-en: Drop it into your Discord post or GitHub issue.
-es: Arrástralo a tu mensaje de Discord o a tu issue de GitHub.
+en: Drag this one file into your Discord post or GitHub issue.
+es: Arrastra este único archivo a tu mensaje de Discord o a tu issue de GitHub.
+en: Saving the report...
+es: Guardando el informe...
 en: Picture or graphics
 es: Imagen o gráficos
 en: Controls
@@ -1686,8 +1680,14 @@ en: Keeps the picture of this moment and what kind of problem it is (and a few w
 es: Guarda la imagen de este momento y el tipo de problema (y unas palabras escritas con el teclado, si quieres).
 en: in the game keeps the picture of that very moment, without this menu. Your next report takes the last three along.
 es: en el juego guarda la imagen de ese mismo momento, sin este menú. Tu próximo informe incluye las tres últimas.
-en: It puts a report file (this game's settings and logs) and the pictures on your desktop. Nothing is sent by itself: attach them to your Discord post or GitHub issue.
-es: Deja un archivo de informe (los ajustes y los registros de este juego) y las imágenes en tu escritorio. No se envía nada por sí solo: adjúntalos a tu mensaje de Discord o a tu issue de GitHub.
+en: It puts one file (a ZIP) on your desktop: this game's settings and logs, and the pictures. Nothing is sent by itself: drag it into your Discord post or GitHub issue.
+es: Deja un solo archivo (un ZIP) en tu escritorio: los ajustes y los registros de este juego y las imágenes. No se envía nada por sí solo: arrástralo a tu mensaje de Discord o a tu issue de GitHub.
+en: Last 20 seconds for reports
+es: Últimos 20 segundos para informes
+en: Keeps two small pictures of the game a second, only in memory and only for the last 20 seconds. A problem report puts them into its file, so a moment that is already over can still be seen.
+es: Guarda dos imágenes pequeñas del juego por segundo, solo en la memoria y solo de los últimos 20 segundos. Un informe de problema las pone en su archivo, así que aún se puede ver un momento que ya pasó.
+en: Without a report they are never saved, and nothing is sent by itself.
+es: Sin un informe nunca se guardan, y no se envía nada por sí solo.
 en: Reload the picture
 es: Recargar la imagen
 en: For something that looks wrong and stays that way. Gives the graphics card everything the picture is made of again, the game goes on.

@@ -21,10 +21,12 @@ class PictureCheck {
                                              const std::vector<uint8_t>& first, bool keep_picture);
 
   virtual ~PictureCheck() = default;
-  // The lines when the check is over; else nothing, and they are put at the end of `later`, after `heading`. UI thread.
-  virtual std::string LinesOrLater(const std::filesystem::path& later, std::string heading) = 0;
-  // A copy of the picture after the loading, as soon as there is one. UI thread.
-  virtual void CopyPictureTo(const std::filesystem::path& file) = 0;
+  // Its lines go to the end of the note's text, now or when the check is over. UI thread.
+  virtual void AddLinesTo(const std::filesystem::path& note_text) = 0;
+  // Whether everything is done, the lines and the picture. Any thread.
+  virtual bool Over() const = 0;
+  // The picture after the loading, once it is over; empty when none is kept. Any thread.
+  virtual std::filesystem::path Picture() const = 0;
   // The note isn't made after all. UI thread.
   virtual void Drop() = 0;
 };

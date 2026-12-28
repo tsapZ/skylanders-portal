@@ -11880,6 +11880,29 @@ bool CaptureGamePicture(int& width, int& height, std::vector<uint8_t>& rgba) {
   return true;
 }
 
+#ifdef REX_PRESENTER_SMALL_CAPTURE  // an SDK from before it: no last seconds
+bool HasSmallGamePictures() { return true; }
+
+bool StartSmallGamePicture(int max_width) {
+  rex::ui::Presenter* presenter = g_immediate_drawer ? g_immediate_drawer->presenter() : nullptr;
+  return presenter && presenter->StartSmallCapture(uint32_t(max_width));
+}
+
+bool TakeSmallGamePicture(int& width, int& height, std::vector<uint8_t>& rgba) {
+  rex::ui::Presenter* presenter = g_immediate_drawer ? g_immediate_drawer->presenter() : nullptr;
+  rex::ui::RawImage image;
+  if (!presenter || !presenter->TakeSmallCapture(image)) return false;
+  width = int(image.width);
+  height = int(image.height);
+  rgba = std::move(image.data);  // four bytes a pixel without gaps, as asked for
+  return true;
+}
+#else
+bool HasSmallGamePictures() { return false; }
+bool StartSmallGamePicture(int) { return false; }
+bool TakeSmallGamePicture(int&, int&, std::vector<uint8_t>&) { return false; }
+#endif
+
 std::string PortalFiguresText() {
   std::string text;
   auto add = [&](const std::string& part) { text += (text.empty() ? "" : ", ") + part; };

@@ -1384,20 +1384,14 @@ en: Next
 pl: Dalej
 en: Cancel
 pl: Anuluj
-en: Report saved on your desktop, the pictures follow.
-pl: Zgłoszenie jest na pulpicie, zaraz pojawią się zrzuty ekranu.
-en: Report saved on your desktop, the picture follows.
-pl: Zgłoszenie jest na pulpicie, zaraz pojawi się zrzut ekranu.
 en: Report saved on your desktop.
 pl: Zgłoszenie zapisane na pulpicie.
-en: Report saved in your Documents folder, the pictures follow.
-pl: Zgłoszenie jest w folderze Dokumenty, zaraz pojawią się zrzuty ekranu.
-en: Report saved in your Documents folder, the picture follows.
-pl: Zgłoszenie jest w folderze Dokumenty, zaraz pojawi się zrzut ekranu.
 en: Report saved in your Documents folder.
 pl: Zgłoszenie zapisane w folderze Dokumenty.
-en: Drop it into your Discord post or GitHub issue.
-pl: Dodaj je do swojego posta na Discordzie albo zgłoszenia na GitHubie.
+en: Drag this one file into your Discord post or GitHub issue.
+pl: Przeciągnij ten jeden plik do swojego posta na Discordzie albo zgłoszenia na GitHubie.
+en: Saving the report...
+pl: Zapisywanie zgłoszenia...
 en: Picture or graphics
 pl: Obraz lub grafika
 en: Controls
@@ -1686,8 +1680,14 @@ en: Keeps the picture of this moment and what kind of problem it is (and a few w
 pl: Zachowuje zrzut ekranu z tej chwili i rodzaj problemu (a jeśli chcesz, także kilka słów wpisanych na klawiaturze).
 en: in the game keeps the picture of that very moment, without this menu. Your next report takes the last three along.
 pl: w grze zachowuje zrzut ekranu dokładnie z tej chwili, bez tego menu. Następne zgłoszenie zabierze trzy ostatnie.
-en: It puts a report file (this game's settings and logs) and the pictures on your desktop. Nothing is sent by itself: attach them to your Discord post or GitHub issue.
-pl: Zapisuje na pulpicie plik zgłoszenia (ustawienia i dzienniki tej gry) oraz zrzuty ekranu. Nic nie wysyła się samo: dołącz je do swojego posta na Discordzie albo zgłoszenia na GitHubie.
+en: It puts one file (a ZIP) on your desktop: this game's settings and logs, and the pictures. Nothing is sent by itself: drag it into your Discord post or GitHub issue.
+pl: Zapisuje na pulpicie jeden plik (ZIP): ustawienia i dzienniki tej gry oraz zrzuty ekranu. Nic nie wysyła się samo: przeciągnij go do swojego posta na Discordzie albo zgłoszenia na GitHubie.
+en: Last 20 seconds for reports
+pl: Ostatnie 20 sekund do zgłoszeń
+en: Keeps two small pictures of the game a second, only in memory and only for the last 20 seconds. A problem report puts them into its file, so a moment that is already over can still be seen.
+pl: Przechowuje dwa małe zrzuty ekranu na sekundę, tylko w pamięci i tylko z ostatnich 20 sekund. Zgłoszenie problemu dodaje je do swojego pliku, więc widać też moment, który już minął.
+en: Without a report they are never saved, and nothing is sent by itself.
+pl: Bez zgłoszenia nigdy nie są zapisywane i nic nie wysyła się samo.
 en: Reload the picture
 pl: Wczytaj obraz ponownie
 en: For something that looks wrong and stays that way. Gives the graphics card everything the picture is made of again, the game goes on.

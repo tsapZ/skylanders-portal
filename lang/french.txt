@@ -475,8 +475,14 @@ en: Keeps the picture of this moment and what kind of problem it is (and a few w
 fr: Garde l'image de cet instant et le type de problème (et, si tu veux, quelques mots tapés au clavier).
 en: in the game keeps the picture of that very moment, without this menu. Your next report takes the last three along.
 fr: pendant le jeu garde l'image de ce moment précis, sans ce menu. Ton prochain signalement joint les trois dernières.
-en: It puts a report file (this game's settings and logs) and the pictures on your desktop. Nothing is sent by itself: attach them to your Discord post or GitHub issue.
-fr: Un fichier de rapport (les paramètres et les journaux de ce jeu) et les images sont placés sur ton bureau. Rien n'est envoyé tout seul : joins-les à ton message Discord ou à ton issue GitHub.
+en: It puts one file (a ZIP) on your desktop: this game's settings and logs, and the pictures. Nothing is sent by itself: drag it into your Discord post or GitHub issue.
+fr: Un seul fichier (un ZIP) est placé sur ton bureau : les paramètres et les journaux de ce jeu, et les images. Rien n'est envoyé tout seul : glisse-le dans ton message Discord ou ton issue GitHub.
+en: Last 20 seconds for reports
+fr: 20 dernières secondes pour les signalements
+en: Keeps two small pictures of the game a second, only in memory and only for the last 20 seconds. A problem report puts them into its file, so a moment that is already over can still be seen.
+fr: Garde deux petites images du jeu par seconde, seulement en mémoire et seulement pour les 20 dernières secondes. Un signalement les met dans son fichier : un moment déjà passé reste ainsi visible.
+en: Without a report they are never saved, and nothing is sent by itself.
+fr: Sans signalement, elles ne sont jamais enregistrées, et rien n'est envoyé tout seul.
 en: Reload the picture
 fr: Recharger l'image
 en: For something that looks wrong and stays that way. Gives the graphics card everything the picture is made of again, the game goes on.
@@ -1617,20 +1623,14 @@ en: Next
 fr: Suivant
 en: Cancel
 fr: Annuler
-en: Report saved on your desktop, the pictures follow.
-fr: Signalement enregistré sur ton bureau, les images suivent.
-en: Report saved on your desktop, the picture follows.
-fr: Signalement enregistré sur ton bureau, l'image suit.
 en: Report saved on your desktop.
 fr: Signalement enregistré sur ton bureau.
-en: Report saved in your Documents folder, the pictures follow.
-fr: Signalement enregistré dans ton dossier Documents, les images suivent.
-en: Report saved in your Documents folder, the picture follows.
-fr: Signalement enregistré dans ton dossier Documents, l'image suit.
 en: Report saved in your Documents folder.
 fr: Signalement enregistré dans ton dossier Documents.
-en: Drop it into your Discord post or GitHub issue.
-fr: Glisse-le dans ton message Discord ou ton issue GitHub.
+en: Drag this one file into your Discord post or GitHub issue.
+fr: Glisse ce seul fichier dans ton message Discord ou ton issue GitHub.
+en: Saving the report...
+fr: Enregistrement du signalement...
 
 [run_files.cpp]
 en: Your run is saved now.
