@@ -23,6 +23,7 @@ struct WishLook {
 
 // The first bar's top, where the menu's messages stand too, and the room `count` of them take: a message goes below them.
 float WishBarsTop();
+void SetWishBarsBelow(bool (*up)(), float bottom);  // portal_menu.h SetPromptBox
 float WishBarsHeight(size_t count);
 
 // One bar per wish below each other, in the middle of a window `width` wide: of players who aren't in the game yet.

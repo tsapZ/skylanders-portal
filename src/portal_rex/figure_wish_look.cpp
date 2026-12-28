@@ -1,6 +1,7 @@
 #include "portal_rex/figure_wish_look.h"
 
 #include <algorithm>
+#include <atomic>
 
 #include "portal/figure_wish.h"
 #include "portal/toast_text.h"
@@ -13,7 +14,20 @@ namespace {
 constexpr float kBarHeight = 88, kBarGap = 8;
 }  // namespace
 
-float WishBarsTop() { return S(60); }
+namespace {
+std::atomic<bool (*)()> g_prompt_up{nullptr};
+std::atomic<float> g_prompt_bottom{0.0f};
+}  // namespace
+
+void SetWishBarsBelow(bool (*up)(), float bottom) {
+  g_prompt_bottom = bottom;
+  g_prompt_up = up;
+}
+
+float WishBarsTop() {
+  const auto up = g_prompt_up.load();
+  return S(up && up() ? g_prompt_bottom.load() + 12 : 60);
+}
 float WishBarsHeight(size_t count) { return float(count) * S(kBarHeight + kBarGap); }
 
 void DrawWishBars(ImDrawList* dl, float width, const std::vector<WishLook>& wishes) {

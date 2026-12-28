@@ -257,6 +257,10 @@ void SetGameBusyProvider(std::function<bool()> busy);
 // controller, unless portal_menu_auto_open is off, a menu is already open or the portal isn't
 // the emulated one. Callable from any thread.
 void AutoOpenPortalMenu(uint32_t user);
+// Where the game's own "place your Skylander" box is at the top of the screen: while `up` says it is there, what the
+// players ask for (portal/figure_wish.h) stands below `bottom`, a height on a 1080 lines high screen. `up` is asked on
+// the UI thread. Call once at the start; without it the wishes stay at the top edge.
+void SetPromptBox(bool (*up)(), float bottom);
 // Whether that opens a menu at all: its setting is on and no real portal is plugged in. Any thread.
 bool PortalMenuOpensByItself();
 
@@ -409,6 +413,9 @@ struct ScreenPoint {
   bool known = true;  // false: the player is in the game, but where isn't known (in a vehicle); at the health bar then
 };
 void SetPlayerScreenPoint(std::function<std::optional<ScreenPoint>(uint32_t user)> where);
+// Whose the toy with this number (467 Enigma) is that came from the real portal (guest user): the player who asked for
+// it, or whose it was found to be. nullopt: no such toy, or two of them with two owners. Any thread.
+std::optional<uint32_t> RealToyOwner(uint16_t toy);
 // The figure numbers (467 Enigma) of the Skylander a player has on the software portal, both halves of a swapped one.
 // UI thread only.
 std::vector<uint16_t> ToysOfPlayer(uint32_t user);

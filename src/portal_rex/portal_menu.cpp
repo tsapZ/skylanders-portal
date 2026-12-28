@@ -12819,6 +12819,8 @@ void OpenAutoMenu(uint32_t user) {
 
 }  // namespace
 
+void SetPromptBox(bool (*up)(), float bottom) { menu_draw::SetWishBarsBelow(up, bottom); }
+
 bool PortalMenuOpensByItself() {
   return REXCVAR_GET(portal_menu_auto_open) && GetSoftwarePortal() && !RealPortalConnected();
 }
@@ -13473,6 +13475,9 @@ void MenuFiguresGo(uint32_t user, std::vector<int> gone, std::string what, std::
   });
 }
 
+// The last real toy that arrived in each slot, for RealToyOwner: (user + 1) << 16 | its number, 0 without an owner.
+std::array<std::atomic<uint32_t>, 16> g_real_toy_owner{};
+
 // hybrid: a figure from the real portal arrived in `slot`. A Skylander belongs to the player who asked for it
 // (portal/figure_wish.h), else to the player whose menu is open (the game waits for that player's figure, and the menu
 // closes), else to the player with the other half for a swapper half, else to the first player without a figure; with a run
@@ -13481,6 +13486,7 @@ void MenuFiguresGo(uint32_t user, std::vector<int> gone, std::string what, std::
 void RealFigureArrived(int slot) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   const SkylanderInfo* sky = FigureIn(slot);
+  if (size_t(slot) < g_real_toy_owner.size()) g_real_toy_owner[size_t(slot)] = 0;
   if (!software || !sky || StandsBeside(*sky)) return;
   const std::optional<uint32_t> wished = TakeWish(slot, *sky);
   std::optional<uint32_t> owner = wished;
@@ -13505,12 +13511,13 @@ void RealFigureArrived(int slot) {
   }
   for (auto& slots : g_player_slots) slots.erase(std::remove(slots.begin(), slots.end(), slot), slots.end());
   if (!owner) return;
+  if (size_t(slot) < g_real_toy_owner.size()) g_real_toy_owner[size_t(slot)] = (*owner + 1) << 16 | sky->id;
   // The one they played until now came from the menu: it goes, the toy they asked for is in its place.
   if (wished) GuestFiguresStayOff(LiftPlayer(*wished));
   g_player_slots[*owner].push_back(slot);
   CountForTeam(*owner, g_player_slots[*owner]);
   if (!wished && !menu_does_it && usable && half != SwapperHalf::kNone) SameHalfGoes(*owner, slot, half, nullptr);
-  REXLOG_INFO("Portal menu: {} from the real portal is player {}'s{}", sky->name, *owner + 1, wished ? " (asked for)" : "");
+  REXLOG_INFO("Portal menu: {} from the real portal is player {}'s{}", sky->name, PlayerIndexOfUser(*owner) + 1, wished ? " (asked for)" : "");
 }
 
 }  // namespace
@@ -14455,6 +14462,17 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
                             OpenMenu(DeviceId::kInvalid, 0, true);
                           }
                         });
+}
+
+std::optional<uint32_t> RealToyOwner(uint16_t toy) {
+  std::optional<uint32_t> owner;
+  for (const auto& held : g_real_toy_owner) {
+    const uint32_t value = held.load();
+    if (!value || uint16_t(value) != toy) continue;
+    if (owner && *owner != (value >> 16) - 1) return std::nullopt;
+    owner = (value >> 16) - 1;
+  }
+  return owner;
 }
 
 std::vector<uint16_t> ToysOfPlayer(uint32_t user) {
