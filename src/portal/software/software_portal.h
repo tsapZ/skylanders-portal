@@ -55,6 +55,9 @@ class SoftwarePortal : public PortalDevice {
   void NoteGameLooked() { looks_.fetch_add(1, std::memory_order_relaxed); }
   // The game needs two to four steps, by its code; the rest is margin. 0.1 s at 60 FPS, 0.2 s at 30.
   static constexpr uint32_t kGoneLooks = 6;
+  // Whether the figure that was on the slot is still to be reported as leaving, or the game hasn't looked often enough
+  // since. Only while the slot is empty; never while the game's steps aren't told. Thread-safe.
+  bool StillLeaving(int slot) const;
   // Whether the slot has held the same figure for at least `time`, counted from when the game was told of it. Thread-safe.
   bool FigureOnFor(int slot, std::chrono::milliseconds time,
                    std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now()) const;

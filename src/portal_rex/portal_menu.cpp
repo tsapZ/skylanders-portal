@@ -4059,6 +4059,8 @@ std::vector<uint32_t> UidsOn(const std::vector<int>& slots) {
 // Runs `then`, which takes the figures on these slots off, once the game has written them: at once (true) with nothing to
 // write, else later on the UI thread. Below, with the messages.
 bool AfterSave(const std::vector<int>& slots, std::string what, std::function<void()> then);
+// Runs `then` once the game has seen the figures of these slots leave. UI thread only.
+void AfterGone(std::vector<int> slots, std::function<void()> then);
 std::atomic<int> g_menu_pauses{0};  // menus whose pause stands: the first one pauses, the last one resumes
 constexpr uint16_t kStartButton = 0x0010;   // X_INPUT_GAMEPAD_START: opens Giants' pause menu
 constexpr uint16_t kBackButton = 0x2000;    // X_INPUT_GAMEPAD_B: closes it (Start doesn't, 2026-11-18 test)
@@ -4319,8 +4321,14 @@ std::optional<uint32_t> OtherPlayersVehicle(uint32_t user, const std::filesystem
   return std::nullopt;
 }
 
+// How often an item, a sidekick or this player's vehicle was changed (PutExtraFigure's `slot`): one that still waits for the
+// one before it to leave (AfterGone) stays off when there was another change meanwhile. UI thread only.
+std::map<const int*, uint32_t> g_extra_changes;
+
 // Puts an item (or the sidekick) on the portal in place of the previous one; no path just
-// takes the previous one off. A different slot each time, so the game sees the old one leave.
+// takes the previous one off. A different slot each time, so the game sees the old one leave, and only once it did: Giants
+// told of both in the same moment stays at "Loading" and never loads the new one (Core of Light #361, six of six there;
+// 0.1 s between them was enough).
 void PutExtraFigure(int& slot, uint32_t user, const std::optional<std::filesystem::path>& path) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   if (!software) return;
@@ -4338,11 +4346,18 @@ void PutExtraFigure(int& slot, uint32_t user, const std::optional<std::filesyste
     if (software->HasFigure(*other)) RemoveFigureFromSlot(*other);
     left.push_back(std::exchange(*other, -1));
   }
+  const uint32_t change = ++g_extra_changes[&slot];
+  const std::vector<int> taken = left;
   if (!path) return;
-  const int free = FreeSlot(user, {}, left);
-  if (free >= 0 && PlaceFigureFromFile(free, *path)) slot = free;
-  REXLOG_INFO("Portal menu: {} {} slot {}", portal::FigureLogName(*path),
-              slot >= 0 ? "placed in" : "could not be placed in", free);
+  // Only Giants: the other five haven't shown it, and there both are told at once as before.
+  if (RunningGame() != "Giants") left.assign(1, -1);
+  AfterGone(left, [&slot, user, path = *path, taken, change] {
+    if (g_extra_changes[&slot] != change) return;
+    const int free = FreeSlot(user, {}, taken);
+    if (free >= 0 && PlaceFigureFromFile(free, path)) slot = free;
+    REXLOG_INFO("Portal menu: {} {} slot {}", portal::FigureLogName(path),
+                slot >= 0 ? "placed in" : "could not be placed in", free);
+  });
 }
 
 // `slot` is one of the globals above. The previous one's progress first (a vehicle's, a trap's).
@@ -10487,11 +10502,13 @@ class LaterOff final : public rex::ui::ImGuiDialog {
  public:
   LaterOff(rex::ui::ImGuiDrawer* drawer, std::unique_ptr<LiftWait> wait, std::function<void()> then)
       : ImGuiDialog(drawer), wait_(std::move(wait)), then_(std::move(then)) {}
+  LaterOff(rex::ui::ImGuiDrawer* drawer, std::function<bool()> ready, std::function<void()> then)
+      : ImGuiDialog(drawer), ready_(std::move(ready)), then_(std::move(then)) {}
   bool done() const { return !then_; }
 
  protected:
   void OnDraw(ImGuiIO&) override {
-    if (!then_ || !wait_->Over()) return;
+    if (!then_ || !(wait_ ? wait_->Over() : ready_())) return;
     std::exchange(then_, nullptr)();
     // It finishes inside its own OnDraw; destroyed afterwards.
     g_app_context->CallInUIThreadDeferred(&LaterOff::Clear);
@@ -10500,6 +10517,7 @@ class LaterOff final : public rex::ui::ImGuiDialog {
  private:
   static void Clear();
   std::unique_ptr<LiftWait> wait_;
+  std::function<bool()> ready_;  // AfterGone's, without a wait_
   std::function<void()> then_;
 };
 std::vector<std::unique_ptr<LaterOff>> g_later_offs;  // UI thread only
@@ -10513,6 +10531,24 @@ bool AfterSave(const std::vector<int>& slots, std::string what, std::function<vo
   }
   g_later_offs.push_back(std::make_unique<LaterOff>(g_drawer, std::move(wait), std::move(then)));
   return false;
+}
+
+void AfterGone(std::vector<int> slots, std::function<void()> then) {
+  // 0.2 s at least, for a game whose steps aren't told; 2 s at most, for one that doesn't look at its portal.
+  // Counted in the game's time, which stands still behind a menu: it sees nothing of its portal then.
+  auto ready = [slots, start = g_game_time.At(Clock::now())] {
+    const auto waited = g_game_time.At(Clock::now()) - start;
+    if (waited < std::chrono::milliseconds(200)) return false;
+    portal::SoftwarePortal* software = GetSoftwarePortal();
+    if (!software || waited > std::chrono::seconds(2)) return true;
+    return std::none_of(slots.begin(), slots.end(), [&](int slot) { return software->StillLeaving(slot); });
+  };
+  const bool nothing_left = std::all_of(slots.begin(), slots.end(), [](int slot) { return slot < 0; });
+  if (nothing_left || !g_drawer || !g_app_context) {
+    then();
+    return;
+  }
+  g_later_offs.push_back(std::make_unique<LaterOff>(g_drawer, std::move(ready), std::move(then)));
 }
 
 void CloseOverviewIfOpen();  // below, with the overview
