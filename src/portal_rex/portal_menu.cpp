@@ -8554,7 +8554,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
                            : NoToysYet()                                               ? T(Text::kNoRealToys)
                            : REXCVAR_GET(portal_menu_owned_only) && !tab.recent ? T(Text::kNothingOwned)
                                                                                 : T(Text::kNothingRecent);
-        OutlinedLabel(dl, BoldFont(), S(28), {area0.x, area0.y + S(20)}, kWhite, text, S(1.5f));
+        // As wide as the list: the hint about the toys of Imaginators ran out of the picture (Core of Light #366).
+        OutlinedLabel(dl, BoldFont(), S(28), {area0.x, area0.y + S(20)}, kWhite, text, S(1.5f), area1.x - area0.x);
         columns_ = 1;
       } else if (InColumns()) {
         DrawColumns(dl, area0, area1);

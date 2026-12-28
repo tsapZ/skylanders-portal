@@ -389,15 +389,15 @@ void Label(ImDrawList* dl, ImFont* font, float size, ImVec2 pos, ImU32 col, std:
 }
 
 void OutlinedLabel(ImDrawList* dl, ImFont* font, float size, ImVec2 pos, ImU32 col,
-                   std::string_view text, float outline) {
+                   std::string_view text, float outline, float wrap) {
   const ImU32 shadow = Rgba(10, 8, 24, 220);
   for (int dx = -1; dx <= 1; ++dx) {
     for (int dy = -1; dy <= 1; ++dy) {
-      if (dx || dy) Label(dl, font, size, {pos.x + dx * outline, pos.y + dy * outline}, shadow, text);
+      if (dx || dy) Label(dl, font, size, {pos.x + dx * outline, pos.y + dy * outline}, shadow, text, wrap);
     }
   }
-  Label(dl, font, size, {pos.x, pos.y + outline * 1.5f}, shadow, text);
-  Label(dl, font, size, pos, col, text);
+  Label(dl, font, size, {pos.x, pos.y + outline * 1.5f}, shadow, text, wrap);
+  Label(dl, font, size, pos, col, text, wrap);
 }
 
 ImVec2 TextSize(ImFont* font, float size, std::string_view text, float wrap) {
