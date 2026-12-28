@@ -8,6 +8,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include <rex/cvar.h>
 
@@ -84,6 +85,10 @@ std::filesystem::path SharedFiguresDir(const std::filesystem::path& user_data_ro
 // `share`: with Shared progress on, the file gets the other versions' progress first; not for a figure put back after it was
 // only lifted.
 bool PlaceFigureFromFile(int slot, const std::filesystem::path& path, bool share = true);
+
+// The same for several figures (slot, file) that belong together, a Swapper's halves: all are read and made ready first, then
+// they go on right after each other. Returns the slots that got theirs.
+std::vector<int> PlaceFiguresFromFiles(const std::vector<std::pair<int, std::filesystem::path>>& figures, bool share = true);
 
 // From any thread: whether saving a figure's changes back to `file` worked. The first failure since
 // the file last saved fine shows a message with the reason, so a file that can't be written doesn't

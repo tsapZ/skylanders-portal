@@ -1461,18 +1461,21 @@ void FillGold(int slot, portal::FigureData& data) {
 
 }  // namespace
 
+namespace {
+
+// A figure read from its file and ready for the portal, with all that takes time behind it.
+struct ReadyFigure {
+  int slot = -1;
+  std::filesystem::path path;
+  std::string name;  // for the log
+  portal::FigureData data{}, in_file{};
+  bool unsaved = false;
+};
+
 // Each refusal says why in the log (the dev kit's live 'place' only said "could not place", 2026-12-05: three
 // different causes looked the same). Never the file's name or path: players share their logs, and both can hold their own name.
-bool PlaceFigureFromFile(int slot, const std::filesystem::path& path, bool share) {
+std::optional<ReadyFigure> MakeReady(portal::SoftwarePortal* software, int slot, const std::filesystem::path& path, bool share) {
   const std::string name = portal::FigureLogName(path);
-  // One at a time: between Shared progress' change of the file and the figure on its slot nobody else puts it on.
-  static std::mutex placing;
-  std::lock_guard placing_lock(placing);
-  portal::SoftwarePortal* software = g_software_portal.load();
-  if (!software) {
-    REXLOG_WARN("Portal: '{}' not placed: the software portal isn't in use", name);
-    return false;
-  }
   auto figure = portal::LoadFigureFile(path);
   // Saved by the game and refused by the file: that is the figure, not the older one in the file.
   const auto unsaved = Saver().Unsaved(path);
@@ -1499,27 +1502,63 @@ bool PlaceFigureFromFile(int slot, const std::filesystem::path& path, bool share
       why = "the file couldn't be read (another program may hold it)";
     }
     REXLOG_WARN("Portal: '{}' not placed: {}", name, why);
-    return false;
+    return std::nullopt;
   }
   if (RealPortalHoldsBack(portal::RealPortalBridge::UidOf(*figure))) {
     REXLOG_WARN("Portal: '{}' not placed: its toy stands on the real portal", name);
-    return false;
+    return std::nullopt;
   }
   if (share) {
     if (const auto shared = ShareBeforePlacing(path, software->FilesInUse())) figure = shared;
   }
   const portal::FigureData in_file = *figure;
   if (REXCVAR_GET(cheat_full_gold)) FillGold(slot, *figure);
-  if (!software->PlaceFigure(slot, *figure, path)) {
-    REXLOG_WARN("Portal: '{}' not placed in slot {}: the same file is on another slot, or there is no slot {}", name,
-                slot, slot);
-    return false;
+  return ReadyFigure{slot, path, name, *figure, in_file, unsaved.has_value()};
+}
+
+}  // namespace
+
+std::vector<int> PlaceFiguresFromFiles(const std::vector<std::pair<int, std::filesystem::path>>& figures, bool share) {
+  // One at a time: between Shared progress' change of the file and the figure on its slot nobody else puts it on.
+  static std::mutex placing;
+  std::lock_guard placing_lock(placing);
+  portal::SoftwarePortal* software = g_software_portal.load();
+  if (!software) {
+    REXLOG_WARN("Portal: no figure placed: the software portal isn't in use");
+    return {};
   }
-  // After it: a file another slot saves into is refused above, and it is that one's.
-  if (!unsaved) Saver().Loaded(path, in_file);
-  NoteEditedFigure(slot, portal::ReadEditedFigures(Utf8ToPath(REXCVAR_GET(portal_figures_dir)))
-                             .contains(portal::EditedFigureKey(*figure)));
-  return true;
+  std::vector<ReadyFigure> ready;
+  for (const auto& [slot, path] : figures) {
+    if (auto figure = MakeReady(software, slot, path, share)) ready.push_back(std::move(*figure));
+  }
+  // Nothing that takes time in between: a Swapper's halves have to reach the game together (SwapForceRecomp #92). Shared
+  // progress looks through the figures folder for each half; done half by half, the bottom one came 0.2 s after the top, and
+  // the game showed the two elements and then asked for a Skylander again.
+  std::vector<bool> on;
+  for (const ReadyFigure& figure : ready) on.push_back(software->PlaceFigure(figure.slot, figure.data, figure.path));
+  std::vector<int> placed;
+  for (size_t i = 0; i < ready.size(); ++i) {
+    const ReadyFigure& figure = ready[i];
+    if (!on[i]) {
+      REXLOG_WARN("Portal: '{}' not placed in slot {}: the same file is on another slot, or there is no slot {}", figure.name,
+                  figure.slot, figure.slot);
+      continue;
+    }
+    // After it: a file another slot saves into is refused above, and it is that one's.
+    if (!figure.unsaved) Saver().Loaded(figure.path, figure.in_file);
+    placed.push_back(figure.slot);
+  }
+  if (!placed.empty()) {
+    const auto edited = portal::ReadEditedFigures(Utf8ToPath(REXCVAR_GET(portal_figures_dir)));
+    for (size_t i = 0; i < ready.size(); ++i) {
+      if (on[i]) NoteEditedFigure(ready[i].slot, edited.contains(portal::EditedFigureKey(ready[i].data)));
+    }
+  }
+  return placed;
+}
+
+bool PlaceFigureFromFile(int slot, const std::filesystem::path& path, bool share) {
+  return !PlaceFiguresFromFiles({{slot, path}}, share).empty();
 }
 
 void SaveFigureFilesNow() { WorkOnFigureFiles(true); }

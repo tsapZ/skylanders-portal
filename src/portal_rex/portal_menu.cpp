@@ -3960,17 +3960,21 @@ void PlaceForPlayer(uint32_t user, const std::vector<std::filesystem::path>& pat
                     const std::vector<int>& preferred) {
   if (!GetSoftwarePortal()) return;
   auto& slots = g_player_slots[user];
+  std::vector<int> taken = slots;
+  std::vector<std::pair<int, std::filesystem::path>> figures;
   for (const auto& path : paths) {
-    int slot = FreeSlot(user, preferred, slots);
+    int slot = FreeSlot(user, preferred, taken);
     if (slot < 0) {
       REXLOG_WARN("Portal menu: no free portal slot for player {}", user + 1);
       break;
     }
-    if (PlaceFigureFromFile(slot, path)) {
-      slots.push_back(slot);
-      if (const SkylanderInfo* sky = FigureIn(slot); sky && g_tired.contains(Key(*sky))) {
-        g_tired_checks.push_back({Key(*sky), Clock::now()});
-      }
+    taken.push_back(slot);
+    figures.emplace_back(slot, path);
+  }
+  for (const int slot : PlaceFiguresFromFiles(figures)) {
+    slots.push_back(slot);
+    if (const SkylanderInfo* sky = FigureIn(slot); sky && g_tired.contains(Key(*sky))) {
+      g_tired_checks.push_back({Key(*sky), Clock::now()});
     }
   }
   // One of this level's team (run_team_size): a swapper's two halves count once, by the top's name, also with one of them on
@@ -3982,6 +3986,7 @@ void RestoreLifted(uint32_t user, const std::vector<LiftedFigure>& lifted) {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   if (!software) return;
   auto& slots = g_player_slots[user];
+  std::vector<std::pair<int, std::filesystem::path>> files;  // put back together, as a Swapper's halves
   for (const LiftedFigure& figure : lifted) {
     // Back already (the input script's putback, the real portal): not put on twice.
     if (software->HasFigure(figure.slot)) continue;
@@ -3991,14 +3996,13 @@ void RestoreLifted(uint32_t user, const std::vector<LiftedFigure>& lifted) {
       REXLOG_INFO("Portal menu: player {}: the co-op guest's figure is gone, not put back", user + 1);
       continue;
     }
-    bool placed = false;
     if (figure.path) {
-      placed = PlaceFigureFromFile(figure.slot, *figure.path, false);  // the one the game knows
-    } else if (figure.data) {
-      placed = software->PlaceFigure(figure.slot, *figure.data);
+      files.emplace_back(figure.slot, *figure.path);
+    } else if (figure.data && software->PlaceFigure(figure.slot, *figure.data)) {
+      slots.push_back(figure.slot);
     }
-    if (placed) slots.push_back(figure.slot);
   }
+  for (const int slot : PlaceFiguresFromFiles(files, false)) slots.push_back(slot);  // not shared: the ones the game knows
 }
 
 // The Skylander taken off last (by the menu, the input script, the developer tools) from a slot
