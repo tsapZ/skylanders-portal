@@ -250,7 +250,11 @@ bool Apply(int guest, const portal::NetworkFigureRequest& request) {
                                                 portal::ReadFigureVariant(request.figure), nullptr, picked);
   const bool from_pick = picked >= 0 && index == picked;
   std::optional<portal::GuestMarkChange> played;
-  if (index >= 0) played = {portal::GuestMarkKind::kPlayed, {{int16_t(index), -1}}, {}};
+  // Not a trap or a half of a Swapper, which a guest can pick too: at home no Recent list has one alone, the half would push
+  // out the pair it belongs to, and the quick swap there would put it on in the Skylander's place.
+  if (index >= 0 && IsWholeSkylander(portal::ReadFigureId(request.figure), portal::ReadFigureVariant(request.figure))) {
+    played = {portal::GuestMarkKind::kPlayed, {{int16_t(index), -1}}, {}};
+  }
   {
     // Before it goes on: the game's first write may come at once.
     std::lock_guard lock(state.mutex);

@@ -387,6 +387,9 @@ bool HostSkylanderOn();
 std::optional<uint32_t> NetworkFigurePlayer(uint32_t user);
 // The running game's name in the catalog (portal_menu_games), empty when none is set. Any thread.
 std::string MenuGame();
+// Whether a figure is a whole Skylander, as the Recent lists have them: no half of a Swapper, no item, trap, vehicle or
+// sidekick. UI thread only.
+bool IsWholeSkylander(uint16_t id, uint16_t variant);
 // Runs `fn` on the UI thread (false before RegisterPortalMenu). Any thread.
 bool CallInMenuThread(std::function<void()> fn);
 

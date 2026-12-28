@@ -14415,6 +14415,11 @@ void TakeOffNetworkFigure(int slot) {
 
 std::string MenuGame() { return RunningGame(); }
 
+bool IsWholeSkylander(uint16_t id, uint16_t variant) {
+  const SkylanderInfo* sky = portal::FindSkylander(id, variant);
+  return sky && portal::GetSwapperHalf(*sky) == SwapperHalf::kNone && !StandsBeside(*sky);
+}
+
 bool HostSkylanderOn() {
   portal::SoftwarePortal* software = GetSoftwarePortal();
   if (!software) return false;
