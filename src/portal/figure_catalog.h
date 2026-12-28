@@ -37,6 +37,11 @@ const SkylanderInfo* FindSkylander(uint16_t id, uint16_t variant, bool* exact = 
 // none is here; the portal menu lists them only as the player's own files, untested.)
 bool IsPlayableUnreleased(const SkylanderInfo& sky);
 
+// The same for a LATER game than its own (`game` as the catalog names it), again only what a test run saw play there
+// (Core of Light #349, 2026-12-28). kAsTwin: it plays, but the game takes it for the released figure with its id.
+enum class LaterGame { kUntried, kAsTwin, kItself };
+LaterGame UnreleasedInLaterGame(const SkylanderInfo& sky, std::string_view game);
+
 // The released figure with an unreleased one's id, the character it plays as (the game goes by the
 // id: Instant Food Fight plays as Food Fight); its plainest version, as FindSkylander
 // picks it. nullptr when no released figure has the id (Giants' Debug Minion).

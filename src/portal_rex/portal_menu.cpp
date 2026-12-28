@@ -1473,12 +1473,17 @@ bool StandsBeside(const SkylanderInfo& figure) {
   });
 }
 
-// Whether an unreleased figure is offered (Core of Light #194): only in its own game, where a test
-// run saw it play (portal::IsPlayableUnreleased; no other game was tried with them). Imaginators'
+// Whether an unreleased figure is offered (Core of Light #194): in its own game, where a test
+// run saw it play (portal::IsPlayableUnreleased), and in a later one that was tried with it
+// (portal::UnreleasedInLaterGame; where it is only its released twin, as the player's own file). Imaginators'
 // unreleased toys are offered as the player's own files only, and untested: the menu can't make an
 // Imaginators toy, and a player who has the file may try it. `owned`: the player has a file of it.
 bool OfferUnreleased(const SkylanderInfo& sky, const std::string& running_game, bool owned) {
-  if (sky.category != "Unreleased" || running_game.empty() || sky.game != running_game) return false;
+  if (sky.category != "Unreleased" || running_game.empty()) return false;
+  if (sky.game != running_game) {
+    const portal::LaterGame later = portal::UnreleasedInLaterGame(sky, running_game);
+    return later == portal::LaterGame::kItself || (later == portal::LaterGame::kAsTwin && owned);
+  }
   return portal::IsPlayableUnreleased(sky) || (sky.game == "Imaginators" && owned);
 }
 
@@ -1964,7 +1969,7 @@ class Library {
       // One half of a Swapper is a toy, the other a file of the menu's: nothing to ask for.
       if (real_toys_only_ && entry.paths.size() != paths.size()) return;
       // An unreleased figure's file only where the list offers it (OfferUnreleased): its id is a
-      // released character's that later games know, but they weren't tried with it.
+      // released character's that later games know, but most weren't tried with it.
       const bool unoffered =
           std::any_of(entry.figures.begin(), entry.figures.end(), [&](const SkylanderInfo* sky) {
             return sky->category == "Unreleased" && !OfferUnreleased(*sky, running_game, true);

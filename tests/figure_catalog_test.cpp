@@ -199,6 +199,15 @@ int main() {
       CHECK(sky.category == "Unreleased");
     }
     CHECK(playable == 10);  // every entry of the list is in the catalog as "Unreleased"
+    // In later games only what was tried there (Core of Light #349); nothing for a figure that was released.
+    const SkylanderInfo* vvind = FindSkylander(3011, 9220);
+    CHECK(vvind && UnreleasedInLaterGame(*vvind, "SuperChargers") == LaterGame::kItself);
+    CHECK(vvind && UnreleasedInLaterGame(*vvind, "Imaginators") == LaterGame::kItself);
+    CHECK(vvind && UnreleasedInLaterGame(*vvind, "Trap Team") == LaterGame::kAsTwin);
+    CHECK(vvind && UnreleasedInLaterGame(*vvind, "Giants") == LaterGame::kUntried);
+    CHECK(food_fight && UnreleasedInLaterGame(*food_fight, "Imaginators") == LaterGame::kUntried);
+    const SkylanderInfo* windup = FindSkylander(3011, 8192);
+    CHECK(windup && UnreleasedInLaterGame(*windup, "Imaginators") == LaterGame::kUntried);
   }
 
   // A variant the catalog doesn't list gets the plainest version of the same character (Core of
