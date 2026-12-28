@@ -68,13 +68,14 @@ double Off(int width, int height, int quality, const std::vector<uint8_t>& from)
 }  // namespace
 
 int main() {
-  // Sizes that are whole blocks and ones that aren't, with small colours and full ones.
+  // Sizes that are whole blocks and ones that aren't, with small colours and full ones. In a tiny one all colours lie within a few
+  // pixels, and half the colours' size costs much: Windows' own encoder is off by 14.4 at 8x8 and 8.8 at 17x9 at quality 70.
   for (const auto& [width, height] : {std::pair{640, 360}, {641, 359}, {17, 9}, {8, 8}, {1, 1}}) {
     const std::vector<uint8_t> sample = Sample(width, height);
     const double usual = Off(width, height, 70, sample), fine = Off(width, height, 95, sample);
     std::printf("%dx%d: off by %.2f at 70, %.2f at 95\n", width, height, usual, fine);
-    CHECK(usual < 12.0);
-    CHECK(fine < 3.0);
+    CHECK(usual < (width < 100 ? 14.4 : 1.5));
+    CHECK(fine < (width < 100 ? 3.0 : 0.6));
   }
   // The hardest there is: every pixel black or white, at the finest and the coarsest.
   std::vector<uint8_t> hard(size_t(64) * 64 * 4);
