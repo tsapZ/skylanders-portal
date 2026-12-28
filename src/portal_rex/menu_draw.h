@@ -53,7 +53,7 @@ void Label(ImDrawList* dl, ImFont* font, float size, ImVec2 pos, ImU32 col, std:
            float wrap = 0.0f);
 // Text with a dark outline, for titles over busy backgrounds.
 void OutlinedLabel(ImDrawList* dl, ImFont* font, float size, ImVec2 pos, ImU32 col,
-                   std::string_view text, float outline);
+                   std::string_view text, float outline, float wrap = 0.0f);
 ImVec2 TextSize(ImFont* font, float size, std::string_view text, float wrap = 0.0f);
 // The top to draw a one-line label of `size` at so its capitals are centred on `centre_y`, for
 // labels in a box (tabs, chips, buttons, hints): the menus' fonts have Segoe UI's proportions (the
