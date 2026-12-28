@@ -267,6 +267,8 @@ ImFont* AddFont(ImFontAtlas* atlas, const std::shared_ptr<const GameFont>& game,
     cfg.FontLoader = BitmapLoader();
     cfg.FontDataOwnedByAtlas = true;
     cfg.SizePixels = size;
+    // The ranges say what is loaded at the start: without them the letters we build (U+0100 up) only came with a fallback font.
+    cfg.GlyphRanges = kWindowsRanges;
     font = atlas->AddFont(&cfg);
   }
   // Try each existing candidate in turn: one may exist but fail to load (unreadable by the time it
