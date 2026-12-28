@@ -89,6 +89,11 @@ void TestNewer() {
     std::erase(bare, '-');
     return bare;
   }());
+  // A code from before the elemental gates' switch (number 23): shut.
+  const auto before = ReadRunCode(CodeOf({1, 2, 1, 6, 1}));
+  CHECK(before && before->unknown == 0 && ValueIn(*before, "run_gates_open") == "false");
+  const auto gates = ReadRunCode(CodeOf({1, 2, 1, 23, 1}));
+  CHECK(gates && gates->unknown == 0 && ValueIn(*gates, "run_gates_open") == "true");
   // Setting 300 with the value 1000, and a limit of 9 Skylanders: the rest is read, the two are counted.
   const auto read = ReadRunCode(CodeOf({1, 2, 1, 0xAC, 0x02, 0xE8, 0x07, 8, 9, 6, 1}));
   CHECK(read && read->unknown == 2 && ValueIn(*read, "run_soul_gems") == "true" && ValueIn(*read, "run_shop") == "true");

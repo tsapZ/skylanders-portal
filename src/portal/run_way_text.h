@@ -85,7 +85,7 @@ enum class PageRow {
   kShop, kShopEvery, kStarShards, kShopMissed, kSeller,                     // Light Shards and shop
   kItemsLocked, kPacks,                            // Locked at first
   kFallHere, kSecondChance, kVersionsApart,        // When one falls
-  kTeamSize, kNoHealing,                           // Extra rules
+  kTeamSize, kNoHealing, kGatesOpen,               // Extra rules
 };
 // What A does there: the next mode, open a group, turn a switch, the next of several values, open something else.
 enum class RowKind { kMode, kGroup, kSwitch, kSteps, kOpen };
@@ -99,6 +99,7 @@ struct Offers {
   bool seller = false;
   bool no_healing = false;
   bool stars = false;  // the game tells the stars of a level
+  bool gates = false;  // the game can open its elemental gates for everyone
 };
 // The rows of the first page. A group that has only one row here is no group: that row stands in its place.
 std::vector<PageRow> FirstPage(const portal::run::ModeValues& values, const Offers& offers);

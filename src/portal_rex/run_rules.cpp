@@ -1,6 +1,7 @@
 #include "portal_rex/run_rules.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -83,6 +84,9 @@ REXCVAR_DEFINE_INT32(run_packs, 0, "Portal",
     .range(0, 3);
 REXCVAR_DEFINE_BOOL(run_gem_finish, false, "Portal",
                     "A Soul Gem found in a level this run has finished before counts when that level is finished again");
+REXCVAR_DEFINE_BOOL(run_gates_open, false, "Portal",
+                    "Elemental gates open for every Skylander. Counts in a Soul Gem run, a Nuzlocke run and a Challenge, not in "
+                    "the normal game");
 REXCVAR_DEFINE_BOOL(run_items_locked, false, "Portal",
                     "Soul Gem run and Nuzlocke run: magic items, traps and creation crystals are locked at first, and every "
                     "story level finished for the first time frees some. Adventure packs, trophies, vehicles, Trap Team's "
@@ -478,6 +482,13 @@ void SetStoryLevels(std::vector<std::string> levels) {
 bool Nuzlocke() { return REXCVAR_GET(run_nuzlocke); }
 bool Active() { return Nuzlocke() || REXCVAR_GET(run_soul_gems); }
 bool AnyRule() { return Active() || REXCVAR_GET(run_team_size) > 0; }
+
+static std::atomic<bool> g_gates_offered{false};
+void OfferOpenGates() { g_gates_offered = true; }
+bool OpenGatesOffered() { return g_gates_offered; }
+bool GatesOpen() {
+  return logic::GatesOpenIn(REXCVAR_GET(run_gates_open), Active(), REXCVAR_GET(run_team_size), REXCVAR_GET(run_no_healing));
+}
 
 bool InThisGame(const portal::SkylanderInfo& sky) {
   static std::string known;  // whose characters `keys` has

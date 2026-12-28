@@ -376,7 +376,8 @@ inline constexpr std::string_view kModeSettings[] = {"run_soul_gems", "run_nuzlo
                                                      "run_no_healing", "run_nuzlocke_gems", "run_gem_random",
                                                      "run_fall_here", "run_second_chance", "run_versions_apart",
                                                      "run_items_locked", "run_seller", "run_shop_missed", "run_gem_finish",
-                                                     "run_shop_every", "run_star_shards", "run_stars_more", "run_packs"};
+                                                     "run_shop_every", "run_star_shards", "run_stars_more", "run_packs",
+                                                     "run_gates_open"};
 // The lines of `text` with a name of kModeSettings and a value, in the file's order, each name once (its last line).
 std::vector<std::pair<std::string, std::string>> ParseModeFile(std::string_view text);
 // `text` with `name` set to `value`: its line replaced, or added at the end. Every other line stays.
@@ -390,6 +391,10 @@ enum class Mode { kNormal, kChallenge, kSoulGems, kNuzlocke };
 using ModeValues = std::vector<std::pair<std::string, std::string>>;  // names of kModeSettings with their values
 // The mode the settings say; a Nuzlocke run goes before a Soul Gem run.
 Mode ModeOf(const ModeValues& values);
+// Whether the elemental gates open for everyone (run_gates_open): in a run and in a Challenge, never in the normal game.
+constexpr bool GatesOpenIn(bool on, bool run, int team_size, bool no_healing) {
+  return on && (run || team_size > 0 || no_healing);
+}
 // The mode after `now` in the menu's order, round and round; `nuzlocke`: that one is offered.
 Mode NextMode(Mode now, bool nuzlocke);
 

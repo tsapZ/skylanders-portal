@@ -64,6 +64,7 @@ REXCVAR_DECLARE(bool, run_star_shards);
 REXCVAR_DECLARE(bool, run_stars_more);
 REXCVAR_DECLARE(bool, run_stars_offered);
 REXCVAR_DECLARE(bool, run_gem_finish);
+REXCVAR_DECLARE(bool, run_gates_open);
 REXCVAR_DECLARE(int32_t, run_redraw);
 REXCVAR_DECLARE(int32_t, run_team_size);
 
@@ -237,6 +238,12 @@ std::string SoulGemFound(std::string_view skylander, bool from_save = false);
 // read right now (another program holds it). Nothing has changed then: tell it again later (portal/late_news.h), a gem with
 // `from_save`, since the player may be in a hub by then. UI thread.
 bool Untold();
+// Elemental gates open for everyone (run_gates_open): in every kind of run and in Challenge, not in the normal game. The
+// game's hook at the gate's check asks GatesOpen, any thread, every frame if it likes: five flags, no lock. The game says
+// OfferOpenGates at its start; without it the menu has no row for it.
+void OfferOpenGates();
+bool OpenGatesOffered();
+bool GatesOpen();
 // The gem SoulGemFound had last lies in a level finished before and counts at its next end (run_gem_finish). UI thread.
 bool GemWaits();
 
