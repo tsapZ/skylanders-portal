@@ -1908,6 +1908,7 @@ void RegisterSettingsMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppCont
   RegisterProblemNote(drawer, app_context);
   g_state.pages = std::move(pages);
   FitPagesToSystem(g_state.pages);
+  TellRendererLeftOut();
   g_state.config_path = std::move(config_path);
   // The volume and the frame rate display as saved (the launcher writes them too).
   ApplyGameVolume(REXCVAR_GET(game_volume));

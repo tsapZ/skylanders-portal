@@ -616,8 +616,6 @@ en: Automatic: those of the controller you used last. PlayStation and Nintendo c
 fi: Automaattinen: viimeksi käyttämäsi ohjaimen painikkeet. PlayStation- ja Nintendo-ohjaimilla on omat kuvakkeensa. Kaikilla muilla ja aina Steam Inputin kautta näkyvät Xboxin kuvakkeet.
 en: Nintendo: by position, the bottom button is B.
 fi: Nintendo: sijainnin mukaan, alin painike on B.
-en: With Vulkan the game keeps its own icons. The PlayStation icons are by Laytonator2.
-fi: Vulkanilla peli pitää omat kuvakkeensa. PlayStation-kuvakkeet on tehnyt Laytonator2.
 en: Automatic
 fi: Automaattinen
 en: Xbox
@@ -782,8 +780,6 @@ en: The photo mode doesn't work while you play together online
 fi: Kuvaustila ei toimi, kun pelaatte yhdessä verkossa
 en: Photo mode
 fi: Kuvaustila
-en: The game stands still for everyone and the camera flies freely, for a picture or just to look around. F1 on the keyboard opens it too. The pictures are in your Pictures folder, under Skylanders.
-fi: Peli pysähtyy kaikilta ja kamera lentää vapaasti: ota kuva tai vain katsele ympärillesi. Myös näppäin F1 avaa sen. Kuvat ovat Kuvat-kansiossasi kohdassa Skylanders.
 en: Not while you play together online.
 fi: Ei toimi, kun pelaatte yhdessä verkossa.
 en: The picture couldn't be saved
@@ -2542,3 +2538,41 @@ en: For something that looks wrong and stays that way. Gives the graphics card e
 fi: Kun jokin näyttää väärältä ja jää sellaiseksi. Näytönohjain saa uudelleen kaiken, mistä kuva koostuu, ja peli jatkuu.
 en: Better report the problem first: the report checks this by itself, and afterwards it may be gone.
 fi: Ilmoita ongelmasta mieluummin ensin: ilmoitus tarkistaa tämän itse, ja sen jälkeen vika voi olla poissa.
+
+[renderer_choice.h]
+en: %s can't run on this PC, so the game uses %s
+fi: %s ei toimi tällä tietokoneella, joten pelissä on käytössä %s
+en: %s did not start, so this time the game uses %s (%s)
+fi: %s ei käynnistynyt, joten tällä kertaa pelissä on käytössä %s (%s)
+en: %s stopped working last time, so the game uses %s now (%s)
+fi: %s lakkasi toimimasta viime kerralla, joten pelissä on nyt käytössä %s (%s)
+
+[button_prompts.cpp]
+en: With Vulkan (not New Vulkan) the game keeps its own icons. The PlayStation icons are by Laytonator2.
+fi: Vulkanilla (ei Uudella Vulkanilla) peli pitää omat kuvakkeensa. PlayStation-kuvakkeet on tehnyt Laytonator2.
+
+[photo_mode.cpp]
+en: The game stands still for everyone and the camera flies freely, for a picture or just to look around. F1 on the keyboard opens it too, and a button combination if you choose one on the Controls page. The pictures are in your Pictures folder, under Skylanders.
+fi: Peli pysähtyy kaikilta ja kamera lentää vapaasti: ota kuva tai vain katsele ympärillesi. Myös näppäin F1 avaa sen, samoin painikeyhdistelmä, jos valitset sellaisen sivulla Ohjaus. Kuvat ovat Kuvat-kansiossasi kohdassa Skylanders.
+en: Opens the photo mode with the controller (keyboard: F1). Without a combination it has a row of its own in this menu, also called Photo mode.
+fi: Avaa kuvaustilan ohjaimella (näppäimistö: F1). Ilman yhdistelmää sillä on tässä valikossa oma rivinsä, jonka nimi on myös Kuvaustila.
+en: Back+R3 (press the right stick)
+fi: Back+R3 (paina oikea sauva pohjaan)
+en: Back+A
+fi: Back+A
+
+[portal_menu.cpp]
+en: The progress on the figure is still being saved.
+fi: Hahmon edistymistä tallennetaan vielä.
+en: It comes off right after that.
+fi: Heti sen jälkeen se lähtee portaalilta.
+
+[settings_schema.cpp]
+en: Does nothing with the renderer that runs now (%s or Vulkan): only %s has it.
+fi: Ei vaikuta mihinkään nyt käytössä olevalla piirtotavalla (%s tai Vulkan): tämän osaa vain %s.
+en: With a card chosen here, Automatic uses %s.
+fi: Jos valitset kortin tästä, Automaattinen tarkoittaa: %s.
+en: Does nothing here: only the Windows version has it.
+fi: Ei vaikuta täällä mihinkään: tämän osaa vain Windows-versio.
+en: %s could not start. Start the game again: it uses %s then.
+fi: %s ei käynnistynyt. Käynnistä peli uudelleen: silloin käytössä on %s.

@@ -598,8 +598,6 @@ en: Automatic: those of the controller you used last. PlayStation and Nintendo c
 nl: Automatisch: die van de controller die je het laatst gebruikte. PlayStation- en Nintendo-controllers krijgen hun eigen symbolen. Alle andere, en alles via Steam Input, tonen Xbox.
 en: Nintendo: by position, the bottom button is B.
 nl: Nintendo: op positie, de onderste knop is B.
-en: With Vulkan the game keeps its own icons. The PlayStation icons are by Laytonator2.
-nl: Met Vulkan houdt het spel zijn eigen symbolen. De PlayStation-symbolen zijn van Laytonator2.
 en: Automatic
 nl: Automatisch
 en: Xbox
@@ -766,8 +764,6 @@ en: The photo mode doesn't work while you play together online
 nl: De fotomodus werkt niet als je samen online speelt
 en: Photo mode
 nl: Fotomodus
-en: The game stands still for everyone and the camera flies freely, for a picture or just to look around. F1 on the keyboard opens it too. The pictures are in your Pictures folder, under Skylanders.
-nl: Het spel staat voor iedereen stil en de camera vliegt vrij rond, voor een foto of gewoon om rond te kijken. F1 op het toetsenbord opent hem ook. De foto's staan in je map Afbeeldingen, onder Skylanders.
 en: Not while you play together online.
 nl: Niet als je samen online speelt.
 en: The picture couldn't be saved
@@ -2551,3 +2547,41 @@ nl: Meld het probleem liever eerst: de melding controleert dit zelf, en daarna i
 en: Start
 de: Starten
 nl: Starten
+
+[renderer_choice.h]
+en: %s can't run on this PC, so the game uses %s
+nl: %s werkt niet op deze pc, dus het spel gebruikt %s
+en: %s did not start, so this time the game uses %s (%s)
+nl: %s is niet gestart, dus deze keer gebruikt het spel %s (%s)
+en: %s stopped working last time, so the game uses %s now (%s)
+nl: %s is de vorige keer uitgevallen, dus het spel gebruikt nu %s (%s)
+
+[button_prompts.cpp]
+en: With Vulkan (not New Vulkan) the game keeps its own icons. The PlayStation icons are by Laytonator2.
+nl: Met Vulkan (niet met Nieuw Vulkan) houdt het spel zijn eigen symbolen. De PlayStation-symbolen zijn van Laytonator2.
+
+[photo_mode.cpp]
+en: The game stands still for everyone and the camera flies freely, for a picture or just to look around. F1 on the keyboard opens it too, and a button combination if you choose one on the Controls page. The pictures are in your Pictures folder, under Skylanders.
+nl: Het spel staat voor iedereen stil en de camera vliegt vrij rond, voor een foto of gewoon om rond te kijken. F1 op het toetsenbord opent hem ook, en een knoppencombinatie als je er een kiest op de pagina Besturing. De foto's staan in je map Afbeeldingen, onder Skylanders.
+en: Opens the photo mode with the controller (keyboard: F1). Without a combination it has a row of its own in this menu, also called Photo mode.
+nl: Opent de fotomodus met de controller (toetsenbord: F1). Zonder combinatie heeft hij een eigen regel in dit menu, die ook Fotomodus heet.
+en: Back+R3 (press the right stick)
+nl: Back+R3 (rechterstick indrukken)
+en: Back+A
+nl: Back+A
+
+[portal_menu.cpp]
+en: The progress on the figure is still being saved.
+nl: De voortgang van het figuur wordt nog opgeslagen.
+en: It comes off right after that.
+nl: Meteen daarna gaat het van het portaal.
+
+[settings_schema.cpp]
+en: Does nothing with the renderer that runs now (%s or Vulkan): only %s has it.
+nl: Doet niets met de renderer die nu draait (%s of Vulkan): alleen %s kan dit.
+en: With a card chosen here, Automatic uses %s.
+nl: Als je hier een kaart kiest, gebruikt Automatisch %s.
+en: Does nothing here: only the Windows version has it.
+nl: Doet hier niets: alleen de Windows-versie kan dit.
+en: %s could not start. Start the game again: it uses %s then.
+nl: %s kon niet starten. Start het spel opnieuw: het gebruikt dan %s.

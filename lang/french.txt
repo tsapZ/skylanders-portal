@@ -153,8 +153,6 @@ en: Automatic: those of the controller you used last. PlayStation and Nintendo c
 fr: Automatique : ceux de la dernière manette utilisée. Les manettes PlayStation et Nintendo ont leurs icônes. Toutes les autres, et toutes celles qui passent par Steam Input, affichent Xbox.
 en: Nintendo: by position, the bottom button is B.
 fr: Nintendo : selon la position, le bouton du bas est B.
-en: With Vulkan the game keeps its own icons. The PlayStation icons are by Laytonator2.
-fr: Avec Vulkan, le jeu garde ses icônes. Les icônes PlayStation sont de Laytonator2.
 en: Automatic
 fr: Automatique
 en: Xbox
@@ -1007,8 +1005,6 @@ en: The photo mode doesn't work while you play together online
 fr: Le mode photo ne marche pas pendant une partie en ligne
 en: Photo mode
 fr: Mode photo
-en: The game stands still for everyone and the camera flies freely, for a picture or just to look around. F1 on the keyboard opens it too. The pictures are in your Pictures folder, under Skylanders.
-fr: Le jeu s'arrête pour tout le monde et la caméra vole librement, pour une photo ou juste pour regarder. F1 au clavier l'ouvre aussi. Les photos sont dans ton dossier Images, sous Skylanders.
 en: Not while you play together online.
 fr: Pas pendant une partie en ligne.
 en: The picture couldn't be saved
@@ -2551,3 +2547,41 @@ fr: Mieux vaut signaler le problème avant : le signalement fait lui-même cett
 en: Start
 de: Starten
 fr: Commencer
+
+[renderer_choice.h]
+en: %s can't run on this PC, so the game uses %s
+fr: %s ne peut pas fonctionner sur ce PC, le jeu utilise donc %s
+en: %s did not start, so this time the game uses %s (%s)
+fr: %s n'a pas démarré, le jeu utilise donc cette fois %s (%s)
+en: %s stopped working last time, so the game uses %s now (%s)
+fr: %s s'est arrêté la dernière fois, le jeu utilise donc maintenant %s (%s)
+
+[button_prompts.cpp]
+en: With Vulkan (not New Vulkan) the game keeps its own icons. The PlayStation icons are by Laytonator2.
+fr: Avec Vulkan (pas avec Nouveau Vulkan), le jeu garde ses icônes. Les icônes PlayStation sont de Laytonator2.
+
+[photo_mode.cpp]
+en: The game stands still for everyone and the camera flies freely, for a picture or just to look around. F1 on the keyboard opens it too, and a button combination if you choose one on the Controls page. The pictures are in your Pictures folder, under Skylanders.
+fr: Le jeu s'arrête pour tout le monde et la caméra vole librement, pour une photo ou juste pour regarder. F1 au clavier l'ouvre aussi, et une combinaison de boutons si tu en choisis une à la page Commandes. Les photos sont dans ton dossier Images, sous Skylanders.
+en: Opens the photo mode with the controller (keyboard: F1). Without a combination it has a row of its own in this menu, also called Photo mode.
+fr: Ouvre le mode photo avec la manette (clavier : F1). Sans combinaison, il a sa propre ligne dans ce menu, qui s'appelle aussi Mode photo.
+en: Back+R3 (press the right stick)
+fr: Back+R3 (appuyer sur le stick droit)
+en: Back+A
+fr: Back+A
+
+[portal_menu.cpp]
+en: The progress on the figure is still being saved.
+fr: La progression de la figurine est encore en cours de sauvegarde.
+en: It comes off right after that.
+fr: Elle quitte le portail juste après.
+
+[settings_schema.cpp]
+en: Does nothing with the renderer that runs now (%s or Vulkan): only %s has it.
+fr: Sans effet avec le moteur graphique utilisé en ce moment (%s ou Vulkan) : seul %s le permet.
+en: With a card chosen here, Automatic uses %s.
+fr: Si tu choisis une carte ici, Automatique utilise %s.
+en: Does nothing here: only the Windows version has it.
+fr: Sans effet ici : seule la version Windows le permet.
+en: %s could not start. Start the game again: it uses %s then.
+fr: %s n'a pas pu démarrer. Relance le jeu : il utilisera alors %s.

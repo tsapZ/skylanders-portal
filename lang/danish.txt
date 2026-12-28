@@ -616,8 +616,6 @@ en: Automatic: those of the controller you used last. PlayStation and Nintendo c
 da: Automatisk: knapperne på den controller, du brugte sidst. Controllere til PlayStation og Nintendo får deres egne symboler. Alle andre, og alle via Steam Input, viser Xbox.
 en: Nintendo: by position, the bottom button is B.
 da: Nintendo: efter placering, den nederste knap er B.
-en: With Vulkan the game keeps its own icons. The PlayStation icons are by Laytonator2.
-da: Med Vulkan beholder spillet sine egne symboler. PlayStation-symbolerne er lavet af Laytonator2.
 en: Automatic
 da: Automatisk
 en: Xbox
@@ -782,8 +780,6 @@ en: The photo mode doesn't work while you play together online
 da: Fototilstanden virker ikke, mens I spiller sammen online
 en: Photo mode
 da: Fototilstand
-en: The game stands still for everyone and the camera flies freely, for a picture or just to look around. F1 on the keyboard opens it too. The pictures are in your Pictures folder, under Skylanders.
-da: Spillet står stille for alle, og kameraet flyver frit, til et billede eller bare for at se dig omkring. F1 på tastaturet åbner den også. Billederne ligger i mappen Billeder under Skylanders.
 en: Not while you play together online.
 da: Ikke mens I spiller sammen online.
 en: The picture couldn't be saved
@@ -2542,3 +2538,41 @@ en: For something that looks wrong and stays that way. Gives the graphics card e
 da: Til noget, der ser forkert ud og bliver ved med det. Grafikkortet får alt det, billedet består af, på ny, og spillet kører videre.
 en: Better report the problem first: the report checks this by itself, and afterwards it may be gone.
 da: Meld helst problemet først: Rapporten tjekker selv det her, og bagefter er fejlen måske væk.
+
+[renderer_choice.h]
+en: %s can't run on this PC, so the game uses %s
+da: %s kan ikke køre på denne pc, så spillet bruger %s
+en: %s did not start, so this time the game uses %s (%s)
+da: %s startede ikke, så denne gang bruger spillet %s (%s)
+en: %s stopped working last time, so the game uses %s now (%s)
+da: %s holdt op med at virke sidste gang, så nu bruger spillet %s (%s)
+
+[button_prompts.cpp]
+en: With Vulkan (not New Vulkan) the game keeps its own icons. The PlayStation icons are by Laytonator2.
+da: Med Vulkan (ikke med Ny Vulkan) beholder spillet sine egne symboler. PlayStation-symbolerne er lavet af Laytonator2.
+
+[photo_mode.cpp]
+en: The game stands still for everyone and the camera flies freely, for a picture or just to look around. F1 on the keyboard opens it too, and a button combination if you choose one on the Controls page. The pictures are in your Pictures folder, under Skylanders.
+da: Spillet står stille for alle, og kameraet flyver frit, til et billede eller bare for at se dig omkring. F1 på tastaturet åbner den også, og en knapkombination, hvis du vælger en på siden Styring. Billederne ligger i mappen Billeder under Skylanders.
+en: Opens the photo mode with the controller (keyboard: F1). Without a combination it has a row of its own in this menu, also called Photo mode.
+da: Åbner fototilstanden med controlleren (tastatur: F1). Uden en kombination har den sin egen linje i denne menu, som også hedder Fototilstand.
+en: Back+R3 (press the right stick)
+da: Back+R3 (tryk højre stik ind)
+en: Back+A
+da: Back+A
+
+[portal_menu.cpp]
+en: The progress on the figure is still being saved.
+da: Figurens fremskridt bliver stadig gemt.
+en: It comes off right after that.
+da: Lige bagefter forlader den portalen.
+
+[settings_schema.cpp]
+en: Does nothing with the renderer that runs now (%s or Vulkan): only %s has it.
+da: Gør ingenting med den renderer, der kører nu (%s eller Vulkan): kun %s har det.
+en: With a card chosen here, Automatic uses %s.
+da: Hvis du vælger et kort her, bruger Automatisk %s.
+en: Does nothing here: only the Windows version has it.
+da: Gør ingenting her: kun Windows-versionen har det.
+en: %s could not start. Start the game again: it uses %s then.
+da: %s kunne ikke starte. Start spillet igen: så bruger det %s.
