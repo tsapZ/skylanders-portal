@@ -52,6 +52,7 @@ static void SwapperHalvesTest() {
     return (r[1 + slot / 4] >> (2 * (slot % 4))) & 3;
   };
   const auto portal_on = [](SoftwarePortal& portal) {
+    portal.HoldSwapperHalves(true);
     portal.Write(Cmd({'A', 0x01}));
     portal.Read();
   };
