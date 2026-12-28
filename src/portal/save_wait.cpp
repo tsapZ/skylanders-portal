@@ -22,14 +22,16 @@ FigureSaves::Entry* FigureSaves::Take(uint32_t uid) {
   if (!oldest) return nullptr;
   oldest->uid.store(0);
   oldest->unsaved.store(false);
+  oldest->whole.store(false);
   oldest->uid.store(uid, std::memory_order_release);
   return oldest;
 }
 
-bool FigureSaves::Report(uint32_t uid, bool unsaved) {
+bool FigureSaves::Report(uint32_t uid, bool unsaved, bool whole) {
   if (!uid) return false;
   Entry* e = Find(uid);
   if (!e && !(e = Take(uid))) return false;
+  if (e->whole.load(std::memory_order_relaxed) != whole) e->whole.store(whole, std::memory_order_release);
   if (e->unsaved.load(std::memory_order_relaxed) != unsaved) e->unsaved.store(unsaved, std::memory_order_release);
   e->reports.store(count_.fetch_add(1, std::memory_order_relaxed) + 1, std::memory_order_release);
   return e->now.load(std::memory_order_acquire);
@@ -40,7 +42,7 @@ FigureSaves::State FigureSaves::Of(uint32_t uid) const {
   for (const Entry& e : entries_) {
     if (e.uid.load(std::memory_order_acquire) != uid) continue;
     const uint64_t reports = e.reports.load(std::memory_order_acquire);
-    return {true, e.unsaved.load(std::memory_order_acquire), reports};
+    return {true, e.unsaved.load(std::memory_order_acquire), e.whole.load(std::memory_order_acquire), reports};
   }
   return {};
 }
@@ -56,6 +58,13 @@ void FigureSaves::WriteNow(uint32_t uid, bool now) {
   if (!uid) return;
   std::lock_guard<std::mutex> lock(taking_);
   if (Entry* e = Find(uid)) e->now.store(now, std::memory_order_release);
+}
+
+bool FigureSaves::AnyAsked() const {
+  for (const Entry& e : entries_) {
+    if (e.now.load(std::memory_order_relaxed)) return true;
+  }
+  return false;
 }
 
 FigureSaves& GameFigureSaves() {
@@ -88,7 +97,7 @@ GameTime::Time GameTime::At(Time when) const {
 SaveWait::End SaveWait::Step(std::span<const Figure> figures, Time now) {
   const auto ran = now - start_;
   if (figures.empty()) return waited_ ? End::kGone : End::kNothing;
-  bool unsaved = false, silent = false;
+  bool unsaved = false, silent = false, whole = true;
   std::optional<Time> written;
   for (const Figure& f : figures) {
     if (f.unsaved && !f.looked && ran >= kNoAnswer) {
@@ -97,8 +106,10 @@ SaveWait::End SaveWait::Step(std::span<const Figure> figures, Time now) {
       unsaved = unsaved || f.unsaved;
     }
     if (f.written && (!written || *f.written > *written)) written = f.written;
+    // The game's word counts once it has looked again: what it said before the wait can be older than the last block.
+    whole = whole && f.whole && f.looked;
   }
-  const bool arriving = written && now - *written < kQuiet;
+  const bool arriving = !whole && written && now - *written < kQuiet;
   // The game may begin its write only after it has nothing left to tell: the first block is still to come then.
   if (unsaved) {
     was_unsaved_ = true;
@@ -109,11 +120,13 @@ SaveWait::End SaveWait::Step(std::span<const Figure> figures, Time now) {
   if (!unsaved && !arriving) {
     if (!waited_) return End::kNothing;
     if (silent) return End::kNoAnswer;
-    if (!cleared_ || now - *cleared_ >= kQuiet) return written && *written >= start_ - kQuiet ? End::kSaved : End::kNoBlock;
+    if (whole || !cleared_ || now - *cleared_ >= kQuiet) return written && *written >= start_ - kQuiet ? End::kSaved : End::kNoBlock;
   }
   waited_ = true;
   if (ran >= kLongest) return End::kLongest;
-  if (ran >= kLimit && unsaved && !arriving) return End::kLimit;
+  // `whole`: a save under way may pause for longer on a slow computer; cut off in the middle it would be lost.
+  const bool writing = written && now - *written < (whole ? kLimit : kQuiet);
+  if (ran >= kLimit && unsaved && !writing) return End::kLimit;
   return End::kNotYet;
 }
 

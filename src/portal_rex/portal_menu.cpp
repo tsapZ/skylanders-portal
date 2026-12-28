@@ -3991,12 +3991,17 @@ class LiftWait {
       const auto state = portal::GameFigureSaves().Of(f.uid);
       std::optional<Clock::time_point> written = software->LastWrite(f.slot);
       if (written) written = g_game_time.At(*written);
-      now.push_back({state.unsaved, state.reports != f.reports, written});
+      now.push_back({state.unsaved, state.reports != f.reports, written, state.whole});
     }
     const auto time = g_game_time.At(Clock::now());
     const portal::SaveWait::End end = wait_.Step(now, time);
     if (end == portal::SaveWait::End::kNotYet) {
       Ask(true);
+      if (!told_ && wait_.Waited(time) >= kTellAfter) {
+        told_ = true;
+        PostPortalToast("The progress on the figure is still being saved.\nIt comes off right after that.",
+                        "Der Fortschritt der Figur wird noch gespeichert.\nDanach kommt sie gleich vom Portal.", 4.0f);
+      }
       return false;
     }
     over_ = true;
@@ -4031,7 +4036,8 @@ class LiftWait {
   std::string what_;
   std::vector<Figure> figures_;
   portal::SaveWait wait_;
-  bool asked_ = false, over_ = false;
+  static constexpr std::chrono::milliseconds kTellAfter{1500};  // most saves are done by then
+  bool asked_ = false, over_ = false, told_ = false;
 };
 // The figures on these slots, 0 for none: a later look can tell whether they are still the same.
 std::vector<uint32_t> UidsOn(const std::vector<int>& slots) {

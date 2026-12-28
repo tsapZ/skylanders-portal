@@ -22,11 +22,14 @@ class FigureSaves {
  public:
   // From the game's thread, every frame in which it looks at the figure: whether it has something for it that isn't written
   // yet, a write under way included. True when it should write that now. Only atomics, so cheap enough for every frame.
-  bool Report(uint32_t uid, bool unsaved);
+  // `whole`: `unsaved` stays true without a gap until the last block of a save is on the figure and read back, so nobody has to
+  // guess from the time between two blocks whether another one comes.
+  bool Report(uint32_t uid, bool unsaved, bool whole = false);
 
   struct State {
     bool known = false;     // the game has reported it
     bool unsaved = false;   // as last reported
+    bool whole = false;     // as last reported
     uint64_t reports = 0;   // grows with every report
   };
   State Of(uint32_t uid) const;
@@ -34,11 +37,13 @@ class FigureSaves {
   bool AnyUnsaved() const;
   // Asks the game to write (Report answers true from now on), or no longer. Any thread.
   void WriteNow(uint32_t uid, bool now);
+  // Whether somebody waits for any figure's save now. Only ever for figures of the software portal. Any thread.
+  bool AnyAsked() const;
 
  private:
   struct Entry {
     std::atomic<uint32_t> uid{0};
-    std::atomic<bool> unsaved{false}, now{false};
+    std::atomic<bool> unsaved{false}, whole{false}, now{false};
     std::atomic<uint64_t> reports{0};
   };
   Entry* Find(uint32_t uid);
@@ -73,7 +78,7 @@ class GameTime {
 class SaveWait {
  public:
   using Time = std::chrono::steady_clock::time_point;
-  // Swap Force leaves half a second between two blocks of one save.
+  // Swap Force leaves half a second between two blocks of one save. Only for a game that doesn't report `whole`.
   static constexpr std::chrono::milliseconds kQuiet{700};
   static constexpr std::chrono::milliseconds kLimit{2000};      // until the first block, and after the last one
   static constexpr std::chrono::milliseconds kLongest{10000};   // also while blocks still come
@@ -83,6 +88,7 @@ class SaveWait {
     bool unsaved = false;                // the game has something for it
     bool looked = false;                 // the game has looked at it since the wait began
     std::optional<Time> written;         // when it last wrote a block of it
+    bool whole = false;                  // FigureSaves::Report
   };
   enum class End { kNotYet, kNothing, kSaved, kNoBlock, kGone, kNoAnswer, kLimit, kLongest };
 

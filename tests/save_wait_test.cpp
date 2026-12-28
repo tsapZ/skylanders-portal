@@ -112,6 +112,61 @@ int main() {
     CHECK(wait.Step(std::vector<Figure>{{false, true, kStart + 100ms}, {false, true, kStart + 400ms}}, kStart + 500ms) == End::kNotYet);
     CHECK(wait.Step(std::vector<Figure>{{false, true, kStart + 100ms}, {false, true, kStart + 400ms}}, kStart + 1200ms) == End::kSaved);
   }
+  // A game that reports its save to the last block (`whole`): off with that word, whatever the pauses between the blocks.
+  {
+    SaveWait wait(kStart);  // eleven blocks, half a second apart; until 2026-12-28 another 0.7 s followed
+    CHECK(Once(wait, {true, false, {}, true}, 0ms) == End::kNotYet);
+    for (int at = 100; at < 5600; at += 100) CHECK(Once(wait, {true, true, kStart + Ms(at / 510 * 510), true}, Ms(at)) == End::kNotYet);
+    CHECK(Once(wait, {false, true, kStart + 5590ms, true}, 5600ms) == End::kSaved);
+  }
+  {
+    SaveWait wait(kStart);  // a slow computer, over a second between two blocks: by the pause alone it went off in the middle
+    CHECK(Once(wait, {true, false, {}, true}, 0ms) == End::kNotYet);
+    CHECK(Once(wait, {true, true, kStart + 1000ms, true}, 1100ms) == End::kNotYet);
+    CHECK(Once(wait, {true, true, kStart + 1000ms, true}, 2300ms) == End::kNotYet);
+    CHECK(Once(wait, {true, true, kStart + 2400ms, true}, 2410ms) == End::kNotYet);
+    CHECK(Once(wait, {false, true, kStart + 2400ms, true}, 2450ms) == End::kSaved);
+  }
+  {
+    SaveWait wait(kStart);  // gold while the save runs: the second save is waited for too
+    CHECK(Once(wait, {true, false, {}, true}, 0ms) == End::kNotYet);
+    CHECK(Once(wait, {true, true, kStart + 900ms, true}, 910ms) == End::kNotYet);
+    CHECK(Once(wait, {true, true, kStart + 1400ms, true}, 1500ms) == End::kNotYet);
+    CHECK(Once(wait, {false, true, kStart + 1900ms, true}, 1910ms) == End::kSaved);
+  }
+  {
+    SaveWait wait(kStart);  // its word from before the wait doesn't count against a block that came after it
+    CHECK(Once(wait, {false, false, kStart - 10ms, true}, 0ms) == End::kNotYet);
+    CHECK(Once(wait, {true, true, kStart - 10ms, true}, 30ms) == End::kNotYet);
+    CHECK(Once(wait, {false, true, kStart + 400ms, true}, 410ms) == End::kSaved);
+  }
+  {
+    SaveWait wait(kStart);  // a Swapper: one half written, the other not
+    CHECK(wait.Step(std::vector<Figure>{{true, false, {}, true}, {true, false, {}, true}}, kStart) == End::kNotYet);
+    CHECK(wait.Step(std::vector<Figure>{{false, true, kStart + 300ms, true}, {true, true, {}, true}}, kStart + 310ms) == End::kNotYet);
+    CHECK(wait.Step(std::vector<Figure>{{false, true, kStart + 300ms, true}, {false, true, kStart + 600ms, true}}, kStart + 610ms) ==
+          End::kSaved);
+  }
+  {
+    SaveWait wait(kStart);  // it never writes, and it stops in the middle: the limits
+    CHECK(Once(wait, {true, false, {}, true}, 0ms) == End::kNotYet);
+    CHECK(Once(wait, {true, true, {}, true}, 2000ms) == End::kLimit);
+    SaveWait stuck(kStart);
+    CHECK(Once(stuck, {true, false, {}, true}, 0ms) == End::kNotYet);
+    CHECK(Once(stuck, {true, true, kStart + 1000ms, true}, 2990ms) == End::kNotYet);
+    CHECK(Once(stuck, {true, true, kStart + 1000ms, true}, 3000ms) == End::kLimit);
+  }
+  {
+    FigureSaves saves;
+    saves.Report(7, true, true);
+    CHECK(saves.Of(7).whole && !saves.AnyAsked());
+    saves.WriteNow(7, true);
+    CHECK(saves.AnyAsked());
+    saves.WriteNow(7, false);
+    CHECK(!saves.AnyAsked());
+    saves.Report(7, true);
+    CHECK(!saves.Of(7).whole);
+  }
   // Time stands still while a menu holds the game.
   {
     GameTime time;
