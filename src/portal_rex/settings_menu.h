@@ -136,5 +136,7 @@ void ResolutionFromScreenIfAutomatic();
 // name and size; a number saved for a screen that isn't connected now stays listed as such (the SDK
 // then opens on the main one).
 Setting MonitorSetting();
+// The language of our own menus (menu_language), for the Game page under the game's own language.
+Setting MenuLanguageSetting();
 
 }  // namespace skylanders

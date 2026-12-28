@@ -27,6 +27,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <string>
@@ -341,6 +342,9 @@ void ShowPortalToast(std::string text, bool edge = false);
 // thread. Spyro's Adventure's "Player 3: press A to join" (Core of Light #183). `whole`: it stays its whole time, the
 // next message waits for it.
 void PostPortalToast(const char* en, const char* de, float seconds = 2.4f, bool whole = false);
+// With values: each "{}" of the text is the next of `values`. The text is looked up before they are in it, so it has a
+// translation (portal/texts.h), which one put together with fmt::format can't have.
+void PostPortalToast(const char* en, const char* de, std::initializer_list<std::string> values, float seconds = 2.4f);
 
 // For a game integration that knows when the game shows its portal error screen ("too many
 // Skylanders / items on the portal", a figure it can't read; `reason` is the game's own reason

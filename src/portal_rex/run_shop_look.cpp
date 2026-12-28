@@ -8,6 +8,7 @@
 #include "portal/figure_info.h"
 #include "portal/run_way_text.h"
 #include "portal/soul_gem_frame.h"
+#include "portal/texts.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/menu_parts.h"
 #include "portal_rex/portal_look.h"
@@ -85,7 +86,7 @@ void DrawCard(ImDrawList* dl, ImVec2 c, float k, const std::string& name, bool s
   dl->AddLine({c.x - U(120), c.y + U(166)}, {c.x + U(120), c.y + U(166)}, Rgba(150, 180, 230, 70), S(2));
   if (sold) {
     dl->AddRectFilled({a.x + U(14), a.y + U(14)}, {b.x - U(14), b.y - U(14)}, Rgba(10, 17, 46, 165), U(38));
-    Centred(dl, BoldFont(), U(30), c.x, c.y + U(206), kDim, look.german ? "Verkauft" : "Sold", U(312));
+    Centred(dl, BoldFont(), U(30), c.x, c.y + U(206), kDim, look.german ? "Verkauft" : texts::T("Sold"), U(312));
     return;
   }
   const bool enough = look.page->enough();
@@ -119,7 +120,7 @@ void DrawSoulGem(ImDrawList* dl, ImVec2 c, float r, const portal::SkylanderInfo*
 }
 
 ShopHit DrawShopPage(ImDrawList* dl, ImVec2 display, const ShopLook& look) {
-  const auto Tr = [&](const char* en, const char* de) { return look.german ? de : en; };
+  const auto Tr = [&](const char* en, const char* de) { return texts::Pick(look.german, en, de); };
   const ShopPage& page = *look.page;
   ShopHit hit;
   // The menus' page is 1080 high. In a window narrower than 4:3 it gets smaller and stays in the middle.

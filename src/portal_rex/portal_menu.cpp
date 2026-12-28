@@ -85,6 +85,7 @@
 #include "portal/run_way_text.h"
 #include "portal/save_wait.h"
 #include "portal/shared_files.h"
+#include "portal/texts.h"
 #include "portal_rex/network_figures.h"
 #include "portal_rex/network_pad.h"
 #include "portal_rex/portal_menu_input.h"
@@ -861,7 +862,7 @@ bool German() {
   return german;
 }
 
-const char* T(Text text) { return (German() ? kGerman : kEnglish)[size_t(text)]; }
+const char* T(Text text) { return texts::Pick(German(), kEnglish[size_t(text)], kGerman[size_t(text)]); }
 
 // Element names as the German game shows them (systemdata_de.mua _elementNames: "Technologie-",
 // "Gespenster-Skylander"). Light and Dark are not in Swap Force.
@@ -894,8 +895,9 @@ std::string_view ElementLabel(Element element) {
         return "-";
     }
   }
-  std::string_view name = portal::ElementName(element);
-  return name.empty() ? "-" : name;
+  // texts: "Magic", "Earth", "Water", "Fire", "Tech", "Undead", "Life", "Air", "Light", "Dark"
+  std::string_view name = portal::ElementName(element);  // a literal
+  return name.empty() ? "-" : texts::T(name.data());
 }
 
 // The German words are the games' own (Imaginators' German text: "Fahrzeug", "Kreationskristall",
@@ -921,7 +923,8 @@ std::string BadgeLabel(const std::string& badge) {
     if (badge == "Creation Crystal") return "Kreationskristall";
     if (badge == "Unreleased") return "Unver\xC3\xB6" "ffentlicht";
   }
-  return badge;
+  // texts: "Series", "Variant", "Chase", "Giant", "Swapper", "Eon's Elite", "Sidekick", "Mini", "Trap", "Vehicle", "Item"
+  return texts::T(badge);
 }
 
 // The version badge as a card shows it under the name: "S2" for Series 2, else the badge.
@@ -6295,17 +6298,19 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   using PageRow = run_way_text::PageRow;
   using RowKind = run_way_text::RowKind;
 
-  // The first page, or the group that is open.
-  std::vector<PageRow> ModeRows(const portal::run::ModeValues& values) const {
+  // The first page, or the group that is open. While a run goes the page is short and its rules are only to be looked at; New run
+  // asks, then has a page of its own with the new one's rules, which counts with Start.
+  std::vector<PageRow> ModeRows(const run_way_text::PageState& state) const {
     const run_way_text::Offers offers{.gem_random = true, .seller = REXCVAR_GET(run_seller_offered),
                                       .no_healing = run::NoHealingOffered(), .stars = REXCVAR_GET(run_stars_offered),
                                       .gates = run::OpenGatesOffered()};
-    return mode_group_ ? run_way_text::GroupRows(*mode_group_, values, offers) : run_way_text::FirstPage(values, offers);
+    return mode_group_ ? run_way_text::GroupRows(*mode_group_, state.values, offers)
+                       : run_way_text::FirstPage(state.values, offers, state.stage);
   }
 
   // The cursor on `row`, the first one when it isn't there.
   void GoToModeRow(PageRow row) {
-    const std::vector<PageRow> rows = ModeRows(run::CurrentPageState().values);
+    const std::vector<PageRow> rows = ModeRows(run::CurrentPageState());
     const auto it = std::find(rows.begin(), rows.end(), row);
     option_ = it == rows.end() ? 0 : size_t(it - rows.begin());
   }
@@ -6351,7 +6356,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
 
   // For the log.
   static const char* ModeName(portal::run::Mode mode) {
-    return mode == portal::run::Mode::kNormal ? "normal" : run_way_text::ModeName(mode).In(false);
+    return mode == portal::run::Mode::kNormal ? "normal" : run_way_text::ModeName(mode).english;
   }
 
   // One change on the page, and what the page says then.
@@ -6408,22 +6413,29 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       return;
     }
     if (a.back) {
-      // One step back: out of the group, then to the row of the options it came from, the last one.
+      // One step back: out of the group, out of a new run's rules (the run there is goes on), then to the row of the options it
+      // came from, the last one.
       if (const std::optional<PageRow> group = std::exchange(mode_group_, std::nullopt)) {
         GoToModeRow(*group);
+      } else if (run::Page() && run::Page()->setup()) {
+        EditMode([](auto& page) { page.CancelSetup(); });
+        REXLOG_INFO("Portal menu: no new run after all");
+        GoToModeRow(PageRow::kNewRun);
       } else {
         LeaveModePage(true);
         option_ = OptionRows().size() - 1;
       }
       return;
     }
-    const std::vector<PageRow> rows = ModeRows(run::CurrentPageState().values);
+    const run_way_text::PageState state = run::CurrentPageState();
+    const std::vector<PageRow> rows = ModeRows(state);
     if (rows.empty()) return;
     option_ = std::min(option_, rows.size() - 1);
     if (a.up) option_ = (option_ + rows.size() - 1) % rows.size();
     if (a.down) option_ = (option_ + 1) % rows.size();
     if (!a.accept) return;
     const PageRow row = rows[option_];
+    if (run_way_text::RowFixed(row, state)) return;  // the line under the list says why
     switch (run_way_text::KindOf(row)) {
       case RowKind::kMode: {
         // Normal game, Challenge, Soul Gem run, Nuzlocke (run_nuzlocke_offered), and again; each run stays as it is meanwhile.
@@ -6448,11 +6460,13 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       OpenRunPage(true);
     } else if (row == PageRow::kRunCode) {
       const portal::run::ModeValues values = run::Page() ? run::Page()->values() : portal::run::ModeValues{};
-      code_luck_ = run::LuckFor(portal::run::ModeOf(values));
+      code_luck_ = state.stage == run_way_text::Stage::kSetup ? setup_seed_ : run::LuckFor(portal::run::ModeOf(values));
       code_ = portal::run::MakeRunCode(values, code_luck_);
       code_note_ = nullptr;
       code_choice_ = 0;
       code_panel_ = CodePanel::kShow;
+    } else if (row == PageRow::kStartRun) {
+      StartNewRun();
     } else {
       // Asks first (the owner, 2026-12-17): it is the last row, one press up from the first, and the run is gone for good.
       new_run_ask_ = true;
@@ -6492,15 +6506,18 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     code_panel_ = CodePanel::kAsk;
   }
 
+  // A run's code fills in the rules of a new run; a Challenge counts at once.
   void PlayCode() {
-    const portal::run::Mode mode = EditMode([&](auto& page) { page.Take(pasted_.values); }).mode();
+    const portal::run::Mode mode = portal::run::ModeOf(pasted_.values);
     REXLOG_INFO("Portal menu: game mode from a code: {}", ModeName(mode));
     mode_group_.reset();
     option_ = 0;
     if (mode == portal::run::Mode::kSoulGems || mode == portal::run::Mode::kNuzlocke) {
-      StartNewRun(pasted_.seed);
+      setup_seed_ = pasted_.seed;
+      EditMode([&](auto& page) { page.Setup(pasted_.values); });
       return;
     }
+    EditMode([&](auto& page) { page.Take(pasted_.values); });
     StoreModePage(true);
     run::OpenModePage();
   }
@@ -6521,7 +6538,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   void DrawModePage(ImDrawList* dl, ImVec2 area0, ImVec2 area1) {
     const bool german = German();
     const run_way_text::PageState state = run::CurrentPageState();
-    const std::vector<PageRow> rows = ModeRows(state.values);
+    const std::vector<PageRow> rows = ModeRows(state);
     if (rows.empty()) return;
     option_ = std::min(option_, rows.size() - 1);
     const float w = std::min(S(880), area1.x - area0.x - S(20)), text_w = w - S(88);
@@ -6531,7 +6548,10 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     for (const PageRow row : rows) {
       info_h = std::max(info_h, TextSize(BoldFont(), info_size, run_way_text::RowInfo(row, state, german), text_w).y);
     }
-    const char* counts = run_way_text::kCountsOnClose.In(german);
+    const bool setup = state.stage == run_way_text::Stage::kSetup;
+    const char* counts = (setup                            ? run_way_text::kCountsOnStart
+                          : mode_group_ == PageRow::kRules ? run_way_text::kFixed
+                                                           : run_way_text::kCountsOnClose).In(german);
     const float below = S(12) + info_h + S(16) + TextSize(BoldFont(), foot_size, counts, text_w).y + S(24);
     const size_t fit = std::max<size_t>(size_t(std::max((area1.y - area0.y - head - below) / step, 1.0f)), 4);
     const size_t visible = std::min(rows.size(), fit);
@@ -6541,6 +6561,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     DrawOverlayPanel(dl, area0, area1, {w, head + float(visible) * step + below}, a, b);
     std::string heading = T(Text::kGameMode);
     if (mode_group_) heading += ": " + run_way_text::RowLabel(*mode_group_, state.values, german);
+    else if (setup) heading = std::string(run_way_text::kNewRun.In(german)) + ": " + run_way_text::ModeName(portal::run::ModeOf(state.values)).In(german);
     Label(dl, BoldFont(), S(28), {a.x + S(28), a.y + S(22)}, kGold, heading);
     if (visible < rows.size()) {  // more rows than places: which one this is
       const std::string at = std::to_string(option_ + 1) + " / " + std::to_string(rows.size());
@@ -6566,7 +6587,8 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       const float cy = (r0.y + r1.y) / 2, x = r0.x + S(20);
       Label(dl, BoldFont(), S(23), {x, CapCentredY(cy, S(23))},
             run_way_text::RowIdle(row, state) ? kDim : gold ? kGold : kWhite, label);
-      if (kind == RowKind::kSwitch) {
+      const bool fixed = run_way_text::RowFixed(row, state);
+      if (kind == RowKind::kSwitch && !fixed) {  // one that can't be turned is only its word
         DrawSwitch(dl, r0, r1, run::Page() && run::Page()->On(run_way_text::SettingOf(row)));
         continue;
       }
@@ -6576,12 +6598,15 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
         dl->AddTriangleFilled({right - q, cy - q}, {right + q * 0.3f, cy}, {right - q, cy + q}, i == option_ ? kGold : kDim);
         right -= S(24);
       }
-      const std::string value =
-          row == PageRow::kOpenShop ? std::to_string(state.run.shards) : run_way_text::RowValue(row, state.values, german);
+      // While the run goes, how far it is stands beside the mode.
+      const bool numbers = row == PageRow::kMode && state.stage == run_way_text::Stage::kFixed;
+      const std::string value = row == PageRow::kOpenShop ? std::to_string(state.run.shards)
+                                : numbers                 ? run_way_text::NumbersText(state, german)
+                                                          : run_way_text::RowValue(row, state.values, german);
       if (value.empty()) continue;
       const float room = right - x - TextSize(BoldFont(), S(23), label).x - S(24), full = TextSize(BoldFont(), S(21), value).x;
       const float size = full > room ? S(21) * room / full : S(21), vw = TextSize(BoldFont(), size, value).x;
-      Label(dl, BoldFont(), size, {right - vw, CapCentredY(cy, size)}, row == PageRow::kOpenShop ? kWhite : kGold, value);
+      Label(dl, BoldFont(), size, {right - vw, CapCentredY(cy, size)}, row == PageRow::kOpenShop || numbers || fixed ? kWhite : kGold, value);
       if (row == PageRow::kOpenShop) menu_draw::DrawShards(dl, {right - vw - S(20), cy}, S(14));
     }
     float y = a.y + head + float(visible) * step + S(12);
@@ -6631,7 +6656,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
   }
 
-  // What A does in the options, for the bar at the bottom.
+  // What A does in the options, for the bar at the bottom; null: nothing.
   const char* OptionHint() const {
     if (new_run_ask_ || code_panel_ != CodePanel::kNone) return T(Text::kChoose);
     if (!game_mode_page_) {
@@ -6639,9 +6664,13 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       const OptionRow::Kind kind = rows[std::min(option_, rows.size() - 1)].kind;
       return T(kind == OptionRow::Kind::kGameMode ? Text::kOpenPack : kind == OptionRow::Kind::kLeave ? Text::kChoose : Text::kToggle);
     }
-    const std::vector<PageRow> rows = ModeRows(run::CurrentPageState().values);
+    const run_way_text::PageState state = run::CurrentPageState();
+    const std::vector<PageRow> rows = ModeRows(state);
     if (rows.empty()) return T(Text::kChoose);
-    switch (run_way_text::KindOf(rows[std::min(option_, rows.size() - 1)])) {
+    const PageRow row = rows[std::min(option_, rows.size() - 1)];
+    if (run_way_text::RowFixed(row, state)) return nullptr;
+    if (row == PageRow::kStartRun) return T(Text::kChoose);
+    switch (run_way_text::KindOf(row)) {
       case RowKind::kMode: return run_way_text::kNextMode.In(German());
       case RowKind::kSteps: return run_way_text::kChange.In(German());
       case RowKind::kSwitch: return T(Text::kToggle);
@@ -6967,30 +6996,38 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
   }
 
-  // The answer to "Start a new run?": 0 yes, 1 no.
+  // The answer to "Start a new run?": 0 yes, 1 no. Yes only opens the new run's rules, as they are now; Start there begins it.
   void ChooseNewRun(int choice) {
     new_run_ask_ = false;
-    if (choice == 0) StartNewRun(0);
+    if (choice != 0) return;
+    setup_seed_ = 0;
+    EditMode([](auto& page) { page.Setup(); });
+    REXLOG_INFO("Portal menu: the rules of a new run");
+    mode_group_.reset();
+    option_ = 0;
   }
 
-  // `seed`: from a friend's code, 0: the run draws its own.
-  void StartNewRun(uint32_t seed) {
+  // The new run with the rules on the page. The options close: what comes now is the game, or a Nuzlocke run's packs.
+  void StartNewRun() {
+    if (!run::Page()) return;
     // The run on the page, which may be another than the one until now.
-    const portal::run::Mode asked = run::Page() ? run::Page()->mode() : run::CurrentMode();
+    const portal::run::Mode asked = EditMode([](auto& page) { page.Start(); }).mode();
     StoreModePage(false);
-    run::OpenModePage();
+    game_mode_page_ = false;
+    mode_group_.reset();
+    option_ = 0;
+    state_ = State::kBrowsing;
     if (run::CurrentMode() != asked) {
       // Core of Light wrote another mode while the page was open, and storing took it over: the answer was for this run,
       // not for that one.
       REXLOG_WARN("Portal menu: no new run, the game mode is {} by now, not {}", ModeName(run::CurrentMode()), ModeName(asked));
       ShowToast(T(Text::kModeChanged), 3.5f);
+      run::FollowMode();  // that mode's run has its own rules
       RebuildLibrary();
       return;
     }
     ForgetLateNews();
-    run::NewRun(seed);
-    mode_group_.reset();
-    option_ = 0;
+    run::NewRun(setup_seed_);
     g_saved_here.clear();  // the old run's second chance
     ShowToast(T(run::Nuzlocke() ? Text::kNewNuzlockeDone : Text::kNewRunDone), 3.5f);
     run_offer_shown_ = false;  // a Nuzlocke run: its packs come up when the options close
@@ -7793,7 +7830,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       return out;
     }
     if (state_ == State::kOptions) {
-      add("A", Rgba(76, 175, 80), OptionHint(), true, "Enter");
+      if (const char* hint = OptionHint()) add("A", Rgba(76, 175, 80), hint, true, "Enter");
       add("B", Rgba(232, 73, 43), T(game_mode_page_ ? Text::kBack : Text::kClose), true, "Esc");
       return out;
     }
@@ -8400,7 +8437,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     }
     const portal::FigureStats& stats = *owned->stats;
     char text[64];
-    std::snprintf(text, sizeof(text), German() ? "Stufe %u" : "Level %u", unsigned(stats.level));
+    std::snprintf(text, sizeof(text), German() ? "Stufe %u" : texts::T("Level %u"), unsigned(stats.level));
     Label(dl, BoldFont(), S(27), {x, y}, kGold, text);
     version_line(text, S(27));
     const std::string gold = std::to_string(stats.gold);
@@ -8942,7 +8979,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   float DrawLevelBar(ImDrawList* dl, ImVec2 a, float width, const portal::FigureStats& s,
                      float scale = 1.0f) {
     char text[96];
-    std::snprintf(text, sizeof(text), German() ? "Stufe %u" : "Level %u", unsigned(s.level));
+    std::snprintf(text, sizeof(text), German() ? "Stufe %u" : texts::T("Level %u"), unsigned(s.level));
     OutlinedLabel(dl, TitleFont(), S(30) * scale, a, kGold, text, S(1.5f));
     // Gold: the game's coin and the amount at the right.
     const std::string gold = std::to_string(s.gold);
@@ -10016,7 +10053,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
     DrawGoldCoin(dl, {x - S(6) - coin, cy}, coin);
     x -= S(6) + 2 * coin + S(22);
     char level[32];
-    std::snprintf(level, sizeof(level), German() ? "Stufe %u" : "Level %u", unsigned(entry.stats->level));
+    std::snprintf(level, sizeof(level), German() ? "Stufe %u" : texts::T("Level %u"), unsigned(entry.stats->level));
     x -= TextSize(BoldFont(), S(20), level).x;
     Label(dl, BoldFont(), S(20), {x, CapCentredY(cy, S(20))}, kGold, level);
   }
@@ -10155,6 +10192,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
   uint32_t code_luck_ = 0;  // the run's luck in it
   const run_way_text::Line* code_note_ = nullptr;  // under it: copied, or what is wrong with the one on the clipboard
   portal::run::RunCode pasted_;
+  uint32_t setup_seed_ = 0;  // the luck of the new run being prepared: a pasted code's, 0: the run draws its own
   bool run_offer_shown_ = false;  // looked once for a choice after a level
   bool run_shop_page_ = false;    // State::kRun: the shop, else the choice
   size_t run_focus_ = 0;
@@ -10729,7 +10767,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     }
   }
   static std::string NothingBeside() {
-    return German() ? "Hier gibt es noch nichts f\xC3\xBCr dieses Rad" : "There is nothing for this wheel here yet";
+    return German() ? "Hier gibt es noch nichts f\xC3\xBCr dieses Rad" : texts::T("There is nothing for this wheel here yet");
   }
   ~SwapWheelDialog() override {
     menu_input::SetRightStickHidden(user_, false);
@@ -12376,8 +12414,14 @@ void ShowPortalToast(std::string text, bool edge) { ShowToast(std::move(text), 2
 
 void PostPortalToast(const char* en, const char* de, float seconds, bool whole) {
   if (!g_app_context || !en || !de) return;
-  std::string text = menu_draw::GermanText() ? de : en;
+  std::string text = texts::Pick(menu_draw::GermanText(), en, de);
   g_app_context->CallInUIThreadDeferred([text, seconds, whole] { ShowToast(text, seconds, whole); });
+}
+
+void PostPortalToast(const char* en, const char* de, std::initializer_list<std::string> values, float seconds) {
+  if (!g_app_context || !en || !de) return;
+  std::string text = texts::Fill(texts::Pick(menu_draw::GermanText(), en, de), values);
+  g_app_context->CallInUIThreadDeferred([text, seconds] { ShowToast(text, seconds); });
 }
 
 bool NotePortalDriverUnusable(const char* driver) {
@@ -12387,8 +12431,8 @@ bool NotePortalDriverUnusable(const char* driver) {
     ShowToast(menu_draw::GermanText()
                   ? "Das Spiel kann den Treiber des Portals nicht nutzen (" + name + ").\n"
                         "W\xC3\xA4hl in Zadig WinUSB f\xC3\xBCr das Portal."
-                  : "The game can't use the portal's driver (" + name + ").\n"
-                        "In Zadig, choose WinUSB for the portal.",
+                  : texts::T("The game can't use the portal's driver (") + name + texts::T(").\n"
+                        "In Zadig, choose WinUSB for the portal."),
               10.0f);
   });
   return true;
@@ -12400,8 +12444,8 @@ void NoteRealToyLeftOut(const std::string& name) {
     ShowToast(menu_draw::GermanText()
                   ? name + " steht schon \xC3\xBC" "ber das Men\xC3\xBC auf dem Portal.\n"
                            "Nimm die Figur dort runter, dann stell sie neu auf."
-                  : name + " is already on the portal through the menu.\n"
-                           "Take it off there, then put the toy on again.",
+                  : name + texts::T(" is already on the portal through the menu.\n"
+                           "Take it off there, then put the toy on again."),
               7.0f);
   });
 }
@@ -12411,11 +12455,11 @@ void NoteRealToySave(const std::string& name, bool saved) {
   g_app_context->CallInUIThreadDeferred([name, saved] {
     const bool german = menu_draw::GermanText();
     if (saved) {
-      ShowToast(name + (german ? ": Der letzte Spielstand ist jetzt auf der Figur." : ": the last save is on the toy now."),
+      ShowToast(name + (german ? ": Der letzte Spielstand ist jetzt auf der Figur." : texts::T(": the last save is on the toy now.")),
                 5.0f);
     } else {
       ShowToast(name + (german ? ": Der letzte Spielstand ist noch nicht auf der Figur.\nLass sie stehen oder stell sie wieder auf."
-                               : ": the last save isn't on the toy yet.\nLeave it on the portal, or put it back."),
+                               : texts::T(": the last save isn't on the toy yet.\nLeave it on the portal, or put it back.")),
                 7.0f);
     }
   });
@@ -12439,8 +12483,8 @@ void NoteFigureChangedElsewhere(const std::filesystem::path& file) {
                   ? "\xE2\x80\x9E" + name + "\xE2\x80\x9C wurde auch au\xC3\x9F" "erhalb dieses Spiels ge\xC3\xA4ndert. L\xC3\xA4uft ein "
                         "zweites Spiel damit?\nNichts ist verloren: Der andere Stand liegt bei den Sicherungen der Figur "
                         "(Portal-Men\xC3\xBC > Details > Y)."
-                  : "\"" + name + "\" was also changed outside this game. Is a second game using it?\n"
-                        "Nothing is lost: the other version is in the figure's backups (portal menu > Details > Y).",
+                  : "\"" + name + texts::T("\" was also changed outside this game. Is a second game using it?\n"
+                        "Nothing is lost: the other version is in the figure's backups (portal menu > Details > Y)."),
               12.0f, true);
   });
 }
@@ -12457,31 +12501,31 @@ void NoteFigureSave(const std::filesystem::path& file, portal::SaveFailure failu
   g_app_context->CallInUIThreadDeferred([name, failure] {
     const bool german = menu_draw::GermanText();
     if (failure == portal::SaveFailure::kNone) {
-      ShowToast(german ? "\xE2\x80\x9E" + name + "\xE2\x80\x9C ist jetzt gespeichert." : "\"" + name + "\" is saved now.", 5.0f);
+      ShowToast(german ? "\xE2\x80\x9E" + name + "\xE2\x80\x9C ist jetzt gespeichert." : "\"" + name + texts::T("\" is saved now."), 5.0f);
       return;
     }
     const char* why = "";
     switch (failure) {
       case portal::SaveFailure::kFull:
-        why = german ? "die Festplatte ist voll" : "the disk is full";
+        why = german ? "die Festplatte ist voll" : texts::T("the disk is full");
         break;
       case portal::SaveFailure::kReadOnly:
-        why = german ? "die Datei ist schreibgesch\xC3\xBCtzt" : "the file is read-only";
+        why = german ? "die Datei ist schreibgesch\xC3\xBCtzt" : texts::T("the file is read-only");
         break;
       case portal::SaveFailure::kInUse:
-        why = german ? "ein anderes Programm benutzt die Datei" : "another program is using the file";
+        why = german ? "ein anderes Programm benutzt die Datei" : texts::T("another program is using the file");
         break;
       default:
 #ifdef _WIN32
         why = german ? "Windows sperrt den Ordner (Ransomware-Schutz?)"
-                     : "Windows blocks the folder (ransomware protection?)";
+                     : texts::T("Windows blocks the folder (ransomware protection?)");
 #else
-        why = german ? "das Spiel darf nicht in den Ordner schreiben" : "the game isn't allowed to write into its folder";
+        why = german ? "das Spiel darf nicht in den Ordner schreiben" : texts::T("the game isn't allowed to write into its folder");
 #endif
         break;
     }
     ShowToast(german ? "\xE2\x80\x9E" + name + "\xE2\x80\x9C wird nicht gespeichert: " + why
-                     : "\"" + name + "\" isn't saved: " + why,
+                     : "\"" + name + texts::T("\" isn't saved: ") + why,
               9.0f);
   });
 }
@@ -12492,8 +12536,8 @@ bool TellSharedNotesDamaged() {
     ShowToast(menu_draw::GermanText()
                   ? "Geteilter Fortschritt pausiert: shared_progress.txt im Figurenordner ist besch\xC3\xA4" "digt. L\xC3\xB6sch die Datei, "
                     "dann wird wieder geteilt. Aus einer Sicherung geholte Figuren teilen dann auch wieder."
-                  : "Shared progress is paused: shared_progress.txt in the figures folder is damaged. Delete it and sharing "
-                    "starts again, also for figures you restored from a backup.",
+                  : texts::T("Shared progress is paused: shared_progress.txt in the figures folder is damaged. Delete it and sharing "
+                    "starts again, also for figures you restored from a backup."),
               12.0f);
   });
   return true;
@@ -13595,7 +13639,7 @@ static void RunSoulGemFound(const std::string& skylander, bool from_save) {
     }
     if (run::GemWaits()) {
       ShowToast(German() ? "Der Seelenstein z\xC3\xA4hlt, sobald du dieses Level wieder schaffst."
-                         : "This Soul Gem counts once you finish the level again.",
+                         : texts::T("This Soul Gem counts once you finish the level again."),
                 5.0f);
     }
     if (joins.empty()) return;

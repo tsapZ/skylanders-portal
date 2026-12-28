@@ -6,7 +6,7 @@
 # pins, comma separated) and SKYLANDERS_GAME_TITLE (TITLE, e.g.
 # "Skylanders: Giants", for the "put your disc in" message), and adds <PREFIX>_xexcheck (the CLI
 # the installer runs, exit codes in xex_check_exit_code.h) and the tests <PREFIX>_tests,
-# xex_check_cli_argv_test and xex_check_exit_code_test. Needs REXSDK_DIR for the SDK's vendored
+# xex_check_cli_argv_test, xex_check_exit_code_test and (with Python) language_files. Needs REXSDK_DIR for the SDK's vendored
 # SHA-256.
 #
 # SIBLINGS <name>@<pin> ...: the exes of the game's other builds that ship next to this one (src/xex/sibling_build.h),
@@ -207,4 +207,9 @@ function(skylanders_game_xex)
     add_executable(xex_check_exit_code_test "${tests}/xex_check_exit_code_test.cpp")
     target_link_libraries(xex_check_exit_code_test PRIVATE ${ARG_PREFIX}_verify)
     add_test(NAME xex_check_exit_code COMMAND xex_check_exit_code_test)
+    # The game's own texts for players are in the library's list, whose test wants each of them translated (lang/README.md).
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME language_files COMMAND "${Python3_EXECUTABLE}" -I "${lib}/lang/check.py" --game "${PROJECT_SOURCE_DIR}/src")
+    endif()
 endfunction()

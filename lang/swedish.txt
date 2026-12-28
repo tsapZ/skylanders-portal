@@ -1,0 +1,2544 @@
+# Our texts in Swedish. How this file works: README.md
+# A first version by somebody who is not a native speaker: corrections are welcome.
+
+[mod_words.cpp]
+en: It has to look like this: name = "My mod"
+sv: Det måste se ut så här: name = "Min mod"
+en: %s is there already further up. Delete one of the two lines.
+sv: %s finns redan längre upp. Ta bort en av de två raderna.
+en: %s needs a list, all on one line: %s
+sv: %s behöver en lista, allt på en rad: %s
+en: The text of %s has to be in quotes, at its start and its end.
+sv: Texten i %s måste stå inom citattecken, både i början och i slutet.
+en: A \\ in the text needs another \\ before it.
+sv: Ett \\ i texten behöver ett \\ till framför sig.
+en: There is something after the value. Delete it or put a # before it.
+sv: Det står något efter värdet. Ta bort det eller sätt ett # framför.
+en: Rename its folder. Only the letters a to z, digits, dots, - and _ are allowed.
+sv: Byt namn på mappen. Bara bokstäverna a till z, siffror, punkter, - och _ är tillåtna.
+en: The file mod.toml is missing from its folder. Download the mod again and unpack all of it.
+sv: Filen mod.toml saknas i mappen. Ladda ner modden igen och packa upp allt.
+en: Its file mod.toml is too large (64 KB at most).
+sv: Filen mod.toml är för stor (högst 64 KB).
+en: Its folder has the wrong name. Rename it to:
+sv: Mappen har fel namn. Döp om den till:
+en: Its mod.toml doesn't say which game it is for. It needs a line like game = "giants"
+sv: Filen mod.toml säger inte vilket spel den är till för. Det behövs en rad som game = "giants"
+en: Mistake in line %s of its mod.toml.
+sv: Fel på rad %s i filen mod.toml.
+en: It isn't in the mods folder any more.
+sv: Den finns inte kvar i modmappen.
+en: It is made for another game:
+sv: Den är gjord för ett annat spel:
+en: It is made for another disc of this game.
+sv: Den är gjord för en annan skiva av det här spelet.
+en: The folder files is missing from its folder. Download the mod again and unpack all of it.
+sv: Mappen files saknas i modmappen. Ladda ner modden igen och packa upp allt.
+en: It needs another mod: %s. Switch that one on too.
+sv: Den behöver en annan mod: %s. Slå på den också.
+en: It doesn't work together with %s. Switch one of the two off.
+sv: Den fungerar inte ihop med %s. Stäng av en av dem.
+
+[run_logic.cpp]
+en: Change it: Options > Game mode.
+sv: Ändra det: Alternativ > Spelläge.
+en: At most %s Skylander per level.
+sv: Högst %s Skylander per bana.
+en: At most %s different Skylanders per level.
+sv: Högst %s olika Skylanders per bana.
+en: Challenge is on: at most %s Skylander per level.
+sv: Utmaning är på: högst %s Skylander per bana.
+en: Challenge is on: at most %s Skylanders per level.
+sv: Utmaning är på: högst %s Skylanders per bana.
+en: creation crystals
+sv: skapelsekristaller
+en: traps
+sv: fällor
+en: magic items
+sv: magiska föremål
+en: Magic Trap
+sv: Magifälla
+en: Magic Creation Crystal
+sv: Magikristall
+en: Water Trap
+sv: Vattenfälla
+en: Water Creation Crystal
+sv: Vattenkristall
+en: Air Trap
+sv: Luftfälla
+en: Air Creation Crystal
+sv: Luftkristall
+en: Undead Trap
+sv: Odöd fälla
+en: Undead Creation Crystal
+sv: Odöd kristall
+en: Tech Trap
+sv: Teknologifälla
+en: Tech Creation Crystal
+sv: Teknologikristall
+en: Fire Trap
+sv: Eldfälla
+en: Fire Creation Crystal
+sv: Eldkristall
+en: Earth Trap
+sv: Jordfälla
+en: Earth Creation Crystal
+sv: Jordkristall
+en: Life Trap
+sv: Livsfälla
+en: Life Creation Crystal
+sv: Livskristall
+en: Dark Trap
+sv: Mörkerfälla
+en: Dark Creation Crystal
+sv: Mörkerkristall
+en: Light Trap
+sv: Ljusfälla
+en: Light Creation Crystal
+sv: Ljuskristall
+en: Kaos Trap
+sv: Kaos-fälla
+
+[run_way_text.cpp]
+en: On
+sv: På
+en: Off
+sv: Av
+en: Always
+sv: Alltid
+en: Every 2nd level
+sv: Varannan bana
+en: Every 3rd level
+sv: Var tredje bana
+en: This game has none, the other five do
+sv: Det här spelet har inga, men de andra fem har
+en: The shop has one, after the story all are open
+sv: Butiken har ett, efter storyn är alla öppna
+en: Every third new level opens the next one
+sv: Var tredje ny bana öppnar nästa
+en: All open once the story is finished
+sv: Alla öppna när storyn är klar
+en: You can play them from the start
+sv: Du kan spela dem från början
+en: No limit
+sv: Ingen gräns
+en: at most
+sv: högst
+en: Not used: you choose the one of each level
+sv: Används inte: du väljer själv på varje bana
+en: You choose first, the rest come at random
+sv: Du väljer först, resten kommer slumpvis
+en: Each new level brings one
+sv: Varje ny bana ger en
+en: New levels bring those without a Soul Gem
+sv: Nya banor ger dem som inte har någon själsjuvel
+en: Levels bring them, Soul Gems don't
+sv: Banor ger dem, själsjuveler gör det inte
+en: Soul Gems bring theirs, new levels the others
+sv: Själsjuveler ger sina, nya banor de andra
+en: Soul Gems bring theirs, new levels nobody
+sv: Själsjuveler ger sina, nya banor ger ingen
+en: Traps too, but never Water and Life
+sv: Fällor också, men aldrig Vatten och Liv
+en: Crystals too, but your first one always works
+sv: Kristaller också, men din första fungerar alltid
+en: New levels unlock them bit by bit
+sv: Nya banor låser upp dem lite i taget
+en: Soul Gems, levels
+sv: Själsjuveler, banor
+en: Only the shop
+sv: Bara butiken
+en: Nobody
+sv: Ingen
+en: Shop every 2nd level
+sv: Butik varannan bana
+en: Shop every 3rd level
+sv: Butik var tredje bana
+en: On, seller in the hub
+sv: På, försäljare i hubben
+en: adventure packs
+sv: äventyrspaket
+en: Nothing
+sv: Inget
+en: only this game
+sv: bara det här spelet
+en: second chance
+sv: en andra chans
+en: one version
+sv: en version
+en: Gone in all six games
+sv: Borta i alla sex spelen
+en: no healing
+sv: ingen läkning
+en: None
+sv: Inga
+en: Fixed
+sv: Fast
+en: and
+sv: och
+en: level finished
+sv: bana klarad
+en: levels finished
+sv: banor klarade
+en: in the run,
+sv: i rundan,
+en: fallen
+sv: ute
+en: Run over: everyone fell. Start a new run
+sv: Rundan är slut: alla föll. Starta en ny runda
+en: Run over in this game. Start a new run
+sv: Rundan är slut i det här spelet. Starta en ny
+en: Nobody new joins: turn on levels or the shop
+sv: Ingen ny går med: slå på banor eller butiken
+en: Nobody new joins. For other rules start a new run
+sv: Ingen ny går med. För andra regler: ny runda
+en: Only Soul Gems bring new Skylanders now
+sv: Nu ger bara själsjuveler nya Skylanders
+en: Mode:
+sv: Läge:
+en: New Skylanders
+sv: Nya Skylanders
+en: Light Shards and shop
+sv: Ljusskärvor och butik
+en: Locked at first
+sv: Låst från början
+en: When one falls
+sv: När någon faller
+en: Extra rules
+sv: Extraregler
+en: Run code
+sv: Rundans kod
+en: Rules
+sv: Regler
+en: Start
+sv: Start
+en: New ones by
+sv: Nya kommer via
+en: Random Skylander in a Soul Gem
+sv: Slumpad Skylander i en själsjuvel
+en: Replays: gem counts at the end
+sv: Omspel: juvelen räknas i slutet
+en: Random Skylander after a level
+sv: Slumpad Skylander efter en bana
+en: All stars bring one more
+sv: Alla stjärnor ger en till
+en: Light Shards for new stars
+sv: Ljusskärvor för nya stjärnor
+en: Pick one of three after a level
+sv: Välj en av tre efter en bana
+en: Draw the elements again
+sv: Dra om elementen
+en: Light Shards and a shop
+sv: Ljusskärvor och en butik
+en: How often the shop is there
+sv: Hur ofta butiken är öppen
+en: Missed Soul Gems first
+sv: Missade själsjuveler först
+en: Seller in the hub
+sv: Försäljare i hubben
+en: Magic items locked at first
+sv: Magiska föremål låsta från början
+en: Adventure packs
+sv: Äventyrspaket
+en: Gone only in this game
+sv: Borta bara i det här spelet
+en: One second chance
+sv: En andra chans
+en: Versions fall one by one
+sv: Versioner faller en i taget
+en: Different Skylanders per level
+sv: Olika Skylanders per bana
+en: No healing
+sv: Ingen läkning
+en: In the shop
+sv: I butiken
+en: After the story
+sv: Efter storyn
+en: Open
+sv: Öppna
+en: Never
+sv: Aldrig
+en: Opens after your next new level
+sv: Öppnar efter din nästa nya bana
+en: Opens after %s more new levels
+sv: Öppnar efter %s nya banor till
+en: You have
+sv: Du har
+en: How new ones join your run
+sv: Så går nya med i din runda
+en: What new levels bring, and where you spend it
+sv: Vad nya banor ger och var du använder det
+en: What you have to unlock first
+sv: Vad du måste låsa upp först
+en: When one is out of health: what happens then
+sv: När någons hälsa tar slut: vad som händer då
+en: Your rules as a code for friends
+sv: Dina regler som en kod till vänner
+en: Your run starts again, in all six games
+sv: Din runda börjar om, i alla sex spelen
+en: To look at. A new run can have others
+sv: Bara att titta på. En ny runda kan ha andra
+en: A new run begins with these rules
+sv: En ny runda börjar med de här reglerna
+en: On: the Soul Gems are mixed up. The gem of %s may bring %s, in every run somebody else. Off: each gem brings its own Skylander.
+sv: På: själsjuvelerna blandas. Juvelen för %s kan ge %s, och någon annan i varje runda. Av: varje juvel ger sin egen Skylander.
+en: In a finished level: finish it again for its gem
+sv: Klarad bana: klara den igen för att få juvelen
+en: All stars of a level: the last fallen one is back
+sv: Banans alla stjärnor: den som föll sist är tillbaka
+en: All stars of a level: you choose one more
+sv: Banans alla stjärnor: du väljer en till
+en: 10 for each new star, 20 more for all of a level
+sv: 10 för varje ny stjärna, 20 extra för alla på en bana
+en: You choose who joins, or take Light Shards
+sv: Du väljer vem som går med, eller tar ljusskärvor
+en: You choose who joins
+sv: Du väljer vem som går med
+en: From your next run on, you have your first one
+sv: Från nästa runda: du har redan din första
+en: At the start, three others to choose from
+sv: I början finns tre andra att välja mellan
+en: New levels bring Light Shards to buy Skylanders
+sv: Nya banor ger ljusskärvor att köpa Skylanders för
+en: New offers after every new level
+sv: Nya erbjudanden efter varje ny bana
+en: It goes again when you finish the next new level
+sv: Den stänger igen när du klarar nästa nya bana
+en: The shop has gems of finished levels first
+sv: Butiken har juveler från klarade banor först
+en: Talk to them there; the shop here stays open too
+sv: Prata med försäljaren där; butiken här är också öppen
+en: Who falls from now on stays in the other five
+sv: Den som faller från och med nu är kvar i de andra fem
+en: Already used in this run
+sv: Redan använd i den här rundan
+en: The next one to fall stays, only once per run
+sv: Nästa som faller får stanna, bara en gång per runda
+en: Spyro falls, Legendary Spyro is still there
+sv: Spyro faller, Legendary Spyro är kvar
+en: How many different ones each player may use in a level
+sv: Hur många olika varje spelare får använda på en bana
+en: Food heals nobody; a new level gives a quarter
+sv: Mat läker ingen; en ny bana ger en fjärdedel
+en: Gone: who joined, the levels that counted, Light Shards and unlocked items, in all six games. Your saves and figures stay.
+sv: Det här försvinner: vilka som gått med, banorna som räknats, ljusskärvor och upplåsta föremål, i alla sex spelen. Dina sparfiler och figurer blir kvar.
+en: Soul Gems already found in a save don't come back, so it's best to start a new save.
+sv: Själsjuveler som redan hittats i en sparfil kommer inte tillbaka, så det är bäst att börja en ny.
+en: Soul Gems you already have don't come back.
+sv: Själsjuveler du redan har kommer inte tillbaka.
+en: You start again with it: the run you have is deleted, for all six games. Saves and figures stay.
+sv: Du börjar om med den: rundan du har raderas, i alla sex spelen. Sparfiler och figurer blir kvar.
+en: You start a new run with it.
+sv: Du startar en ny runda med den.
+en: Counts from the next level on.
+sv: Gäller från nästa bana.
+en: the starters
+sv: startfigurerna
+en: Soul Gem run: you start with %s.
+sv: Själsjuvelsrunda: du börjar med %s.
+en: Soul Gems and new levels bring the others.
+sv: Själsjuveler och nya banor ger de andra.
+en: Soul Gems bring the others.
+sv: Själsjuveler ger de andra.
+en: Light Shard
+sv: ljusskärva
+en: Light Shards
+sv: ljusskärvor
+en: You have %s.
+sv: Du har %s.
+en: You have %s left.
+sv: Du har %s kvar.
+en: Not enough Light Shards: %s more needed.
+sv: För få ljusskärvor: %s saknas.
+en: %s Skylander. Joins your run for %s.
+sv: Element: %s. Går med i din runda för %s.
+en: The shop opens after your next new level.
+sv: Butiken öppnar efter din nästa nya bana.
+en: The shop opens after %s more new levels.
+sv: Butiken öppnar efter %s nya banor till.
+en: Level finished: %s for you, now you have %s.
+sv: Bana klarad: %s till dig, nu har du %s.
+en: One new star
+sv: En ny stjärna
+en: new stars
+sv: nya stjärnor
+en: : %s for you, now you have %s.
+sv: : %s till dig, nu har du %s.
+en: %s is back.
+sv: %s är tillbaka.
+en: %s are back.
+sv: %s är tillbaka.
+en: %s is still locked: buy it in the shop or finish the story.
+sv: %s är fortfarande låst: köp det i butiken eller klara storyn.
+en: %s opens once the story is finished.
+sv: %s öppnar när storyn är klar.
+en: %s opens after your next new level.
+sv: %s öppnar efter din nästa nya bana.
+en: %s opens after %s more new levels.
+sv: %s öppnar efter %s nya banor till.
+en: %s is still locked: one of the Soul Gems brings this Skylander.
+sv: %s är fortfarande låst: en av själsjuvelerna ger den Skylandern.
+en: Or look in the shop.
+sv: Eller titta i butiken.
+en: buy the Soul Gem in the Academy
+sv: köp själsjuvelen i akademin
+en: find the Soul Gem
+sv: hitta själsjuvelen
+en: finish new levels
+sv: klara nya banor
+en: look in the shop
+sv: titta i butiken
+en: your rules bring nobody here (Options > Game mode)
+sv: dina regler ger ingen ny här (Alternativ > Spelläge)
+en: or
+sv: eller
+en: %s is still locked: %s.
+sv: %s är fortfarande låst: %s.
+
+[run_way_text.h]
+en: Normal game
+sv: Vanligt spel
+en: Every figure is there from the start
+sv: Alla figurer finns från början
+en: Challenge
+sv: Utmaning
+en: Every figure, but only a few per level
+sv: Alla figurer, men bara några få per bana
+en: Every figure, but with your own rules
+sv: Alla figurer, men med dina egna regler
+en: Soul Gem run
+sv: Själsjuvelsrunda
+en: Only the starters at first, you unlock the others
+sv: Först bara startfigurerna, de andra låser du upp
+en: Nuzlocke
+sv: Nuzlocke
+en: Start with one. Out of health means gone
+sv: Börja med en. Slut på hälsa betyder borta
+en: Next mode
+sv: Nästa läge
+en: Change
+sv: Ändra
+en: Counts when you close this page, for all players and all six games.
+sv: Gäller när du stänger sidan, för alla spelare och alla sex spelen.
+en: Fixed until you start a new run.
+sv: Ligger fast tills du startar en ny runda.
+en: Counts once you choose Start, for all players and all six games.
+sv: Gäller när du väljer Starta, för alla spelare och alla sex spelen.
+en: The running game takes this over when you open its portal menu.
+sv: Spelet som är igång börjar använda det när du öppnar portalmenyn.
+en: Now on: %s
+sv: På nu: %s
+en: Finished levels
+sv: Klarade banor
+en: Soul Gems
+sv: Själsjuveler
+en: New run
+sv: Ny runda
+en: Share the rules as a code
+sv: Dela reglerna som en kod
+en: Whoever pastes this code plays by the same rules. Your run and your figures are not in it.
+sv: Den som klistrar in koden spelar med samma regler. Din runda och dina figurer följer inte med.
+en: The normal game has no rules to share. If you copied a friend's code, paste it here.
+sv: Det vanliga spelet har inga regler att dela. Har du kopierat en väns kod kan du klistra in den här.
+en: Copy the code
+sv: Kopiera koden
+en: Paste a code
+sv: Klistra in en kod
+en: Copied. Paste it on Discord, for example.
+sv: Kopierat. Klistra till exempel in den på Discord.
+en: There is no valid code on the clipboard. Copy the whole code again.
+sv: Det finns ingen giltig kod i urklipp. Kopiera hela koden igen.
+en: This code has rules this version doesn't know yet. Get the update first.
+sv: Koden har regler som den här versionen inte känner till än. Uppdatera först.
+en: The same luck as your friend
+sv: Samma tur som din vän
+en: Your run's luck is in it too: whoever plays as you do gets the same Skylanders and the same shop.
+sv: Rundans tur följer också med: den som spelar likadant får samma Skylanders och samma butik.
+en: Yes, play with it
+sv: Ja, spela med den
+en: Close the game first, then you can start with it.
+sv: Stäng spelet först, sedan kan du börja med den.
+en: Your run waits. Choose its mode again to go on.
+sv: Din runda väntar. Välj dess läge igen för att fortsätta.
+en: Nobody joins this time.
+sv: Ingen går med den här gången.
+en: The shop is open now.
+sv: Butiken är öppen nu.
+en: Not enough Light Shards.
+sv: För få ljusskärvor.
+en: The shop opens after your first finished level.
+sv: Butiken öppnar efter din första klarade bana.
+en: Three elements, one Skylander in each. You start with this one alone.
+sv: Tre element, en Skylander i varje. Du börjar med bara den du väljer.
+en: Draw again (%s left)
+sv: Dra igen (%s kvar)
+en: Later
+sv: Senare
+en: %s is open now.
+sv: %s är öppet nu.
+en: %s isn't in your run yet.
+sv: %s är inte med i din runda än.
+en: Choose your first Skylander in the portal menu, then put it on the portal.
+sv: Välj din första Skylander i portalmenyn och ställ den sedan på portalen.
+en: Nobody in your run can play here. Go on in a later game or start a new run.
+sv: Ingen i din runda kan spela här. Fortsätt i ett senare spel eller starta en ny runda.
+en: All out of health? Start the level again.
+sv: Är allas hälsa slut? Starta om banan.
+en: %s fell and stays: second chance used. Rest until this level starts again or the next one.
+sv: %s föll men får stanna: andra chansen är använd. Den vilar tills banan startas om eller nästa börjar.
+en: %s fell and is out in this game.
+sv: %s föll och är ute i det här spelet.
+en: Nobody is left. Get someone in the portal menu: your choice or the shop is waiting.
+sv: Ingen är kvar. Hämta någon i portalmenyn: ditt val eller butiken väntar.
+en: Everyone fell in this game. The others are still there.
+sv: Alla föll i det här spelet. I de andra är de kvar.
+en: Start again: Options > Game mode > New run.
+sv: Börja om: Alternativ > Spelläge > Ny runda.
+en: Only in this game, still there in the others.
+sv: Bara i det här spelet, kvar i de andra.
+
+[setting_look.h]
+en: Picture
+sv: Bild
+en: Effects
+sv: Effekter
+en: Window
+sv: Fönster
+en: Speed
+sv: Fart
+en: Graphics card
+sv: Grafikkort
+en: Playing
+sv: Spelet
+en: More players
+sv: Fler spelare
+en: Sound
+sv: Ljud
+en: On the screen
+sv: På skärmen
+en: Portal
+sv: Portal
+en: Portal menu
+sv: Portalmeny
+en: Swapping
+sv: Byten
+en: Buttons
+sv: Knappar
+en: Keyboard and mouse
+sv: Tangentbord och mus
+en: Controller
+sv: Handkontroll
+en: Cheats
+sv: Fusk
+en: Help
+sv: Hjälp
+
+[achievements_ui.cpp]
+en: Achievement unlocked
+sv: Prestation upplåst
+en: Achievements
+sv: Prestationer
+en: %zu of %zu  -  %uG of %uG
+sv: %zu av %zu  -  %uG av %uG
+en: Up / Down
+sv: Upp / Ner
+en: Scroll
+sv: Bläddra
+en: Page
+sv: Sida
+en: Save
+sv: Sparfil
+en: Close
+sv: Stäng
+en: %zu Soul Gems
+sv: %zu själsjuveler
+en: All saves
+sv: Alla sparfiler
+en: %s  -  %d of %zu
+sv: %s  -  %d av %zu
+en: No save yet: the Soul Gems show up once the game has one.
+sv: Ingen sparfil än: själsjuvelerna visas så snart spelet har en.
+en: one of two
+sv: en av två
+en: This game lists no achievements.
+sv: Det här spelet har inga prestationer.
+en: Locked
+sv: Låst
+en: Every achievement of the game, the unlocked ones first (also with F7). In most games, Y there also shows the Soul Gems in your saves.
+sv: Spelets alla prestationer, de upplåsta först (även med F7). I de flesta spelen visar Y där också själsjuvelerna i dina sparfiler.
+en: While this is on, achievements don't unlock (unless "No achievements with cheats" is off).
+sv: När det här är på låses inga prestationer upp (om inte "Inga prestationer med fusk" är av).
+en: No achievements with cheats
+sv: Inga prestationer med fusk
+en: On: while a cheat is on, achievements don't unlock.
+sv: På: så länge ett fusk är på låses inga prestationer upp.
+en: Off: they unlock with cheats too.
+sv: Av: de låses upp även med fusk.
+en: An edited figure on the portal counts as a cheat too (hat and nickname don't).
+sv: En ändrad figur på portalen räknas också som fusk (men inte hatt och smeknamn).
+en: Your achievements are only on this PC either way.
+sv: Oavsett vilket finns dina prestationer bara på den här datorn.
+en: Show cheats
+sv: Visa fusk
+en: Off takes every cheat off this page and switches them off; achievements unlock as usual again.
+sv: Stänger du av det här försvinner allt fusk från sidan och slås av; prestationer låses upp som vanligt igen.
+en: x2
+sv: x2
+en: x3
+sv: x3
+en: x5
+sv: x5
+en: x10
+sv: x10
+en: Gold multiplier
+sv: Mer guld
+en: Gold your Skylanders pick up counts this many times. The game saves it to the figure like any gold it earns, up to its limit of 65000.
+sv: Guld som dina Skylanders plockar upp räknas så här många gånger. Spelet sparar det på figuren som annat guld, upp till gränsen på 65000.
+en: XP multiplier
+sv: Mer XP
+en: XP your Skylanders pick up counts this many times, so they level up faster. The game saves the levels to the figure.
+sv: XP som dina Skylanders plockar upp räknas så här många gånger, så de går upp i nivå snabbare. Spelet sparar nivåerna på figuren.
+en: Gearbit multiplier
+sv: Fler Gearbits
+en: Gearbits you pick up count this many times. What you win, buy or get back stays as it is. The game keeps them in its save. In a Soul Gem or Nuzlocke run this stays off.
+sv: Gearbits du plockar upp räknas så här många gånger. Det du vinner, köper eller får tillbaka påverkas inte. Spelet har dem i sin sparfil. I en själsjuvelsrunda eller Nuzlocke är det här alltid av.
+en: Max gold
+sv: Maximalt guld
+en: Every Skylander you put on the portal comes with full gold (65000) and keeps it like gold it earned. Its backups (portal menu > details > Y) still have the old amount.
+sv: Varje Skylander du ställer på portalen har maximalt med guld (65000) och behåller det som om den tjänat det. I säkerhetskopiorna (portalmenyn > Detaljer > Y) finns det gamla beloppet kvar.
+
+[button_prompts.cpp]
+en: Button icons
+sv: Knappsymboler
+en: Which buttons the game shows in its hints.
+sv: Vilka knappar spelet visar i sina tips.
+en: Automatic: those of the controller you used last. PlayStation and Nintendo controllers get their own icons. All others, and any through Steam Input, show Xbox.
+sv: Automatiskt: knapparna på handkontrollen du använde senast. Kontroller till PlayStation och Nintendo får egna symboler. Alla andra, och alla via Steam Input, visar Xbox.
+en: Nintendo: by position, the bottom button is B.
+sv: Nintendo: efter läge, den nedre knappen är B.
+en: With Vulkan the game keeps its own icons. The PlayStation icons are by Laytonator2.
+sv: Med Vulkan behåller spelet sina egna symboler. PlayStation-symbolerna är gjorda av Laytonator2.
+en: Automatic
+sv: Automatiskt
+en: Xbox
+sv: Xbox
+en: PlayStation
+sv: PlayStation
+en: Nintendo
+sv: Nintendo
+
+[discord_presence.cpp]
+en: Playing as
+sv: Spelar som
+en: with
+sv: med
+en: Online co-op
+sv: Co-op online
+en: Co-op
+sv: Co-op
+en: Unofficial PC port (recomp)
+sv: Inofficiell PC-version (recomp)
+en: Discord status
+sv: Discord-status
+en: Shows on your Discord profile which Skylanders game you play, with which Skylander and where, while the Discord app runs on this PC.
+sv: Visar på din Discord-profil vilket Skylanders-spel du spelar, med vilken Skylander och var, när Discord är igång på datorn.
+en: Your Discord friends see it. Switch it off here if you don't want that.
+sv: Dina vänner på Discord ser det. Stäng av det här om du inte vill det.
+
+[extra_player_hud.cpp]
+en: Player
+sv: Spelare
+en: Press to join
+sv: Tryck för att gå med
+en: Choose a Skylander
+sv: Välj en Skylander
+en: Put a Skylander on the portal
+sv: Ställ en Skylander på portalen
+
+[input_pictures.cpp]
+en: Cross
+sv: Kryss
+en: Circle
+sv: Cirkel
+en: Square
+sv: Fyrkant
+en: Triangle
+sv: Triangel
+en: L1
+sv: L1
+en: R1
+sv: R1
+en: L2
+sv: L2
+en: R2
+sv: R2
+en: L3
+sv: L3
+en: R3
+sv: R3
+en: Share
+sv: Share
+en: Options
+sv: Options
+en: PS
+sv: PS
+en: Esc
+sv: Esc
+en: Left click
+sv: Vänsterklick
+en: Right click
+sv: Högerklick
+en: Middle click
+sv: Mittenklick
+en: Bksp
+sv: Backsteg
+en: Tab
+sv: Tabb
+en: Caps
+sv: Caps
+en: Enter
+sv: Enter
+en: Shift
+sv: Skift
+en: Ctrl
+sv: Ctrl
+en: Alt
+sv: Alt
+en: Space
+sv: Mellanslag
+en: Ins
+sv: Ins
+en: Del
+sv: Del
+en: Home
+sv: Home
+en: End
+sv: End
+en: PgUp
+sv: PgUp
+en: PgDn
+sv: PgDn
+
+[mods.cpp]
+en: Mods
+sv: Moddar
+en: Can't be used:
+sv: Kan inte användas:
+en: Takes effect at the next start.
+sv: Gäller från nästa start.
+en: Open the mods folder
+sv: Öppna modmappen
+en: A mod is a folder in here with a mod.toml and a files folder whose files take
+sv: En mod är en mapp här inne med en mod.toml och en mapp files, vars filer ersätter
+en: the place of the disc's at the same path (as under rom).
+sv: skivans filer på samma plats (som under rom).
+en: Mods come from players, not from this project: use the ones you trust.
+sv: Moddar görs av spelare, inte av det här projektet: använd sådana du litar på.
+
+[movie_skip.cpp]
+en: Skip movies with a button
+sv: Hoppa över filmer med en knapp
+en: Ends the movie that is playing when you press this button, as if it had played out. Scenes the game draws itself are not movies and play as usual. B does it too while the setting for skipping dialogue with B is on.
+sv: Avslutar filmen som visas när du trycker på knappen, som om den spelats klart. Scener som spelet ritar själv är inte filmer och spelas som vanligt. B gör det också när inställningen för att hoppa över dialog med B är på.
+en: A
+sv: A
+en: Start or A
+sv: Start eller A
+
+[photo_mode.cpp]
+en: The photo mode works in a level or the hub, not in dialogues or menus
+sv: Fotoläget fungerar på en bana eller i hubben, inte i dialoger eller menyer
+en: The photo mode doesn't work here
+sv: Fotoläget fungerar inte här
+en: Zoom
+sv: Zooma
+en: Move
+sv: Flytta
+en: Mouse
+sv: Mus
+en: Turn
+sv: Vrid
+en: Wheel
+sv: Hjul
+en: Tilt
+sv: Luta
+en: D-pad
+sv: Styrkors
+en: Space / C
+sv: Mellanslag / C
+en: Up and down
+sv: Upp och ner
+en: Take a picture
+sv: Ta en bild
+en: Hide this
+sv: Dölj det här
+en: Reset
+sv: Återställ
+en: Back
+sv: Tillbaka
+en: One moment, the last pictures are still being saved
+sv: Ett ögonblick, de senaste bilderna sparas fortfarande
+en: The photo mode doesn't work while you play together online
+sv: Fotoläget fungerar inte när ni spelar ihop online
+en: Photo mode
+sv: Fotoläge
+en: The game stands still for everyone and the camera flies freely, for a picture or just to look around. F1 on the keyboard opens it too. The pictures are in your Pictures folder, under Skylanders.
+sv: Spelet står stilla för alla och kameran flyger fritt, för en bild eller bara för att se dig omkring. F1 på tangentbordet öppnar det också. Bilderna finns i mappen Bilder, under Skylanders.
+en: Not while you play together online.
+sv: Inte när ni spelar ihop online.
+en: The picture couldn't be saved
+sv: Bilden kunde inte sparas
+en: Picture saved
+sv: Bild sparad
+en: Picture saved in the game's data folder
+sv: Bild sparad i spelets datamapp
+
+[player_menu.cpp]
+en: Players
+sv: Spelare
+en: Each controller picks its player with left / right.
+sv: Varje handkontroll väljer spelare med vänster / höger.
+en: Change player
+sv: Byt spelare
+en: Connection order
+sv: I anslutningsordning
+en: Done
+sv: Klar
+en: Player %u
+sv: Spelare %u
+en: Not playing
+sv: Spelar inte
+en: Keyboard
+sv: Tangentbord
+en: No controller
+sv: Ingen handkontroll
+en: Open the player menu
+sv: Öppna spelarmenyn
+en: Which controller plays as which player (also with its button combination, F9 on the keyboard).
+sv: Vilken handkontroll som spelar som vilken spelare (även med sin knappkombination, F9 på tangentbordet).
+en: Swap wheel
+sv: Byteshjul
+en: Hold the button and a wheel with eight Skylanders comes up: point at one with the right stick and let go, and it takes the place of yours. The others play on. Pinned Skylanders (R3 under Recent in the portal menu) keep their place, the rest are the ones you played last.
+sv: Håll in knappen så visas ett hjul med åtta Skylanders: peka på en med höger spak och släpp, så tar den din Skylanders plats. De andra spelar vidare. Fästa Skylanders (R3 under Senaste i portalmenyn) har fast plats, resten är de du spelade senast.
+en: Left and right on the D-pad turn the page. The rows below say which pages there are, and one without anything on it doesn't show up.
+sv: Vänster och höger på styrkorset byter sida. Raderna nedan visar vilka sidor som finns, och en tom sida visas inte.
+en: The game no longer sees the button you choose here.
+sv: Spelet ser inte längre knappen du väljer här.
+en: LB
+sv: LB
+en: RB
+sv: RB
+en: L3 (press the left stick)
+sv: L3 (tryck in vänster spak)
+en: R3 (press the right stick and tilt it)
+sv: R3 (tryck in höger spak och luta den)
+en: Second wheel
+sv: Andra hjulet
+en: A wheel with a button of its own for what stands beside your Skylander: magic items, and traps, vehicles or sidekicks in the games that have them. The first wheel then only has Skylanders.
+sv: Ett hjul med en egen knapp för det som står bredvid din Skylander: magiska föremål, och fällor, farkoster eller medhjälpare i de spel som har dem. Det första hjulet har då bara Skylanders.
+en: The game no longer sees the button you choose here. In SuperChargers and Imaginators RB is also the button to talk to somebody.
+sv: Spelet ser inte längre knappen du väljer här. I SuperChargers och Imaginators används RB också för att prata med någon.
+en: Swap wheel position
+sv: Byteshjulets plats
+en: Above your Skylander, or at your health bar. If the game doesn't say where your Skylander is, the health bar is used.
+sv: Ovanför din Skylander eller vid din hälsomätare. Om spelet inte säger var din Skylander är används hälsomätaren.
+en: Above the Skylander
+sv: Ovanför Skylandern
+en: Health bar
+sv: Hälsomätare
+en: Wheel: elements
+sv: Hjul: element
+en: A page of the swap wheel for every element, with the eight Skylanders you have played the longest.
+sv: En sida i byteshjulet för varje element, med de åtta Skylanders du har spelat längst.
+en: Wheel: magic items
+sv: Hjul: magiska föremål
+en: Pages of the swap wheel with your magic items.
+sv: Sidor i byteshjulet med dina magiska föremål.
+en: Wheel: vehicles
+sv: Hjul: farkoster
+en: Pages of the swap wheel with your vehicles.
+sv: Sidor i byteshjulet med dina farkoster.
+en: Wheel: traps
+sv: Hjul: fällor
+en: Pages of the swap wheel with your traps, the villain's name in the middle.
+sv: Sidor i byteshjulet med dina fällor, med skurkens namn i mitten.
+en: Wheel: sidekicks
+sv: Hjul: medhjälpare
+en: Pages of the swap wheel with your sidekicks.
+sv: Sidor i byteshjulet med dina medhjälpare.
+en: Swap preview
+sv: Bytesvisning
+en: Three Skylanders you can swap to, small above your health bar.
+sv: Tre Skylanders du kan byta till, i litet format ovanför din hälsomätare.
+en: After a swap
+sv: Efter ett byte
+en: Preview shows
+sv: I visningen
+en: The ones you played last, or the ones you pinned yourself: R3 under Recent in the portal menu.
+sv: De du spelade senast, eller de du själv har fäst: R3 under Senaste i portalmenyn.
+en: Recently played
+sv: Senast spelade
+en: Pinned
+sv: Fästa
+
+[portal_menu.cpp]
+en: PORTAL OF POWER
+sv: PORTAL OF POWER
+en: Recent
+sv: Senaste
+en: All
+sv: Alla
+en: Favourites
+sv: Favoriter
+en: Favourite
+sv: Favorit
+en: Unfavourite
+sv: Ta bort favorit
+en: Summon
+sv: Kalla fram
+en: Element
+sv: Element
+en: Game
+sv: Spel
+en: Details
+sv: Detaljer
+en: Top
+sv: Överdel
+en: Bottom
+sv: Underdel
+en: New figure, created when summoned
+sv: Ny figur, skapas när den kallas fram
+en: The real USB portal is active. Put your figures on it.
+sv: Den riktiga USB-portalen används. Ställ dina figurer på den.
+en: No real portal found. Plug it in; the game keeps looking for it.
+sv: Ingen riktig portal hittades. Anslut den; spelet fortsätter att leta.
+en: No portal is active (Portal on "None").
+sv: Ingen portal är aktiv (Portal på "Ingen").
+en: Nothing summoned yet. Choose a game with LT / RT.
+sv: Inget framkallat än. Välj ett spel med LT / RT.
+en: Which version?
+sv: Vilken version?
+en: versions
+sv: versioner
+en: Nickname
+sv: Smeknamn
+en: File
+sv: Fil
+en: Magic Items
+sv: Magiska föremål
+en: Build your Swapper
+sv: Bygg din Swapper
+en: Top / Bottom
+sv: Överdel / Underdel
+en: Taken · P%u
+sv: Upptagen · SP%u
+en: On the portal
+sv: På portalen
+en: Recall
+sv: Kalla tillbaka
+en: Category
+sv: Kategori
+en: Recall item
+sv: Kalla tillbaka föremål
+en: Leave the game
+sv: Lämna spelet
+en: Player %u recalls their Skylander and leaves the game
+sv: Spelare %u kallar tillbaka sin Skylander och lämnar spelet
+en: Show games
+sv: Visa spel
+en: Show only my figures
+sv: Visa bara mina figurer
+en: My figures first
+sv: Mina figurer först
+en: Ask which version
+sv: Fråga vilken version
+en: Classic menus
+sv: Klassiska menyer
+en: Adventure Packs
+sv: Äventyrspaket
+en: Battle Packs
+sv: Stridspaket
+en: Toggle
+sv: Växla
+en: No figures of your own here. Start: options
+sv: Inga egna figurer här. Start: alternativ
+en: Magic item recalled
+sv: Magiskt föremål tillbakakallat
+en: It goes on with your Skylander. Now choose the Skylander.
+sv: Det ställs på portalen tillsammans med din Skylander. Välj nu Skylandern.
+en: Level %u · %u XP · %u more to level %u
+sv: Nivå %u · %u XP · %u till nivå %u
+en: Level %u · %u XP · top level
+sv: Nivå %u · %u XP · högsta nivån
+en: Play time
+sv: Speltid
+en: %u h %02u min
+sv: %u tim %02u min
+en: %u min
+sv: %u min
+en: Hero points
+sv: Hjältepoäng
+en: Upgrades
+sv: Uppgraderingar
+en: no path chosen yet
+sv: ingen väg vald än
+en: path %d
+sv: väg %d
+en: Hat
+sv: Hatt
+en: hat no. %u
+sv: hatt nr %u
+en: Last played
+sv: Senast spelad
+en: on
+sv: på
+en: Bring along
+sv: Ta med
+en: XP
+sv: XP
+en: Starting attacks
+sv: Startattacker
+en: Soul Gem
+sv: Själsjuvel
+en: Bought
+sv: Köpt
+en: Price: %u gold
+sv: Pris: %u guld
+en: No upgrades bought yet
+sv: Inga uppgraderingar köpta än
+en: MAX
+sv: MAX
+en: No progress saved yet: the game writes it to the figure once you have played with it.
+sv: Inga framsteg sparade än: spelet skriver dem till figuren när du har spelat med den.
+en: A sidekick goes on the portal next to the Skylanders and tags along. The game takes one at a time: a new one replaces the one there. It earns no experience and saves nothing on the figure.
+sv: En medhjälpare ställs på portalen bredvid dina Skylanders och följer med. Spelet tar en i taget: en ny ersätter den som står där. Den får ingen erfarenhet och sparar inget på figuren.
+en: A magic item takes effect as soon as it goes on the portal.
+sv: Ett magiskt föremål verkar så snart det står på portalen.
+en: Lasts %d seconds
+sv: Verkar i %d sekunder
+en: Too many Skylanders on the portal
+sv: För många Skylanders på portalen
+en: Too many magic items or sidekicks on the portal
+sv: För många magiska föremål eller medhjälpare på portalen
+en: Too many magic items on the portal
+sv: För många magiska föremål på portalen
+en: Too many sidekicks on the portal
+sv: För många medhjälpare på portalen
+en: The game has a problem with the figures on the portal
+sv: Spelet har problem med figurerna på portalen
+en: Choose what to take off, then Continue. This is on the portal:
+sv: Välj vad som ska tas av och sedan Fortsätt. Det här står på portalen:
+en: %u sidekicks: the game takes only one.
+sv: %u medhjälpare: spelet tar bara en.
+en: %u magic items: the game takes only one.
+sv: %u magiska föremål: spelet tar bara ett.
+en: %u Skylanders: one per player.
+sv: %u Skylanders: en per spelare.
+en: Player %u's Skylander
+sv: Skylander för spelare %u
+en: Skylander without a player
+sv: Skylander utan spelare
+en: Magic item
+sv: Magiskt föremål
+en: Sidekick
+sv: Medhjälpare
+en: Too many
+sv: För många
+en: Stays
+sv: Stannar
+en: Continue
+sv: Fortsätt
+en: Off / stays
+sv: Ta av / stannar
+en: on the real portal
+sv: på den riktiga portalen
+en: This figure is on the real portal.
+sv: Figuren står på den riktiga portalen.
+en: A sidekick is on the real portal: lift it off there first.
+sv: En medhjälpare står på den riktiga portalen: lyft av den där först.
+en: A magic item is on the real portal: lift it off there first.
+sv: Ett magiskt föremål står på den riktiga portalen: lyft av det där först.
+en: This figure stands on the real portal: lift it off there to take it off.
+sv: Figuren står på den riktiga portalen: lyft av den där för att ta bort den.
+en: %s is on the real portal: lift it off there first.
+sv: %s står på den riktiga portalen: lyft av figuren där först.
+en: %s stays on the real portal: only %s goes on next to it.
+sv: %s står kvar på den riktiga portalen: bredvid får bara %s plats.
+en: Real portal
+sv: Riktig portal
+en: real toy
+sv: riktig leksak
+en: Adventure pack
+sv: Äventyrspaket
+en: Opens a level of its own when it comes onto the portal.
+sv: Öppnar en egen bana när det ställs på portalen.
+en: Too many toys on the portal
+sv: För många leksaker på portalen
+en: %u toys: the game takes only one.
+sv: %u leksaker: spelet tar bara en.
+en: Change top / bottom
+sv: Byt överdel / underdel
+en: Version
+sv: Version
+en: Traps
+sv: Fällor
+en: Vehicles
+sv: Farkoster
+en: Skylanders
+sv: Skylanders
+en: Crystals
+sv: Kristaller
+en: Terrain
+sv: Terräng
+en: Recall figures one by one without the portal menu: your Skylander stays where it is.
+sv: Kalla tillbaka figurer en i taget utan portalmenyn: din Skylander står kvar där den är.
+en: Nothing is on the portal.
+sv: Det står inget på portalen.
+en: %s recalled
+sv: %s tillbakakallad
+en: Trap
+sv: Fälla
+en: Vehicle
+sv: Farkost
+en: Needs a break
+sv: Behöver vila
+en: Empty
+sv: Tom
+en: Holds %s
+sv: Innehåller %s
+en: The game wants %s back on the portal first: it is in the middle of something with that Skylander (a shop, a dialogue). Swap after that.
+sv: Spelet vill först ha tillbaka %s på portalen: det är mitt i något med den Skylandern (en butik, en dialog). Byt efter det.
+en: The game wants the Skylander you just recalled back on the portal first: it is in the middle of something with it (a shop, a dialogue). Swap after that.
+sv: Spelet vill först ha tillbaka den Skylander du nyss kallade tillbaka: det är mitt i något med den (en butik, en dialog). Byt efter det.
+en: Put back
+sv: Ställ tillbaka
+en: Backups
+sv: Säkerhetskopior
+en: No backups of this figure yet: the first one is made when the game first saves it.
+sv: Inga säkerhetskopior av figuren än: den första görs när spelet sparar till den första gången.
+en: Restore
+sv: Återställ
+en: Restore this backup?
+sv: Återställa den här kopian?
+en: The figure gets back what it held then. What it holds now is backed up first, so this can be undone.
+sv: Figuren får tillbaka det den hade då. Det den har nu kopieras först, så det går att ångra.
+en: Yes
+sv: Ja
+en: No
+sv: Nej
+en: Choose
+sv: Välj
+en: %s is on the portal: recall it first.
+sv: %s står på portalen: kalla tillbaka figuren först.
+en: Restored the backup from %s
+sv: Återställde kopian från %s
+en: The backup could not be restored.
+sv: Kopian kunde inte återställas.
+en: No progress saved
+sv: Inga framsteg sparade
+en: Quick swap: %s
+sv: Snabbyte: %s
+en: No other Skylander played yet
+sv: Ingen annan Skylander spelad än
+en: Senseis, creation crystals and Imaginators' other toys are protected, so the menu can't make them. They show up here once there's a file of the real toy in the figures folder, for example read from a real portal (Portal on "Automatic").
+sv: Senseis, skapelsekristaller och de andra leksakerna till Imaginators är skyddade, så menyn kan inte skapa dem. De visas här när det finns en fil av den riktiga leksaken i figurmappen, till exempel läst från en riktig portal (Portal på "Automatiskt").
+en: Pin
+sv: Fäst
+en: Unpin
+sv: Lossa
+en: Remove
+sv: Ta bort
+en: SOUL GEM
+sv: SJÄLSJUVEL
+en: Soul Gem found: %s joins the run!
+sv: Själsjuvel hittad: %s går med i rundan!
+en: Start a new run?
+sv: Starta en ny runda?
+en: New run: only the starters are unlocked.
+sv: Ny runda: bara startfigurerna är upplåsta.
+en: %s is out of health: back in the next level.
+sv: %s har slut på hälsa: tillbaka på nästa bana.
+en: Level finished, new in the run: %s
+sv: Bana klarad, ny i rundan: %s
+en: Villain in your trap
+sv: Skurk i din fälla
+en: Villain in a new trap
+sv: Skurk i en ny fälla
+en: Which trap?
+sv: Vilken fälla?
+en: Your figures
+sv: Dina figurer
+en: Your friend's figures
+sv: Din väns figurer
+en: These belong to your friend. What you earn stays on them.
+sv: De här tillhör din vän. Det du tjänar stannar på dem.
+en: No level and gold from your PC (yet)
+sv: Ingen nivå och inget guld från din dator (än)
+en: None of your own figures can play here.
+sv: Ingen av dina egna figurer kan spela här.
+en: Game mode
+sv: Spelläge
+en: Shop
+sv: Butik
+en: Who joins your run?
+sv: Vem går med i din runda?
+en: %s joins your run.
+sv: %s går med i din runda.
+en: Sold out until the next new level.
+sv: Slutsålt till nästa nya bana.
+en: Level finished: choose a Skylander in the portal menu.
+sv: Bana klarad: välj en Skylander i portalmenyn.
+en: Level finished. Now only Soul Gems bring new Skylanders.
+sv: Bana klarad. Nu ger bara själsjuveler nya Skylanders.
+en: Sidekicks
+sv: Medhjälpare
+en: Your first Skylander
+sv: Din första Skylander
+en: Play
+sv: Spela
+en: %s fell and is out of the run.
+sv: %s föll och är ute ur rundan.
+en: Fallen
+sv: Fallna
+en: Gone until you start a new run.
+sv: Borta tills du startar en ny runda.
+en: In %s. Gone for this run.
+sv: I %s. Borta för den här rundan.
+en: In %s, at level %u. Gone for this run.
+sv: I %s, på nivå %u. Borta för den här rundan.
+en: Everyone fell: the run is over.
+sv: Alla föll: rundan är slut.
+en: New run: choose your first Skylander.
+sv: Ny runda: välj din första Skylander.
+en: Players 2 to 4 ask for real figures
+sv: Spelare 2-4 ber om riktiga figurer
+en: Ask for it
+sv: Be om den
+en: Don't ask any more
+sv: Sluta be om den
+en: Player %u would like %s
+sv: Spelare %u vill gärna ha %s
+en: Another player already asks for %s
+sv: En annan spelare ber redan om %s
+en: No Skylander has been on the real portal yet. Put each one on once, then it shows here.
+sv: Ingen Skylander har stått på den riktiga portalen än. Ställ dit var och en en gång, så visas de här.
+en: %s has never been on the real portal
+sv: %s har aldrig stått på den riktiga portalen
+en: The game mode couldn't be saved.
+sv: Spelläget kunde inte sparas.
+en: The game mode has since changed. Nothing was deleted.
+sv: Spelläget har ändrats under tiden. Inget raderades.
+en: Hold to close
+sv: Håll in för att stänga
+en: Restored the backup from %s. The figure keeps it for itself (see Backups).
+sv: Återställde kopian från %s. Figuren behåller den för sig själv (se Säkerhetskopior).
+en: Restored the backup from %s. If you turn Shared progress on again, the figure keeps it for itself (see Backups).
+sv: Återställde kopian från %s. Om du slår på Delade framsteg igen behåller figuren den för sig själv (se Säkerhetskopior).
+en: Share progress again
+sv: Dela framsteg igen
+en: This figure shares its progress again, from the next time you put it on.
+sv: Figuren delar sina framsteg igen, från nästa gång du ställer på den.
+en: (before sharing)
+sv: (före delningen)
+en: Restored the backup from %s, but the figure gets the shared progress again: shared_progress.txt in the figures folder could not be written.
+sv: Återställde kopian från %s, men figuren får de delade framstegen igen: shared_progress.txt i figurmappen kunde inte skrivas.
+en: That didn't work: shared_progress.txt in the figures folder could not be written.
+sv: Det gick inte: shared_progress.txt i figurmappen kunde inte skrivas.
+en: Use this progress for all versions
+sv: Använd framstegen för alla versioner
+en: Use this progress for all?
+sv: Använda för alla versioner?
+en: Every version of this Skylander gets exactly this level, gold and upgrades the next time you put it on, even if it has more now. Each is backed up first. Versions restored from a backup keep theirs.
+sv: Alla versioner av den här Skylandern får exakt den här nivån, guldet och uppgraderingarna nästa gång du ställer på dem, även om de har mer nu. Var och en kopieras först. Versioner som återställts från en kopia behåller sina framsteg.
+en: All versions get this figure's progress, from the next time you put them on.
+sv: Alla versioner får den här figurens framsteg, från nästa gång du ställer på dem.
+en: Next version
+sv: Nästa version
+en: P / right click
+sv: P / högerklick
+en: Version %u of %u
+sv: Version %u av %u
+en: Off: the card shows one version, "Next version" changes it
+sv: Av: kortet visar en version, "Nästa version" byter den
+en: Older Skylanders are weaker here
+sv: Äldre Skylanders är svagare här
+en: In Imaginators, Skylanders from the earlier games deal 0.65 times the damage and take 1.5 times as much, as on the console.
+sv: I Imaginators gör Skylanders från de tidigare spelen 0,65 gånger så stor skada och tar 1,5 gånger så stor, precis som på konsolen.
+en: A switch takes that off: "Older Skylanders at full strength", also in the settings (F4) under Extras.
+sv: En inställning tar bort det: "Äldre Skylanders med full styrka", finns även i inställningarna (F4) under Extra.
+en: Turn the switch on
+sv: Slå på inställningen
+en: Leave it as it is
+sv: Låt det vara
+en: Leave it, and don't show this again
+sv: Låt det vara och visa inte det här igen
+en: The last gold and experience may be missing on the figure that just came off:
+sv: Det senaste guldet och den senaste erfarenheten kan saknas på figuren som nyss togs av:
+en: the game didn't write them in time.
+sv: spelet hann inte skriva dem i tid.
+en: Level %u
+sv: Nivå %u
+en: There is nothing for this wheel here yet
+sv: Det finns inget för det här hjulet än
+en: The game can't use the portal's driver (
+sv: Spelet kan inte använda portalens drivrutin (
+en: In Zadig, choose WinUSB for the portal.
+sv: Välj WinUSB för portalen i Zadig.
+en: is already on the portal through the menu.
+sv: står redan på portalen via menyn.
+en: Take it off there, then put the toy on again.
+sv: Ta av figuren där och ställ sedan på leksaken igen.
+en: : the last save is on the toy now.
+sv: : de senaste framstegen finns nu på leksaken.
+en: : the last save isn't on the toy yet.
+sv: : de senaste framstegen finns inte på leksaken än.
+en: Leave it on the portal, or put it back.
+sv: Låt den stå kvar på portalen, eller ställ tillbaka den.
+en: " was also changed outside this game. Is a second game using it?
+sv: " ändrades också utanför det här spelet. Använder ett annat spel figuren?
+en: Nothing is lost: the other version is in the figure's backups (portal menu > Details > Y).
+sv: Inget är förlorat: den andra versionen finns i figurens säkerhetskopior (portalmenyn > Detaljer > Y).
+en: " is saved now.
+sv: ": allt är sparat nu.
+en: the disk is full
+sv: disken är full
+en: the file is read-only
+sv: filen är skrivskyddad
+en: another program is using the file
+sv: ett annat program använder filen
+en: Windows blocks the folder (ransomware protection?)
+sv: Windows blockerar mappen (skydd mot utpressningstrojaner?)
+en: the game isn't allowed to write into its folder
+sv: spelet får inte skriva i sin mapp
+en: " isn't saved:
+sv: " sparas inte:
+en: Shared progress is paused: shared_progress.txt in the figures folder is damaged. Delete it and sharing starts again, also for figures you restored from a backup.
+sv: Delade framsteg är pausat: shared_progress.txt i figurmappen är skadad. Ta bort filen så börjar delningen igen, även för figurer du har återställt från en kopia.
+en: This Soul Gem counts once you finish the level again.
+sv: Den här själsjuvelen räknas när du klarar banan igen.
+en: Magic
+sv: Magi
+en: Earth
+sv: Jord
+en: Water
+sv: Vatten
+en: Fire
+sv: Eld
+en: Tech
+sv: Teknologi
+en: Undead
+sv: Odöd
+en: Life
+sv: Liv
+en: Air
+sv: Luft
+en: Light
+sv: Ljus
+en: Dark
+sv: Mörker
+en: Series
+sv: Serie
+en: Variant
+sv: Variant
+en: Chase
+sv: Sällsynt
+en: Giant
+sv: Jätte
+en: Swapper
+sv: Swapper
+en: Eon's Elite
+sv: Eon's Elite
+en: Mini
+sv: Mini
+en: Item
+sv: Föremål
+
+[problem_note.cpp]
+en: Problem noted.
+sv: Problemet är noterat.
+en: "Report a problem" in Core of Light includes it.
+sv: "Rapportera ett problem" i Core of Light tar med det.
+en: Picture kept for your next report.
+sv: Bilden sparas till din nästa rapport.
+en: To send it: F4, Game, Report a problem.
+sv: Skicka den så här: F4, Spel, Rapportera ett problem.
+en: REPORT A PROBLEM
+sv: RAPPORTERA ETT PROBLEM
+en: Since when?
+sv: Sedan när?
+en: Does it come back after you restart the game?
+sv: Kommer det tillbaka när du startar om spelet?
+en: The picture of this moment is kept. What's wrong?
+sv: Bilden av det här ögonblicket är sparad. Vad är fel?
+en: What's wrong?
+sv: Vad är fel?
+en: A few words (keyboard, optional)
+sv: Några ord (tangentbord, frivilligt)
+en: Next
+sv: Nästa
+en: Cancel
+sv: Avbryt
+en: Report saved on your desktop.
+sv: Rapporten ligger på skrivbordet.
+en: Report saved in your Documents folder.
+sv: Rapporten ligger i mappen Dokument.
+en: Picture or graphics
+sv: Bild eller grafik
+en: Controls
+sv: Styrning
+en: Portal or figures
+sv: Portal eller figurer
+en: Freezes or crashes
+sv: Hänger sig eller kraschar
+en: Saves
+sv: Sparfiler
+en: Something else
+sv: Något annat
+en: Not sure
+sv: Vet inte
+en: Just now
+sv: Alldeles nyss
+en: Since the level began
+sv: Sedan banan började
+en: Since an update
+sv: Sedan en uppdatering
+en: Not tried
+sv: Inte provat
+en: Yes, it comes back every time
+sv: Ja, det kommer tillbaka varje gång
+en: No, it was gone
+sv: Nej, det var borta
+
+[run_files.cpp]
+en: Your run is saved now.
+sv: Din runda är sparad nu.
+en: Your Skylanders' health is saved now.
+sv: Dina Skylanders hälsa är sparad nu.
+en: Your run isn't being saved: its file next to your figures can't be written.
+sv: Din runda sparas inte: det går inte att skriva till dess fil bredvid dina figurer.
+en: Is the drive full, or does an antivirus block the folder? The game keeps trying.
+sv: Är disken full, eller blockerar ett antivirusprogram mappen? Spelet fortsätter att försöka.
+en: No healing: your Skylanders' health isn't being saved, its file next to your figures can't be written.
+sv: Ingen läkning: dina Skylanders hälsa sparas inte, det går inte att skriva till dess fil bredvid dina figurer.
+
+[run_rules.cpp]
+en: {} is still locked: finish new levels.
+sv: {} är fortfarande låst: klara nya banor.
+en: {} fell in this run.
+sv: {} föll i den här rundan.
+en: This Imaginator is still locked: unlock a {} Sensei first.
+sv: Den här Imaginatorn är fortfarande låst: lås först upp en Sensei av klassen {}.
+
+[run_shop_look.cpp]
+en: Sold
+sv: Såld
+en: Soul Gem Run Shop
+sv: Själsjuvelsrundans butik
+en: That didn't work, please try again.
+sv: Det gick inte, försök igen.
+en: Not enough Light Shards: one more needed.
+sv: För få ljusskärvor: en till behövs.
+en: Not enough Light Shards: %u more needed.
+sv: För få ljusskärvor: %u till behövs.
+en: Buy %s for your run.
+sv: Köp %s till din runda.
+en: Light Shards and offers belong to this run. A new level brings other Skylanders.
+sv: Ljusskärvor och erbjudanden hör till den här rundan. En ny bana ger andra Skylanders.
+en: Select
+sv: Välj
+en: Buy
+sv: Köp
+
+[save_net.cpp]
+en: The game hasn't saved anything since you started it.
+sv: Spelet har inte sparat något sedan du startade det.
+en: Close it and start it again before you play on, or this progress may be lost.
+sv: Stäng det och starta det igen innan du spelar vidare, annars kan de här framstegen gå förlorade.
+en: Still the same? F4, Game, Report a problem.
+sv: Fortfarande likadant? F4, Spel, Rapportera ett problem.
+en: The game can't save right now.
+sv: Spelet kan inte spara just nu.
+en: Is the drive full, or does an antivirus block the folder with your saves?
+sv: Är disken full, eller blockerar ett antivirusprogram mappen med dina sparfiler?
+en: Still the same after a restart? F4, Game, Report a problem.
+sv: Fortfarande likadant efter en omstart? F4, Spel, Rapportera ett problem.
+
+[settings_menu.cpp]
+en: Xbox button
+sv: Xbox-knappen
+en: PS button
+sv: PS-knappen
+en: Home button
+sv: Home-knappen
+en: Guide button
+sv: Guide-knappen
+en: D-pad up
+sv: Styrkors upp
+en: D-pad down
+sv: Styrkors ner
+en: D-pad left
+sv: Styrkors vänster
+en: D-pad right
+sv: Styrkors höger
+en: hold
+sv: håll in
+en: B
+sv: B
+en: X
+sv: X
+en: Y
+sv: Y
+en: LT
+sv: LT
+en: RT
+sv: RT
+en: Camera
+sv: Kamera
+en: Guide
+sv: Guide
+en: A button
+sv: A-knappen
+en: B button
+sv: B-knappen
+en: X button
+sv: X-knappen
+en: Y button
+sv: Y-knappen
+en: Move up
+sv: Gå uppåt
+en: Move down
+sv: Gå neråt
+en: Move left
+sv: Gå åt vänster
+en: Move right
+sv: Gå åt höger
+en: Camera up
+sv: Kamera upp
+en: Camera down
+sv: Kamera ner
+en: Camera left
+sv: Kamera vänster
+en: Camera right
+sv: Kamera höger
+en: Left trigger (LT)
+sv: Vänster avtryckare (LT)
+en: Right trigger (RT)
+sv: Höger avtryckare (RT)
+en: Left shoulder (LB)
+sv: Vänster axelknapp (LB)
+en: Right shoulder (RB)
+sv: Höger axelknapp (RB)
+en: Left stick press (L3)
+sv: Tryck in vänster spak (L3)
+en: Right stick press (R3)
+sv: Tryck in höger spak (R3)
+en: The key for this controller button.
+sv: Tangenten för den här knappen på handkontrollen.
+en: Press A (or click), then the key you want.
+sv: Tryck på A (eller klicka) och sedan på tangenten du vill ha.
+en: Esc: keeps the old one.
+sv: Esc: behåller den gamla.
+en: Delete: puts the default back.
+sv: Delete: återställer standardvalet.
+en: Y saves.
+sv: Y sparar.
+en: Reset all keys
+sv: Återställ alla tangenter
+en: Puts every key on this page back to its default. Y saves, B leaves them as they were.
+sv: Återställer alla tangenter på sidan till standard. Y sparar, B lämnar dem som de var.
+en: Button layout
+sv: Knapplayout
+en: Xbox: buttons by position, the bottom one confirms (as on an Xbox controller).
+sv: Xbox: knappar efter läge, den nedre bekräftar (som på en Xbox-kontroll).
+en: Nintendo: on a Nintendo controller, buttons by their labels: the right one (A) confirms, the bottom one (B) goes back, in the game and in these menus. Other controllers stay as they are.
+sv: Nintendo: på en Nintendo-kontroll gäller knapparnas bokstäver: den högra (A) bekräftar, den nedre (B) går tillbaka, i spelet och i de här menyerna. Andra kontroller påverkas inte.
+en: The Nintendo button icons follow when the game starts again.
+sv: Nintendo-symbolerna för knapparna följer med när spelet startas om.
+en: What this button does in the game.
+sv: Vad den här knappen gör i spelet.
+en: Normal: its own job.
+sv: Normal: sin egen uppgift.
+en: Another button: that button's job, e.g. RB on B for the ability; B keeps its own.
+sv: En annan knapp: den knappens uppgift, t.ex. RB på B för förmågan; B behåller sin egen.
+en: Nothing: the button does nothing.
+sv: Inget: knappen gör ingenting.
+en: Normal
+sv: Normal
+en: Vibration, player
+sv: Vibration, spelare
+en: How strongly this player's controller vibrates.
+sv: Hur starkt den här spelarens handkontroll vibrerar.
+en: It buzzes briefly at each change, so you feel the new strength.
+sv: Den surrar kort vid varje ändring, så att du känner den nya styrkan.
+en: Controller in the background
+sv: Handkontroll i bakgrunden
+en: The controller keeps working while another window or screen is in front of the game.
+sv: Handkontrollen fortsätter att fungera när ett annat fönster eller en annan skärm ligger framför spelet.
+en: The keyboard only works with the game in front.
+sv: Tangentbordet fungerar bara när spelet ligger överst.
+en: Backspace
+sv: Backsteg
+en: Delete
+sv: Delete
+en: Up
+sv: Pil upp
+en: Down
+sv: Pil ner
+en: Left
+sv: Pil vänster
+en: Right
+sv: Pil höger
+en: none
+sv: ingen
+en: Settings
+sv: Inställningar
+en: Save changes?
+sv: Spara ändringarna?
+en: You changed settings that are not saved yet.
+sv: Du har ändrat inställningar som inte är sparade än.
+en: Don't save
+sv: Spara inte
+en: Back to the settings
+sv: Tillbaka till inställningarna
+en: Press a key ...
+sv: Tryck på en tangent ...
+en: Custom
+sv: Egen
+en: Changed in Core of Light: the game's settings, before it starts.
+sv: Ändras i Core of Light: spelets inställningar, innan det startar.
+en: Only with "%s" on.
+sv: Bara med "%s" på.
+en: Changed: applies at the next start
+sv: Ändrat: gäller från nästa start
+en: Applies at the next start
+sv: Gäller från nästa start
+en: no key
+sv: ingen tangent
+en: In the game: the controller button each key presses
+sv: I spelet: knappen på handkontrollen som varje tangent trycker på
+en: Mouse:
+sv: Mus:
+en: Playing with the keyboard is off (Keyboard and mouse)
+sv: Spel med tangentbord är avstängt (Tangentbord och mus)
+en: off
+sv: av
+en: Off: no controller button
+sv: Av: ingen knapp på handkontrollen
+en: Saved
+sv: Sparat
+en: Not saved yet: Y saves
+sv: Inte sparat än: Y sparar
+en: Not saved yet
+sv: Inte sparat än
+en: Graphics and start-up settings are in Core of Light, before the game starts
+sv: Inställningar för grafik och start finns i Core of Light, innan spelet startar
+en: Graphics settings: in Core of Light
+sv: Grafikinställningar: i Core of Light
+en: Gold dot beside the name: applies at the next start
+sv: Guldprick vid namnet: gäller från nästa start
+en: Gold dot: from the next start
+sv: Guldprick: från nästa start
+en: Menu buttons
+sv: Menyknappar
+en: Graphics
+sv: Grafik
+en: Show FPS
+sv: Visa FPS
+en: Shows the game's frame rate in the top left corner. F3 switches it in the game too.
+sv: Visar spelets bildfrekvens uppe till vänster. F3 slår på och av den även i spelet.
+en: Show FPS details
+sv: Visa FPS-detaljer
+en: Under the frame rate: the lowest, average and highest of the last five seconds.
+sv: Under bildfrekvensen: den lägsta, genomsnittliga och högsta under de senaste fem sekunderna.
+en: Volume
+sv: Volym
+en: How loud the game is. You hear the change right away.
+sv: Hur högt spelet låter. Du hör ändringen direkt.
+en: Windows' own volume stays as it is.
+sv: Volymen i Windows ändras inte.
+en: Sound output
+sv: Ljudutgång
+en: Stereo (recommended): you hear every voice with headphones or two speakers, whatever Windows is set to.
+sv: Stereo (rekommenderas): du hör alla röster med hörlurar eller två högtalare, vad Windows än är inställt på.
+en: Automatic: surround sound, for real surround speakers that are set up in Windows.
+sv: Automatiskt: surroundljud, för riktiga surroundhögtalare som är inställda i Windows.
+en: Stereo
+sv: Stereo
+en: Report a problem
+sv: Rapportera ett problem
+en: Keeps the picture of this moment and what kind of problem it is (and a few words typed on the keyboard if you like).
+sv: Sparar bilden av det här ögonblicket och vilken sorts problem det är (och några ord från tangentbordet om du vill).
+en: in the game keeps the picture of that very moment, without this menu. Your next report takes the last three along.
+sv: i spelet sparar bilden av just det ögonblicket, utan den här menyn. Din nästa rapport tar med de tre senaste.
+en: Quit the game
+sv: Avsluta spelet
+en: Closes the game, like the X of its window. What the game saved stays saved.
+sv: Stänger spelet, som krysset i fönstret. Det spelet har sparat är fortfarande sparat.
+en: Quit the game?
+sv: Avsluta spelet?
+en: Restart the game
+sv: Starta om spelet
+en: Closes the game and starts it again, for the settings that apply only from the next start.
+sv: Stänger spelet och startar det igen, för de inställningar som gäller först från nästa start.
+en: Restart the game?
+sv: Starta om spelet?
+en: Back to your own picture
+sv: Tillbaka till din egen bild
+en: This start has the plain picture. Restarts the game with your own picture settings.
+sv: Nu visas den enkla bilden. Startar om spelet med dina egna bildinställningar.
+en: Is the picture still wrong here? Then report it from here.
+sv: Är bilden fortfarande fel här? Rapportera det då härifrån.
+en: Try the plain picture
+sv: Prova den enkla bilden
+en: For a picture that looks wrong. Restarts the game once without everything that makes it look better than on the Xbox 360. Go back to the place: does it look right there?
+sv: För en bild som ser fel ut. Startar om spelet en gång utan allt som gör det snyggare än på Xbox 360. Gå tillbaka till platsen: ser det rätt ut där?
+en: Write that into your report, it tells me where to look. Your settings stay as they are, and the next start is as usual.
+sv: Skriv det i din rapport, så vet jag var jag ska leta. Dina inställningar ändras inte, och nästa start är som vanligt.
+en: Menu language
+sv: Menyspråk
+en: Only for the menus this version adds, like this one: the language of the game itself comes from its disc.
+sv: Bara för menyerna som den här versionen lägger till, som den här: spelets eget språk kommer från skivan.
+en: Automatic: the language of the game, or that of Windows if your disc doesn't have it.
+sv: Automatiskt: spelets språk, eller språket i Windows om skivan inte har det.
+en: Monitor
+sv: Bildskärm
+en: Which screen the game opens on, from the next start.
+sv: Vilken skärm spelet öppnas på, från nästa start.
+en: Automatic: the one Windows picks, usually the main screen (1).
+sv: Automatiskt: den som Windows väljer, oftast huvudskärmen (1).
+en: not connected
+sv: inte ansluten
+
+[settings_schema.cpp]
+en: Automatic (Vulkan)
+sv: Automatiskt (Vulkan)
+en: Two ways for the game to use your graphics card. If all is well, leave it on Automatic.
+sv: Två sätt för spelet att använda ditt grafikkort. Om allt fungerar, låt det stå på Automatiskt.
+en: Vulkan: tested the most.
+sv: Vulkan: mest testat.
+en: New Vulkan (experimental, was called Native Vulkan): faster on weak graphics cards and handhelds. Some effects may look wrong.
+sv: Nya Vulkan (experimentellt, hette tidigare Native Vulkan): snabbare på svaga grafikkort och handhållna datorer. Vissa effekter kan se fel ut.
+
+[shared_progress_play.cpp]
+en: Shared progress
+sv: Delade framsteg
+en: On: all versions of a Skylander (Series 1 and 2, LightCore, Legendary and so on) have the same level, gold, basic upgrades and finished Heroic Challenges. A figure gets them when you put it on.
+sv: På: alla versioner av en Skylander (Series 1 och 2, LightCore, Legendary och så vidare) har samma nivå, guld, grunduppgraderingar och klarade hjälteutmaningar. En figur får dem när du ställer på den.
+en: Each version picks its own path and buys its upgrades with the shared gold. The first time, the highest gold counts. Each figure keeps its hat and nickname, and each series its own Wow Pow. SuperChargers' remakes such as Super Shot Stealth Elf fight differently and count as Skylanders of their own.
+sv: Varje version väljer sin egen väg och köper sina uppgraderingar för det delade guldet. Första gången räknas det högsta guldet. Varje figur behåller sin hatt och sitt smeknamn, och varje serie sin egen Wow Pow. Nyversioner i SuperChargers, som Super Shot Stealth Elf, slåss annorlunda och räknas som egna Skylanders.
+en: If you reset a figure in the game, it gets the progress back. If you restore one from a backup or reset it in Core of Light, it keeps that until you choose "Share progress again" in its list of backups. To start a Skylander over, choose "Use this progress for all versions" there, on the figure that should count.
+sv: Om du nollställer en figur i spelet får den tillbaka framstegen. Om du återställer en från en kopia eller nollställer den i Core of Light behåller den det tills du väljer "Dela framsteg igen" i listan med dess säkerhetskopior. Vill du börja om med en Skylander väljer du "Använd framstegen för alla versioner" där, på den figur som ska gälla.
+en: While this is on, don't swap or sync these figure files by hand. Restoring a backup in this menu or in Core of Light is safe.
+sv: När det här är på ska du inte byta ut eller synka figurfilerna för hand. Att återställa en kopia i den här menyn eller i Core of Light är säkert.
+en: Real toys, Senseis and creation crystals never change. Pauses in a Soul Gem run, in Nuzlocke and while another Skylanders game is open.
+sv: Riktiga leksaker, Senseis och skapelsekristaller ändras aldrig. Pausas i en själsjuvelsrunda, i Nuzlocke och när ett annat Skylanders-spel är öppet.
+en: A copy from before the first change stays in Backups\\Shared progress, the last ten later ones in Backups\\Shared progress changes.
+sv: En kopia från före den första ändringen finns kvar i Backups\\Shared progress, de tio senaste därefter i Backups\\Shared progress changes.
+
+[upgrades.cpp]
+en: Attack 1
+sv: Attack 1
+en: Attack 2
+sv: Attack 2
+en: Attack 3
+sv: Attack 3
+
+[extra_players_hook.cpp]
+en: Player {}: put a Skylander on the portal, or press B to leave.
+sv: Spelare {}: ställ en Skylander på portalen, eller tryck på B för att lämna.
+en: Player {} left the game.
+sv: Spelare {} lämnade spelet.
+en: Player {}: press A to join.
+sv: Spelare {}: tryck på A för att gå med.
+en: Player {}: your Skylander needs a rest. Put another one on the portal.
+sv: Spelare {}: din Skylander behöver vila. Ställ en annan på portalen.
+en: Player {}'s Skylander is off the portal.
+sv: Skylandern för spelare {} står inte på portalen.
+en: Put it back, or what it earns is lost.
+sv: Ställ tillbaka den, annars går det den tjänar förlorat.
+
+[settings_pages.cpp]
+en: Preset
+sv: Förval
+en: Sets the most important picture settings for you, all at once.
+sv: Ställer in de viktigaste bildinställningarna åt dig, alla på en gång.
+en: Performance: for weaker PCs.
+sv: Prestanda: för svagare datorer.
+en: Full HD: for 1080p screens and older graphics cards, about one and a half times the frame rate of Quality.
+sv: Full HD: för 1080p-skärmar och äldre grafikkort, ungefär en och en halv gång så hög bildfrekvens som Kvalitet.
+en: Quality (recommended): for most gaming PCs. Sharp on screens up to 1440p, and much faster than Best on a 4K screen.
+sv: Kvalitet (rekommenderas): för de flesta speldatorer. Skarp på skärmar upp till 1440p, och mycket snabbare än Bäst på en 4K-skärm.
+en: Best: for 4K screens and a strong graphics card.
+sv: Bäst: för 4K-skärmar och ett starkt grafikkort.
+en: Fastest
+sv: Snabbast
+en: Performance
+sv: Prestanda
+en: Full HD
+sv: Full HD
+en: Quality
+sv: Kvalitet
+en: Best
+sv: Bäst
+en: Fastest: for laptops and PCs without a graphics card of their own. A bit softer than on the Xbox 360.
+sv: Snabbast: för bärbara och andra datorer utan eget grafikkort. Lite mjukare än på Xbox 360.
+en: As on the console
+sv: Som på konsolen
+en: As on the console: the picture of the Xbox 360, at 30 FPS.
+sv: Som på konsolen: bilden från Xbox 360, med 30 FPS.
+en: From Performance to Quality to Best, each step roughly halves the frame rate.
+sv: Från Prestanda till Kvalitet till Bäst halverar varje steg ungefär bildfrekvensen.
+en: Resolution
+sv: Upplösning
+en: How finely the game draws its picture. 1x is close to the console.
+sv: Hur fint spelet ritar sin bild. 1x är nära konsolen.
+en: 2x: sharp on screens up to 1440p.
+sv: 2x: skarpt på skärmar upp till 1440p.
+en: 3x: for 4K screens.
+sv: 3x: för 4K-skärmar.
+en: Higher is sharper but slower: each step roughly halves the frame rate.
+sv: Högre är skarpare men långsammare: varje steg halverar ungefär bildfrekvensen.
+en: 1x (720p)
+sv: 1x (720p)
+en: 2x (1440p)
+sv: 2x (1440p)
+en: 3x (4K)
+sv: 3x (4K)
+en: 4x
+sv: 4x
+en: Base resolution
+sv: Grundupplösning
+en: How large the game draws its 3D world, before "Resolution" makes it larger.
+sv: Hur stor spelet ritar sin 3D-värld, innan "Upplösning" gör den större.
+en: Low: softer, for weak PCs.
+sv: Låg: mjukare, för svaga datorer.
+en: Original: as on the Xbox 360, a bit soft.
+sv: Original: som på Xbox 360, lite mjuk.
+en: Full: sharper at every step of "Resolution".
+sv: Full: skarpare i varje steg av "Upplösning".
+en: Full costs about 12 % of the frame rate at 2x, and up to a third on graphics inside the processor. It doesn't work with Vulkan (the picture is then Original), New Vulkan can do it.
+sv: Full kostar ungefär 12 % av bildfrekvensen vid 2x, och upp till en tredjedel med grafik inbyggd i processorn. Det fungerar inte med Vulkan (bilden blir då Original), men med Nya Vulkan.
+en: Low (1024x576)
+sv: Låg (1024x576)
+en: Original (1120x704)
+sv: Original (1120x704)
+en: Full (720p)
+sv: Full (720p)
+en: Sharpening
+sv: Skärpning
+en: Makes the finished picture crisper.
+sv: Gör den färdiga bilden krispigare.
+en: Off: a softer picture.
+sv: Av: en mjukare bild.
+en: On: sharper.
+sv: På: skarpare.
+en: Automatic (recommended): sharper too, and better than On when your screen is larger than the picture.
+sv: Automatiskt (rekommenderas): också skarpare, och bättre än På när skärmen är större än bilden.
+en: Costs almost nothing. The methods behind it are called CAS and FSR.
+sv: Kostar nästan inget. Metoderna bakom heter CAS och FSR.
+en: Sharpening strength
+sv: Skärpningens styrka
+en: How strongly "Sharpening" works.
+sv: Hur starkt "Skärpning" verkar.
+en: Normal: gentle.
+sv: Normal: varsam.
+en: High: shows more fine detail.
+sv: Hög: visar fler fina detaljer.
+en: Maximum: can look grainy.
+sv: Maximal: kan se kornig ut.
+en: Changes nothing while "Sharpening" is off, or while Automatic enlarges the picture (for example 2x on a 4K screen).
+sv: Ändrar inget när "Skärpning" är av, eller när Automatiskt förstorar bilden (till exempel 2x på en 4K-skärm).
+en: High
+sv: Hög
+en: Maximum
+sv: Maximal
+en: Smooth sky and fog
+sv: Mjuk himmel och dimma
+en: The colours of skies and fog fade softly into each other.
+sv: Färgerna i himmel och dimma går mjukt över i varandra.
+en: Off: you may see stripes in them.
+sv: Av: du kan se ränder i dem.
+en: Distance sharpness
+sv: Skärpa på avstånd
+en: Keeps floors and walls sharp, also far away from you.
+sv: Håller golv och väggar skarpa, även långt bort från dig.
+en: Off: they blur in the distance.
+sv: Av: de blir suddiga på avstånd.
+en: 16x (recommended): sharp all the way.
+sv: 16x (rekommenderas): skarpt hela vägen.
+en: Costs about 1 % of the frame rate. Many games call this texture filtering.
+sv: Kostar ungefär 1 % av bildfrekvensen. Många spel kallar det texturfiltrering.
+en: 8x
+sv: 8x
+en: 16x
+sv: 16x
+en: Extra smooth edges
+sv: Extra mjuka kanter
+en: Smooths jagged edges once more, over the whole picture.
+sv: Jämnar ut taggiga kanter en gång till, över hela bilden.
+en: Off (recommended).
+sv: Rekommenderas: Av.
+en: On, Strong: smoother edges, but for now the picture also gets darker and paler (a known bug).
+sv: På, Stark: jämnare kanter, men just nu blir bilden också mörkare och blekare (ett känt fel).
+en: Strong
+sv: Stark
+en: Glow
+sv: Glöd
+en: A soft shine around bright places and lights.
+sv: Ett mjukt sken runt ljusa ställen och lampor.
+en: Off: as on the console. The game has this effect but never uses it.
+sv: Av: som på konsolen. Spelet har effekten men använder den aldrig.
+en: Weak to Strong: the shine is on. The game was never tuned for it.
+sv: Svag till Stark: skenet är på. Spelet anpassades aldrig för det.
+en: Costs nothing. Many games call this bloom.
+sv: Kostar inget. Många spel kallar det bloom.
+en: Off (original)
+sv: Av (original)
+en: Weak
+sv: Svag
+en: Medium
+sv: Medel
+en: Fullscreen
+sv: Helskärm
+en: The game fills the whole screen.
+sv: Spelet fyller hela skärmen.
+en: Off: it runs in a window.
+sv: Av: det körs i ett fönster.
+en: Window size
+sv: Fönsterstorlek
+en: How large the window is when fullscreen is off.
+sv: Hur stort fönstret är när helskärm är av.
+en: Automatic (recommended): in fullscreen the game takes the shape of your screen.
+sv: Automatiskt (rekommenderas): i helskärm får spelet samma form som din skärm.
+en: Wider than 16:9 (ultrawide): shows more to the sides, in fullscreen too.
+sv: Bredare än 16:9 (ultrabred): visar mer åt sidorna, även i helskärm.
+en: A larger window doesn't make the picture finer, "Resolution" does that.
+sv: Ett större fönster gör inte bilden finare, det gör "Upplösning".
+en: 1280x720
+sv: 1280x720
+en: 1920x1080
+sv: 1920x1080
+en: 2560x1080 (21:9)
+sv: 2560x1080 (21:9)
+en: 2560x1440
+sv: 2560x1440
+en: 3440x1440 (21:9)
+sv: 3440x1440 (21:9)
+en: 3840x1600 (24:10)
+sv: 3840x1600 (24:10)
+en: 3840x2160
+sv: 3840x2160
+en: 5120x1440 (32:9)
+sv: 5120x1440 (32:9)
+en: Ultrawide: menus not stretched
+sv: Ultrabred: menyer utan sträckning
+en: Only for screens and windows wider than 16:9 (ultrawide).
+sv: Bara för skärmar och fönster som är bredare än 16:9 (ultrabreda).
+en: On: in the levels, health bars, the dialogue box and the pause menu keep their normal shape, in the middle of the picture. The title and the loading screens stay stretched.
+sv: På: på banorna behåller hälsomätare, dialogrutan och pausmenyn sin vanliga form, mitt i bilden. Titeln och laddningsskärmarna är fortfarande utsträckta.
+en: Off: they are stretched to the full width.
+sv: Av: de sträcks ut till full bredd.
+en: Graphics accuracy
+sv: Grafikens noggrannhet
+en: How exactly your PC copies the graphics of the Xbox 360.
+sv: Hur exakt datorn härmar grafiken i Xbox 360.
+en: Automatic (recommended): picks what suits your graphics card.
+sv: Automatiskt (rekommenderas): väljer det som passar ditt grafikkort.
+en: Fast: the highest frame rate.
+sv: Snabb: den högsta bildfrekvensen.
+en: Exact: worth a try when surfaces look wrong. Costs about a third of the frame rate, much more on Intel graphics.
+sv: Exakt: värt att prova när ytor ser fel ut. Kostar ungefär en tredjedel av bildfrekvensen, mycket mer på grafik från Intel.
+en: Only works with DirectX 12.
+sv: Fungerar bara med DirectX 12.
+en: Fast
+sv: Snabb
+en: Exact
+sv: Exakt
+en: Which graphics card draws the game, for PCs with more than one.
+sv: Vilket grafikkort som ritar spelet, för datorer med mer än ett.
+en: Automatic: the fastest one.
+sv: Automatiskt: det snabbaste.
+en: GPU 1 is usually the one your screen is plugged into, on laptops often the slow one.
+sv: GPU 1 är oftast det som skärmen är ansluten till, på bärbara datorer ofta det långsamma.
+en: GPU 1
+sv: GPU 1
+en: GPU 2
+sv: GPU 2
+en: DirectX or Vulkan
+sv: DirectX eller Vulkan
+en: Ways for the game to use your graphics card. If all is well, leave it on Automatic.
+sv: Olika sätt för spelet att använda ditt grafikkort. Om allt fungerar, låt det stå på Automatiskt.
+en: DirectX 12: tested the most.
+sv: DirectX 12: mest testat.
+en: Vulkan: about as fast. Worth a try when the game crashes or the picture looks wrong.
+sv: Vulkan: ungefär lika snabbt. Värt att prova när spelet kraschar eller bilden ser fel ut.
+en: With both Vulkans the game keeps its Xbox button icons.
+sv: Med båda Vulkan-valen behåller spelet sina Xbox-symboler för knapparna.
+en: Automatic (DirectX 12)
+sv: Automatiskt (DirectX 12)
+en: DirectX 12
+sv: DirectX 12
+en: Vulkan
+sv: Vulkan
+en: New Vulkan (experimental)
+sv: Nya Vulkan (experimentellt)
+en: Frame rate
+sv: Bildfrekvens
+en: Frame rate limit
+sv: Högsta bildfrekvens
+en: How many pictures a second the game shows at most: more looks smoother. The game was made for 30 and keeps its normal speed above that.
+sv: Hur många bilder i sekunden spelet visar som mest: fler ser jämnare ut. Spelet gjordes för 30 och behåller sin vanliga fart även över det.
+en: Best: as many as your screen can show (60, 144 ...). If your PC can't reach that, the game runs as fast as it can.
+sv: Bäst: så många som din skärm kan visa (60, 144 ...). Om datorn inte når dit går spelet så snabbt det kan.
+en: A few effects run faster above 30: the shine over "Press Start" and the light on the portal screen.
+sv: Några få effekter går snabbare över 30: skenet över "Press Start" och ljuset på portalskärmen.
+en: 30 (original)
+sv: 30 (original)
+en: VSync
+sv: VSync
+en: Keeps the picture from tearing.
+sv: Hindrar bilden från att delas.
+en: On: the picture never splits in two when the camera moves.
+sv: På: bilden delas aldrig i två när kameran rör sig.
+en: Off: reacts a tiny bit faster, but the picture can tear. Good with a FreeSync or G-Sync screen.
+sv: Av: reagerar lite snabbare, men bilden kan delas. Bra med en FreeSync- eller G-Sync-skärm.
+en: Language
+sv: Språk
+en: Text and voices.
+sv: Text och röster.
+en: Automatic: the language of Windows, if the game has it.
+sv: Automatiskt: språket i Windows, om spelet har det.
+en: English
+sv: English
+en: Deutsch
+sv: Deutsch
+en: Français
+sv: Français
+en: Español
+sv: Español
+en: Italiano
+sv: Italiano
+en: Skip logos
+sv: Hoppa över logotyper
+en: Skips the Activision, XPEC and Toys for Bob logo videos and the legal notice at start-up.
+sv: Hoppar över logotypfilmerna från Activision, XPEC och Toys for Bob och den juridiska texten vid start.
+en: Skip intro movie
+sv: Hoppa över introfilmen
+en: Skips the movie at the start of a new game (Eon, about a minute).
+sv: Hoppar över filmen i början av ett nytt spel (Eon, ungefär en minut).
+en: Skip dialogue with B
+sv: Hoppa över dialog med B
+en: B skips all dialogue and cutscenes in the levels, even those the game doesn't let you skip. Takes effect from the next level on.
+sv: B hoppar över all dialog och alla filmklipp på banorna, även dem spelet inte låter dig hoppa över. Gäller från nästa bana.
+en: Where the figures come from.
+sv: Var figurerna kommer ifrån.
+en: Automatic: the portal menu (Xbox button) has every figure, and a real Portal of Power works too as soon as it's plugged in.
+sv: Automatiskt: portalmenyn (Xbox-knappen) har alla figurer, och en riktig Portal of Power fungerar också så snart den är ansluten.
+en: Virtual: only the menu; a real portal is ignored.
+sv: Virtuell: bara menyn; en riktig portal ignoreras.
+en: Real portal only: no menu.
+sv: Bara riktig portal: ingen meny.
+en: None: no portal at all.
+sv: Ingen: ingen portal alls.
+en: Automatic keeps a copy of each real figure in Documents\\Skylanders\\Figures\\real before the game writes to it. Real portal only makes no copies.
+sv: Automatiskt sparar en kopia av varje riktig figur i Dokument\\Skylanders\\Figures\\real innan spelet skriver till den. Bara riktig portal gör inga kopior.
+en: Changes when you close this menu: your Skylanders come off the portal for a moment.
+sv: Ändras när du stänger menyn: dina Skylanders försvinner från portalen ett ögonblick.
+en: Automatic (menu + real portal)
+sv: Automatiskt (meny + riktig portal)
+en: Virtual (menu only)
+sv: Virtuell (bara meny)
+en: Real portal only
+sv: Bara riktig portal
+en: Open menu automatically
+sv: Öppna menyn automatiskt
+en: When the game asks for a Skylander, the portal menu comes up for that player.
+sv: När spelet frågar efter en Skylander öppnas portalmenyn för den spelaren.
+en: Menu takes Skylander off
+sv: Menyn tar av Skylandern
+en: What happens when you open the portal menu while playing.
+sv: Vad som händer när du öppnar portalmenyn medan du spelar.
+en: Off: your Skylander stays on and the game pauses.
+sv: Av: din Skylander står kvar och spelet pausas.
+en: On: your Skylander comes off, as if you lifted the toy, and the game shows its own portal screen. Closing the menu puts it back on.
+sv: På: din Skylander tas av, som om du lyfte leksaken, och spelet visar sin egen portalskärm. När du stänger menyn ställs den tillbaka.
+en: How the portal menu, these settings and the other menus look.
+sv: Hur portalmenyn, de här inställningarna och de andra menyerna ser ut.
+en: Off: the new look. The portal menu has a column per element, and the chosen Skylander stands in a stone portal.
+sv: Av: det nya utseendet. Portalmenyn har en kolumn per element, och den valda Skylandern står i en stenportal.
+en: On: the earlier look, framed cards with names, one element at a time.
+sv: På: det tidigare utseendet, inramade kort med namn, ett element i taget.
+en: Menu animations
+sv: Menyanimationer
+en: The moving light of the portal in the portal menu.
+sv: Portalens rörliga ljus i portalmenyn.
+en: Off: it stands still. The menu costs next to no speed either way.
+sv: Av: det står stilla. Menyn påverkar knappt farten i vilket fall.
+en: The portal menu lists only the figures you have a figure file for, in Documents\\Skylanders\\Figures (for example copies of your own toys).
+sv: Portalmenyn visar bara de figurer du har en figurfil för, i Dokument\\Skylanders\\Figures (till exempel kopior av dina egna leksaker).
+en: Off: every Skylander of the game.
+sv: Av: alla Skylanders i spelet.
+en: For a Skylander with several versions (Series 2, LightCore and so on).
+sv: För en Skylander med flera versioner (Series 2, LightCore och så vidare).
+en: On: the portal menu asks which one goes on.
+sv: På: portalmenyn frågar vilken som ska ställas på.
+en: Off: the card shows one version, and that one goes on at once. Y (P or a right click) changes it to the next one, and the card keeps it. Before that it is the highest series you have a figure file for.
+sv: Av: kortet visar en version, och den ställs på direkt. Y (P eller högerklick) byter till nästa, och kortet kommer ihåg den. Innan dess är det den högsta serien du har en figurfil för.
+en: Figures from later games
+sv: Figurer från senare spel
+en: Also shows the tabs of later games, with figures of the Skylanders this game knows.
+sv: Visar också flikarna för senare spel, med figurer av de Skylanders som det här spelet känner till.
+en: The game plays them as its own.
+sv: Spelet spelar dem som sina egna.
+en: Off: a Skylander's card has the versions up to this game, and a later one only if you have a figure file for it.
+sv: Av: en Skylanders kort har versionerna fram till det här spelet, och en senare bara om du har en figurfil för den.
+en: Button overview
+sv: Knappöversikt
+en: Every menu button on the controller. The game's own buttons (jump, attacks) are shown by the game: Pause > Options > Controls.
+sv: Alla menyknappar på handkontrollen. Spelets egna knappar (hoppa, attacker) visar spelet själv: Pause > Options > Controls.
+en: What opens the portal menu on a controller (keyboard: F6). Applies to every controller.
+sv: Vad som öppnar portalmenyn på en handkontroll (tangentbord: F6). Gäller alla handkontroller.
+en: If the Xbox button also opens the Xbox Game Bar, turn the Game Bar off in Windows.
+sv: Om Xbox-knappen också öppnar Xbox Game Bar stänger du av Game Bar i Windows.
+en: Xbox, Back+Start, hold Back
+sv: Xbox, Back+Start, håll in Back
+en: Xbox button only
+sv: Bara Xbox-knappen
+en: Back+Start, hold Back
+sv: Back+Start, håll in Back
+en: Back+Start only
+sv: Bara Back+Start
+en: Portal overview
+sv: Portalöversikt
+en: Opens the portal overview: see what is on the portal and take each figure or the magic item off on its own (keyboard: F5).
+sv: Öppnar portalöversikten: se vad som står på portalen och ta av varje figur eller det magiska föremålet för sig (tangentbord: F5).
+en: Back+Y
+sv: Back+Y
+en: Back+B
+sv: Back+B
+en: Quick swap
+sv: Snabbyte
+en: Puts the Skylander you played before back on the portal without opening the portal menu; press it again to swap back (keyboard: F2).
+sv: Ställer tillbaka den Skylander du spelade innan på portalen utan att öppna portalmenyn; tryck igen för att byta tillbaka (tangentbord: F2).
+en: Back+X
+sv: Back+X
+en: Player menu
+sv: Spelarmeny
+en: Opens the player menu: which controller plays as which player (keyboard: F9).
+sv: Öppnar spelarmenyn: vilken handkontroll som spelar som vilken spelare (tangentbord: F9).
+en: L3+R3 (press both sticks)
+sv: L3+R3 (tryck in båda spakarna)
+en: Back+LB
+sv: Back+LB
+en: Gather players
+sv: Samla spelarna
+en: Brings the other players to the one who presses it, e.g. when player 3 got left behind. Only with a third player.
+sv: Hämtar de andra spelarna till den som trycker, t.ex. när spelare 3 har hamnat efter. Bara med en tredje spelare.
+en: Back+L3
+sv: Back+L3
+en: Settings menu
+sv: Inställningsmeny
+en: Opens this menu (keyboard: F4). With Back+X, Quick swap has no button.
+sv: Öppnar den här menyn (tangentbord: F4). Med Back+X har Snabbyte ingen knapp.
+en: Back+RB
+sv: Back+RB
+en: Play with keyboard and mouse as a controller. The left mouse button is X, the right one Y (the attacks).
+sv: Spela med tangentbord och mus som handkontroll. Vänster musknapp är X, höger är Y (attackerna).
+en: Keyboard plays as
+sv: Tangentbordet spelar som
+en: Which player the keyboard controls. Controllers are assigned in the player menu (L3 + R3).
+sv: Vilken spelare tangentbordet styr. Handkontroller fördelas i spelarmenyn (L3 + R3).
+en: Player 1
+sv: Spelare 1
+en: Player 2
+sv: Spelare 2
+en: Free camera
+sv: Fri kamera
+en: Two more cameras besides the game's own: a third-person camera behind your Skylander and one you turn yourself. LT + R3 switches between the three; LT + right stick (or the right mouse button) turns the camera. During dialogue and cutscenes the game uses its own camera.
+sv: Två kameror till utöver spelets egen: en tredjepersonskamera bakom din Skylander och en som du vrider själv. LT + R3 växlar mellan de tre; LT + höger spak (eller höger musknapp) vrider kameran. Under dialog och filmklipp använder spelet sin egen kamera.
+en: Original
+sv: Original
+en: Field of view
+sv: Synfält
+en: How much you see at once with the third-person camera and the one you turn yourself. Higher shows more to the sides.
+sv: Hur mycket du ser på en gång med tredjepersonskameran och den du vrider själv. Högre visar mer åt sidorna.
+en: The game's own camera stays as it is.
+sv: Spelets egen kamera ändras inte.
+en: Turning speed
+sv: Vridhastighet
+en: How fast the right stick turns the camera.
+sv: Hur snabbt höger spak vrider kameran.
+en: Invert left / right
+sv: Invertera vänster / höger
+en: Right on the right stick (or the mouse) turns the camera the other way.
+sv: Höger på höger spak (eller musen) vrider kameran åt andra hållet.
+en: Invert up / down
+sv: Invertera upp / ner
+en: Up on the right stick (or the mouse) turns the camera the other way.
+sv: Upp på höger spak (eller musen) vrider kameran åt andra hållet.
+en: Mouse look
+sv: Titta med musen
+en: Hold the right mouse button and move the mouse to turn the camera.
+sv: Håll in höger musknapp och rör musen för att vrida kameran.
+en: Third person: distance
+sv: Tredje person: avstånd
+en: How far the third-person camera stays behind your Skylander.
+sv: Hur långt bakom din Skylander tredjepersonskameran håller sig.
+en: Third person: camera angle
+sv: Tredje person: kameravinkel
+en: How far the third-person camera looks down at your Skylander, in degrees.
+sv: Hur mycket tredjepersonskameran tittar ner på din Skylander, i grader.
+en: Extras
+sv: Extra
+en: Third player (experimental)
+sv: Tredje spelare (experimentellt)
+en: A third Skylander on the portal plays as player 3, with the third controller: press A on it once players 1 and 2 are in. Experimental: the parts made for two players (cannons, minigames) aren't all checked yet.
+sv: En tredje Skylander på portalen spelar som spelare 3, med den tredje handkontrollen: tryck på A på den när spelare 1 och 2 är med. Experimentellt: delarna som gjordes för två spelare (kanoner, minispel) är inte alla kontrollerade än.
+en: Off: a third figure is 'too many', as in the original.
+sv: Av: en tredje figur är "för många", som i originalet.
+en: Fourth player (experimental)
+sv: Fjärde spelare (experimentellt)
+en: A fourth Skylander on the portal plays as player 4, with the fourth controller. Needs "Third player" on, and is just as experimental. A magic item or an adventure pack still fits beside four players.
+sv: En fjärde Skylander på portalen spelar som spelare 4, med den fjärde handkontrollen. Kräver att "Tredje spelare" är på och är lika experimentellt. Ett magiskt föremål eller ett äventyrspaket får fortfarande plats bredvid fyra spelare.
+en: Off: a fourth figure is 'too many'.
+sv: Av: en fjärde figur är "för många".
+en: Invincible
+sv: Osårbar
+en: Your Skylanders' health keeps refilling to full.
+sv: Dina Skylanders hälsa fylls hela tiden på igen.
+en: Always critical hits
+sv: Alltid kritiska träffar
+en: Every hit of your Skylanders is a critical hit.
+sv: Varje träff från dina Skylanders är en kritisk träff.
+en: Elemental power everywhere
+sv: Elementkraft överallt
+en: Your Skylanders get their element's bonus in every area, as if each area were theirs.
+sv: Dina Skylanders får sitt elements bonus i alla områden, som om varje område vore deras.
+en: Unused voice lines
+sv: Oanvända repliker
+en: Gill Grunt's hose starts with an animation, a valve sound and a voice line that are in the game's files but never used. Takes effect from the next level on.
+sv: Gill Grunts slang börjar med en animation, ett ventilljud och en replik som finns i spelets filer men aldrig används. Gäller från nästa bana.
+en: Advanced
+sv: Avancerat
+en: All settings (for developers)
+sv: Alla inställningar (för utvecklare)
+en: The full list of every setting there is, made for developers (F11). Its "Save to config" button rewrites the whole settings file and drops the comments in it; this menu saves only what you change.
+sv: Hela listan med alla inställningar som finns, gjord för utvecklare (F11). Dess knapp "Save to config" skriver om hela inställningsfilen och tar bort kommentarerna i den; den här menyn sparar bara det du ändrar.
+en: Full costs about 5 % of the frame rate at 2x, and up to a third on graphics inside the processor. It doesn't work with Vulkan (the picture is then Original), New Vulkan can do it.
+sv: Full kostar ungefär 5 % av bildfrekvensen vid 2x, och upp till en tredjedel med grafik inbyggd i processorn. Det fungerar inte med Vulkan (bilden blir då Original), men med Nya Vulkan.
+en: Low (960x544)
+sv: Låg (960x544)
+en: Original (1000x600)
+sv: Original (1000x600)
+en: The soft shine around bright places and lights.
+sv: Det mjuka skenet runt ljusa ställen och lampor.
+en: Off: a clearer, slightly darker picture.
+sv: Av: en klarare, något mörkare bild.
+en: Original: as on the console.
+sv: Original: som på konsolen.
+en: Strong: more shine.
+sv: Stark: mer sken.
+en: On: health bars and menus keep their normal shape, at the edges of the picture.
+sv: På: hälsomätare och menyer behåller sin vanliga form, vid bildens kanter.
+en: Best: as many as your screen can show (60, 144 ...). If your PC can't reach that, the game may run a little slow.
+sv: Bäst: så många som din skärm kan visa (60, 144 ...). Om datorn inte når dit kan spelet gå lite långsamt.
+en: Español (España)
+sv: Español (España)
+en: Español (Latinoamérica)
+sv: Español (Latinoamérica)
+en: Português
+sv: Português
+en: Nederlands
+sv: Nederlands
+en: Svenska
+sv: Svenska
+en: Norsk
+sv: Norsk
+en: Dansk
+sv: Dansk
+en: Suomi
+sv: Suomi
+en: Skips the Activision and Toys for Bob logo videos at start-up.
+sv: Hoppar över logotypfilmerna från Activision och Toys for Bob vid start.
+en: Skips the long movie at the start of a new game.
+sv: Hoppar över den långa filmen i början av ett nytt spel.
+en: The skip button skips all cutscenes and dialogue in the levels, even those the game only lets you skip when you play a level again. Nothing is skipped without a press.
+sv: Hoppa över-knappen hoppar över alla filmklipp och all dialog på banorna, även dem spelet bara låter dig hoppa över när du spelar en bana igen. Inget hoppas över utan att du trycker.
+en: Skylander intro
+sv: Skylander-intro
+en: When a Skylander comes onto the portal, the game shows it with its name before you can play.
+sv: När en Skylander ställs på portalen visar spelet den med sitt namn innan du kan spela.
+en: Original: about 3 seconds.
+sv: Original: ungefär 3 sekunder.
+en: Short: 1.5 seconds. Changing figures is about 1.5 seconds quicker.
+sv: Kort: 1,5 sekunder. Att byta figur går ungefär 1,5 sekunder snabbare.
+en: Off: no intro. Your Skylander only jumps into the level.
+sv: Av: inget intro. Din Skylander hoppar bara in på banan.
+en: Short
+sv: Kort
+en: Unlock Nightmare mode
+sv: Lås upp mardrömsläget
+en: The hardest difficulty can be picked right away, without finishing Story Mode first.
+sv: Den högsta svårighetsgraden kan väljas direkt, utan att först klara storyläget.
+en: Your save stays as it is: with this off, Nightmare is locked again until you unlock it.
+sv: Din sparfil ändras inte: när det här är av är Mardröm låst igen tills du låser upp det.
+en: Your Skylanders don't lose health when they get hit.
+sv: Dina Skylanders förlorar ingen hälsa när de blir träffade.
+en: Full costs about a fifth of the frame rate at 2x, and up to a third on graphics inside the processor. It doesn't work with Vulkan (the picture is then Original), New Vulkan can do it.
+sv: Full kostar ungefär en femtedel av bildfrekvensen vid 2x, och upp till en tredjedel med grafik inbyggd i processorn. Det fungerar inte med Vulkan (bilden blir då Original), men med Nya Vulkan.
+en: Original (1040x620)
+sv: Original (1040x620)
+en: Crisp edges
+sv: Skarpa kanter
+en: The game smooths jagged edges by itself.
+sv: Spelet jämnar ut taggiga kanter av sig självt.
+en: On (recommended): the picture stays sharp while it does, also at a resolution of 2x and more.
+sv: På (rekommenderas): bilden förblir skarp under tiden, även med upplösning 2x och högre.
+en: Off: as on the console, but blurry from 2x on.
+sv: Av: som på konsolen, men suddigt från 2x och uppåt.
+en: Costs nothing.
+sv: Kostar inget.
+en: Motion blur
+sv: Rörelseoskärpa
+en: Smears the picture when something moves fast or the camera turns quickly.
+sv: Drar ut bilden när något rör sig snabbt eller kameran vrids snabbt.
+en: Off (default): best above 30 FPS.
+sv: Av (standard): bäst över 30 FPS.
+en: Original: as on the console, makes 30 FPS look smoother.
+sv: Original: som på konsolen, får 30 FPS att se jämnare ut.
+en: Reduced
+sv: Minskad
+en: On (experimental): health bars and menus keep their normal shape, at the edges of the picture. In the pause menu a strip at the right stays bright.
+sv: På (experimentellt): hälsomätare och menyer behåller sin vanliga form, vid bildens kanter. I pausmenyn blir en remsa till höger inte mörkare.
+en: Text and voices, in the languages your disc has.
+sv: Text och röster, på de språk som din skiva har.
+en: Automatic: the language of Windows if the disc has it, else English.
+sv: Automatiskt: språket i Windows om skivan har det, annars engelska.
+en: Skips the Activision and Vicarious Visions logo videos at start-up.
+sv: Hoppar över logotypfilmerna från Activision och Vicarious Visions vid start.
+en: B or Y skips every cutscene in the levels, even those the game only lets you skip when you play a level again, and B skips all dialogue. Nothing is skipped without a press.
+sv: B eller Y hoppar över alla filmklipp på banorna, även dem spelet bara låter dig hoppa över när du spelar en bana igen, och B hoppar över all dialog. Inget hoppas över utan att du trycker.
+en: When a Skylander comes onto the portal, the game shows it with its name and catchphrase before you can play.
+sv: När en Skylander ställs på portalen visar spelet den med sitt namn och sitt slagord innan du kan spela.
+en: Original: about 4 seconds.
+sv: Original: ungefär 4 sekunder.
+en: Short: 1.5 seconds. Changing figures is about 2.5 seconds quicker.
+sv: Kort: 1,5 sekunder. Att byta figur går ungefär 2,5 sekunder snabbare.
+en: Real portal only: no menu. Portals from Spyro's Adventure and Giants work too.
+sv: Bara riktig portal: ingen meny. Portaler från Spyro's Adventure och Giants fungerar också.
+en: Your Skylanders don't lose health when they get hit. Enemies still do.
+sv: Dina Skylanders förlorar ingen hälsa när de blir träffade. Fienderna gör det fortfarande.
+en: In Midnight Museum it stays at 60: only then do the balls there roll right.
+sv: I Midnight Museum ligger den kvar på 60: bara då rullar kloten där rätt.
+en: Text and voices: the ones your disc has.
+sv: Text och röster: de som din skiva har.
+en: Automatic: the language of Windows, if the disc has it.
+sv: Automatiskt: språket i Windows, om skivan har det.
+en: Original: about 4.5 seconds.
+sv: Original: ungefär 4,5 sekunder.
+en: Short: 1.5 seconds. Changing figures is about 3 seconds quicker.
+sv: Kort: 1,5 sekunder. Att byta figur går ungefär 3 sekunder snabbare.
+en: Portal speaker
+sv: Portalens högtalare
+en: Trapped villains talk through the portal's speaker.
+sv: Fångade skurkar pratar genom portalens högtalare.
+en: On: on your real portal's own speaker when it has one (Portal on Real portal only, or on Automatic with a Trap Team portal), else on the PC's speakers.
+sv: På: i din riktiga portals egen högtalare om den har en (Portal på Bara riktig portal, eller på Automatiskt med en portal från Trap Team), annars i datorns högtalare.
+en: PC speakers: always on the PC, also with Real portal only.
+sv: Datorns högtalare: alltid i datorn, även med Bara riktig portal.
+en: Off: silent.
+sv: Av: tyst.
+en: PC speakers
+sv: Datorns högtalare
+en: Portal speaker volume
+sv: Portalhögtalarens volym
+en: How loud the portal speaker plays: on the PC's speakers, and on a real PS3/Wii U portal's own speaker (lower it if the portal's sound distorts).
+sv: Hur högt portalens högtalare låter: i datorns högtalare, och i den egna högtalaren på en riktig portal till PS3/Wii U (sänk den om portalens ljud förvrängs).
+en: Show who talks
+sv: Visa vem som pratar
+en: While a trapped villain talks through the PC's speakers, its picture shows at the bottom left with a ring that pulses to its voice.
+sv: När en fångad skurk pratar genom datorns högtalare visas dess bild nere till vänster med en ring som pulserar i takt med rösten.
+en: Trap light
+sv: Fällans ljus
+en: The trap light of a real Trap Team portal (Automatic mode).
+sv: Fällans ljus på en riktig portal från Trap Team (läget Automatiskt).
+en: Xbox 360: on while your villain talks, as on an Xbox 360.
+sv: Xbox 360: lyser när din skurk pratar, som på en Xbox 360.
+en: Wii U: fades in and out with its voice, and flashes when it is summoned, as on the Wii U and Xbox One.
+sv: Wii U: tonar in och ut med rösten och blinkar när skurken kallas fram, som på Wii U och Xbox One.
+en: Xbox 360
+sv: Xbox 360
+en: Wii U
+sv: Wii U
+en: Your Skylanders don't lose health when they get hit. Only the first hit after a Skylander comes in still counts: that's how the game tells your Skylander from the enemies.
+sv: Dina Skylanders förlorar ingen hälsa när de blir träffade. Bara den första träffen efter att en Skylander kommit in räknas: det är så spelet skiljer din Skylander från fienderna.
+en: Traptanium boost always on
+sv: Traptanium-kraft alltid på
+en: Trap Masters always have their Traptanium boost: their weapon glows and grows, and their hits do 1.5 times the damage, not only in the fights where the game turns it on.
+sv: Trap Masters har alltid sin Traptanium-kraft: vapnet glöder och växer, och deras träffar gör 1,5 gånger så stor skada, inte bara i de strider där spelet slår på det.
+en: Villain time only drops on hits
+sv: Skurkens tid minskar bara vid träffar
+en: A villain you play from a trap no longer runs out of time by itself: its bar only goes down when it gets hit, like a health bar.
+sv: En skurk du spelar från en fälla får inte längre slut på tid av sig själv: mätaren sjunker bara när skurken blir träffad, som en hälsomätare.
+en: The European discs have English and German, Spanish and Italian, French and Dutch, or Swedish, Norwegian, Danish and Finnish. If you pick one your disc doesn't have, you get the disc's first language.
+sv: De europeiska skivorna har engelska och tyska, spanska och italienska, franska och nederländska, eller svenska, norska, danska och finska. Om du väljer ett språk som skivan inte har får du skivans första språk.
+en: Original: about 3 to 4 seconds.
+sv: Original: ungefär 3 till 4 sekunder.
+en: Short: 1.5 seconds. Changing figures is about twice as quick.
+sv: Kort: 1,5 sekunder. Att byta figur går ungefär dubbelt så snabbt.
+en: Boom 5000 packs
+sv: Boom 5000-paket
+en: With the game's title update, the Boom 5000 in the Academy sells its packs for Gearbits again, without Xbox Live. What is in a pack is drawn by this port's own rule. The parts are kept beside your save, for each save slot.
+sv: Med spelets officiella uppdatering säljer Boom 5000 i akademin sina paket för Gearbits igen, utan Xbox Live. Vad som finns i ett paket lottas efter den här versionens egen regel. Delarna sparas bredvid din sparfil, för varje sparplats.
+en: The texts at the machine are in English or French only.
+sv: Texterna vid maskinen finns bara på engelska eller franska.
+en: In a few spots (the duck game in Golden Arcade, for one) it drops to 30 for a moment: they only work that way.
+sv: På några få ställen (ankspelet i Golden Arcade, till exempel) går den ner till 30 en stund: de fungerar bara så.
+en: Each disc has two or four of these. If you pick one your disc doesn't have, you get the disc's first language.
+sv: Varje skiva har två eller fyra av de här. Om du väljer ett språk som skivan inte har får du skivans första språk.
+en: Short: 1.5 seconds. Changing figures is about 2 seconds quicker.
+sv: Kort: 1,5 sekunder. Att byta figur går ungefär 2 sekunder snabbare.
+en: Older Skylanders at full strength
+sv: Äldre Skylanders med full styrka
+en: Imaginators weakens the Skylanders from the earlier games: they deal 0.65 times the damage and take 1.5 times as much.
+sv: Imaginators försvagar Skylanders från de tidigare spelen: de gör 0,65 gånger så stor skada och tar 1,5 gånger så stor.
+en: With this on, they deal and take damage like Imaginators' own Skylanders.
+sv: När det här är på gör och tar de skada som Imaginators egna Skylanders.
+en: Gong for everyone
+sv: Gonggongen för alla
+en: Every Skylander can ring the battle gong in the story levels, not only Senseis.
+sv: Alla Skylanders kan slå på stridsgonggongen på storybanorna, inte bara Senseis.
+
+[game_art.cpp]
+en: Rocket
+sv: Raket
+en: Spin
+sv: Snurr
+en: Dig
+sv: Gräv
+en: Bounce
+sv: Studs
+en: Sneak
+sv: Smyg
+en: Teleport
+sv: Teleport
+en: Climb
+sv: Klättra
+
+[toy_images.cpp]
+en: Land Vehicle
+sv: Landfarkost
+en: Sky Vehicle
+sv: Luftfarkost
+en: Sea Vehicle
+sv: Havsfarkost
+en: Knight
+sv: Riddare
+en: Ninja
+sv: Ninja
+en: Bazooker
+sv: Bazookaskytt
+en: Quickshot
+sv: Snabbskytt
+en: Sorcerer
+sv: Trollkarl
+en: Brawler
+sv: Slagskämpe
+en: Sentinel
+sv: Väktare
+en: Swashbuckler
+sv: Fäktare
+en: Bowslinger
+sv: Bågskytt
+en: Smasher
+sv: Krossare
+
+[online_party_hook.cpp]
+en: Waiting for your friend to finish loading
+sv: Väntar på att din vän ska ladda klart
+
+[shop_dialog_hook.cpp]
+en: That's not enough, you only have %c.
+sv: Det räcker inte, du har bara %c.
+en: Next one
+sv: Nästa
+en: No, thanks
+sv: Nej tack
+en: %n joins your run!
+sv: %n går med i din runda!
+en: Who else is there?
+sv: Vem finns det mer?
+en: That's all
+sv: Det var allt
+en: Sold out
+sv: Slutsålt
+en: Everybody I had is already with you.
+sv: Alla jag hade är redan med dig.
+
+# One English word, two meanings: the German line says which.
+[two meanings]
+en: Save
+de: Speichern
+sv: Spara
+en: Off
+de: Runter
+sv: Ta av
+en: Back
+de: Back
+sv: Back
+en: Open
+de: Öffnen
+sv: Öppna
+en: Start
+de: Starten
+sv: Starta
+en: Options
+de: Optionen
+sv: Alternativ
+en: Always
+de: Schon immer
+sv: Ända från början
+en: None
+de: Keins
+sv: Ingen
+en: Move
+de: Laufen
+sv: Gå
+
+[run_way_text.cpp]
+en: gates open
+sv: öppna portar
+en: Elemental Gates open for everyone
+sv: Elementportar öppna för alla
+en: Harder or easier, as you like
+sv: Svårare eller lättare, som du vill
+en: In a run or a Challenge everyone opens them, not only Trap Masters of that element
+sv: I en runda eller Utmaning öppnar alla dem, inte bara Trap Masters av det elementet
+en: In a run or a Challenge every Skylander opens them, whatever their element
+sv: I en runda eller Utmaning öppnar varje Skylander dem, oavsett element
+
+[picture_check.cpp]
+en: Picture reloaded.
+sv: Bilden har laddats om.
+
+[problem_note.cpp]
+en: Drag this one file into your Discord post or GitHub issue.
+sv: Dra den här enda filen till ditt inlägg på Discord eller GitHub.
+en: Saving the report...
+sv: Rapporten sparas...
+
+[settings_menu.cpp]
+en: It puts one file (a ZIP) on your desktop: this game's settings and logs, and the pictures. Nothing is sent by itself: drag it into your Discord post or GitHub issue.
+sv: Det lägger en enda fil (en ZIP) på skrivbordet: spelets inställningar och loggar, och bilderna. Inget skickas av sig självt: dra den till ditt inlägg på Discord eller GitHub.
+en: Last 20 seconds for reports
+sv: De senaste 20 sekunderna till rapporter
+en: Keeps two small pictures of the game a second, only in memory and only for the last 20 seconds. A problem report puts them into its file, so a moment that is already over can still be seen.
+sv: Sparar två små bilder av spelet per sekund, bara i minnet och bara för de senaste 20 sekunderna. En rapport lägger dem i sin fil, så att även ett ögonblick som redan är förbi går att se.
+en: Without a report they are never saved, and nothing is sent by itself.
+sv: Utan en rapport sparas de aldrig på disken, och inget skickas av sig självt.
+en: Reload the picture
+sv: Ladda om bilden
+en: For something that looks wrong and stays that way. Gives the graphics card everything the picture is made of again, the game goes on.
+sv: För något som ser fel ut och förblir så. Grafikkortet får allt som bilden består av på nytt, och spelet fortsätter.
+en: Better report the problem first: the report checks this by itself, and afterwards it may be gone.
+sv: Rapportera helst problemet först: rapporten kontrollerar det här själv, och efteråt kan felet vara borta.

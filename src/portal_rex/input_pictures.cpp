@@ -7,6 +7,7 @@
 
 #include <rex/cvar.h>
 
+#include "portal/texts.h"
 #include "portal_rex/menu_draw.h"
 
 namespace skylanders::input_pictures {
@@ -163,6 +164,7 @@ const char* PadButtonName(PadKind kind, std::string_view button, bool german) {
     const char* nintendo;
     const char* generic;
   };
+  // texts: 2 with 3
   static const Names kNames[] = {
       {"a", "A", "Cross", "Kreuz", "B", "A"},
       {"b", "B", "Circle", "Kreis", "A", "B"},
@@ -182,7 +184,7 @@ const char* PadButtonName(PadKind kind, std::string_view button, bool german) {
     if (button != n.button) continue;
     switch (kind) {
       case PadKind::kXbox: return n.xbox;
-      case PadKind::kPlayStation: return german ? n.ps_de : n.ps_en;
+      case PadKind::kPlayStation: return texts::Pick(german, n.ps_en, n.ps_de);
       case PadKind::kNintendo: return n.nintendo;
       case PadKind::kGeneric: return n.generic;
     }
@@ -359,6 +361,7 @@ std::string KeyLegend(std::string_view key, bool german) {
     const char* en;
     const char* de;
   };
+  // texts: 1 with 2
   static const Legend kLegends[] = {
       {"Escape", "Esc", "Esc"},
       // Mouse buttons (the SDK's bind names): not on the drawing, named in text.
@@ -392,7 +395,7 @@ std::string KeyLegend(std::string_view key, bool german) {
       {"Slash", "/", "#"},
   };
   for (const Legend& l : kLegends) {
-    if (key == l.key) return german ? l.de : l.en;
+    if (key == l.key) return texts::Pick(german, l.en, l.de);
   }
   return std::string(key);
 }

@@ -17,6 +17,7 @@
 #include "portal/figure_info.h"
 #include "portal/figure_stats.h"
 #include "portal/software/software_portal.h"
+#include "portal/texts.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/portal_menu.h"
 #include "portal_rex/portal_menu_input.h"
@@ -230,13 +231,13 @@ class ExtraPlayerHudOverlay final : public rex::ui::ImGuiDialog {
   // "Player 3" in his colour and under it the button with what it does, on a dark plate: the scene behind can be bright.
   void DrawJoinLine(ImDrawList* dl, const ImGuiIO& io, int i, float bottom) {
     const bool german = GermanText();
-    const std::string who = (german ? "Spieler " : "Player ") + std::to_string(i + 3);
+    const std::string who = (german ? "Spieler " : texts::T("Player ")) + std::to_string(i + 3);
     // A opens the menu only when it opens by itself; otherwise the figure goes on by hand, on a real portal say.
     const bool button = join_shown_[i] == ExtraJoinLine::kPressA || PortalMenuOpensByItself();
     const char* what = join_shown_[i] == ExtraJoinLine::kPressA
-                           ? (german ? "Dr\xC3\xBC" "cken, um beizutreten" : "Press to join")
-                       : button ? (german ? "Skylander w\xC3\xA4hlen" : "Choose a Skylander")
-                                : (german ? "Stell einen Skylander aufs Portal" : "Put a Skylander on the portal");
+                           ? (german ? "Dr\xC3\xBC" "cken, um beizutreten" : texts::T("Press to join"))
+                       : button ? (german ? "Skylander w\xC3\xA4hlen" : texts::T("Choose a Skylander"))
+                                : (german ? "Stell einen Skylander aufs Portal" : texts::T("Put a Skylander on the portal"));
     const float what_w = button ? HintWidth("A", what, true) - S(28) : TextSize(BoldFont(), S(20), what).x;
     const float w = std::max(what_w, TextSize(BoldFont(), S(24), who).x);
     const float h = S(70), pad = S(18);

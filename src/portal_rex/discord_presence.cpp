@@ -21,6 +21,7 @@
 #include "portal/figure_file.h"
 #include "portal/figure_info.h"
 #include "portal/software/software_portal.h"
+#include "portal/texts.h"
 #include "portal/trap_villain.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/network_pad.h"
@@ -158,11 +159,11 @@ Lineup PortalLineup() {
 // Chop Chop und Buzz Wing"), two players "... Chop Chop & Spyro". Empty with no Skylander.
 std::string DetailsText(const Lineup& lineup, bool german) {
   if (lineup.characters.empty()) return {};
-  std::string text = (german ? "Spielt mit " : "Playing as ") + lineup.characters[0];
+  std::string text = (german ? "Spielt mit " : texts::T("Playing as ")) + lineup.characters[0];
   if (lineup.characters.size() > 1) {
     text += " & " + lineup.characters[1];
   } else if (!lineup.companion.empty()) {
-    text += (german ? " und " : " with ") + lineup.companion;
+    text += (german ? " und " : texts::T(" with ")) + lineup.companion;
   }
   return text;
 }
@@ -188,10 +189,10 @@ std::string Activity(int64_t start, const std::string& party, std::string* shown
   const bool coop = players >= 2;
   std::string level = LevelText();
   if (guests) {
-    const std::string online = german ? "Online-Koop" : "Online co-op";
+    const std::string online = german ? "Online-Koop" : texts::T("Online co-op");
     level = level.size() < 2 ? online : online + ": " + level;
   } else if (level.size() < 2 && coop) {
-    level = german ? "Koop" : "Co-op";
+    level = german ? "Koop" : texts::T("Co-op");
   }
   std::string json = "{";
   if (!details.empty()) json += "\"details\":" + JsonString(details) + ",";
@@ -202,7 +203,7 @@ std::string Activity(int64_t start, const std::string& party, std::string* shown
   }
   json += "\"timestamps\":{\"start\":" + std::to_string(start) + "},";
   json += "\"assets\":{\"large_image\":\"logo\",\"large_text\":" +
-          JsonString(german ? "Inoffizieller PC-Port (Recomp)" : "Unofficial PC port (recomp)") +
+          JsonString(german ? "Inoffizieller PC-Port (Recomp)" : texts::T("Unofficial PC port (recomp)")) +
           "}}";
   *shown = details.empty() ? "-" : details;
   if (level.size() >= 2) *shown += " / " + level;
