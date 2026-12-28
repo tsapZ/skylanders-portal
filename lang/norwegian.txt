@@ -2324,8 +2324,6 @@ en: Real portal only: no menu. Portals from Spyro's Adventure and Giants work to
 no: Bare ekte portal: ingen meny. Portaler fra Spyro's Adventure og Giants virker også.
 en: Your Skylanders don't lose health when they get hit. Enemies still do.
 no: Skylanderne dine mister ikke helse når de blir truffet. Det gjør fiendene fortsatt.
-en: In Midnight Museum it stays at 60: only then do the balls there roll right.
-no: I Midnight Museum holder den seg på 60: bare da ruller kulene der riktig.
 en: Text and voices: the ones your disc has.
 no: Tekst og stemmer: de platen din har.
 en: Automatic: the language of Windows, if the disc has it.

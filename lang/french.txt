@@ -2248,8 +2248,6 @@ en: Real portal only: no menu. Portals from Spyro's Adventure and Giants work to
 fr: Vrai portail seulement : pas de menu. Les portails de Spyro's Adventure et de Giants marchent aussi.
 en: Your Skylanders don't lose health when they get hit. Enemies still do.
 fr: Tes Skylanders ne perdent pas de vie quand ils sont touchés. Les ennemis, si.
-en: In Midnight Museum it stays at 60: only then do the balls there roll right.
-fr: Dans Midnight Museum, ça reste à 60 : c'est la seule valeur où les boules y roulent bien.
 en: Text and voices: the ones your disc has.
 fr: Les textes et les voix : ceux de ton disque.
 en: Automatic: the language of Windows, if the disc has it.
