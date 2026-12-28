@@ -10321,7 +10321,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     if (!menu_input::IsActionChord(beside_ ? menu_input::ButtonAction::kBesideWheel : menu_input::ButtonAction::kSwapWheel,
                                    pad->buttons)) {
       let_go_ = Clock::now();
-      if (chosen_ && !Shown()[*chosen_].figures.empty() && !Shown()[*chosen_].on) {
+      if (chosen_ && !Shown()[*chosen_].figures.empty() && (!Shown()[*chosen_].on || Recalls(Shown()[*chosen_]))) {
         waiting_ = true;
         return;
       }
@@ -10369,6 +10369,9 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
   bool HasCompanions() const { return HasExtras() && REXCVAR_GET(portal_swap_wheel_companions); }
   bool HasElements() const { return !beside_ && REXCVAR_GET(portal_swap_wheel_elements); }
   bool HasPages() const { return HasItems() || HasCompanions() || HasElements(); }
+
+  // The magic item that is on already: choosing it again takes it off (tropicalpunchy, Discord, 2026-12-28).
+  bool Recalls(const Place& place) const { return place.on && Open().group == kItems; }
 
   static std::string NameOf(const Place& place) { return place.name.empty() ? ShownComboName(place.figures) : place.name; }
 
@@ -10591,8 +10594,14 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     const SkylanderInfo& sky = *place.figures.front();
     if (RealPortalHas(item ? IsItem : IsCompanion)) return ShowToast(T(item ? Text::kRealItem : Text::kRealSidekick));
     if (OnRealPortal(place.paths.front())) return ShowToast(T(Text::kOnRealPortal));
-    if (std::string why; run::LockedMessage(sky, German(), why)) return ShowToast(why, 3.5f);
     char text[160];
+    if (item && Recalls(place)) {
+      std::snprintf(text, sizeof(text), T(Text::kOverviewTook), NameOf(place).c_str());
+      ShowToast(text);
+      REXLOG_INFO("Swap wheel: player {} takes off {}", PlayerIndexOfUser(user_) + 1, sky.name);
+      return ScheduleItemChange(user_, std::nullopt);
+    }
+    if (std::string why; run::LockedMessage(sky, German(), why)) return ShowToast(why, 3.5f);
     if (const auto other = item ? std::nullopt : OtherPlayersVehicle(user_, place.paths.front())) {
       std::snprintf(text, sizeof(text), T(Text::kTaken), PlayerIndexOfUser(*other) + 1);
       return ShowToast(text);
@@ -10735,7 +10744,7 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
         DrawFigurePicture(dl, {q.x - s, q.y - s}, {q.x + s, q.y + s}, place.figures[1], s);
         dl->AddCircle(q, s, Rgba(77, 121, 180, 255), 24, S(2));
       }
-      if (place.on || place.taken) dl->AddCircleFilled(p, r, Rgba(10, 24, 62, 140), 32);
+      if ((place.on && !(chosen && Recalls(place))) || place.taken) dl->AddCircleFilled(p, r, Rgba(10, 24, 62, 140), 32);
       if (chosen) dl->AddCircle(p, r + S(2), kGold, 32, S(4));
       if (place.pinned) {
         const ImVec2 q{p.x + r * 0.72f, p.y - r * 0.72f};
@@ -10747,7 +10756,8 @@ class SwapWheelDialog final : public rex::ui::ImGuiDialog {
     if (chosen_ && !Shown()[*chosen_].figures.empty()) {
       const Place& place = Shown()[*chosen_];
       const Element element = ElementOf(*place.figures.front());
-      const std::vector<std::string> lines = NameLines(NameOf(place));
+      std::vector<std::string> lines = NameLines(NameOf(place));
+      if (Recalls(place)) lines.push_back(T(Text::kTakeOff));  // what letting go does
       // The sign over the name; with four lines and more it makes room.
       const ImVec2 sign{c.x, std::min(c.y - S(34), c.y + S(16) - float(lines.size()) * S(13) - S(17))};
       if (element != Element::kNone || !Open().Extra() || !DrawSymbol(dl, sign, S(17), ExtraSymbol(), Rgba(255, 255, 255, 255))) {
