@@ -397,6 +397,13 @@ bool SoftwarePortal::PlaceLocked(int slot, const FigureData& data, std::optional
   return true;
 }
 
+bool SoftwarePortal::StillLeaving(int slot) const {
+  if (slot < 0 || slot >= kMaxFigures) return false;
+  std::lock_guard<std::mutex> lock(mu_);
+  const Slot& s = slots_[slot];
+  return active_ && !s.present && StillLeavingLocked(s);
+}
+
 bool SoftwarePortal::RemoveFigure(int slot) {
   if (slot < 0 || slot >= kMaxFigures) return false;
   std::lock_guard<std::mutex> lock(mu_);
