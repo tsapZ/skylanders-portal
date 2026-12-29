@@ -1636,6 +1636,7 @@ std::optional<std::filesystem::path> CreateFigureFile(const portal::SkylanderInf
     REXLOG_WARN("Portal menu: {} made without its level 5 and gold", sky.name);
   }
   if (!portal::SaveFigureFileAtomic(path, data)) return std::nullopt;
+  REXLOG_INFO("Portal menu: made a new, empty figure file for {}", sky.name);
   return path;
 }
 

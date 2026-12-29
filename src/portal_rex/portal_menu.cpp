@@ -2879,11 +2879,17 @@ class Library {
     std::vector<OwnedFigure> all;
     const bool shared = SharedProgressOn();
     std::vector<portal::SharedView> views;  // one for each of `all`
+    size_t files = 0, unreadable = 0, unknown = 0;
     for (const portal::FigureCatalogEntry& entry : portal::ScanFigureCatalog(FiguresDir())) {
       std::optional<portal::FigureData> data = portal::LoadFigureFileKept(entry.path, entry.mtime, entry.size);
-      if (!data) continue;
+      ++files;
+      if (!data) {
+        ++unreadable;
+        continue;
+      }
       OwnedFigure figure;
       Read(figure, *data);
+      if (!figure.sky) ++unknown;
       figure.path = entry.path;
       figure.mtime = entry.mtime;
       if (real_toys_only_ && figure.catalog && !IsItem(figure.catalog) && !IsCompanion(figure.catalog) &&
@@ -2900,6 +2906,13 @@ class Library {
     }
     storage_ = std::move(all);
     IndexOwned();
+    // A figure that isn't offered although its file is there (Core of Light #369): the log says whether the file was read.
+    static std::array<size_t, 3> told{SIZE_MAX, SIZE_MAX, SIZE_MAX};
+    if (const std::array<size_t, 3> now{files, unreadable, unknown}; now != told) {
+      told = now;
+      REXLOG_INFO("Portal menu: {} figure files in the folder, {} can't be read, {} are of no figure I know", files, unreadable,
+                  unknown);
+    }
     if (const auto took = std::chrono::steady_clock::now() - start; took > std::chrono::milliseconds(300)) {
       REXLOG_INFO("Portal menu: reading {} figure files took {} ms", storage_.size(),
                   std::chrono::duration_cast<std::chrono::milliseconds>(took).count());
