@@ -98,6 +98,12 @@ struct ControllerPicture {
 };
 void SetControllerPicture(ControllerPicture picture);
 
+// A game's own default for a key row where it isn't the SDK's (Spyro's Adventure's mouse buttons): Delete, "Reset all keys"
+// and the launcher's list of settings use it. Before the settings pages are made.
+void SetKeyDefault(const std::string& cvar, const std::string& value);
+// That, or the setting's own default.
+std::string KeyDefault(const std::string& cvar);
+
 // `config_path`: the settings file changes go to. Call from ReXApp::OnCreateDialogs.
 void RegisterSettingsMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContext* app_context,
                           std::vector<SettingsPage> pages, std::filesystem::path config_path);

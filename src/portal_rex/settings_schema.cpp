@@ -113,7 +113,7 @@ std::string SettingJson(const Setting& s) {
   const rex::cvar::FlagEntry* info = rex::cvar::GetFlagInfo(s.cvar);
   if (!info) return {};  // a setting of a part this build doesn't have
   // Copied out: the pointer is only valid until the registry changes.
-  const std::string category = info->category, default_value = info->default_value;
+  const std::string category = info->category, default_value = s.key_bind ? KeyDefault(s.cvar) : info->default_value;
   const char* type = TypeName(info->type);
   const bool restart = s.restart || info->lifecycle != rex::cvar::Lifecycle::kHotReload;
   out += "\"cvar\": " + Json(s.cvar) + ", " + texts() + ", \"type\": " + Json(type) +

@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -396,6 +397,11 @@ constexpr KeyRow kKeyRows[] = {
 
 void EditSetting(const std::string& cvar, const std::string& value);  // below
 
+std::map<std::string, std::string>& KeyDefaults() {
+  static std::map<std::string, std::string> defaults;
+  return defaults;
+}
+
 SettingsPage KeyboardPage() {
   SettingsPage page{"Keyboard", "Tastatur", {}};
   for (const KeyRow& row : kKeyRows) {
@@ -431,9 +437,7 @@ SettingsPage KeyboardPage() {
   reset.keep_open = true;
   reset.action = [] {
     for (const KeyRow& row : kKeyRows) {
-      if (const rex::cvar::FlagEntry* info = rex::cvar::GetFlagInfo(row.cvar)) {
-        EditSetting(row.cvar, info->default_value);
-      }
+      if (rex::cvar::GetFlagInfo(row.cvar)) EditSetting(row.cvar, KeyDefault(row.cvar));
     }
   };
   page.settings.push_back(std::move(reset));
@@ -1074,7 +1078,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
     }
     if (!Enabled(s)) return;  // greyed: its enabled_by setting is off
     if (s.key_bind) {
-      if (a.accept || a.left || a.right) listen_cvar_ = s.cvar;
+      if (a.accept || a.left || a.right) Listen(s.cvar);
       return;
     }
     if (a.left) Change(s, -1);
@@ -1096,21 +1100,20 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
         return;
       }
       if (key == ImGuiKey_Delete) {
-        if (const rex::cvar::FlagEntry* info = rex::cvar::GetFlagInfo(listen_cvar_)) {
-          EditSetting(listen_cvar_, info->default_value);
+        const std::string standard = KeyDefault(listen_cvar_);
+        for (const std::string& name : portal::key_binds::Split(standard)) {
+          if (portal::key_binds::IsClick(name)) TakeClickFromOthers(name);
         }
+        EditSetting(listen_cvar_, standard);
         listen_cvar_.clear();
         return;
       }
       const std::string name = rex::ui::VirtualKeyToString(VirtualKeyOf(key));
       if (name.empty()) continue;  // a controller's, or one the SDK can't bind
-      // A click only takes the place of a click, and one row has it: on two it would press both buttons.
       if (portal::key_binds::IsClick(name)) {
-        for (const KeyRow& row : kKeyRows) {
-          if (listen_cvar_ == row.cvar || !rex::cvar::GetFlagInfo(row.cvar)) continue;
-          const std::string before = ValueOf(row.cvar), after = portal::key_binds::Without(before, name);
-          if (portal::key_binds::Split(before) != portal::key_binds::Split(after)) EditSetting(row.cvar, after);
-        }
+        // The second half of a double click on the row isn't meant as its key.
+        if (Clock::now() - listen_since_ < std::chrono::milliseconds(400)) continue;
+        TakeClickFromOthers(name);
       }
       const std::string value = portal::key_binds::With(ValueOf(listen_cvar_), name);
       EditSetting(listen_cvar_, value);
@@ -1119,6 +1122,20 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
       return;
     }
     if (a.back) listen_cvar_.clear();
+  }
+
+  // A click only takes the place of a click, and one row has it: on two it would press both buttons.
+  void TakeClickFromOthers(const std::string& click) {
+    for (const KeyRow& row : kKeyRows) {
+      if (listen_cvar_ == row.cvar || !rex::cvar::GetFlagInfo(row.cvar)) continue;
+      const std::string before = ValueOf(row.cvar), after = portal::key_binds::Without(before, click);
+      if (portal::key_binds::Split(before) != portal::key_binds::Split(after)) EditSetting(row.cvar, after);
+    }
+  }
+
+  void Listen(const std::string& cvar) {
+    listen_cvar_ = cvar;
+    listen_since_ = Clock::now();
   }
 
   static setting_look::Look LookOf(const Setting& s) { return setting_look::LookOf(s.cvar, s.en); }
@@ -1453,7 +1470,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
           Clicked()) {
         row_ = i;
         if (s.key_bind) {
-          listen_cvar_ = s.cvar;
+          Listen(s.cvar);
         } else {
           Change(s, ImGui::GetIO().MousePos.x < (v0.x + v1.x) / 2 ? -1 : +1);
         }
@@ -1893,6 +1910,7 @@ class SettingsMenuDialog final : public rex::ui::ImGuiDialog {
   int confirm_choice_ = 0;
   bool ask_ = false;               // an action row's question (Setting::confirm_en)
   std::string listen_cvar_;        // a key row waiting for its key (Setting::key_bind)
+  Clock::time_point listen_since_{};
   bool click_taken_ = false;       // a key row waited when this frame began
   int ask_choice_ = 1;
   std::string ask_en_, ask_de_;
@@ -2035,6 +2053,14 @@ void RegisterSettingsMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppCont
 }
 
 void SetControllerPicture(ControllerPicture picture) { g_picture = std::move(picture); }
+
+void SetKeyDefault(const std::string& cvar, const std::string& value) { KeyDefaults()[cvar] = value; }
+
+std::string KeyDefault(const std::string& cvar) {
+  if (const auto it = KeyDefaults().find(cvar); it != KeyDefaults().end()) return it->second;
+  const rex::cvar::FlagEntry* info = rex::cvar::GetFlagInfo(cvar);
+  return info ? info->default_value : std::string();
+}
 
 void ShutdownSettingsMenu() {
   g_menu.reset();

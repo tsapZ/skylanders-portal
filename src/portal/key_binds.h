@@ -6,6 +6,7 @@
 // A row keeps its keys and its mouse click side by side. A new key takes the place of the keys, a new click that of the click:
 // with everything replaced, a left click on A cost the keyboard its A (Core of Light #344).
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -46,6 +47,39 @@ inline std::string Without(std::string_view value, std::string_view click) {
   std::vector<std::string> names = Split(value);
   std::erase_if(names, [&](const std::string& old) { return old == click; });
   return Join(names);
+}
+
+// The keys of a row without its clicks, and its clicks alone.
+inline std::string Part(std::string_view value, bool clicks) {
+  std::vector<std::string> names = Split(value);
+  std::erase_if(names, [&](const std::string& name) { return IsClick(name) != clicks; });
+  return Join(names);
+}
+
+// The rows that attack. Spyro's Adventure attacks with A and X, the later games with X and Y, so its mouse buttons are on
+// other rows than the SDK's (Core of Light #344).
+struct AttackRows {
+  std::optional<std::string> a, x, y;  // none: the settings file doesn't name the row
+};
+inline constexpr std::string_view kSpyroA = "Semicolon,Space,LMB", kSpyroX = "L,RMB", kSpyroY = "P";
+
+// What the three rows are in Spyro's Adventure, with what the file says. A row the file doesn't name gets no click another
+// one has already. A file from before that change with another key for A alone keeps the left click on X: nowhere else has it.
+inline AttackRows SpyroRows(const AttackRows& file) {
+  AttackRows out = file;
+  const auto named = [&](std::string_view click) {
+    for (const std::optional<std::string>* row : {&out.a, &out.x, &out.y}) {
+      if (!*row) continue;
+      for (const std::string& name : Split(**row)) {
+        if (name == click) return true;
+      }
+    }
+    return false;
+  };
+  if (!out.a) out.a = named("LMB") ? Without(kSpyroA, "LMB") : std::string(kSpyroA);
+  if (!out.x) out.x = !named("LMB") ? "L,LMB" : named("RMB") ? Without(kSpyroX, "RMB") : std::string(kSpyroX);
+  if (!out.y) out.y = named("RMB") ? std::string(kSpyroY) : std::string(kSpyroY) + ",RMB";
+  return out;
 }
 
 }  // namespace skylanders::portal::key_binds

@@ -14480,9 +14480,12 @@ void RegisterPortalMenu(rex::ui::ImGuiDrawer* drawer, rex::ui::WindowedAppContex
 
 std::optional<uint32_t> RealToyOwner(uint16_t toy) {
   std::optional<uint32_t> owner;
-  for (const auto& held : g_real_toy_owner) {
-    const uint32_t value = held.load();
+  for (size_t slot = 0; slot < g_real_toy_owner.size(); ++slot) {
+    const uint32_t value = g_real_toy_owner[slot].load();
     if (!value || uint16_t(value) != toy) continue;
+    // The note outlives the toy: one that has left again says nothing about the same Skylander from the menu.
+    const SkylanderInfo* sky = FigureIn(int(slot));
+    if (!sky || sky->id != toy) continue;
     if (owner && *owner != (value >> 16) - 1) return std::nullopt;
     owner = (value >> 16) - 1;
   }
