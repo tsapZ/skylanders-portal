@@ -6911,7 +6911,7 @@ class PortalMenuDialog final : public rex::ui::ImGuiDialog {
       const SkylanderInfo* sky = RunFigureOf(run_packs_[i]);
       const Element element = sky ? ElementOf(*sky) : Element::kNone, lit = chosen ? element : Element::kNone;
       const ImVec2 c{x, base};
-      DrawStonePortal(dl, c, r, light_of(element), false, lit, still);
+      DrawStonePortal(dl, c, r, light_of(element), false, element, still);  // its own symbol in front; only the chosen one glows
       const float sway = still ? 0.0f : std::sin(float(ImGui::GetTime()) * 1.4f + float(i) * 2) * S(6);
       DrawElementBadge(dl, {c.x, c.y - r * 0.92f + sway}, r * 0.42f, element);
       DrawStonePortal(dl, c, r, light_of(element), true, lit, still);
