@@ -34,6 +34,14 @@ uint32_t g_skipped = 0;     // the movie whose Frames was set, its own Frames, a
 uint32_t g_skipped_frames = 0;
 uint32_t g_skipped_at = 0;
 std::chrono::steady_clock::time_point g_last_check{};  // when a movie was asked about last
+std::chrono::steady_clock::time_point g_started{};     // when this movie was first asked about
+bool g_wanted = false;                                 // a skip button was pressed in this movie
+
+// The games' scripts set things up behind a movie. Imaginators' Doomlander fights start a delay of 1.0 s with the movie
+// and only then put Kaos into the arena (DoomlanderBattle_CreationPhase, disabledEntityToSpawnDuringMovie); a movie
+// that was gone sooner left him out, and his talk in the fight never ended (ImaginatorsRecomp #38). Twice that, because
+// the game's clock runs behind when it is slow.
+constexpr std::chrono::milliseconds kEarliestSkip{2000};
 
 uint32_t Load(const uint8_t* p) {
   return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | uint32_t(p[3]);
@@ -87,7 +95,8 @@ void MovieEndCheck(uint8_t* membase, uint32_t hbink) {
   // movie skipped at its frame 1 and the next one at the same address, at its frame 1, looked like one movie, and
   // so every movie after it ended at once by a button pressed long before (ImaginatorsRecomp #38).
   const auto now = std::chrono::steady_clock::now();
-  const bool old_presses = now - g_last_check > std::chrono::milliseconds(500);
+  const bool old_presses =
+      now - g_last_check > std::chrono::milliseconds(500) && (g_skipped == hbink || frame <= 1);  // not a movie that stalled
   g_last_check = now;
   // A movie the game loops (a menu background) started over: its own length again. Only while its Frames is still the
   // frame the skip wrote: a new movie opened at the same address has its own Frames from its header (2026-12-18,
@@ -97,19 +106,28 @@ void MovieEndCheck(uint8_t* membase, uint32_t hbink) {
     Store(movie + 8, g_skipped_frames);
   }
   if (fresh) g_skipped = 0;
+  if (fresh || old_presses) {
+    g_started = now;
+    g_wanted = false;
+  }
   g_movie = hbink;
   g_last_frame = frame;
   // With the games' switch for dialogue on (skip_talks, the same name in all six) B ends a movie too: a player can't tell a
   // movie from a scene the game draws (SuperChargersRecomp #26, HUB10_Intro.bk2). Asked only after a press of B.
   const bool talks = (pressed & kButtonB) && rex::cvar::GetFlagByName("skip_talks") == "true";
   const bool skip = (pressed & SkipMask()) || talks || REXCVAR_GET(movie_skip_all);
-  if (fresh || old_presses || !skip || menu_input::MenuOpen() || frame >= frames) return;
+  if (fresh || old_presses || menu_input::MenuOpen() || frame >= frames) return;
+  if (skip) {
+    g_wanted = true;
+    // The game took the same press for its own once the movie was gone: Start opened the pause menu.
+    menu_input::HideUntilReleased(uint16_t(SkipMask() | kButtonB));
+  }
+  if (!g_wanted || now - g_started < kEarliestSkip) return;
+  g_wanted = false;
   g_skipped = hbink;
   g_skipped_frames = frames;
   g_skipped_at = frame;
   Store(movie + 8, frame);
-  // The game took the same press for its own once the movie was gone: Start opened the pause menu.
-  menu_input::HideUntilReleased(uint16_t(SkipMask() | kButtonB));
   REXLOG_INFO("Movie: skipped at frame {} of {}", frame, frames);
 }
 
