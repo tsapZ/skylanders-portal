@@ -2017,6 +2017,15 @@ void ApplyControllerBackground() {
 
 uint16_t TakeNewPresses() { return g_new_presses.exchange(0, std::memory_order_relaxed); }
 
+void HideUntilReleased(uint16_t buttons) {
+  std::lock_guard lock(g_mutex);
+  for (auto& [id, record] : g_devices) {
+    record.swallowed |= uint16_t(buttons & record.last_buttons);
+    record.withheld &= uint16_t(~buttons);
+    record.replay &= uint16_t(~buttons);  // kept back for a chord and let go already: no tap afterwards either
+  }
+}
+
 uint16_t TakeUserPresses(uint32_t user) {
   return user < g_user_presses.size() ? g_user_presses[user].exchange(0, std::memory_order_relaxed) : 0;
 }

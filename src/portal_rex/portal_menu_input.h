@@ -224,6 +224,9 @@ uint16_t ButtonByName(const std::string& name);
 // The buttons pressed (down after up) on any controller or the keyboard since the last call, as
 // X_INPUT_GAMEPAD_* bits; the game sees them as usual. For the movie skip (movie_skip.h).
 uint16_t TakeNewPresses();
+// These buttons, where they are held right now, stay hidden from the game until they are let go: a press that did
+// something of ours (the movie skip) isn't also one for the game.
+void HideUntilReleased(uint16_t buttons);
 // The buttons newly pressed since the last call on the devices that play as this player (0-3), as the game sees
 // them: not a press made while a menu is open. Any thread. For Spyro's Adventure's player 3, who joins with A
 // (Core of Light #183); the game itself reads that player's controller only once player 3 is in.

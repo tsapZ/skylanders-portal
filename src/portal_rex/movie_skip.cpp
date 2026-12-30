@@ -108,6 +108,8 @@ void MovieEndCheck(uint8_t* membase, uint32_t hbink) {
   g_skipped_frames = frames;
   g_skipped_at = frame;
   Store(movie + 8, frame);
+  // The game took the same press for its own once the movie was gone: Start opened the pause menu.
+  menu_input::HideUntilReleased(uint16_t(SkipMask() | kButtonB));
   REXLOG_INFO("Movie: skipped at frame {} of {}", frame, frames);
 }
 
