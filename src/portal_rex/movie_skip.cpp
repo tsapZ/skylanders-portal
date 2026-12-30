@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <mutex>
 #include <sstream>
 
@@ -32,6 +33,7 @@ uint32_t g_last_frame = 0;  // its frame then
 uint32_t g_skipped = 0;     // the movie whose Frames was set, its own Frames, and the frame written there
 uint32_t g_skipped_frames = 0;
 uint32_t g_skipped_at = 0;
+std::chrono::steady_clock::time_point g_last_check{};  // when a movie was asked about last
 
 uint32_t Load(const uint8_t* p) {
   return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | uint32_t(p[3]);
@@ -81,6 +83,12 @@ void MovieEndCheck(uint8_t* membase, uint32_t hbink) {
   const uint16_t pressed = menu_input::TakeNewPresses();
   std::lock_guard lock(g_mutex);
   const bool fresh = hbink != g_movie || frame < g_last_frame;
+  // No movie for a while: the presses are from the game in between. The address and the frame alone don't say it: a
+  // movie skipped at its frame 1 and the next one at the same address, at its frame 1, looked like one movie, and
+  // so every movie after it ended at once by a button pressed long before (ImaginatorsRecomp #38).
+  const auto now = std::chrono::steady_clock::now();
+  const bool old_presses = now - g_last_check > std::chrono::milliseconds(500);
+  g_last_check = now;
   // A movie the game loops (a menu background) started over: its own length again. Only while its Frames is still the
   // frame the skip wrote: a new movie opened at the same address has its own Frames from its header (2026-12-18,
   // SuperChargers: NAT2_Intro, 2177 frames, after a skipped Nat1_Intro got Nat1's 1693 and ended 16 s early; a movie
@@ -95,7 +103,7 @@ void MovieEndCheck(uint8_t* membase, uint32_t hbink) {
   // movie from a scene the game draws (SuperChargersRecomp #26, HUB10_Intro.bk2). Asked only after a press of B.
   const bool talks = (pressed & kButtonB) && rex::cvar::GetFlagByName("skip_talks") == "true";
   const bool skip = (pressed & SkipMask()) || talks || REXCVAR_GET(movie_skip_all);
-  if (fresh || !skip || menu_input::MenuOpen() || frame >= frames) return;
+  if (fresh || old_presses || !skip || menu_input::MenuOpen() || frame >= frames) return;
   g_skipped = hbink;
   g_skipped_frames = frames;
   g_skipped_at = frame;
