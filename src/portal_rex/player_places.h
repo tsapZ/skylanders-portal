@@ -28,6 +28,11 @@ void NotePlayerAboard(uint32_t player);
 // is only told for an object that is surely a Skylander: it is for the player whose figure has no place of its own.
 void NoteFigurePlace(std::string_view name, float x, float y, float z);
 
+// Whether an object of that name is the Skylander of the figure `user` has on (NoteFigurePlace's names): no, perhaps (a name
+// that tells no toy) or yes. For the free camera, which follows player 1's.
+enum class FigureMatch { kNo, kPerhaps, kYes };
+FigureMatch MatchFigure(std::string_view name, uint32_t user);
+
 // Has the menu ask here (SetPlayerScreenPoint). Once, after RegisterPortalMenu.
 void UsePlayerPlaces();
 

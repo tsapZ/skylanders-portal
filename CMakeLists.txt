@@ -326,6 +326,8 @@ if(TARGET rex::runtime)
         src/portal_rex/problem_report.cpp
         src/portal_rex/movie_skip.cpp
         src/portal_rex/file_watch.cpp
+        src/portal_rex/free_camera.cpp
+        src/portal_rex/free_camera_page.cpp
         src/portal_rex/soul_gems.cpp
         src/portal_rex/run_files.cpp
         src/portal_rex/run_rules.cpp
